@@ -37,13 +37,12 @@ describe('AddRelaySheet suggestions', () => {
     expect(screen.getByRole('button', { name: 'Add' })).not.toBeDisabled();
   });
 
-  it('keeps creation separate from joining on mobile', () => {
+  it('keeps suggestions available when rejecting an unsupported invitation', async () => {
     mount();
-    expect(screen.getByLabelText('Relay URL or invite link')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('create-community-option'));
-    expect(screen.getByText('Create a community')).toBeInTheDocument();
-    expect(screen.queryByTestId('community-join-link')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByTestId('community-join-link')).toBeInTheDocument();
+    const field = screen.getByLabelText('Relay URL or invite link');
+    fireEvent.change(field, { target: { value: 'https://example.test/invite/naddr1invalid#secret' } });
+    fireEvent.click(screen.getByTestId('community-join'));
+    expect(await screen.findByText('Enter a valid relay URL or community invite link.')).toBeInTheDocument();
+    expect(await screen.findByText('Relay One')).toBeInTheDocument();
   });
 });
