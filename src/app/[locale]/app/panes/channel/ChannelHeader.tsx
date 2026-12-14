@@ -1,6 +1,5 @@
 'use client';
 
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 import Text from '@/components/ui/layout/Text';
 import Row from '@/components/ui/layout/Row';
 import type { JsGroup } from '@/services/nostr-bridge';
@@ -8,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import SearchBar from '../../search/SearchBar';
 import { CopyInviteLinkButton } from './CopyInviteLinkButton';
 import IconButton from '@/components/ui/buttons/IconButton';
-import { GearIcon, UsersIcon, SearchIcon } from '@/assets/icons';
+import { GearIcon, UsersIcon } from '@/assets/icons';
 
 type Props = {
   groupId: string;
@@ -22,7 +21,6 @@ type Props = {
 /** The channel's title bar: name, admin badge, settings, members toggle, invite link, search. */
 export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMembers, onOpenSettings }: Props) {
   const t = useTranslations();
-  const protocol = useChannelProtocol();
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-lc-border bg-lc-dark px-5 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
@@ -63,12 +61,11 @@ export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMe
         >
           <UsersIcon size={20} strokeWidth={2} />
         </IconButton>
-        {protocol?.openSearch && <IconButton size="9" shape="square" onClick={protocol.openSearch} aria-label={t('common.search')} title={t('common.search')}><SearchIcon size={20} /></IconButton>}
-        {!protocol && <CopyInviteLinkButton groupId={groupId} />}
-        {!protocol && <SearchBar
+        <CopyInviteLinkButton groupId={groupId} />
+        <SearchBar
           serverName={group?.name ?? t('common.channel')}
           activeGroupId={groupId}
-        />}
+        />
       </Row>
     </header>
   );

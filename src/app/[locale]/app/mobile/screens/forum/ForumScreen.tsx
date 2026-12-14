@@ -1,5 +1,4 @@
 'use client';
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 
 import Button from '@/components/ui/buttons/Button';
 import { shortHost } from '@/utils/relay-url/url-host';
@@ -29,11 +28,10 @@ export function ForumScreen({
 }: {
   groupId: string;
   back: () => void;
-  selectChild: (childId: string, kind: 'text') => void;
+  selectChild: (childId: string, kind: 'text' | 'voice' | 'voice-sfu' | 'forum') => void;
 }) {
   const t = useTranslations();
   const relay = useCurrentRelayUrl();
-  const protocol = useChannelProtocol();
   const forum = useForumScreen(groupId, (id) => selectChild(id, 'text'));
   const { group, forumTags, children, visibleThreads, threadsLoading, query } = forum;
 
@@ -42,7 +40,7 @@ export function ForumScreen({
       <div className="chat-header">
         <div className="chat-breadcrumb">
           <BackButton onClick={back} style={{ marginLeft: -6 }} />
-          <span className="space-name-bc">{protocol?.communityName ?? shortHost(relay)}</span>
+          <span className="space-name-bc">{shortHost(relay)}</span>
           <span className="sep">/</span>
           <span>{group?.name ?? t('mobile.forum.label')}</span>
         </div>
@@ -91,7 +89,7 @@ export function ForumScreen({
               key={c.id}
               group={c}
               forumTags={forumTags}
-              onClick={() => selectChild(c.id, 'text')}
+              onClick={() => selectChild(c.id, c.kind)}
             />
           ))
         )}

@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { findInvoices, findWelcomeBanner, hoistUrls, stripHoisted } from '@/utils/message-text/hoist';
 
 describe('hoistUrls', () => {
+  it('keeps same-origin links inline without spending the external preview limit', () => {
+    const local = ['/app?c=intro', '/es/app?c=bugs', '/pt/app?c=help'].map(path => window.location.origin + path);
+    const welcome = local.map(url => '[channel](' + url + ')').join(' ');
+    expect(hoistUrls(welcome, false).linkUrls).toEqual([]);
+    const external = ['https://one.example/app', 'https://two.example/'];
+    expect(hoistUrls([welcome, ...external].join(' '), false).linkUrls).toEqual(external);
+  });
+
   it('sorts URLs by how they render and keeps only two unique links', () => {
     const content = [
       'https://example.com/a.png',

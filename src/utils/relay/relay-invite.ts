@@ -30,7 +30,7 @@ export interface StoredRelayInvite {
 /** A code from a link, or null when it cannot be one (empty, too long, odd characters). */
 export function cleanInviteCode(raw: string | null | undefined): string | null {
   const code = (raw ?? '').trim();
-  if (!code || code.length > RELAY_INVITE_CODE_MAX) return null;
+  if (!code || /^naddr1/i.test(code) || code.length > RELAY_INVITE_CODE_MAX) return null;
   return /^[A-Za-z0-9_-]+$/.test(code) ? code : null;
 }
 

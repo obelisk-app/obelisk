@@ -2,7 +2,7 @@ import { normalizePublicRelayUrl } from '@/utils/relay-url/public-relay';
 import { verifyEvent, type Event } from 'nostr-tools';
 import type { BridgeImpl } from '../facade/client';
 import { pageRelayHub } from '../facade/page-hub';
-import { openConcordStorage } from '../concord/storage';
+import { openAccountStorage } from './storage';
 import { accountDataRelays } from './relays';
 import { ensureChannelPrefsStoreForAccount, useChannelPrefsStore } from '@/store/chat/channel-prefs';
 import { parseCommunityConnections } from '@/schemas/chat/community-connections';
@@ -45,7 +45,7 @@ export function startCommunityConnectionsSync(bridge: BridgeImpl) {
     } finally { applying = false; }
   };
   void (async () => {
-    const storage = await openConcordStorage(signer.pubkey, assertCurrent);
+    const storage = await openAccountStorage(signer.pubkey, assertCurrent);
     const cached = await storage.getItem(COMMUNITY_CONNECTIONS_ID);
     if (cached) { doc = parseCommunityConnections(cached); hasSnapshot = true; apply(); }
     const relays = await accountDataRelays(bridge);

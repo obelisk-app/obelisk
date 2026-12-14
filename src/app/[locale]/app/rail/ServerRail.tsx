@@ -1,7 +1,5 @@
 'use client';
 
-import CommunityRail from './CommunityRail';
-
 /**
  * Discord-style server rail. Mirrors obelisk's identity bar:
  *   ┌──┐
@@ -22,6 +20,7 @@ import { useServerRail } from '@/hooks/shell/rail/useServerRail';
 import type { RailMode } from '@/utils/shell/desktop/desktop-layout';
 import { AddRelayModal } from './AddRelayModal';
 import { RailTile } from './RailTile';
+import { RelayTile } from './RelayTile';
 import { GlobeIcon, SendIcon, PlusIcon } from '@/assets/icons';
 
 export default function ServerRail({
@@ -44,7 +43,7 @@ export default function ServerRail({
         active={mode.kind === 'dm'}
         title={t('shell.rail.directMessages')}
         hint="rail-dm"
-        onClick={() => vm.leaveConcord(onPickDM)}
+        onClick={onPickDM}
         icon={
           <SendIcon size={22} strokeWidth={2} />
         }
@@ -62,7 +61,7 @@ export default function ServerRail({
           active={mode.kind === 'feed'}
           title={t('shell.rail.nostrFeed')}
           hint="rail-feed"
-          onClick={() => vm.leaveConcord(onPickFeed)}
+          onClick={onPickFeed}
           icon={
             <GlobeIcon size={22} strokeWidth={2} />
           }
@@ -72,7 +71,18 @@ export default function ServerRail({
 
       <div className="my-1 h-px w-8 bg-lc-border" />
 
-      <CommunityRail mode={mode} onPickRelay={onPickRelay} />
+      {/* Only the first tile carries the hint: the others are the same
+          control, and a dot on each would read as unread traffic. */}
+      {vm.relays.map((url, index) => (
+        <RelayTile
+          key={url}
+          url={url}
+          active={vm.isActive(url)}
+          hint={index === 0 ? 'rail-relay' : undefined}
+          onClick={() => onPickRelay(url)}
+          onRemove={() => vm.remove(url)}
+        />
+      ))}
 
       <Button
 

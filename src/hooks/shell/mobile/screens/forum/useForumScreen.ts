@@ -1,8 +1,11 @@
 'use client';
-import { useCommunityForumData } from '@/hooks/chat/forum/useCommunityForumData';
 
+import { channelHierarchy } from '@/utils/chat/channel/channel-hierarchy';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  useGroupMetadataEose,
+  useGroups,
+  useMessagesByGroup,
   type JsForumTag,
 } from '@/services/nostr-bridge';
 import { resolveChildGroups } from '@/utils/chat/forum/forum-view';
@@ -18,9 +21,13 @@ const NO_CHILDREN: ReadonlyArray<string> = [];
  * included.
  */
 export function useForumScreen(groupId: string, selectChild: (childId: string) => void = () => {}) {
-  const { groups, childrenByParent, groupMetadataEose, messagesByGroup } = useCommunityForumData();
+  const groups = useGroups();
+
+  const groupMetadataEose = useGroupMetadataEose();
+  const messagesByGroup = useMessagesByGroup();
   const group = groups.find((g) => g.id === groupId);
   const forumTags: ReadonlyArray<JsForumTag> = group?.forumTags ?? [];
+  const { childrenByParent } = useMemo(() => channelHierarchy(groups), [groups]);
   const childIds = childrenByParent[groupId] ?? NO_CHILDREN;
   const children = useMemo(() => resolveChildGroups(childIds, groups), [childIds, groups]);
 

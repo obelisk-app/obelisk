@@ -34,10 +34,7 @@ const LITERAL = /(['"])((?:\\.|(?!\1)[^\\\n])*)\1|`([^`]*)`/g;
 const KEY_LIKE = /^(?:obelisk|@nostr-wot\/[\w-]+:|nostr-wot-sdk|chat:lastSeen)/;
 
 /** Literals that look like keys in storage files but are not stored. */
-const NOT_STORAGE = new Set<string>([
-  // Logical slot sealed and hashed inside the obelisk-concord IndexedDB inventory entry.
-  'obelisk/branding-ciphertext',
-]);
+const NOT_STORAGE = new Set<string>([]);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -145,7 +142,7 @@ describe('local-data inventory guard', () => {
       .filter((p) => /\bindexedDB\b/.test(stripComments(readFileSync(p, 'utf8'))))
       .map((p) => relative(SRC, p))
       .sort();
-    expect(idb).toEqual(['lib/crypto/session-vault.ts', 'services/nostr-bridge/concord/storage.ts', 'services/nostr-bridge/dm/store-db.ts', 'services/read-state/local-cursors.ts']);
+    expect(idb).toEqual(['lib/crypto/session-vault.ts', 'services/nostr-bridge/account-data/storage.ts', 'services/nostr-bridge/dm/store-db.ts', 'services/read-state/local-cursors.ts']);
     // Each of them names its database in the inventory.
     for (const file of idb) {
       expect(LOCAL_DATA.some((e) => e.area === 'indexedDB' && e.source === `src/${file}`), file).toBe(true);

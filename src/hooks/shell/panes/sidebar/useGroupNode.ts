@@ -1,9 +1,5 @@
 'use client';
 
-import { useConcordReadStore } from '@/store/chat/concord-read';
-import { EMPTY_HIGHLIGHTS } from '@/constants/read-state/selectors';
-import { useConcordNavigation } from '@/store/chat/concord';
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 import { useState, type MouseEvent } from 'react';
 import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -30,21 +26,16 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
   recentSubchannelIds?: ReadonlySet<string>;
   distanceById?: Readonly<Record<string, number | null>>;
 }) {
-  const protocol = useChannelProtocol();
   const childIds = childrenByParent[group.id] ?? [];
-  const channelsOpen = useConcordNavigation(state => state.mobileChannelsOpen);
-  const active = view.kind === 'group' && view.groupId === group.id && !(protocol && channelsOpen);
+  const active = view.kind === 'group' && view.groupId === group.id;
   const myPubkey = useMyPubkey();
-  const relayHighlights = useCachedChannelHighlights(group.id, myPubkey);
-  const concordHighlights = useConcordReadStore(state => state.highlights[group.id]);
-  const highlights = protocol ? concordHighlights ?? EMPTY_HIGHLIGHTS : relayHighlights;
+  const highlights = useCachedChannelHighlights(group.id, myPubkey);
   const relay = useCurrentRelayUrl();
   const pref = useChannelPref(relay, group.id);
   const muted = isChannelMuted(pref);
   // Mention cards stay until the message has actually been on screen
   // (`useMentionSeen`), so they show even on the active row.
-  const relayMentionCards = useUnreadMentionCardsForChannel(relay, group.id);
-  const mentionCards = protocol ? 0 : relayMentionCards;
+  const mentionCards = useUnreadMentionCardsForChannel(relay, group.id);
   // When the user is actively viewing the channel, the auto-mark hook is
   // about to advance the cursor: suppress the badges to avoid a brief count
   // flash (the favicon badge subtracts the same way, useFaviconBadge.ts).
@@ -81,7 +72,7 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
       ? descendantRows(childIds, childrenByParent, groupsById).filter(({ group }) => isVisible(group.id))
       : [],
     menuAt,
-    menuTarget: relay && !protocol ? {
+    menuTarget: relay ? {
       relay,
       channelId: group.id,
       name: groupLabel(group),
@@ -89,7 +80,7 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
       hasUnread: highlights.unread > 0 || mentionCards > 0,
     } : null,
     openMenu: (e: MouseEvent) => {
-      if (!relay || protocol) return;
+      if (!relay) return;
       e.preventDefault();
       setMenuAt({ x: e.clientX, y: e.clientY });
     },

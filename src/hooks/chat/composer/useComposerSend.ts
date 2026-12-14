@@ -1,6 +1,5 @@
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 import { useQuickZap } from '@/hooks/chat/zaps/useQuickZap';
-import { useRef, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
 import { nostrActions, useAdmins, useMembers, useRelayAccess, type JsGroup, type JsMessage } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -60,8 +59,6 @@ export function useComposerSend({
   state,
 }: ComposerSendOptions): (event?: FormEvent) => Promise<void> {
   const t = useTranslations();
-  const protocolSending = useRef(false);
-  const protocol = useChannelProtocol();
   const myPubkey = useMyPubkey();
   const quickZap = useQuickZap();
   const relayAccess = useRelayAccess(relay || null);
@@ -71,13 +68,13 @@ export function useComposerSend({
   return async function send(e?: FormEvent) {
     e?.preventDefault();
     const content = state.draft.trim();
-    if (!content || state.isCurrent?.() === false || protocolSending.current) return;
+    if (!content || state.isCurrent?.() === false) return;
 
     // /zap [user] [amount], frontend-only:
     //   /zap                -> reply target (or last channel msg from someone else)
     //   /zap 100            -> same target, with amount preset
     //   /zap <npub|hex|@name> [amount] -> that channel member
-    if (!protocol && /^\/zap(\s|$)/i.test(content)) {
+    if (/^\/zap(\s|$)/i.test(content)) {
       const parsed = parseZapCommand(resolveDraftMentions(content, state.draftMentions), groupId, messages, myPubkey, replyingTo);
       if (!parsed.ok) {
         state.setSendError(t(zapCommandErrorKey(parsed.error), { name: parsed.token ?? '' }));
@@ -101,7 +98,7 @@ export function useComposerSend({
     // /play opens the table picker. Frontend-only like /zap: the table is
     // created by NewGameModal (kind 2390), and the chat message it posts is
     // just the `[[game:<id>]]` card pointing at it.
-    if (!protocol && /^\/play(\s|$)/.test(content)) {
+    if (/^\/play(\s|$)/.test(content)) {
       onOpenNewGame();
       state.setDraft('');
       setReplyingTo(null);
@@ -114,7 +111,7 @@ export function useComposerSend({
     // Await it so browser extensions never receive two signature requests
     // at once.
     if (
-      !protocol && myPubkey
+      myPubkey
       && relayAccess === 'ok'
       && group?.isOpen
       && !memberPubkeys.includes(myPubkey)
@@ -134,11 +131,7 @@ export function useComposerSend({
     const wire = resolveDraftMentions(content, state.draftMentions);
     const tags = outgoingTags(wire, state);
     try {
-      if (protocol) {
-        protocolSending.current = true;
-        try { await protocol.send(wire, replyToCopy, tags); } finally { protocolSending.current = false; }
-      }
-      else await nostrActions.sendMessage(groupId, wire, replyToCopy, tags);
+      await nostrActions.sendMessage(groupId, wire, replyToCopy, tags);
     } catch (err) {
       if (state.isCurrent?.() !== false) state.setSendError(errorText(t, err, 'errors.codes.publish-rejected'));
       return;

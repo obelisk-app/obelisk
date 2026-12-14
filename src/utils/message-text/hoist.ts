@@ -26,7 +26,7 @@ export interface WelcomeBannerMatch {
 
 /**
  * Sort every URL in the message by how it renders. Whatever is not media is
- * an ordinary link to unfurl: capped at the first two so a wall of links
+ * eligible for a preview only when external: capped at the first two so a wall of links
  * cannot turn one message into a page of cards, and deduplicated so the
  * same link posted twice unfurls once. A voice note hoists nothing.
  */
@@ -39,7 +39,7 @@ export function hoistUrls(content: string, hasVoiceNote: boolean): HoistedUrls {
   // Media already renders as itself, so previewing it again would just
   // duplicate the message.
   const claimed = new Set([...images, ...videos, ...audio, ...youtube]);
-  const links = [...new Set(urls.filter((u) => !claimed.has(u)))].slice(0, 2);
+  const links = [...new Set(urls.filter((u) => !claimed.has(u) && !isSameOriginMediaUrl(u)))].slice(0, 2);
   return {
     imageUrls: images,
     videoUrls: videos,

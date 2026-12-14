@@ -6,16 +6,17 @@ import Form from '@/components/ui/forms/Form';
 import FormActions from '@/components/ui/forms/FormActions';
 import FormError from '@/components/ui/forms/FormError';
 import Input from '@/components/ui/forms/Input';
-import { useJoinCommunityForm } from '@/hooks/relay/rail/useJoinCommunityForm';
+import { useForm } from '@/hooks/common/useForm';
+import { joinCommunityForm } from '@/services/relay/join-community-form';
 
-export function JoinCommunityForm({ onClose, fromInvite = false }: { onClose: () => void; fromInvite?: boolean }) {
+export function JoinCommunityForm({ onClose }: { onClose: () => void }) {
   const t = useTranslations('shell.rail.addModal');
-  const form = useJoinCommunityForm(onClose, fromInvite);
+  const form = useForm(joinCommunityForm(onClose));
   return (
     <Form form={form} layout="stack" className="rounded-xl border border-lc-border bg-lc-card/60 p-3 sm:p-4">
       <Input
         label={t('joinLink')}
-        hint={fromInvite ? undefined : t('connectionHint')}
+        hint={t('connectionHint')}
         placeholder={t('pasteLink')}
         prefix={<LinkIcon size={16} />}
         type="text"

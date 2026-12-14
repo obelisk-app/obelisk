@@ -157,14 +157,9 @@ const hookDefaults = {
   // the suite's `getBridge` override when it has one (see `bridgeMock`).
   useAwaitBridge: () => () => new Promise<BridgeImpl>(() => {}),
   // A mocked bridge has no relay hub: a wallet connection in such a suite fails here, loudly.
+  startCommunityConnectionsSync: () => () => {},
   pageRelayHub: () => {
     throw new Error('pageRelayHub: the bridge is mocked in this suite');
-  },
-  startCommunityConnectionsSync: () => () => {},
-  downloadConcordBackup: async () => {},
-  stageConcordBackupRestore: async () => {},
-  getConcordForBridge: async () => {
-    throw new Error('Concord runtime is unavailable in a module mock');
   },
 } satisfies Partial<Bridge> satisfies Required<Omit<Bridge, 'nostrActions' | 'getBridge' | 'getBridgeImpl' | 'logoutPageSession'>>;
 

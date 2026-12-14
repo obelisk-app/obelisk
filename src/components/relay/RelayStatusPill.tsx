@@ -43,10 +43,9 @@ export default function RelayStatusPill({
   onOpenSettings,
   compact = false,
   indicate = 'social',
-  mobileSigning, concordPubkey,
+  mobileSigning,
   children,
 }: {
-  concordPubkey?: string;
   mobileSigning?: { label: string; dotClass: string; status: string };
   children?: ReactNode;
   relays: readonly string[];
@@ -75,7 +74,7 @@ export default function RelayStatusPill({
 }) {
   const t = useTranslations();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const vm = useRelayStatusPill({ relays, activeRelay, onOpenSettings, compact, indicate, concordPubkey });
+  const vm = useRelayStatusPill({ relays, activeRelay, onOpenSettings, compact, indicate });
 
   return (
     <>

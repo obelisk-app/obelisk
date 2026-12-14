@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ query: vi.fn(), publish: vi.fn(), subscribe: v
 vi.mock('@/services/nostr-bridge/facade/page-hub', () => ({ pageRelayHub: () => ({
   query: mocks.query, publish: mocks.publish, subscribe: mocks.subscribe, setIdentity: vi.fn(), removeIdentity: vi.fn(),
 }) }));
-vi.mock('@/services/nostr-bridge/concord/storage', () => ({ openConcordStorage: async () => ({ getItem: mocks.get, setItem: mocks.set }) }));
+vi.mock('@/services/nostr-bridge/account-data/storage', () => ({ openAccountStorage: async () => ({ getItem: mocks.get, setItem: mocks.set }) }));
 vi.mock('@/services/nostr-bridge/account-data/relays', () => ({ accountDataRelays: async () => ['wss://inbox.example'] }));
 const secret = generateSecretKey(), pubkey = getPublicKey(secret);
 const key = nip44.v2.utils.getConversationKey(secret, pubkey);

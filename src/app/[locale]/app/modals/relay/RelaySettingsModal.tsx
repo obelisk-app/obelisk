@@ -3,7 +3,6 @@
 import Text from '@/components/ui/layout/Text';
 import Button from '@/components/ui/buttons/Button';
 import Modal from '@/components/ui/overlays/Modal';
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 import { useTranslations } from 'next-intl';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import { useRelaySettingsModal } from '@/hooks/shell/modals/relay/useRelaySettingsModal';
@@ -17,16 +16,14 @@ export function RelaySettingsModal(props: {
   onEmojis?: () => void;
   onLayout?: () => void;
   onMembers?: () => void;
-  memberDirectory?: boolean;
   onRoles?: () => void;
 }) {
   const t = useTranslations();
-  const protocol = useChannelProtocol();
   const { items } = useRelaySettingsModal(props);
 
   return (
     <Modal onClose={props.onClose} surface="card" panelClassName="w-full max-w-lg mx-4 flex flex-col overflow-hidden bg-lc-dark">
-      <ModalHeader title={t('shell.desktop.server.settings')} subtitle={protocol ? undefined : t('shell.desktop.server.settingsHelp')} onClose={props.onClose} />
+      <ModalHeader title={t('shell.desktop.server.settings')} subtitle={t('shell.desktop.server.settingsHelp')} onClose={props.onClose} />
       <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto px-5 py-4">
         {items.map(({ kind: icon, open }) => (
           <Button
@@ -45,8 +42,8 @@ export function RelaySettingsModal(props: {
                       : <StarIcon size={21} />}
             </span>
             <span className="min-w-0 flex-1">
-              <Text size="sm" tone="default" weight="semibold" className="block">{icon === 'members' && props.memberDirectory ? t('mobile.members.members') : t(`shell.desktop.server.items.${icon}.title`)}</Text>
-              {(icon !== 'members' || !props.memberDirectory) && <Text variant="caption" className="mt-1 block">{t(`shell.desktop.server.items.${icon}.description`)}</Text>}
+              <Text size="sm" tone="default" weight="semibold" className="block">{t(`shell.desktop.server.items.${icon}.title`)}</Text>
+              <Text variant="caption" className="mt-1 block">{t(`shell.desktop.server.items.${icon}.description`)}</Text>
             </span>
             <ChevronRightIcon strokeWidth={2} className="shrink-0 text-lc-muted" />
           </Button>

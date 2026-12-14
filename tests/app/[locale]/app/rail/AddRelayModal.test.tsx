@@ -1,20 +1,5 @@
-import { buildInviteLink } from '@applesauce/concord/helpers';
-import type { ConcordClient } from '@applesauce/concord/client';
-import { captureConcordInviteFragment, clearPendingConcordInvite } from '@/services/chat/concord/pending-invite';
-import { ConcordContext } from '@/contexts/chat/concord';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const getConcordForBridge = vi.hoisted(() => vi.fn());
-vi.mock('@/services/nostr-bridge', async importOriginal => ({
-  ...await importOriginal<typeof import('@/services/nostr-bridge')>(),
-  getConcordForBridge,
-}));
-
-afterEach(() => {
-  clearPendingConcordInvite();
-  getConcordForBridge.mockReset();
-});
+import { describe, expect, it, vi } from 'vitest';
 
 const info = vi.hoisted(() => ({
   byUrl: {
@@ -89,53 +74,4 @@ describe('AddRelayModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('routes a private invitation without asking the user to choose a protocol', async () => {
-    const onClose = vi.fn();
-    const joinByLink = vi.fn().mockResolvedValue({ communityId: 'joined' });
-    renderWithBridge(
-      <ConcordContext.Provider value={{ client: { joinByLink } as unknown as ConcordClient, communities: [], error: null }}>
-        <AddRelayModal onClose={onClose} />
-      </ConcordContext.Provider>,
-      fakeBridge(),
-    );
-    const link = buildInviteLink('https://obelisk.example', 'a'.repeat(64), new Uint8Array(16), ['wss://chat.example']);
-    fireEvent.change(screen.getByTestId('community-join-link'), { target: { value: link } });
-    await act(async () => { fireEvent.click(screen.getByTestId('community-join')); });
-    expect(joinByLink).toHaveBeenCalledWith(link);
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it.each([false, true])('joins on the first click while Concord starts (prefilled: %s)', async fromInvite => {
-    const link = buildInviteLink('https://obelisk.example', 'a'.repeat(64), new Uint8Array(16), ['wss://chat.example']);
-    const joinByLink = vi.fn().mockResolvedValue({ communityId: 'joined' });
-    let finishStartup!: (value: { client: { joinByLink: typeof joinByLink } }) => void;
-    getConcordForBridge.mockReturnValue(new Promise(resolve => { finishStartup = resolve; }));
-    if (fromInvite) {
-      window.history.replaceState(null, '', '#' + new URLSearchParams({ 'concord-invite': link }));
-      captureConcordInviteFragment();
-    }
-    const onClose = vi.fn();
-    renderWithBridge(<AddRelayModal onClose={onClose} fromInvite={fromInvite} />, fakeBridge());
-    const field = screen.getByTestId('community-join-link');
-    if (!fromInvite) fireEvent.change(field, { target: { value: link } });
-    expect(field).toHaveValue(link);
-    const submit = screen.getByTestId('community-join');
-    fireEvent.click(submit);
-    expect(submit).toBeDisabled();
-    expect(submit).toHaveTextContent('Connecting…');
-    expect(joinByLink).not.toHaveBeenCalled();
-    await act(async () => { finishStartup({ client: { joinByLink } }); });
-    expect(joinByLink).toHaveBeenCalledExactlyOnceWith(link);
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it('opens a separate creation screen and returns to joining', () => {
-    mount();
-    fireEvent.click(screen.getByTestId('create-community-option'));
-    expect(screen.getByText('Create a community')).toBeInTheDocument();
-    expect(screen.queryByTestId('community-join-link')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByTestId('community-join-link')).toBeInTheDocument();
-    expect(rowOf('wss://one.example')).toBeInTheDocument();
-  });
 });

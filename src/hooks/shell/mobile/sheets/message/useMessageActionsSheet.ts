@@ -1,4 +1,3 @@
-import { useChannelProtocol } from '@/hooks/chat/channel/useChannelProtocol';
 import { useToastStore } from '@/store/feedback/toast';
 import { findZapPreset } from '@/utils/wallet/zap-presets';
 import { useQuickZap } from '@/hooks/chat/zaps/useQuickZap';
@@ -32,9 +31,8 @@ export interface MobileActionMessage {
  * and the actions. Each one that is done closes the sheet; deleting closes
  * it only once the confirmation went through.
  */
-export function useMessageActionsSheet(msg: MobileActionMessage, close: () => void, onReply?: () => void) {
+export function useMessageActionsSheet(msg: MobileActionMessage, close: () => void) {
   const t = useTranslations();
-  const protocol = useChannelProtocol();
   const quickZap = useQuickZap();
   const { zapPresets } = usePreferences();
   const meta = useUserMetadata(msg.pubkey);
@@ -43,7 +41,7 @@ export function useMessageActionsSheet(msg: MobileActionMessage, close: () => vo
     msg, msg.groupId, !!msg.canModerate, !!msg.canDeleteOwn, moderationLabelsFrom(t),
   );
   const react = (emoji: string, custom?: PickedCustomEmoji) => {
-    const preset = protocol ? undefined : findZapPreset(zapPresets, emoji);
+    const preset = findZapPreset(zapPresets, emoji);
     if (preset) {
       if (!msg.groupId) {
         useToastStore.getState().pushToast({ title: t('chat.zapCommand.noTarget'), body: '' });
@@ -52,16 +50,14 @@ export function useMessageActionsSheet(msg: MobileActionMessage, close: () => vo
       }
       void quickZap({ messageId: msg.id, recipientPubkey: msg.pubkey, groupId: msg.groupId,
         recipientLud16: meta?.lud16, displayName: displayNameFor(msg.pubkey, meta) }, preset.amountSats);
-    } else if (protocol) void protocol.react(msg.id, emoji);
-    else emitMobileReaction(msg, emoji, custom);
+    } else emitMobileReaction(msg, emoji, custom);
     close();
   };
   return {
-    privateChannel: !!protocol,
-    quickReactions: [...new Set([...(protocol ? [] : zapPresets.map((p) => p.emoji)), ...QUICK_REACTIONS])],
-    reactionAmount: (emoji: string) => protocol ? undefined : findZapPreset(zapPresets, emoji)?.amountSats,
+    quickReactions: [...new Set([...zapPresets.map((p) => p.emoji), ...QUICK_REACTIONS])],
+    reactionAmount: (emoji: string) => findZapPreset(zapPresets, emoji)?.amountSats,
     reactionTitle: (emoji: string) => {
-      const preset = protocol ? undefined : findZapPreset(zapPresets, emoji);
+      const preset = findZapPreset(zapPresets, emoji);
       return preset ? t('chat.zap.sendNow', { amount: String(preset.amountSats) }) : emoji;
     },
     name: displayNameFor(msg.pubkey, meta),
@@ -75,8 +71,7 @@ export function useMessageActionsSheet(msg: MobileActionMessage, close: () => vo
     },
     pickReaction: react,
     reply: () => {
-      if (onReply) onReply();
-      else requestMobileReply(msg.id);
+      requestMobileReply(msg.id);
       close();
     },
     copyText: () => {
