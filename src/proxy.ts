@@ -3,6 +3,7 @@ import createMiddleware from 'next-intl/middleware';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, detectLocale, isLocale } from './i18n/index';
 import { routing } from './i18n/routing';
 import { buildCsp } from './utils/security/csp';
+import { OG_LIVE_KINDS } from './constants/seo/og';
 import { isCrawler } from './utils/seo/crawler';
 import { staticPagePolicy } from './services/server/security/static-csp';
 
@@ -35,6 +36,8 @@ const COUNTRY_HEADERS = [
 ];
 
 const PREFIXED = new RegExp(`^/(${LOCALES.join('|')})(?:/|$)`);
+
+const LIVE_CARD = new RegExp(`^/(?:(?:${LOCALES.join('|')})/)?og/(?:${OG_LIVE_KINDS.join('|')})/[^/]+$`);
 
 /** Where an unprefixed URL should go for this visitor, or null to stay. */
 function preferredRedirect(request: NextRequest): URL | null {
@@ -88,7 +91,12 @@ export function proxy(request: NextRequest) {
   if (!redirect && !request.cookies.has(LOCALE_COOKIE) && !PREFIXED.test(request.nextUrl.pathname)) {
     response.headers.delete('set-cookie');
   }
-  if (redirect || !policy.hashes) response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
+  // Public card images own their cache lifetime. Never cache a locale redirect or a cookie.
+  if (!response.headers.has('location') && LIVE_CARD.test(request.nextUrl.pathname)) {
+    response.headers.delete('set-cookie');
+  } else if (response.headers.has('location') || !policy.hashes) {
+    response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
+  }
   response.headers.set('Content-Security-Policy', csp);
   return response;
 }

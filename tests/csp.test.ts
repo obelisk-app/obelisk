@@ -110,6 +110,23 @@ describe('locale proxy', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
+  it.each(['/og/relay/public', '/es/og/tag/nostr', '/pt/og/profile/key', '/og/note/id'])(
+    'leaves %s cache headers to the public image handler without setting locale cookies', (path) => {
+      const res = proxy(new NextRequest('https://obelisk.test' + path));
+      expect(res.headers.get('Cache-Control')).toBeNull();
+      expect(res.headers.get('set-cookie')).toBeNull();
+    },
+  );
+
+  it('keeps locale redirects and dynamic documents private', () => {
+    const redirect = proxy(new NextRequest('https://obelisk.test/og/tag/nostr', { headers: { 'accept-language': 'es' } }));
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get('Cache-Control')).toContain('no-store');
+    for (const path of ['/app', '/es/app', '/og/tag/nostr/extra', '/og/unknown/id']) {
+      expect(proxy(new NextRequest('https://obelisk.test' + path)).headers.get('Cache-Control')).toContain('no-store');
+    }
+  });
+
   it('sends a first-time Spanish browser from / to /es', () => {
     const res = proxy(new NextRequest('https://obelisk.test/', { headers: { 'accept-language': 'es-AR,es;q=0.9' } }));
     expect(res.status).toBe(307);
