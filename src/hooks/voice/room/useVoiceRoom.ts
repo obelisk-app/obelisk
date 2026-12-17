@@ -47,7 +47,7 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
 
   const { gate, selfPubkey } = useVoiceRoomGate(channelId, clientRef, setError);
   const {
-    joined, join, joinHosted, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
+    joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
   } = useVoiceRoomClient({ channelId, clientRef, gate, expectSfu, activeCall, currentRelayUrl, loginMethod, setError });
 
   const [pinned, setPinned] = useStagePin(joined);
@@ -77,14 +77,18 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     [pinned, screenSharers, tracksByPubkey, selfPubkey, localCamStream, localScreenStream],
   );
   const meshSyncingCount = useMemo(
-    () => countMeshSyncing({ joined, expectSfu, participants, peerConnectionStates }),
-    [joined, expectSfu, participants, peerConnectionStates],
+    () => countMeshSyncing({ joined, expectSfu, participants: browserHost && browserHost !== selfPubkey ? [browserHost] : participants, peerConnectionStates }),
+    [joined, expectSfu, participants, peerConnectionStates, browserHost, selfPubkey],
   );
 
   return {
     gate,
     error,
     joined,
+    moderation: joined && selfPubkey && browserHost === selfPubkey ? {
+      guests: participants.filter(pk => pk !== selfPubkey),
+      remove: (pk: string) => clientRef.current?.removeGuest(pk),
+    } : undefined,
     hosting: canHost ? { hosts, start: () => joinHosted(selfPubkey), join: joinHosted } : undefined,
     join,
     leave,

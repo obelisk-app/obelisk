@@ -146,7 +146,12 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
           // Active capacity rejection: the remote is telling us the room
           // is full. Surface a clean error and leave; without this, our
           // repeated redial attempts would loop trying to re-dial them.
-          if (reason === 'bye:room-full') {
+          if (reason === 'bye:host-removed' && remotePubkey === room.browserHost) {
+            room.events.onError?.('hostRemoved');
+            queueMicrotask(() => host.onRoomFull());
+            return;
+          }
+          if (reason === 'bye:room-full' && room.browserHost !== room.selfPubkey) {
             pushVoiceDebug({
               kind: 'pc-state',
               peer: remotePubkey,

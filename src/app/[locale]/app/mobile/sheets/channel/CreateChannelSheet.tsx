@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { ChannelKindPicker } from '@/components/chat/channel/ChannelKindPicker';
 import { useTranslations } from 'next-intl';
 import { useCreateChannelSheet } from '@/hooks/shell/mobile/sheets/channel/useCreateChannelSheet';
 import Sheet from '@/components/ui/overlays/Sheet';
@@ -39,6 +40,7 @@ export function CreateChannelSheet({
         subtitle={t.rich('shell.channel.create.help', { settings: () => <strong>{t('shell.desktop.channel.settings')}</strong> })}
       />
       <Form form={form} layout="sheet">
+        <ChannelKindPicker field={form.field('kind')} />
         <Label variant="sheetMono" htmlFor={nameId}>
           {t('shell.channel.create.nameOn', { relay: relayLabel })}
         </Label>

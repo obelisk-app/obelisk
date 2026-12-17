@@ -221,6 +221,8 @@ export class Peer {
     if (current?.track === track) return;
     if (track) {
       await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind } });
+      // Joining and enabling a device can attach the same track concurrently.
+      if (this.closed || track.readyState === 'ended' || this.localMedia.get(kind) !== current) return;
     }
     if (current && track) {
       this.simple.replaceTrack(current.track, track, current.stream);
@@ -320,16 +322,16 @@ export class Peer {
     await applyAudioSenderParams(this.pc, media.track);
   }
 
-  close(options: { notifyRemote?: boolean } = {}): void {
+  close(options: { notifyRemote?: boolean; reason?: 'host-removed' } = {}): void {
     if (this.closed) return;
     this.closed = true;
     for (const id of this.forwarded.keys()) this.stopForwarding(id);
     if (options.notifyRemote !== false) {
-      this.control.broadcast({ type: 'bye', reason: 'local-leave' });
+      this.control.broadcast({ type: 'bye', reason: options.reason ?? 'local-leave' });
       // The control-channel bye above covers a connected peer; a peer that
       // never connected only learns from this relay bye, so a lost one is
       // worth a line.
-      this.sendUnawaited({ type: 'bye', byeReason: 'local-leave' });
+      this.sendUnawaited({ type: 'bye', byeReason: options.reason ?? 'local-leave' });
     }
     if (this.connectWatchdog) clearTimeout(this.connectWatchdog);
     this.control.stop();

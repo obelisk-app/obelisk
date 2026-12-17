@@ -16,6 +16,7 @@
 import VoiceControls from '../controls/VoiceControls';
 import { DebugOverlay } from './DebugOverlay';
 import { useTranslations } from 'next-intl';
+import { shortNpubLabel } from '@/utils/identity/short-npub';
 import Button from '@/components/ui/buttons/Button';
 import CenteredPanel from './CenteredPanel';
 import Spinner from './RoomSpinner';
@@ -89,6 +90,14 @@ export default function VoiceRoom({ channelId, channelName, chatSlot, isChatOpen
         <RoomHeader name={vm.displayName} count={vm.totalCount} sfuStatus={vm.sfuStatus} meshSyncingCount={vm.meshSyncingCount} />
 
         <StageArea {...vm.stage} />
+        {vm.moderation && <details className="absolute right-3 top-14 z-20 rounded-xl bg-lc-black/95 p-3 text-sm text-lc-white">
+          <summary className="cursor-pointer">{t('voice.manageCall')}</summary>
+          {vm.moderation.guests.map(pk => (
+            <Button key={pk} variant="ghost" size="sm" className="mt-2 block" data-testid={`remove-guest-${pk}`}
+              onClick={() => vm.moderation?.remove(pk)}>{t('voice.removeGuest', { name: shortNpubLabel(pk) })}</Button>
+          ))}
+          <Button variant="outlinePill" size="sm" className="mt-3" onClick={vm.leave}>{t('voice.endHosted')}</Button>
+        </details>}
 
         {/* Floating control pill */}
         <div className="absolute left-0 right-0 bottom-3 sm:bottom-4 z-20 flex justify-center pointer-events-none px-2">

@@ -75,6 +75,7 @@ export class RoomState {
    * pubkeys, even if those pubkeys' own beacons were dropped by the relay.
    */
   readonly connectedPubkeys = new Set<string>();
+  hostedGuests: readonly string[] = [];
   /** The renderable participant list, minus self. */
   rosterPubkeys: string[] = [];
   /** Receive-side mute: every remote audio track disabled, publish untouched. */
@@ -153,7 +154,7 @@ export class RoomState {
   setRoster(pubkeys: readonly string[]): void {
     this.rosterPubkeys = [...pubkeys];
     if (this.browserHost && this.selfPubkey !== this.browserHost) {
-      this.rosterPubkeys = [...new Set([...pubkeys, ...this.getRemoteTracks().map(t => t.pubkey)])];
+      this.rosterPubkeys = [...new Set([...pubkeys, ...this.hostedGuests, ...this.getRemoteTracks().map(t => t.pubkey)])];
     }
     this.events.onParticipantsChange?.([...this.rosterPubkeys]);
   }
@@ -259,6 +260,7 @@ export class RoomState {
     this.peers.clear();
     this.rosterPubkeys = [];
     this.connectedPubkeys.clear();
+    this.hostedGuests = [];
     this.remoteTracks.clear();
     this.emitRemoteTracks();
     for (const [pk, det] of this.speakingDetectors) {

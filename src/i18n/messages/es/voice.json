@@ -1,4 +1,8 @@
 {
+  "manageCall": "Administrar llamada",
+  "removeGuest": "Expulsar a {name} de la llamada",
+  "endHosted": "Finalizar para todos",
+  "meshOrHost": "Voz: P2P o con anfitrión",
   "meshJoin": "Entrar por P2P",
   "hostJoin": "Entrar a la llamada de {name}",
   "hostStart": "Alojar en esta computadora",
@@ -96,7 +100,7 @@
       "detail": "Pidiéndole al SFU que abra esta llamada de sala grande."
     },
     "connected": {
-      "label": "SFU conectado",
+      "label": "Señalización SFU conectada",
       "detail": "Modo sala grande activo: el audio y el video pasan por el SFU."
     },
     "unavailable": {
@@ -110,6 +114,7 @@
   },
   "meshSyncDetail": "{count, plural, one {Se detectó un participante; los canales de medios WebRTC se siguen sincronizando en segundo plano.} other {Se detectaron # participantes; los canales de medios WebRTC se siguen sincronizando en segundo plano.}}",
   "error": {
+    "hostRemoved": "El anfitrión te expulsó de esta llamada.",
     "notLoggedIn": "Iniciá sesión para entrar a la voz.",
     "membership": "No se pudo cargar la membresía del canal. ¿Es un ID de canal válido?",
     "notMember": "No sos miembro de este canal de voz.",

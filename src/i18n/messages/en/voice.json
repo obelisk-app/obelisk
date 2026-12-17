@@ -1,4 +1,8 @@
 {
+  "manageCall": "Manage call",
+  "removeGuest": "Remove {name} from this call",
+  "endHosted": "End call for everyone",
+  "meshOrHost": "Voice: P2P or browser host",
   "meshJoin": "Join P2P",
   "hostJoin": "Join {name}’s call",
   "hostStart": "Host on this computer",
@@ -96,7 +100,7 @@
       "detail": "Asking the SFU to open this big-room call."
     },
     "connected": {
-      "label": "SFU connected",
+      "label": "SFU signaling connected",
       "detail": "Big-room mode active: media is routed through the SFU."
     },
     "unavailable": {
@@ -110,6 +114,7 @@
   },
   "meshSyncDetail": "{count, plural, one {Peer detected; WebRTC media channels are still syncing in the background.} other {# peers detected; WebRTC media channels are still syncing in the background.}}",
   "error": {
+    "hostRemoved": "The host removed you from this call.",
     "notLoggedIn": "Log in to join voice.",
     "membership": "Couldn't load the channel membership. Is this a valid channel id?",
     "notMember": "You aren’t a member of this voice channel.",

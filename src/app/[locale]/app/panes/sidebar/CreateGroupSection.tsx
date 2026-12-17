@@ -9,6 +9,7 @@ import FormError from '@/components/ui/forms/FormError';
 import Input from '@/components/ui/forms/Input';
 import Button from '@/components/ui/buttons/Button';
 import { CloseIcon, PlusIcon } from '@/assets/icons';
+import { ChannelKindPicker } from '@/components/chat/channel/ChannelKindPicker';
 
 /**
  * Desktop skin of the new-channel form: a `+` in the channels header that
@@ -31,6 +32,7 @@ export function CreateGroupSection({ count, onCreated }: { count: number; onCrea
       </Text>
       {open && (
         <Form form={form} className="mb-1 flex flex-col gap-1 px-3 pb-1">
+          <ChannelKindPicker field={form.field('kind')} />
           <Row gap="1" align="center">
             <Input
               size="xs"

@@ -40,6 +40,7 @@ export interface VoiceRoomClientState {
   /** The Join button. */
   join: () => void;
   joinHosted: (host: string) => void;
+  browserHost?: string;
   /** Tear down the call and reset the store, even if the client rejects. */
   leave: () => Promise<void>;
   participants: string[];
@@ -81,7 +82,7 @@ export function useVoiceRoomClient({
     return c && c.isJoined() ? c.channelId : null;
   });
   const joined = joinedChannelId === channelId;
-  const [browserHost, setBrowserHost] = useState<string>();
+  const [browserHost, setBrowserHost] = useState<string | undefined>(() => getActiveVoiceClient()?.getBrowserHost?.());
 
   const [sfuStatus, setSfuStatus] = useState<SfuStatus>('na');
   /**
@@ -126,6 +127,12 @@ export function useVoiceRoomClient({
     });
 
     const existing = getActiveVoiceClient();
+    events.onLeft = () => {
+      if (cancelled || !clientRef.current || getActiveVoiceClient() !== clientRef.current || clientRef.current.isJoined()) return;
+      setActiveVoiceClient(null);
+      useVoiceStore.getState().leaveVoice();
+      setJoinedChannelId(null);
+    };
     if (existing && existing.channelId === channelId && existing.isJoined()) {
       existing.setEvents(events);
       // Reapply expected-topology so a channel-kind reclassification
@@ -301,5 +308,5 @@ export function useVoiceRoomClient({
   const join = useCallback(() => { setBrowserHost(undefined); setJoinedChannelId(channelId); }, [channelId]);
   const joinHosted = useCallback((host: string) => { setBrowserHost(host); setJoinedChannelId(channelId); }, [channelId]);
 
-  return { joined, join, joinHosted, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus };
+  return { joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus };
 }

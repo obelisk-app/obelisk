@@ -7,6 +7,19 @@ function peer() {
   return { forward: vi.fn(async () => {}), stopForwarding: vi.fn() } as unknown as Peer;
 }
 
+it('shows silent guests from the host without dialing them or double-counting forwarded tracks', () => {
+  const changed = vi.fn();
+  const room = new RoomState('self', voiceStoreSink, { onParticipantsChange: changed }, 'host');
+  room.hostedGuests = ['other'];
+  room.connectedPubkeys.add('host');
+  room.setRoster(['host']);
+  expect(changed).toHaveBeenLastCalledWith(['host', 'other']);
+  const track = { id: 'camera' } as MediaStreamTrack;
+  room.addRemoteTrack({ pubkey: 'other', viaPubkey: 'host', trackId: track.id, stream: {} as MediaStream, kind: 'camera' }, track);
+  expect(changed).toHaveBeenLastCalledWith(['host', 'other']);
+  expect([...room.connectedPubkeys]).toEqual(['host']);
+});
+
 it.each(['host', 'guest', undefined])('only the elected browser forwards, without echoing to the sender (%s)', host => {
   const room = new RoomState('host', voiceStoreSink, {}, host);
   const sender = peer(), recipient = peer();

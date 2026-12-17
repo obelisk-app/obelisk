@@ -55,7 +55,11 @@ export function JoinLanding({
               count={passiveCount}
               mode={activeCall?.mode}
             />
-            <Button
+            {hosting?.hosts.length ? hosting.hosts.map(host => (
+              <Button key={host.pk} variant="pill" size="sm" className="mt-4 w-full" onClick={() => hosting.join(host.pk)}>
+                {t('voice.hostJoin', { name: host.label })}
+              </Button>
+            )) : <Button
               variant="pill"
               size="sm"
               onClick={onJoin}
@@ -64,15 +68,10 @@ export function JoinLanding({
               data-tour="voice-join"
             >
               {hosting ? t('voice.meshJoin') : t('voice.join')}
-            </Button>
-            {hosting && <div className="mt-4 space-y-2 border-t border-lc-border pt-3">
-              {hosting.hosts.map(host => (
-                <Button key={host.pk} variant="outlinePill" size="sm" onClick={() => hosting.join(host.pk)}>
-                  {t('voice.hostJoin', { name: host.label })}
-                </Button>
-              ))}
-              <div className="text-xs text-lc-white">{t('voice.hostNotice')}</div>
-              <Button variant="outlinePill" size="sm" onClick={hosting.start}>{t('voice.hostStart')}</Button>
+            </Button>}
+            {hosting && <div className="mt-4 space-y-3 rounded-xl bg-black/25 p-4 ring-1 ring-white/20">
+              {!hosting.hosts.length && <Button variant="pill" size="sm" className="w-full" onClick={hosting.start}>{t('voice.hostStart')}</Button>}
+              <div className="text-sm text-lc-white">{t('voice.hostNotice')}</div>
             </div>}
             {error && <div className="mt-4 text-xs text-red-300">{t(`voice.error.${error}`)}</div>}
           </div>

@@ -1,6 +1,6 @@
 # AGENTS.md: Obelisk
 
-Obelisk is a Discord-like group chat where identity is a Nostr keypair: no email, no password, no backend. Channels, members, admins, messages, reactions and DMs are NIP-29 / NIP-17 / NIP-04 events read straight from relays by the browser. Voice is WebRTC signalled over Nostr (P2P mesh, or a mediasoup SFU from [obelisk-app/obelisk-sfu](https://github.com/obelisk-app/obelisk-sfu)).
+Obelisk is a Discord-like group chat where identity is a Nostr keypair: no email, no password, no backend. Channels, members, admins, messages, reactions and DMs are NIP-29 / NIP-17 / NIP-04 events read straight from relays by the browser. Voice uses WebRTC with P2P mesh, browser-hosted forwarding, or a mediasoup SFU from [obelisk-app/obelisk-sfu](https://github.com/obelisk-app/obelisk-sfu).
 
 This is the one instruction file for every agent in this repo; `CLAUDE.md` only imports it. When the code moves, fix the sentence here in the same commit. Current architecture, UI, operations and feature references live in `docs/`; active proposals are separate (index: [docs/README.md](docs/README.md)); link to it rather than copying it here. Roadmap: [ROADMAP.md](ROADMAP.md).
 
