@@ -428,6 +428,7 @@
       "title": "New invite link",
       "label": "Label (optional)",
       "labelHint": "Only you see it.",
+      "options": "Link options · Uses: {people} · Days: {days}",
       "people": "How many people can use this link",
       "peopleHint": "1 to {max}",
       "days": "Expires after (days)",

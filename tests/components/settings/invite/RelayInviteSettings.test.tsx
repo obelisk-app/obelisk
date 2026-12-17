@@ -67,7 +67,7 @@ describe('RelayInviteSettings', () => {
 
     expect(await screen.findByTestId('relay-invite-explanation')).toHaveTextContent('As the owner of a.example you can bring in up to 10 people, in one link or several.');
     expect(screen.getByTestId('relay-invites-quota')).toHaveTextContent('7 of 10 left');
-    expect((screen.getByTestId('relay-invite-people') as HTMLInputElement).value).toBe('7');
+    expect((screen.getByTestId('relay-invite-people') as HTMLInputElement).value).toBe('1');
     expect((screen.getByTestId('relay-invite-days') as HTMLInputElement).value).toBe('7');
 
     fireEvent.change(picker, { target: { value: B } });

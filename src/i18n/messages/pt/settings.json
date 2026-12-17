@@ -428,6 +428,7 @@
       "title": "Novo link de convite",
       "label": "Rótulo (opcional)",
       "labelHint": "Só você vê.",
+      "options": "Opções do link · Usos: {people} · Dias: {days}",
       "people": "Quantas pessoas podem usar este link",
       "peopleHint": "De 1 a {max}",
       "days": "Expira em (dias)",

@@ -428,6 +428,7 @@
       "title": "Nuevo enlace de invitación",
       "label": "Etiqueta (opcional)",
       "labelHint": "Solo la ves tú.",
+      "options": "Opciones del enlace · Usos: {people} · Días: {days}",
       "people": "Cuántas personas pueden usar este enlace",
       "peopleHint": "De 1 a {max}",
       "days": "Vence en (días)",

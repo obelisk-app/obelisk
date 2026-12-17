@@ -155,7 +155,7 @@ export interface LaidOutSidebar {
 /**
  * Apply a layout to the canonical channel list, returning render-ready
  * groupings. Channels missing from the layout fall to `uncategorized` in
- * their original order; channels in the layout but missing from
+ * stable ID order; channels in the layout but missing from
  * `allChannelIds` are dropped (they may have been deleted server-side).
  */
 export function applyLayout(layout: ChannelLayout, allChannelIds: ReadonlyArray<string>): LaidOutSidebar {
@@ -178,12 +178,12 @@ export function applyLayout(layout: ChannelLayout, allChannelIds: ReadonlyArray<
   }));
   const uncategorized: string[] = [];
   // First the explicitly-uncategorized (in layout, no catId), then anything
-  // not referenced at all in the layout (preserving relay order).
+  // not referenced at all in the layout, independent of metadata arrival.
   for (const ch of layout.channels) {
     if (!known.has(ch.id)) continue;
     if (!ch.categoryId) uncategorized.push(ch.id);
   }
-  for (const id of allChannelIds) {
+  for (const id of [...known].sort()) {
     if (!placed.has(id)) uncategorized.push(id);
   }
   return { categories, uncategorized };
