@@ -1,4 +1,8 @@
 {
+  "meshJoin": "Entrar por P2P",
+  "hostJoin": "Entrar a la llamada de {name}",
+  "hostStart": "Alojar en esta computadora",
+  "hostNotice": "Quien aloja la llamada puede acceder al audio y video de todos y retransmitirlos. Necesitás buena velocidad de subida y un procesador potente. Mantené la pestaña abierta. Si salís, la llamada termina.",
   "voiceDebug": {
     "controlChannel": "canal de control",
     "sfuReliability": "fiabilidad del SFU",

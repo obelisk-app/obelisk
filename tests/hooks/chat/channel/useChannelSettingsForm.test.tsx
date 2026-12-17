@@ -8,7 +8,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <LocaleProvider initi
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { LocaleProvider } from '@tests/support/intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JsGroup } from '@/services/nostr-bridge';
 
 const editGroupMetadata = vi.fn();
@@ -52,7 +52,9 @@ const GROUP: JsGroup = {
   topics: [],
 };
 
+beforeEach(() => { vi.stubEnv('NEXT_PUBLIC_SFU_URL', 'https://media.example'); });
 afterEach(() => {
+  vi.unstubAllEnvs();
   editGroupMetadata.mockReset();
   putUser.mockReset();
   resolveSfuPin.mockReset();

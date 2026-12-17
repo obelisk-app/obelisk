@@ -53,6 +53,32 @@ export class Peer {
   private readonly remoteTracks: PeerRemoteTracks;
   private readonly binding: PeerSessionBinding;
   private localMedia = new Map<VoiceTrackKind, LocalMedia>();
+  private forwarded = new Map<string, MediaStream>();
+
+  async forward(source: MediaStreamTrack, kind: VoiceTrackKind, originPubkey: string): Promise<void> {
+    if (this.closed || this.forwarded.has(source.id)) return;
+    const track = source.clone();
+    track.enabled = true;
+    const stream = new MediaStream([track]);
+    this.forwarded.set(source.id, stream);
+    try {
+      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind, originPubkey } });
+      if (!this.closed && this.forwarded.get(source.id) === stream) this.simple.addTrack(track, stream);
+    } catch (error) {
+      if (this.forwarded.get(source.id) === stream) this.forwarded.delete(source.id);
+      track.stop();
+      throw error;
+    }
+  }
+
+  stopForwarding(id: string): void {
+    const stream = this.forwarded.get(id);
+    if (!stream) return;
+    this.forwarded.delete(id);
+    const [track] = stream.getTracks();
+    if (!this.closed && this.pc.getSenders().some((s) => s.track === track)) this.simple.removeTrack(track, stream);
+    track.stop();
+  }
   private outboundSeq = 0;
   private connected = false;
   private closed = false;
@@ -297,6 +323,7 @@ export class Peer {
   close(options: { notifyRemote?: boolean } = {}): void {
     if (this.closed) return;
     this.closed = true;
+    for (const id of this.forwarded.keys()) this.stopForwarding(id);
     if (options.notifyRemote !== false) {
       this.control.broadcast({ type: 'bye', reason: 'local-leave' });
       // The control-channel bye above covers a connected peer; a peer that

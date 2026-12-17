@@ -1,4 +1,8 @@
 {
+  "meshJoin": "Entrar por P2P",
+  "hostJoin": "Entrar na chamada de {name}",
+  "hostStart": "Hospedar neste computador",
+  "hostNotice": "O anfitrião pode acessar e retransmitir o áudio e o vídeo de todos. Hospedar exige boa velocidade de upload e um processador potente. Mantenha a aba aberta. Se o anfitrião sair, a chamada termina.",
   "voiceDebug": {
     "controlChannel": "canal de controle",
     "sfuReliability": "confiabilidade do SFU",

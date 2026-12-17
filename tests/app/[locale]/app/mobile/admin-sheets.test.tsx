@@ -2,7 +2,7 @@ vi.mock('@/hooks/session/useSession', async () => {
   const { sessionMock } = await import('@tests/support/mocks/session');
   return sessionMock();
 });
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LocaleProvider } from '@tests/support/intl';
 
@@ -247,6 +247,8 @@ const TEXT_GROUP = {
 };
 
 describe('ChannelSettingsSheet SFU guard', () => {
+  beforeEach(() => { vi.stubEnv('NEXT_PUBLIC_SFU_URL', 'https://media.example'); });
+  afterEach(() => vi.unstubAllEnvs());
   // Before the shared form hook, the phone sheet published `kind: 'voice-sfu'`
   // with no SFU check at all, which desktop explicitly guards against so a
   // bad SFU URL cannot leave the channel switched without a usable pin.

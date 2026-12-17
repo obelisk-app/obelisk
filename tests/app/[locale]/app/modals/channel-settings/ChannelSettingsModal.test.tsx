@@ -50,7 +50,7 @@ describe('ChannelSettingsModal SFU field', () => {
     mount();
     fireEvent.click(screen.getByText('Big-room voice'));
     const field = screen.getByLabelText('SFU URL');
-    expect(field).toHaveAttribute('placeholder', 'https://sfu.obelisk.ar');
+    expect(field).toHaveAttribute('placeholder', 'https://sfu.example.org');
     expect(field).toHaveClass('font-mono', 'text-xs', 'px-2', 'py-1.5');
   });
 });

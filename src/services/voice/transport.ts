@@ -58,14 +58,16 @@ export interface VoiceTransport {
 }
 
 export function createVoiceTransport(options: VoiceTransportOptions = {}): VoiceTransport {
+  // Legacy mesh clients must never discover or dial a hosted room.
+  const scope = (id: string) => options.browserHost ? `hosted:${id}` : id;
   return {
     publishPresenceBeacon: (channelId, connectedTo = [], knownPeers = [], videoTracks = []) =>
-      publishPresenceBeacon(channelId, connectedTo, knownPeers, videoTracks, options),
-    publishLeavePresence: (channelId) => publishLeavePresence(channelId, options),
-    subscribeRoster: (channelId, onChange) => subscribeRoster(channelId, onChange, options),
-    sendSignal: (channelId, toPubkey, payload) => sendSignal(channelId, toPubkey, payload, options),
+      publishPresenceBeacon(scope(channelId), connectedTo, knownPeers, videoTracks, options),
+    publishLeavePresence: (channelId) => publishLeavePresence(scope(channelId), options),
+    subscribeRoster: (channelId, onChange) => subscribeRoster(scope(channelId), onChange, options),
+    sendSignal: (channelId, toPubkey, payload) => sendSignal(scope(channelId), toPubkey, payload, options),
     subscribeSignals: (channelId, selfPubkey, onSignal) =>
-      subscribeSignals(channelId, selfPubkey, onSignal, options),
+      subscribeSignals(scope(channelId), selfPubkey, onSignal, options),
   };
 }
 

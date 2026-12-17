@@ -191,6 +191,12 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
   }
 
   private onRosterSnapshot(roster: VoicePresence[]): void {
+    const host = this.room.browserHost;
+    if (host && host !== this.selfPubkey && this.known.roster().some(p => p.pubkey === host) && !roster.some(p => p.pubkey === host)) {
+      this.deps.onHostLeft?.();
+      return;
+    }
+    if (host) roster = roster.map(p => ({ ...p, isSfu: false, isMeshTestPeer: false }));
     const { newMeshTestPeers } = this.known.ingest(roster);
     for (const presence of roster) if (presence.interactiveSigner) this.room.peers.get(presence.pubkey)?.allowInteractiveApproval();
     for (const pk of newMeshTestPeers) {

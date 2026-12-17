@@ -162,6 +162,20 @@ describe('parseAdvertisement', () => {
 });
 
 describe('pickSfu', () => {
+  it('resolves a URL-only deployment default through its own descriptor', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SFU_URL', 'https://media.example');
+    vi.stubEnv('NEXT_PUBLIC_SFU_PUBKEY', '');
+    const fetchInfo = vi.fn(async () => Response.json({ service: 'obelisk-sfu', pubkey: SFU_PUBKEY }));
+    vi.stubGlobal('fetch', fetchInfo);
+    try {
+      expect(await pickSfu()).toMatchObject({ url: 'https://media.example', pubkey: SFU_PUBKEY });
+      expect(fetchInfo).toHaveBeenCalledWith(new URL('https://media.example/info'), expect.anything());
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('returns null when no advertisement has been seen', async () => {
     const promise = pickSfu();
     // Cold-cache wait fires inside pickSfu; skip past it.

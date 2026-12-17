@@ -148,7 +148,7 @@ export function ChannelSettingsSheet({
                   value={sfu.url}
                   onChange={(e) => sfu.setUrl(e.target.value)}
                   spellCheck={false}
-                  placeholder="https://sfu.obelisk.ar"
+                  placeholder="https://sfu.example.org"
                   style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}
                   data-testid="mobile-sfu-url"
                 />

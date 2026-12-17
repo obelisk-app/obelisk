@@ -10,7 +10,7 @@ vi.mock('@/services/relay/relay-info', () => ({
 vi.mock('@/hooks/relay/branding/useRelayBranding', () => ({ useRelayBranding: () => ({}) }));
 const unread = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@/hooks/notifications/useNotificationSelectors', () => ({
-  useUnreadMentionCount: (relay: string | null) => (relay ? unread.count : 0),
+  useBackgroundPings: (_relay: string, active: boolean) => (active ? 0 : unread.count),
 }));
 
 import { useMobileRelayTile } from '@/hooks/shell/mobile/rail/useMobileRelayTile';

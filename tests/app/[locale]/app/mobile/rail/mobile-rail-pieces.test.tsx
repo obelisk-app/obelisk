@@ -22,9 +22,9 @@ vi.mock('@/hooks/relay/branding/useRelayBranding', () => ({
 
 const unread = vi.hoisted(() => ({ count: 0, keys: [] as Array<string | null | undefined> }));
 vi.mock('@/hooks/notifications/useNotificationSelectors', () => ({
-  useUnreadMentionCount: (relay: string | null | undefined) => {
-    unread.keys.push(relay);
-    return relay ? unread.count : 0;
+  useBackgroundPings: (relay: string, active: boolean) => {
+    unread.keys.push(active ? null : relay);
+    return active ? 0 : unread.count;
   },
 }));
 

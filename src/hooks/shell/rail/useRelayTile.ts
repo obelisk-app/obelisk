@@ -8,7 +8,7 @@ import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { faviconFor } from '@/services/relay/relay-info';
 import { useHasAnyHighlights } from '@/hooks/read-state/useChannelHighlights';
-import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
+import { useBackgroundPings, useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { useTranslations } from 'next-intl';
 import { relayShareLink } from '@/utils/relay-url/relay-share-link';
@@ -45,7 +45,7 @@ export function useRelayTile(
   const showHighlight = active && (hasHighlights || activeCards > 0);
   // Relays you're not on: unread mentions/replies heard by the background
   // relay watch (`background-watch.ts`). The active relay's live in the bell.
-  const backgroundUnread = useUnreadMentionCount(active ? null : relay);
+  const backgroundUnread = useBackgroundPings(relay, active);
   function markRead() {
     const notifications = useNotificationsStore.getState();
     const ids = new Set((notifications.mentionsByRelay[relay] ?? []).map((card) => card.channelId));

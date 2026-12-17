@@ -96,6 +96,7 @@ export class VoiceClient extends VoiceClientSurface {
       isJoined: () => this.joined,
       isMember: (pubkey) => this.isMember(pubkey),
       expectSfu: () => this.topology.expectSfu,
+      onHostLeft: () => { void this.leave(); },
       onRoomFull: () => {
         void this.leave().catch((err) => console.warn('[voice] leave after room-full failed', err));
       },

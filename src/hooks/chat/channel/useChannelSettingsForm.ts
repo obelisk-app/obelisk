@@ -14,7 +14,6 @@ export interface SfuVerification {
   readonly region: string | null;
 }
 
-const DEFAULT_SFU_URL = 'https://sfu.obelisk.ar';
 
 /**
  * The channel settings screen (desktop modal and phone sheet): two common
@@ -42,7 +41,7 @@ export function useChannelSettingsForm(group: JsGroup, onSaved: () => void) {
       const { resolveSfuPin } = await import('@/services/voice/sfu-pin');
       const pin = await resolveSfuPin(group.id, 800);
       if (cancelled) return;
-      setSfuUrl(pin?.url ?? process.env.NEXT_PUBLIC_SFU_URL ?? DEFAULT_SFU_URL);
+      setSfuUrl(pin?.url ?? process.env.NEXT_PUBLIC_SFU_URL?.trim() ?? '');
       setVerified(null);
     })();
     return () => { cancelled = true; };

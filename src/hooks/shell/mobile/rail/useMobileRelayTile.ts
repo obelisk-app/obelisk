@@ -4,7 +4,7 @@ import { useRef, useState, type MouseEvent } from 'react';
 import { faviconFor } from '@/services/relay/relay-info';
 import { useRelayBranding } from '@/hooks/relay/branding/useRelayBranding';
 import { useRelayInfo } from '@/hooks/relay/info/useRelayInfo';
-import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
+import { useBackgroundPings } from '@/hooks/notifications/useNotificationSelectors';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { relayTileLabel, relayTileLetter, unreadBadgeText } from '@/utils/shell/mobile/rail';
 import { RELAY_TILE_LONG_PRESS_MS } from '@/constants/shell/mobile';
@@ -40,7 +40,7 @@ export function useMobileRelayTile(
   const iconUrl = favicon && !iconFailed ? favicon : null;
   // Only meaningful for relays you're NOT on: the active relay's pings are
   // in the bell. Fed by the background relay watch.
-  const backgroundUnread = useUnreadMentionCount(active ? null : normalizeRelayUrl(url));
+  const backgroundUnread = useBackgroundPings(normalizeRelayUrl(url), active);
 
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressFired = useRef(false);

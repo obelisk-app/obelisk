@@ -195,6 +195,9 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
           void host.routeSignal(remotePubkey, offer);
         },
         onRemoteTrack: (track, stream, kind, originPubkey) => {
+          if (room.peers.get(remotePubkey) !== peer) return;
+          if (room.browserHost && remotePubkey !== room.browserHost) originPubkey = undefined;
+          if (room.browserHost && originPubkey === room.selfPubkey) return;
           // In SFU mode `originPubkey` differs from `remotePubkey` (the SFU
           // is the RTC peer; the participant who actually produced the
           // media is the origin). Tile mapping uses the origin so the
@@ -216,6 +219,13 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
             host.metrics.peers.connected = room.connectedPubkeys.size + 1;
           }
           room.connectedPubkeys.add(remotePubkey);
+          if (room.browserHost === room.selfPubkey) {
+            for (const entry of room.getRemoteTracks()) {
+              if (entry.pubkey === remotePubkey) continue;
+              const track = entry.stream.getTracks().find(t => t.id === entry.trackId);
+              if (track) void peer.forward(track, entry.kind, entry.pubkey).catch(e => console.warn('[voice] forwarding failed', e));
+            }
+          }
           host.metrics.peers.ever++;
           pushVoiceDebug({ kind: 'pc-state', peer: remotePubkey, payload: 'connected' });
           host.scheduleBeaconRefresh();

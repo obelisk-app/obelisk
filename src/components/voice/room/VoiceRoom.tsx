@@ -73,6 +73,7 @@ export default function VoiceRoom({ channelId, channelName, chatSlot, isChatOpen
         passiveParticipantPubkeys={vm.passiveParticipantPubkeys}
         browsingWhileConnected={vm.browsingWhileConnected}
         onJoin={vm.join}
+        hosting={vm.hosting}
         error={error}
         chatSlot={chatSlot}
         isChatOpen={isChatOpen}

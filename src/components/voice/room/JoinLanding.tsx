@@ -16,7 +16,7 @@ import { MicIcon } from '@/assets/icons';
 
 export function JoinLanding({
   displayName, activeCall, passiveCount, passiveParticipantPubkeys, browsingWhileConnected,
-  onJoin, error, chatSlot, isChatOpen,
+  onJoin, error, chatSlot, isChatOpen, hosting,
 }: {
   displayName: string;
   activeCall: ActiveCallInfo | null;
@@ -25,6 +25,7 @@ export function JoinLanding({
   /** The user is in another channel's call while looking at this one. */
   browsingWhileConnected: boolean;
   onJoin: () => void;
+  hosting?: { hosts: { pk: string; label: string }[]; start: () => void; join: (pk: string) => void };
   error: VoiceErrorCode | null;
   chatSlot?: React.ReactNode;
   isChatOpen?: boolean;
@@ -35,7 +36,7 @@ export function JoinLanding({
       <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl border border-lc-border bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-800 shadow-2xl">
         <StageBackdrop />
         <RoomHeader name={displayName} count={passiveCount} />
-        <div className="relative z-10 flex-1 flex items-center justify-center p-6">
+        <div className="relative z-10 flex-1 flex min-h-0 overflow-y-auto items-center-safe justify-center p-6">
           <div className="text-center max-w-md">
             <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-lc-green/10 ring-1 ring-lc-green/30 flex items-center justify-center text-lc-green">
               <MicIcon size={30} strokeWidth={2} />
@@ -62,8 +63,17 @@ export function JoinLanding({
               data-testid="join-voice-btn"
               data-tour="voice-join"
             >
-              {t('voice.join')}
+              {hosting ? t('voice.meshJoin') : t('voice.join')}
             </Button>
+            {hosting && <div className="mt-4 space-y-2 border-t border-lc-border pt-3">
+              {hosting.hosts.map(host => (
+                <Button key={host.pk} variant="outlinePill" size="sm" onClick={() => hosting.join(host.pk)}>
+                  {t('voice.hostJoin', { name: host.label })}
+                </Button>
+              ))}
+              <div className="text-xs text-lc-white">{t('voice.hostNotice')}</div>
+              <Button variant="outlinePill" size="sm" onClick={hosting.start}>{t('voice.hostStart')}</Button>
+            </div>}
             {error && <div className="mt-4 text-xs text-red-300">{t(`voice.error.${error}`)}</div>}
           </div>
         </div>

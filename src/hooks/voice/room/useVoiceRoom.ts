@@ -9,6 +9,7 @@ import { shouldUseSfuTopology } from '@/services/voice/topology';
 import { useVoiceRoomGate } from '@/hooks/voice/room/useVoiceRoomGate';
 import { useVoiceRoomClient } from '@/hooks/voice/room/useVoiceRoomClient';
 import { useStagePin } from '@/hooks/voice/room/useStagePin';
+import { useBrowserHosts } from './useBrowserHosts';
 import {
   countMeshSyncing,
   groupTracksByPubkey,
@@ -46,10 +47,12 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
 
   const { gate, selfPubkey } = useVoiceRoomGate(channelId, clientRef, setError);
   const {
-    joined, join, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
+    joined, join, joinHosted, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
   } = useVoiceRoomClient({ channelId, clientRef, gate, expectSfu, activeCall, currentRelayUrl, loginMethod, setError });
 
   const [pinned, setPinned] = useStagePin(joined);
+  const canHost = channelKind === 'voice' && !!selfPubkey && !joined && gate.phase === 'ready';
+  const hosts = useBrowserHosts(currentRelayUrl, channelId, selfPubkey, gate, canHost);
 
   const tracksByPubkey = useMemo(() => groupTracksByPubkey(remoteTracks), [remoteTracks]);
 
@@ -82,6 +85,7 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     gate,
     error,
     joined,
+    hosting: canHost ? { hosts, start: () => joinHosted(selfPubkey), join: joinHosted } : undefined,
     join,
     leave,
     sfuStatus,

@@ -161,7 +161,7 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
                         onChange={(e) => sfu.setUrl(e.target.value)}
                         spellCheck={false}
                         className="min-w-0 flex-1 font-mono"
-                        placeholder="https://sfu.obelisk.ar"
+                        placeholder="https://sfu.example.org"
                       />
                       <Button
                         variant="pillSecondary"
