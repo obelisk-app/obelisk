@@ -143,7 +143,7 @@ export type NotificationsStore = NotificationsPersisted & NotificationsActions;
 export const NOTIFICATIONS_INITIAL: NotificationsPersisted = {
   mentionsByRelay: {},
   mentionCursorByRelay: {},
-  railVisitedAt: {},
+  railVisitedAt: undefined,
   dmNotifications: [],
 };
 
