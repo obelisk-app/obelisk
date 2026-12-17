@@ -101,6 +101,10 @@ export class SfuClient {
     });
   }
 
+  get readyToPublish(): boolean {
+    return !this.closed && !!this.sendTransport && !!this.recvTransport;
+  }
+
   async start(): Promise<void> {
     if (this.closed) throw new Error('SfuClient closed');
     await this.rpc.start();

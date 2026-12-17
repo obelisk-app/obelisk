@@ -57,7 +57,8 @@ export function assembleVoiceRoom(
   // time, which is after construction.
   const localMedia: LocalMedia = new LocalMedia({
     room,
-    sfu: () => sfu.client,
+    // Bootstrap publishes the current capture snapshot once both transports exist.
+    sfu: () => sfu.client?.readyToPublish ? sfu.client : null,
     roster: () => mesh.roster(),
     // Republish the beacon soon so other peers see the claim (or its
     // release) before they race past us for the slot.
