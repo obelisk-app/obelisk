@@ -387,6 +387,7 @@
     }
   },
   "invites": {
+    "manage": "Firmar para gestionar invitaciones",
     "title": "Invitar personas",
     "create": "Crear enlace de invitación",
     "copied": "Enlace de invitación copiado",

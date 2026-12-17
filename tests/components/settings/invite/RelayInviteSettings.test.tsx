@@ -43,7 +43,10 @@ function render(answers: Record<string, () => Response>) {
     { currentRelayUrl: A, configuredRelays: [A, B], myPubkey: `${++n}`.padStart(64, 'f') },
     { signEventTemplate } as unknown as Partial<BridgeImpl>,
   );
+  signEventTemplate.mockClear();
   renderWithBridge(<RelayInviteSettings />, bridge);
+  expect(signEventTemplate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('manage-invites'));
   return fetchMock;
 }
 
@@ -71,6 +74,8 @@ describe('RelayInviteSettings', () => {
     expect((screen.getByTestId('relay-invite-days') as HTMLInputElement).value).toBe('7');
 
     fireEvent.change(picker, { target: { value: B } });
+    expect(signEventTemplate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('manage-invites'));
     await waitFor(() => expect(screen.getByTestId('relay-invite-explanation')).toHaveTextContent('An admin of b.example lets you invite up to 4 people.'));
     expect(screen.getByTestId('relay-invites-quota')).toHaveTextContent('4 of 4 left');
     expect((screen.getByTestId('relay-invite-days') as HTMLInputElement).value).toBe('3');

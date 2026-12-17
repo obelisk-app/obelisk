@@ -33,8 +33,6 @@ export function Sidebar({
         relay={relay}
         conn={conn}
         branding={vm.operator.branding}
-        brandingLoaded={vm.operator.brandingLoaded}
-        showTitleSkeleton={vm.operator.showTitleSkeleton}
         isRelayOperator={vm.operator.isRelayOperator}
         onOpenSettings={vm.openSettings}
       />

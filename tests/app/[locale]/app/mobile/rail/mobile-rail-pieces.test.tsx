@@ -201,7 +201,7 @@ describe('MobileServerBanner fallbacks', () => {
     );
     const banner = screen.getByTestId('mobile-server-banner');
     expect(banner.querySelector('.server-banner-img')).toBeNull();
-    expect(banner.querySelector('.server-banner-fallback')).not.toBeNull();
+    expect(banner.querySelector('[data-testid="relay-horizon"]')).not.toBeNull();
     const icon = banner.querySelector('.server-banner-icon') as HTMLElement;
     expect(icon.textContent).toBe('R');
     expect(icon.style.background).toContain('linear-gradient');

@@ -50,6 +50,7 @@ describe('desktop RelayTile menu', () => {
     expect(screen.getByRole('menu', { name: URL_ })).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
       'Switch to this community',
+      'Mark all read',
       'Copy share link',
       'Remove',
     ]);

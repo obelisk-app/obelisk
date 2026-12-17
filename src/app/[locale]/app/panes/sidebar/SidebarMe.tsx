@@ -8,11 +8,6 @@ import { useTranslations } from 'next-intl';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import { useSidebarMe } from '@/hooks/shell/panes/sidebar/useSidebarMe';
 
-function preloadSettings() {
-  // A speculative load may fail offline. The modal can retry on click.
-  void import('../../user-panel/UserSettingsModal').catch(() => undefined);
-}
-
 /** The signed-in account at the foot of the sidebar: avatar, name, handle, and the settings gear. */
 export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
   const t = useTranslations();
@@ -51,8 +46,8 @@ export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
       <Button
         variant="bare"
         onClick={vm.openPreferences}
-        onPointerEnter={preloadSettings}
-        onFocus={preloadSettings}
+        onPointerEnter={vm.preloadSettings}
+        onFocus={vm.preloadSettings}
         className={`shrink-0 rounded-md p-1.5 text-lc-white/80 transition-colors hover:bg-lc-green/15 hover:text-lc-green ${
           collapsible ? 'hidden group-hover/me:block group-focus-within/me:block' : ''
         }`}

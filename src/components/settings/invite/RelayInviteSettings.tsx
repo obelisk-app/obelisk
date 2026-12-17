@@ -34,7 +34,9 @@ export default function RelayInviteSettings({ mobile = false }: { mobile?: boole
     >
       <RelayInviteRelayPicker choices={vm.choices} value={vm.relay} onPick={vm.pick} mobile={mobile} />
 
-      {vm.loading ? (
+      {vm.idle ? (
+        <Button disabled={!vm.ready} onClick={vm.retry} data-testid="manage-invites">{t('settings.invites.manage')}</Button>
+      ) : vm.loading ? (
         <Skeleton variant="pulse" className="h-16 rounded-lg bg-lc-border/40" data-testid="relay-invites-loading" />
       ) : vm.failed ? (
         <div className="space-y-2" data-testid="relay-invites-failed">

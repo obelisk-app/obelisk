@@ -387,6 +387,7 @@
     }
   },
   "invites": {
+    "manage": "Assinar para gerenciar convites",
     "title": "Convidar pessoas",
     "create": "Criar link de convite",
     "copied": "Link de convite copiado",

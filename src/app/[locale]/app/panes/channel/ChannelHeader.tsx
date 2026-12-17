@@ -8,6 +8,7 @@ import SearchBar from '../../search/SearchBar';
 import { CopyInviteLinkButton } from './CopyInviteLinkButton';
 import IconButton from '@/components/ui/buttons/IconButton';
 import { GearIcon, UsersIcon } from '@/assets/icons';
+import { ChannelKindGlyph } from '@/components/chat/channel/ChannelKindGlyph';
 
 type Props = {
   groupId: string;
@@ -24,7 +25,7 @@ export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMe
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-lc-border bg-lc-dark px-5 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="text-xl text-lc-muted">#</span>
+        <span className="shrink-0 text-xl text-lc-muted"><ChannelKindGlyph kind={group?.kind} size={20} /></span>
         <div className="min-w-0">
           <Row gap="2" align="center">
             <span className="truncate text-base font-bold text-lc-white">

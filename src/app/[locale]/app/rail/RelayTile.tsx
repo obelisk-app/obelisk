@@ -24,7 +24,7 @@ export function RelayTile({
 }) {
   const t = useTranslations();
   const {
-    menu, openMenu, closeMenu, switchTo, remove, copied, copyShareLink,
+    menu, openMenu, closeMenu, switchTo, markRead, remove, copied, copyShareLink,
     showHighlight, backgroundUnread, icon, onIconError, initials, accent,
   } = useRelayTile(url, active, { onClick, onRemove });
   return (
@@ -97,6 +97,7 @@ export function RelayTile({
           <div role="menu" aria-label={url} className={`absolute left-14 top-0 z-50 w-44 ${MENU_PANEL_CLASS}`}>
             <Text as="div" size="10" tone="muted" className="px-3 py-2 font-mono truncate">{url}</Text>
             <MenuItem label={t('shell.rail.switchTo')} onClick={switchTo} />
+            <MenuItem label={t('shell.inbox.markAllRead')} onClick={markRead} />
             <MenuItem
               label={copied ? t('common.copied') : t('shell.rail.copyShareLink')}
               onClick={() => { void copyShareLink(); }}

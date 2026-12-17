@@ -1,6 +1,10 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
+import { useBridge, useGroups } from '@/services/nostr-bridge';
+import { useNotificationsStore } from '@/store/notifications';
+import { useReadStateStore } from '@/store/read-state';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { faviconFor } from '@/services/relay/relay-info';
 import { useHasAnyHighlights } from '@/hooks/read-state/useChannelHighlights';
@@ -32,12 +36,27 @@ export function useRelayTile(
   // The bridge only has message data for the currently-active relay, so the
   // highlights signal is meaningful on the active tile only. Cross-relay
   // mention surveillance ships in a follow-up, see docs/architecture/read-state.md.
-  const hasHighlights = useHasAnyHighlights(myPubkey);
-  const activeCards = useUnreadMentionCount(active ? normalizeRelayUrl(url) : null);
+  const bridge = useBridge();
+  const relay = normalizeRelayUrl(url);
+  const groups = useGroups(active);
+  const visible = useMemo(() => new Set(groups.map((g) => g.id)), [groups]);
+  const hasHighlights = useHasAnyHighlights(myPubkey, visible);
+  const activeCards = useUnreadMentionCount(active ? relay : null, visible);
   const showHighlight = active && (hasHighlights || activeCards > 0);
   // Relays you're not on: unread mentions/replies heard by the background
   // relay watch (`background-watch.ts`). The active relay's live in the bell.
-  const backgroundUnread = useUnreadMentionCount(active ? null : normalizeRelayUrl(url));
+  const backgroundUnread = useUnreadMentionCount(active ? null : relay);
+  function markRead() {
+    const notifications = useNotificationsStore.getState();
+    const ids = new Set((notifications.mentionsByRelay[relay] ?? []).map((card) => card.channelId));
+    if (bridge && normalizeRelayUrl(bridge.currentRelayUrl.get()) === relay) {
+      for (const group of bridge.groups.get()) ids.add(group.id);
+      for (const id of Object.keys(bridge.messagesByGroup.get())) ids.add(id);
+    }
+    notifications.markMentionsRead(relay);
+    useReadStateStore.getState().markAllAsRead([], [...ids].map((id) => relayChannelKey(relay, id)), false);
+    setMenu(false);
+  }
   // No icon until NIP-11 has answered, then its icon or the favicon guess.
   const { info, loaded } = useRelayInfo(url);
   const iconUrl = loaded ? (info?.icon || faviconFor(url)) : null;
@@ -52,7 +71,7 @@ export function useRelayTile(
   const host = shortHost(url);
 
   return {
-    menu, setMenu,
+    menu, setMenu, markRead,
     initials: letterFor(host),
     accent: colorFor(host),
     openMenu: (e: MouseEvent) => {

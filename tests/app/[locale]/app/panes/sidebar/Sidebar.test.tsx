@@ -26,13 +26,25 @@ vi.mock('@/hooks/shell/panes/sidebar/useSidebarData', () => ({
     branding: EMPTY_BRANDING,
     emojiSet: EMPTY_RELAY_EMOJI_SET,
     relayRoles: EMPTY_RELAY_ROLES,
-    brandingLoaded: true,
-    showTitleSkeleton: false,
   }),
   useGroupWotDistances: () => ({}),
 }));
 
 import { Sidebar } from '@/app/[locale]/app/panes/sidebar/Sidebar';
+
+vi.mock('@/hooks/relay/info/useRelayInfo', () => ({
+  useRelayInfo: () => ({ info: { name: 'Test community', description: 'Relay details', icon: 'https://example.org/image' } }),
+}));
+
+it('shows relay details without branding and keeps a fallback when the icon fails', () => {
+  mount();
+  const header = screen.getByTestId('sidebar-header');
+  expect(header.textContent).toContain('Test community');
+  expect(header.textContent).toContain('Relay details');
+  fireEvent.error(header.querySelector('img')!);
+  expect(header.querySelector('img')).toBeNull();
+  expect(screen.getByTestId('relay-horizon')).toBeTruthy();
+});
 
 const groups: JsGroup[] = [
   groupFixture({ id: 'g1', name: 'general' }),
@@ -62,10 +74,19 @@ beforeEach(() => {
 });
 
 describe('Sidebar', () => {
+  it('distinguishes both voice types, publications and text in the channel list', () => {
+    mount({ groups: [...groups, groupFixture({ id: 'mesh', kind: 'voice' }), groupFixture({ id: 'sfu', kind: 'voice-sfu' })] });
+    expect(screen.getByTestId('channel-row-g1').textContent).toContain('#');
+    expect(screen.getByTestId('channel-row-f1')).toContainElement(screen.getByTestId('publication-glyph'));
+    for (const id of ['mesh', 'sfu']) {
+      expect(screen.getByTestId(`channel-row-${id}`).querySelector('[data-testid="voice-glyph"]')).not.toBeNull();
+    }
+  });
+
   it('keeps the main channels visible and reveals recent activity under its parent', () => {
     mount();
     expect(screen.getAllByTestId(/^channel-row-/).map((row) => row.dataset.testid))
-      .toEqual(['channel-row-g1', 'channel-row-f1', 'channel-row-o1']);
+      .toEqual(['channel-row-f1', 'channel-row-g1', 'channel-row-o1']);
     act(() => useChannelPrefsStore.getState().recordActivity(BRIDGE_MOCK_RELAY, 't1', Math.floor(Date.now() / 1000), true));
     expect(screen.getByTestId('channel-row-t1').closest('.lc-forum-threads')).not.toBeNull();
   });
@@ -74,7 +95,7 @@ describe('Sidebar', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Show all subchannels' }));
     const rows = screen.getAllByTestId(/^channel-row-/).map((r) => r.dataset.testid);
-    expect(rows).toEqual(['channel-row-g1', 'channel-row-f1', 'channel-row-t1', 'channel-row-o1']);
+    expect(rows).toEqual(['channel-row-f1', 'channel-row-t1', 'channel-row-g1', 'channel-row-o1']);
     expect(screen.getByTestId('channel-row-t1').closest('.lc-forum-threads')).not.toBeNull();
     expect(screen.getByTestId('channel-row-o1').closest('.lc-forum-threads')).toBeNull();
   });

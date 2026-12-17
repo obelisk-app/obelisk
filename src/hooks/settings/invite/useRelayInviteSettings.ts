@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfiguredRelays, useCurrentRelayUrl } from '@/services/nostr-bridge';
 import { useMyPubkey, useSignerReady } from '@/hooks/session/useSession';
-import { fetchInviteStatus } from '@/services/relay/relay-invite-api';
+import { fetchInviteStatus, peekInviteStatus } from '@/services/relay/relay-invite-api';
 import { fetchRelayInfo } from '@/services/relay/relay-info';
 import { onOpenSettings, takeRequestedInviteRelay } from '@/services/settings/open-settings';
 import type { RelayInviteCode, RelayInviteMe } from '@/types/relay/relay-invite';
@@ -26,10 +26,7 @@ type Answer =
 /**
  * Settings > Invite people. Settings are global, so the panel names the relay
  * the links are for and lets the person pick another of their relays right
- * there, without leaving settings or changing the relay in view. Each pick
- * asks that relay's minter API (`GET /api/invites/me`, NIP-98 signed for that
- * relay's URL), once per visit; a request that failed is shown with Retry
- * and asked again, never remembered.
+ * there. Only explicit actions may start a signed request.
  */
 export function useRelayInviteSettings() {
   const t = useTranslations();
@@ -40,7 +37,7 @@ export function useRelayInviteSettings() {
   // Null follows the relay in view; a pick (or the relay menu's request) pins one.
   const [picked, setPicked] = useState<string | null>(() => takeRequestedInviteRelay());
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   // The link just made, shown on its own above the list until the relay changes.
   const [created, setCreated] = useState<{ relay: string; code: string } | null>(null);
@@ -70,23 +67,23 @@ export function useRelayInviteSettings() {
     return () => { alive = false; };
   }, [choicesKey]);
 
-  const key = `${relay}|${pubkey ?? ''}|${attempt}`;
+  const key = `${relay}|${pubkey ?? ''}`;
   // Ask `relay` (or take its remembered answer); the answer is tagged with
   // the relay, account and attempt it is for, so a switch reads as loading.
   const ask = useCallback((fresh: boolean, tag: string) => {
-    if (!pubkey || !relay) return () => {};
-    let alive = true;
+    if (!pubkey || !relay || !signerReady) return;
+    setPending(tag);
     fetchInviteStatus(relay, pubkey, fresh).then(
-      (me) => { if (alive) setAnswer({ key: tag, me, at: Date.now() }); },
-      () => { if (alive) setAnswer({ key: tag, failed: true }); },
-    );
-    return () => { alive = false; };
-  }, [relay, pubkey]);
+      (me) => setAnswer({ key: tag, me, at: Date.now() }),
+      () => setAnswer({ key: tag, failed: true }),
+    ).finally(() => setPending((p) => p === tag ? null : p));
+  }, [relay, pubkey, signerReady]);
 
-  useEffect(() => (signerReady ? ask(false, key) : undefined), [ask, key, signerReady]);
+  const [openedAt] = useState(() => Date.now());
+  const cached = pubkey && relay ? peekInviteStatus(relay, pubkey) : undefined;
   const reload = () => { ask(true, key); };
 
-  const mine = answer?.key === key ? answer : null;
+  const mine = answer?.key === key ? answer : cached !== undefined ? { key, me: cached, at: openedAt } : null;
   const me = mine && 'me' in mine ? mine.me : null;
   const at = mine && 'at' in mine ? mine.at : 0;
   const host = relay ? relayHostLabel(relay) : '';
@@ -106,9 +103,11 @@ export function useRelayInviteSettings() {
       return { url, label: url === current ? t('settings.invites.relayOptionCurrent', { relay: label }) : label };
     }),
     pick: (url: string) => setPicked(url === current ? null : url),
-    loading: !mine,
+    loading: !mine && pending === key,
+    idle: !mine && pending !== key,
+    ready: !!relay && !!pubkey && signerReady,
     failed: !!mine && 'failed' in mine,
-    retry: () => setAttempt((n) => n + 1),
+    retry: () => ask(false, key),
     me,
     /** The relay answered that it has no invite links at all. */
     noApi: !!mine && 'me' in mine && mine.me === null,

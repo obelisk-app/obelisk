@@ -387,6 +387,7 @@
     }
   },
   "invites": {
+    "manage": "Sign to manage invites",
     "title": "Invite people",
     "create": "Create invite link",
     "copied": "Invite link copied",

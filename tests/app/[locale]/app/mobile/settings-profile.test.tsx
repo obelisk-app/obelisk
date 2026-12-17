@@ -192,7 +192,7 @@ describe("SettingsPrefsScreen", () => {
     expect(screen.getByTestId('developer-signature-test')).toBeInTheDocument();
   });
 
-  it('offers Invite people only when the relay lets this account invite', async () => {
+  it('loads the invite allowance only after explicit authorization', async () => {
     // Its own account: the invite status is cached per relay and account.
     mockPubkey = '2'.repeat(64);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
@@ -203,15 +203,16 @@ describe("SettingsPrefsScreen", () => {
 
     fireEvent.click(await screen.findByTestId('mobile-invites-submenu'));
     expect(await screen.findByTestId('relay-invite-settings')).toBeInTheDocument();
+    expect(screen.queryByTestId('relay-invites-quota')).toBeNull();
+    fireEvent.click(screen.getByTestId('manage-invites'));
     expect(await screen.findByTestId('relay-invites-quota')).toHaveTextContent('5 of 5 left');
   });
 
-  it('shows no Invite people row on a relay without the invite API', async () => {
+  it('keeps the invite picker available without probing the active relay', async () => {
     renderWithLocale(<SettingsPrefsScreen go={vi.fn()} />);
-    // Let the (cached or stubbed) 404 settle before looking.
     await act(async () => { await Promise.resolve(); });
     expect(screen.getByTestId('language-preference')).toBeInTheDocument();
-    expect(screen.queryByTestId('mobile-invites-submenu')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mobile-invites-submenu')).toBeInTheDocument();
   });
 
   it("keeps media management and disconnect in preferences", async () => {

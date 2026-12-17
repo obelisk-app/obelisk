@@ -32,16 +32,16 @@ export function useMentionCursor(relay: string | null | undefined): number {
   return useNotificationsStore((s) => (relay ? (s.mentionCursorByRelay[relay] ?? 0) : 0));
 }
 
-export function useUnreadMentionCount(relay: string | null | undefined): number {
+export function useUnreadMentionCount(relay: string | null | undefined, visible?: ReadonlySet<string>): number {
   const mentions = useMentionNotifications(relay);
   const cursor = useMentionCursor(relay);
   return useMemo(() => {
     let n = 0;
     for (const m of mentions) {
-      if (!isMentionRead(m, cursor)) n++;
+      if ((!visible || visible.has(m.channelId)) && !isMentionRead(m, cursor)) n++;
     }
     return n;
-  }, [mentions, cursor]);
+  }, [mentions, cursor, visible]);
 }
 
 /**
