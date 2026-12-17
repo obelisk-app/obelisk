@@ -32,6 +32,28 @@ function peerWith(events: Partial<ConstructorParameters<typeof Peer>[0]['events'
 }
 
 describe('Peer lifecycle recovery hooks', () => {
+  it.each(['connected', 'completed'])('bounds DTLS grace after ICE is %s', iceConnectionState => {
+    const onPeerDead = vi.fn();
+    const peer = peerWith({ onPeerDead });
+    Object.assign(peer.pc, { connectionState: 'connecting', iceConnectionState });
+    vi.advanceTimersByTime(INITIAL_CONNECT_TIMEOUT_MS);
+    expect(onPeerDead).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5000);
+    expect(onPeerDead).toHaveBeenCalledExactlyOnceWith('open-timeout');
+    peer.close();
+  });
+
+  it('keeps a peer that completes DTLS during grace', () => {
+    const onPeerDead = vi.fn();
+    const peer = peerWith({ onPeerDead });
+    Object.assign(peer.pc, { connectionState: 'connecting', iceConnectionState: 'connected' });
+    vi.advanceTimersByTime(INITIAL_CONNECT_TIMEOUT_MS + 1000);
+    (peer.pc as unknown as { forceState(state: string): void }).forceState('connected');
+    vi.advanceTimersByTime(5000);
+    expect(onPeerDead).not.toHaveBeenCalled();
+    peer.close();
+  });
+
   it('reports a connection that never opens so VoiceClient can redial it', () => {
     const onPeerDead = vi.fn();
     const peer = peerWith({ onPeerDead });

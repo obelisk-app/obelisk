@@ -155,18 +155,25 @@ export class Peer {
     this.armConnectWatchdog(this.pc);
   }
 
-  private armConnectWatchdog(pc: RTCPeerConnection): void {
+  private armConnectWatchdog(pc: RTCPeerConnection, graceMs = 0): void {
     if (this.connectWatchdog) clearTimeout(this.connectWatchdog);
     this.connectWatchdog = setTimeout(() => {
       this.connectWatchdog = null;
       if (!this.closed && !this.connected) {
+        // ICE can finish just before the ordinary deadline while DTLS is still negotiating.
+        // Give that handshake one extension, never a rolling timeout or a longer signer budget.
+        if (!graceMs && this.connectTimeoutMs === INITIAL_CONNECT_TIMEOUT_MS &&
+          pc.connectionState === 'connecting' && ['connected', 'completed'].includes(pc.iceConnectionState)) {
+          this.armConnectWatchdog(pc, 5000);
+          return;
+        }
         console.warn('[voice] open-timeout', this.remotePubkey.slice(0, 8), {
           connection: pc.connectionState, ice: pc.iceConnectionState, signaling: pc.signalingState,
           localSdp: pc.localDescription?.type, remoteSdp: pc.remoteDescription?.type, budgetMs: this.connectTimeoutMs,
         });
         this.events.onPeerDead?.('open-timeout');
       }
-    }, Math.max(0, this.openedAt + this.connectTimeoutMs - Date.now()));
+    }, Math.max(0, this.openedAt + this.connectTimeoutMs + graceMs - Date.now()));
   }
 
   private rawPc(): RTCPeerConnection {
