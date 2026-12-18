@@ -124,7 +124,7 @@ describe('FeedScreen', () => {
     // strangers leaves them the job the app should be doing.
     socialMocks.follows = [];
     renderFeed();
-    await waitFor(() => expect(screen.getByTestId('starter-packs-loading')).toBeInTheDocument());
+    expect(await screen.findByText('La Crypta')).toBeInTheDocument();
     expect(screen.queryByTestId('feed-empty')).not.toBeInTheDocument();
     // With no follows there is nothing to ask the relays for.
     expect(socialMocks.loadFollowingFeed).not.toHaveBeenCalled();

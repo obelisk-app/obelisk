@@ -7,6 +7,9 @@
  */
 
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
+import { DEFAULT_RELAYS } from '@/constants/nostr-bridge/relay';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
+import { parseRelayUrl } from '@nostr-wot/relay';
 import { nip19 } from 'nostr-tools';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -44,12 +47,14 @@ export function supportsSearch(info: RelayInfo | null): boolean {
 }
 
 export function suggestedRelaysFromEnv(value?: string): ReadonlyArray<{ url: string }> {
-  return [...new Set((value ?? '').split(',').map((url) => url.trim()).filter((url) => {
-    try { return new URL(url).protocol === 'wss:'; } catch { return false; }
-  }))].map((url) => ({ url }));
+  const urls = (value ?? '').split(',').map(url => url.trim()).filter(url => parseRelayUrl(url, { policy: 'public-wss' }));
+  return [...new Set(urls.map(normalizeRelayUrl))].map(url => ({ url }));
 }
 
-export const SUGGESTED_RELAYS = suggestedRelaysFromEnv(process.env.NEXT_PUBLIC_RECOMMENDED_RELAYS);
+// Keep the directory visible on deployments without a custom list. Staging
+// has its own defaults; browsing must never import production communities.
+const recommended = suggestedRelaysFromEnv(process.env.NEXT_PUBLIC_RECOMMENDED_RELAYS);
+export const SUGGESTED_RELAYS = recommended.length ? recommended : DEFAULT_RELAYS.map((url) => ({ url }));
 
 import { createLocalStore } from '@/services/common/local-store';
 

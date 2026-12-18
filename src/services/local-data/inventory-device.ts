@@ -33,7 +33,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   pref('remote-media', 'obelisk:remote-media', 'exact', 'Whether to load images and embeds from other servers.', 'src/services/media/remote-media.ts'),
   pref('voice-quality', 'obelisk:voice:quality', 'exact', 'Voice and video quality choice.', 'src/store/voice/index.ts'),
   pref('wot', 'obelisk:wot', 'exact', 'Web of trust on or off, hops and minimum paths.', 'src/store/wot/index.ts'),
-  pref('hints', 'obelisk:hints:', 'prefix', 'Which tips this account has seen, or that tips are off.', 'src/store/hints/index.ts'),
+  pref('hints', 'obelisk:hints:', 'prefix', 'Whether this account enabled or skipped tips and which tips it has seen.', 'src/store/hints/index.ts'),
   pref('hints-base', 'obelisk:hints', 'exact', 'The unscoped key of the hints store.', 'src/store/common/multi-account.ts'),
   pref('sidebar-width', 'obelisk-dex/sidebar-width', 'exact', 'Desktop channel sidebar width.', 'src/utils/shell/desktop/desktop-layout.ts'),
   pref('profile-pane-width', 'obelisk-dex/profile-pane-width', 'exact', 'Desktop profile pane width.', 'src/utils/shell/desktop/desktop-layout.ts'),
@@ -169,7 +169,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   {
     id: 'analytics-consent', area: LS, key: 'obelisk:analytics-consent', match: 'exact', category: 'analytics',
     holds: 'The answer to the Google Analytics question: `granted` or `denied`.',
-    why: 'Analytics loads only after `granted`; without an answer the banner asks again and nothing from Google loads.',
+    why: 'Analytics is off by default. Only `granted` loads it.',
     perAccount: false, sensitive: false, source: 'src/services/analytics/consent.ts',
   },
   {

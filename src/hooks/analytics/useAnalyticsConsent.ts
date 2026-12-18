@@ -20,5 +20,7 @@ export function useAnalyticsConsent(): AnalyticsConsentState {
 
 /** Once per page: load Google Analytics if, and only if, the stored answer allows it. */
 export function useApplyAnalyticsConsent(): void {
+  // Keep the cross-tab storage listener alive without any visible controls.
+  useAnalyticsConsent();
   useEffect(() => { applyStoredAnalyticsConsent(); }, []);
 }

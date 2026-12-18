@@ -6,7 +6,7 @@ import ProfileMenu from '@/components/social/profile/ProfileMenu';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
-import { ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, GearIcon } from '@/assets/icons';
+import { ChevronLeftIcon, CloseIcon, CopyIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
 import { copyWithToast } from '@/services/common/clipboard';
 import IconButton from '@/components/ui/buttons/IconButton';
@@ -28,7 +28,6 @@ export function ProfileHeader({
   onClose,
   onEditProfile,
   onOpenSettings,
-  onCreatePost,
   onCopyNpub,
   onExpandMedia,
 }: {
@@ -42,7 +41,6 @@ export function ProfileHeader({
   onClose: () => void;
   onEditProfile?: () => void;
   onOpenSettings?: () => void;
-  onCreatePost: () => void;
   onCopyNpub: () => void;
   onExpandMedia: (url: string) => void;
 }) {
@@ -120,18 +118,6 @@ export function ProfileHeader({
             them and the panel has room.
           */}
           <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} />
-          {isMe && mobile && (
-            <IconButton
-              tone="primary"
-              size="11"
-              onClick={onCreatePost}
-              className="active:scale-95"
-              aria-label={t('social.profileFeed.createPost')}
-              data-testid="profile-create-post"
-            >
-              <EditIcon size={19} strokeWidth={2} />
-            </IconButton>
-          )}
           {onOpenSettings && (
             <IconButton
               tone="outline"

@@ -21,8 +21,8 @@ export default function ComposerToolButton({
 }) {
   return (
     <IconButton
-      // 40px square: the smallest thing a thumb hits reliably.
-      size="10"
+      size="11"
+      tone={pressed ? 'accent' : 'outline'}
       onClick={onClick}
       disabled={disabled}
       aria-label={label}

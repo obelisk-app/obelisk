@@ -38,7 +38,7 @@ export default function ServerRail({
   const vm = useServerRail(mode);
 
   return (
-    <Stack gap="2" align="center" className="w-[72px] shrink-0 py-3">
+    <Stack gap="2" align="center" className="min-h-0 w-[72px] shrink-0 overflow-y-auto py-3 [scrollbar-width:none] [&>*]:shrink-0">
       <RailTile
         active={mode.kind === 'dm'}
         title={t('shell.rail.directMessages')}
@@ -77,6 +77,7 @@ export default function ServerRail({
         <RelayTile
           key={url}
           url={url}
+          order={vm.tileOrder(url, index)}
           active={vm.isActive(url)}
           hint={index === 0 ? 'rail-relay' : undefined}
           onClick={() => onPickRelay(url)}

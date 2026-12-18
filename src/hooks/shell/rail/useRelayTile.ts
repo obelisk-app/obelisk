@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMenuFocus } from '@/hooks/common/useMenuFocus';
 import { useBridge, useGroups } from '@/services/nostr-bridge';
 import { useNotificationsStore } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
@@ -29,6 +30,9 @@ export function useRelayTile(
 ) {
   const t = useTranslations();
   const [menu, setMenu] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useMenuFocus(menu, panelRef, anchor);
   const [iconFailed, setIconFailed] = useState(false);
   // The shared copy flag (2000 ms; this tile used its own 1500 ms timer).
   const { copied, copy } = useCopyToClipboard();
@@ -71,7 +75,12 @@ export function useRelayTile(
   const host = shortHost(url);
 
   return {
-    menu, setMenu, markRead,
+    menu, setMenu, markRead, anchor, panelRef,
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+      e.preventDefault();
+      setMenu(true);
+    },
     initials: letterFor(host),
     accent: colorFor(host),
     openMenu: (e: MouseEvent) => {
@@ -79,6 +88,10 @@ export function useRelayTile(
       setMenu(true);
     },
     closeMenu: () => setMenu(false),
+    move: (action?: () => void) => {
+      setMenu(false);
+      action?.();
+    },
     switchTo: () => {
       setMenu(false);
       onClick();

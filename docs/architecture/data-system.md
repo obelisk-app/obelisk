@@ -483,8 +483,7 @@ Nothing from Google is in any page's HTML. `AnalyticsConsentRoot`
 nothing on the server; in the browser it reads the answer
 (`src/services/analytics/consent.ts`) and:
 
-- no answer: shows the question (en, es, pt; `common.analyticsConsent`),
-  with "Allow" and "Don't allow" as two equal buttons, and loads nothing;
+- no answer or a cleared preference: stays off without prompting;
 - `granted`: `startAnalytics()` (`gtag.ts`) defines `dataLayer` and `gtag`
   from the bundle and appends one `<script src>` from
   `www.googletagmanager.com`, the CSP's only third-party script host
@@ -494,8 +493,8 @@ nothing on the server; in the browser it reads the answer
   hit and cookie write) and expires the `_ga*` cookies, without a reload.
 
 The answer is changed in Settings > Data on this device
-(`AnalyticsSetting`) or from the marketing footer's link, which reopens the
-question (`reviewAnalyticsConsent()`). Another tab's change arrives through
+(`AnalyticsSetting`) or by expanding the same controls inline in the marketing
+footer. Another tab's change arrives through
 the `storage` event.
 
 A removal that reloads first raises a **write fence**

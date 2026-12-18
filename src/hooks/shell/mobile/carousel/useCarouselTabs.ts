@@ -10,6 +10,7 @@
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useChatStore } from '@/store/chat';
 import { usePrefersReducedMotion } from '@/hooks/common/usePrefersReducedMotion';
+import { scrollBehavior } from '@/utils/layout/scroll-behavior';
 import { useDMStore } from '@/store/chat/dm';
 import { type ScreenName, type NavState, urlFor } from '@/utils/shell/mobile/url-state';
 import { initialNav, NAV_ORDER, CAROUSEL_TRANSITION } from '@/constants/shell/mobile';
@@ -126,6 +127,10 @@ export function useCarouselTabs({
     const action = decideTabPress(navRef.current, target);
     switch (action.kind) {
       case 'noop':
+        if (target === 'settings-profile' && navRef.current.screen === target) {
+          const profile = screensHostRef.current?.querySelector<HTMLElement>('[data-screen="settings-profile"] .profile-view-screen');
+          profile?.scrollTo({ top: 0, behavior: scrollBehavior() });
+        }
         return;
       case 'pop':
         popToBareTab(action.target);
@@ -134,7 +139,7 @@ export function useCarouselTabs({
         commitCarouselTransition(action.target, action.dir);
         return;
     }
-  }, [commitCarouselTransition, popToBareTab, navRef]);
+  }, [commitCarouselTransition, popToBareTab, navRef, screensHostRef]);
 
   return { onTabPress };
 }

@@ -143,7 +143,7 @@ describe('CreateChannelSheet', () => {
       isPublic: true,
       isOpen: true,
     });
-    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('rly/abc123'));
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith('rly/abc123', 'text'));
     expect(close).toHaveBeenCalledTimes(1);
   });
 
@@ -359,7 +359,7 @@ describe('RelayMenuSheet admin gating', () => {
     expect(screen.queryByText('Emoji, GIFs & stickers')).toBeNull();
     expect(screen.queryByText('Categories & order')).toBeNull();
     expect(screen.queryByText('Admins & members')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('relay-menu-close');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('sheet-title-close');
   });
 
   it('renders the relay admin entries for admins', () => {

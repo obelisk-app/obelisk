@@ -78,7 +78,7 @@ describe('Footer', () => {
   describe('the Google Analytics link', () => {
     beforeEach(resetAnalyticsPage);
 
-    it.each(['en', 'es', 'pt'] as const)('reopens the question so the answer can be changed (%s)', (locale) => {
+    it.each(['en', 'es', 'pt'] as const)('shows the preference inline only after a click (%s)', (locale) => {
       setAnalyticsConsent('denied');
       render(
         <LocaleProvider initialLocale={locale}>
@@ -86,10 +86,12 @@ describe('Footer', () => {
           <AnalyticsConsentRoot />
         </LocaleProvider>,
       );
-      expect(screen.queryByTestId('analytics-consent')).toBeNull();
+      expect(screen.queryByTestId('analytics-setting')).toBeNull();
       fireEvent.click(screen.getByTestId('footer-analytics-choice'));
-      expect(screen.getByTestId('analytics-consent')).toBeInTheDocument();
-      expect(screen.getByTestId('analytics-consent-denied')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('site-footer')).toContainElement(screen.getByTestId('analytics-setting'));
+      expect(screen.getByTestId('analytics-setting-denied')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByTestId('footer-analytics-choice'));
+      expect(screen.queryByTestId('analytics-setting')).toBeNull();
     });
   });
 });

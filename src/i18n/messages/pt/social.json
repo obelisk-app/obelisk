@@ -1,5 +1,6 @@
 {
   "profileFeed": {
+    "backToTop": "Voltar ao início do seu perfil",
     "posts": "Posts",
     "replies": "Respostas",
     "media": "Mídia",
@@ -157,8 +158,8 @@
     "error": "Erro ao falar com o relay"
   },
   "packsTitle": "Encontre quem seguir",
-  "packsSubtitle": "Pacotes curados dos relays que você lê. Siga um e o seu feed se enche.",
-  "packsEmpty": "Ainda não há pacotes iniciais nos seus relays. A aba Global é o outro caminho.",
+  "packsSubtitle": "Escolha um pacote para seguir seus integrantes e preencher seu feed.",
+  "featuredPack": "Destaque · O Obelisk adicionou {account}",
   "packAllFollowed": "Você segue todos",
   "packFollowed": "Você seguiu o pacote",
   "highlights": "Destaques",

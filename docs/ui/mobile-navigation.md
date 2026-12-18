@@ -69,6 +69,8 @@ Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-over
 ### Profile and preferences
 
 - The profile picture straddles the banner edge, scaling from 88px to 112px (104px at 390px). Tap the Nostr address to copy it. Copy npub lives in the profile menu. The website and Lightning address each have a line below the bio.
+- Tap You again or use the upper-right arrow after scrolling down to return to the top of your own profile. Switching tabs preserves your position. The floating pencil opens the same editor on You and Feed. Developer settings open as a Preferences detail screen.
+- Open Add a community from the server menu or picker. The directory uses `NEXT_PUBLIC_RECOMMENDED_RELAYS` or the deployment's own default relays. Membership recovery preserves the local tile order set by desktop drag or the context menu.
 - Preferences groups app controls, communication, account and privacy, and advanced actions. Language uses its own full row. Opening a detail mounts just its controls, and Back restores the list position. Opening invitation settings still requires a separate action to request a signature.
 - With DMs off, the DMs tab offers device opt-in. Enabling message delivery and unlocking message contents are separate actions.
 

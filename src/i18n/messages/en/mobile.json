@@ -106,8 +106,11 @@
   },
   "search": {
     "aria": "Search messages, people, and channels",
-    "placeholder": "Search messages, people, channels...",
+    "placeholder": "Search this server",
     "all": "All",
+    "author": "Author",
+    "mentionsMe": "Mentions me",
+    "images": "Images",
     "channelsHelp": "Type to filter channels.",
     "serverSideHelp": "Server-side message search uses from:, in:#, has:."
   },

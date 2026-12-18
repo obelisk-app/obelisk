@@ -2,8 +2,7 @@
  * The person's answer to "may Obelisk use Google Analytics?", and what it
  * switches on or off.
  *
- * - No answer yet: the banner asks (`AnalyticsConsentRoot`), and nothing
- *   from Google loads.
+ * - No answer: off by default, with no automatic prompt.
  * - `granted`: gtag.js loads (`gtag.ts`), on this page and every later one.
  * - `denied`: nothing from Google loads. Changing to `denied` on a page
  *   where gtag.js already runs sets Google's opt-out flag and deletes the
@@ -11,8 +10,7 @@
  *
  * The answer is one localStorage key (`ANALYTICS_CONSENT_KEY`, listed in the
  * local-data inventory under `analytics`). It can be changed in Settings >
- * Data on this device and from the link in the marketing footer, both of
- * which reopen or drive this module. Another tab's change arrives through
+ * Data on this device and in the site footer. Another tab's change arrives through
  * the `storage` event and is applied here too.
  */
 import { startAnalytics, stopAnalytics } from './gtag';
@@ -25,8 +23,6 @@ export interface AnalyticsConsentState {
   readonly known: boolean;
   /** The stored answer, or `null` when the person has not answered. */
   readonly choice: AnalyticsChoice | null;
-  /** The person asked to see the question again (footer link). */
-  readonly reviewing: boolean;
 }
 
 let state: AnalyticsConsentState = UNKNOWN_CONSENT;
@@ -51,8 +47,8 @@ function writeStored(choice: AnalyticsChoice | null): void {
   } catch { /* private mode or full: the answer holds for this visit */ }
 }
 
-function update(next: Partial<AnalyticsConsentState>): void {
-  state = { ...state, known: true, ...next };
+function update(choice: AnalyticsChoice | null): void {
+  state = { known: true, choice };
   listeners.forEach((l) => l());
 }
 
@@ -66,7 +62,7 @@ function apply(choice: AnalyticsChoice | null): void {
 /** The current state; reads this browser's answer on first use. */
 export function getAnalyticsConsent(): AnalyticsConsentState {
   if (!state.known && typeof window !== 'undefined') {
-    state = { known: true, choice: readStored(), reviewing: false };
+    state = { known: true, choice: readStored() };
   }
   return state;
 }
@@ -81,35 +77,28 @@ export function applyStoredAnalyticsConsent(): void {
   apply(getAnalyticsConsent().choice);
 }
 
-/** Save the person's answer and act on it at once; closes the question. */
+/** Save the person's answer and act on it at once. */
 export function setAnalyticsConsent(choice: AnalyticsChoice): void {
   writeStored(choice);
-  update({ choice, reviewing: false });
+  update(choice);
   apply(choice);
 }
 
 /**
  * Forget the answer (Settings > Data on this device, removing the
- * Analytics category): Analytics stops, its cookies go, and the question is
- * asked again.
+ * Analytics category): Analytics stops and its cookies go.
  */
 export function forgetAnalyticsConsent(): void {
   writeStored(null);
-  update({ choice: null, reviewing: false });
+  update(null);
   apply(null);
-}
-
-/** Show the question again (the footer link). */
-export function reviewAnalyticsConsent(): void {
-  getAnalyticsConsent();
-  update({ reviewing: true });
 }
 
 function onStorage(event: StorageEvent): void {
   if (event.key !== ANALYTICS_CONSENT_KEY && event.key !== null) return;
   const choice = readStored();
   if (choice === state.choice) return;
-  update({ choice });
+  update(choice);
   apply(choice);
 }
 

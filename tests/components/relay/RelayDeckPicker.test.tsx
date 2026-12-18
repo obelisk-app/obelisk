@@ -47,7 +47,7 @@ it('keeps adding a relay available without the side rail', () => {
   const add = vi.fn();
   renderWithBridge(<LocaleProvider><RelayDeckPicker relays={['wss://one.test']} activeRelay="wss://one.test" onSelect={vi.fn()} onAdd={add} /></LocaleProvider>, fakeBridge({}, { removeRelay }));
   fireEvent.click(screen.getByTestId('relay-deck-picker'));
-  fireEvent.click(screen.getByRole('button', { name: 'Add relay' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a community' }));
   expect(add).toHaveBeenCalledOnce();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

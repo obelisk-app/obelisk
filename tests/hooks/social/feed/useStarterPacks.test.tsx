@@ -28,25 +28,26 @@ beforeEach(() => {
 });
 
 describe('useStarterPacks', () => {
-  it('is null while loading, then one row per pack, and fetches the faces', async () => {
+  it('pins La Crypta before discovery, then appends discovered packs and fetches faces', async () => {
     const { result } = renderHook(() => useStarterPacks(), { wrapper: bridgeWrapper(fakeBridge()) });
-    expect(result.current.rows).toBeNull();
-    await waitFor(() => expect(result.current.rows).toHaveLength(1));
-    expect(result.current.rows![0]).toMatchObject({ remaining: 2, already: 0 });
+    expect(result.current.rows[0]).toMatchObject({ pack: { title: 'La Crypta' }, remaining: 74 });
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    expect(result.current.rows[1]).toMatchObject({ remaining: 2, already: 0 });
     expect(mocks.ensureSocialProfiles).toHaveBeenCalledWith([pk(1), pk(2)]);
   });
 
-  it('is empty when the relays fail', async () => {
+  it('keeps the featured row when relays fail', async () => {
     mocks.fetchStarterPacks.mockRejectedValue(new Error('down'));
     const { result } = renderHook(() => useStarterPacks(), { wrapper: bridgeWrapper(fakeBridge()) });
-    await waitFor(() => expect(result.current.rows).toEqual([]));
+    await act(async () => {});
+    expect(result.current.rows.map(row => row.pack.title)).toEqual(['La Crypta']);
   });
 
   it('marks the pack busy while it is followed', async () => {
     let finish: () => void = () => {};
     mocks.followStarterPack.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
     const { result } = renderHook(() => useStarterPacks(), { wrapper: bridgeWrapper(fakeBridge()) });
-    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
     act(() => result.current.follow(PACK));
     expect(result.current.busy).toBe('a');
     expect(mocks.followStarterPack).toHaveBeenCalledWith(expect.objectContaining({ pack: PACK }));

@@ -8,11 +8,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const relays = { list: [] as string[] };
+const moveRelay = vi.hoisted(() => vi.fn());
 
 vi.mock('@/services/nostr-bridge', async () => {
   const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
   return bridgeMock({
-    nostrActions: {},
+    nostrActions: { moveRelay },
     useConfiguredRelays: () => relays.list,
     useCurrentRelayUrl: () => '',
 
@@ -42,6 +43,43 @@ const renderRail = (ui: React.ReactElement) =>
   render(<LocaleProvider initialLocale="en">{ui}</LocaleProvider>);
 
 describe('ServerRail', () => {
+  beforeEach(() => {
+    moveRelay.mockClear();
+    relays.list = [];
+  });
+
+  it('supports a keyboard move without changing the selected community', () => {
+    relays.list = ['wss://one.example', 'wss://two.example'];
+    const select = vi.fn();
+    renderRail(<ServerRail mode={{ kind: 'dm' }} onPickDM={vi.fn()} onPickRelay={select} />);
+    const two = screen.getByTitle(relays.list[1]);
+    two.focus();
+    fireEvent.keyDown(two, { key: 'F10', shiftKey: true });
+    fireEvent.keyDown(document.activeElement!, { key: 'End' });
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    const move = screen.getByRole('menuitem', { name: 'Move up' });
+    expect(move).toHaveFocus();
+    fireEvent.click(move);
+    expect(moveRelay).toHaveBeenCalledExactlyOnceWith(relays.list[1], relays.list[0]);
+    expect(two).toHaveFocus();
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('moves a dragged relay into another slot without selecting it or accepting an outside drop', () => {
+    relays.list = ['wss://one.example', 'wss://two.example'];
+    const select = vi.fn();
+    renderRail(<ServerRail mode={{ kind: 'dm' }} onPickDM={vi.fn()} onPickRelay={select} />);
+    const [one, two] = relays.list.map(url => screen.getByTitle(url));
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.drop(two, { dataTransfer });
+    expect(moveRelay).not.toHaveBeenCalled();
+    fireEvent.dragStart(one, { dataTransfer });
+    fireEvent.dragOver(two, { dataTransfer });
+    fireEvent.drop(two, { dataTransfer });
+    expect(moveRelay).toHaveBeenCalledExactlyOnceWith(...relays.list);
+    expect(select).not.toHaveBeenCalled();
+    relays.list = [];
+  });
   it('leaves its background transparent for the animated app backdrop', () => {
     renderRail(<ServerRail mode={{ kind: 'dm' }} onPickDM={() => {}} onPickRelay={() => {}} />);
     expect(screen.queryByTestId('relay-deck-picker')).not.toBeInTheDocument();
@@ -93,7 +131,7 @@ describe('ServerRail', () => {
 describe('first-run anchors', () => {
   beforeEach(() => {
     relays.list = [];
-    useHintsStore.setState({ seen: [], muted: false });
+    useHintsStore.setState({ seen: [], mode: 'on' });
   });
 
   it('anchors every rail hint the registry expects to find here', () => {

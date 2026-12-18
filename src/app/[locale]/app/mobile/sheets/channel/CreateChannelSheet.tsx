@@ -2,16 +2,15 @@
 
 import { useId } from 'react';
 import { ChannelKindPicker } from '@/components/chat/channel/ChannelKindPicker';
+import type { CreateChannelValues } from '@/services/chat/channel/create-channel-form';
 import { useTranslations } from 'next-intl';
 import { useCreateChannelSheet } from '@/hooks/shell/mobile/sheets/channel/useCreateChannelSheet';
 import Sheet from '@/components/ui/overlays/Sheet';
 import Form from '@/components/ui/forms/Form';
-import FormActions from '@/components/ui/forms/FormActions';
+import SheetActions from '@/components/ui/overlays/SheetActions';
 import FormError from '@/components/ui/forms/FormError';
 import Input from '@/components/ui/forms/Input';
-import SheetActions from '@/components/ui/overlays/SheetActions';
 import SheetHeader from '@/components/ui/overlays/SheetHeader';
-import { PlusIcon } from '@/assets/icons';
 import Label from '@/components/ui/forms/Label';
 
 /**
@@ -26,7 +25,7 @@ export function CreateChannelSheet({
 }: {
   relayLabel: string;
   close: () => void;
-  onCreated: (groupId: string) => void;
+  onCreated: (groupId: string, kind: CreateChannelValues['kind']) => void;
 }) {
   const t = useTranslations();
   const nameId = useId();
@@ -34,14 +33,9 @@ export function CreateChannelSheet({
 
   return (
     <Sheet onClose={close} screen="create-channel" label={t('mobile.space.newChannel')} maxHeight="88%">
-      <SheetHeader
-        icon={<PlusIcon size={null} />}
-        title={t('mobile.space.newChannel')}
-        subtitle={t.rich('shell.channel.create.help', { settings: () => <strong>{t('shell.desktop.channel.settings')}</strong> })}
-      />
-      <Form form={form} layout="sheet">
-        <ChannelKindPicker field={form.field('kind')} />
-        <Label variant="sheetMono" htmlFor={nameId}>
+      <SheetHeader title={t('mobile.space.newChannel')} onClose={close} />
+      <Form form={form} layout="sheet" className="server-sheet-body">
+        <Label htmlFor={nameId}>
           {t('shell.channel.create.nameOn', { relay: relayLabel })}
         </Label>
         <div className="setup-input-wrap">
@@ -54,17 +48,13 @@ export function CreateChannelSheet({
             data-testid="mobile-create-channel-input"
           />
         </div>
+        <ChannelKindPicker form={form} />
         <FormError variant="sheet">{form.error}</FormError>
-        <FormActions
-          variant="sheet"
-          submitLabel={t('shell.channel.create.submit')}
-          busyLabel={t('shell.channel.create.creating')}
-          busy={form.submitting}
-          disabled={!form.canSubmit}
-          submitTestId="mobile-create-channel-submit"
-        />
       </Form>
-      <SheetActions onCancel={close} />
+      <SheetActions primary={{
+        form: form.id, label: t('shell.channel.create.submit'), busyLabel: t('shell.channel.create.creating'),
+        busy: form.submitting, disabled: !form.canSubmit, testId: 'mobile-create-channel-submit',
+      }} />
     </Sheet>
   );
 }

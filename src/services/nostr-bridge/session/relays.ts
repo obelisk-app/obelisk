@@ -127,11 +127,26 @@ export class RelayRail {
     }
   }
 
-  /** Account-data recovery updates the rail without connecting or authenticating to another relay. */
+  /** Move an existing tile to another tile's slot. Never import drag data or switch sessions. */
+  moveRelay(url: string, target: string): void {
+    const configured = this.t.state.configuredRelays;
+    const next = [...configured.get()];
+    const from = next.indexOf(url);
+    const to = next.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    next.splice(from, 1);
+    next.splice(to, 0, url);
+    configured.set(next);
+    this.persistRelays();
+  }
+
+  /** Account data owns membership, but has no ordering field. Keep local positions on recovery. */
   restoreConnections(relays: string[]): void {
     const list = uniqueRelayUrls(relays.filter(isImportableRelayUrl));
     if (!list.length) return;
-    this.t.state.configuredRelays.set(list);
+    const pending = new Set(list);
+    const retained = this.t.state.configuredRelays.get().filter(url => pending.delete(url));
+    this.t.state.configuredRelays.set([...retained, ...pending]);
     this.persistRelays();
   }
 

@@ -10,6 +10,7 @@ export const nostrActions = {
   connect: async () => (await getBridge()).connect(),
   switchRelay: async (url: string) => (await getBridge()).switchRelay(url),
   addRelay: async (url: string) => (await getBridge()).addRelay(url),
+  moveRelay: async (url: string, target: string) => (await getBridge()).moveRelay(url, target),
   removeRelay: async (url: string) => (await getBridge()).removeRelay(url),
 
   saveMediaPack: async (pack: Parameters<Awaited<ReturnType<typeof getBridge>>['saveMediaPack']>[0]) =>

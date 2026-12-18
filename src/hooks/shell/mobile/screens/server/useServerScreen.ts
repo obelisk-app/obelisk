@@ -90,14 +90,17 @@ export function useServerScreen(selectGroup: (groupId: string, kind: JsGroup['ki
       if (normalizeRelayUrl(url) !== normalizeRelayUrl(relay ?? '')) void nostrActions.switchRelay(url);
     },
     addRelayOpen,
-    openAddRelay: () => setAddRelayOpen(true),
+    openAddRelay: () => {
+      setRelayMenuFor(null);
+      setAddRelayOpen(true);
+    },
     closeAddRelay: () => setAddRelayOpen(false),
     createChannelOpen: createChannelOpen && !!relay,
     openCreateChannel: () => {
       if (relay) setCreateChannelOpen(true);
     },
     closeCreateChannel: () => setCreateChannelOpen(false),
-    onChannelCreated: (id: string) => selectGroup(id, 'text'),
+    onChannelCreated: (id: string, kind: JsGroup['kind'] = 'text') => selectGroup(id, kind),
     relayMenuFor,
     openRelayMenu: setRelayMenuFor,
     openActiveRelayMenu: () => {

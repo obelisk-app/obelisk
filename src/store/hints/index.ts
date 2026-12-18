@@ -1,15 +1,8 @@
 /**
  * Which discovery hints this account has already seen.
  *
- * A fresh account lands on an empty shell and is left to guess what a relay
- * is, what the feed covers, or where its identity lives. Rather than a tour
- * that demands attention up front, each surface explains itself the first
- * time you reach it: the control carries a dot, and a small callout says in
- * one line what the thing is. Once seen, or once used, it never returns.
- *
- * "Seen" is the whole state, and it has to be reactive: the dot on a control
- * disappears the moment its hint is dismissed, wherever that control is
- * rendered.
+ * Only an explicit opt-in enables dots and callouts. Skipping the offer
+ * and muting during a tip both leave them off until a manual replay.
  */
 
 import { create } from 'zustand';
@@ -20,45 +13,46 @@ import { stringArray, versionedPersist } from '../common/persist-version';
 
 interface HintsState {
   seen: string[];
-  /** Hints are off entirely: the "don't show tips" escape hatch. */
-  muted: boolean;
+  mode: 'pending' | 'off' | 'on';
   isSeen: (id: string) => boolean;
   markSeen: (id: string) => void;
   /** Stop showing hints without marking every id, so a later reset restores them. */
   muteHints: () => void;
-  /** "Show tips again": back to a brand-new account's state. */
+  /** Start the tips from the beginning, including after a skip. */
   resetHints: () => void;
 }
 
-type HintsPersisted = Pick<HintsState, 'seen' | 'muted'>;
+type HintsPersisted = Pick<HintsState, 'seen' | 'mode'>;
 
-/** Saved-shape version. 0: before versioning, same fields. */
-export const HINTS_STORE_VERSION = 1;
+/** Up to v1 tips were enabled by default, so only a mute was explicit. */
+export const HINTS_STORE_VERSION = 2;
 
 export function sanitizeHintsPersisted(raw: Record<string, unknown>): HintsPersisted {
-  return { seen: stringArray(raw.seen), muted: raw.muted === true };
+  const mode = raw.mode === 'on' || raw.mode === 'off' ? raw.mode : 'pending';
+  return { seen: stringArray(raw.seen), mode };
 }
 
 export const useHintsStore = create<HintsState>()(
   persist(
     (set, get) => ({
       seen: [],
-      muted: false,
+      mode: 'pending',
       isSeen: (id) => get().seen.includes(id),
       markSeen: (id) => {
         const { seen } = get();
         if (seen.includes(id)) return;
         set({ seen: [...seen, id] });
       },
-      muteHints: () => set({ muted: true }),
-      resetHints: () => set({ seen: [], muted: false }),
+      muteHints: () => set({ mode: 'off' }),
+      resetHints: () => set({ seen: [], mode: 'on' }),
     }),
     {
       name: 'obelisk:hints',
       storage: createJSONStorage(() => quotaSafeLocalStorage),
-      partialize: (s): HintsPersisted => ({ seen: s.seen, muted: s.muted }),
+      partialize: (s): HintsPersisted => ({ seen: s.seen, mode: s.mode }),
       ...versionedPersist<HintsState, HintsPersisted>({
         version: HINTS_STORE_VERSION,
+        upgrades: { 1: (raw) => ({ seen: raw.seen, mode: raw.muted === true ? 'off' : 'pending' }) },
         sanitize: sanitizeHintsPersisted,
       }),
     },

@@ -3,7 +3,7 @@ import { waitFor } from '@testing-library/react';
 import { useHintsStore, ensureHintsStoreForAccount, HINTS_STORE_VERSION } from '@/store/hints';
 import { CORRUPT_STATES, freshPubkey, readBlob, seedBlob } from '../persist-blob';
 
-const reset = () => useHintsStore.setState({ seen: [], muted: false });
+const reset = () => useHintsStore.setState({ seen: [], mode: 'pending' });
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -30,17 +30,17 @@ describe('hints store', () => {
     markSeen('rail-feed');
     muteHints();
 
-    expect(useHintsStore.getState().muted).toBe(true);
+    expect(useHintsStore.getState().mode).toBe('off');
     expect(useHintsStore.getState().seen).toEqual(['rail-feed']);
   });
 
-  it('resets to a brand-new account', () => {
+  it('explicit replay turns tips on and clears progress', () => {
     const { markSeen, muteHints, resetHints } = useHintsStore.getState();
     markSeen('rail-feed');
     muteHints();
     resetHints();
 
-    expect(useHintsStore.getState()).toMatchObject({ seen: [], muted: false });
+    expect(useHintsStore.getState()).toMatchObject({ seen: [], mode: 'on' });
   });
 
   it('persists under a per-account key', async () => {
@@ -82,9 +82,9 @@ describe('hints store saved-data migrations', () => {
     seedBlob(key(pk), { seen: ['rail-feed', 'feed-tab'], muted: true }, 0);
     ensureHintsStoreForAccount(pk);
     expect(useHintsStore.getState().seen).toEqual(['rail-feed', 'feed-tab']);
-    expect(useHintsStore.getState().muted).toBe(true);
+    expect(useHintsStore.getState().mode).toBe('off');
     expect(readBlob(key(pk))).toEqual({
-      state: { seen: ['rail-feed', 'feed-tab'], muted: true },
+      state: { seen: ['rail-feed', 'feed-tab'], mode: 'off' },
       version: HINTS_STORE_VERSION,
     });
   });
@@ -94,7 +94,7 @@ describe('hints store saved-data migrations', () => {
     seedBlob(key(pk), { seen: ['rail-feed', 7, null], muted: 'yes' }, 0);
     ensureHintsStoreForAccount(pk);
     expect(useHintsStore.getState().seen).toEqual(['rail-feed']);
-    expect(useHintsStore.getState().muted).toBe(false);
+    expect(useHintsStore.getState().mode).toBe('pending');
   });
 
   it.each(CORRUPT_STATES)('falls back to the defaults on %s', (_label, state, version) => {
@@ -102,6 +102,6 @@ describe('hints store saved-data migrations', () => {
     seedBlob(key(pk), state, version);
     expect(() => ensureHintsStoreForAccount(pk)).not.toThrow();
     expect(useHintsStore.getState().seen).toEqual([]);
-    expect(useHintsStore.getState().muted).toBe(false);
+    expect(useHintsStore.getState().mode).toBe('pending');
   });
 });

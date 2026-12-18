@@ -189,7 +189,7 @@ describe("SettingsPrefsScreen", () => {
     expect(screen.getByTestId('language-preference')).toBeTruthy();
     expect(screen.getByTestId('language-option-en')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('mobile-download-backup')).toBeInTheDocument();
-    expect(screen.getByTestId('developer-signature-test')).toBeInTheDocument();
+    expect(screen.getByTestId('mobile-developer-submenu')).toBeInTheDocument();
   });
 
   it('loads the invite allowance only after explicit authorization', async () => {
@@ -274,12 +274,14 @@ describe("SettingsPrefsScreen", () => {
     expect(screen.getByTestId('mobile-appearance-submenu')).toBeInTheDocument();
   });
 
-  it('keeps relay logging inside the collapsed developer settings', () => {
+  it('opens relay logging and the signature test on a separate developer screen', () => {
     renderWithLocale(<SettingsPrefsScreen go={vi.fn()} />);
-
-    const developer = screen.getByTestId('developer-signature-test');
-    expect(developer).not.toHaveAttribute('open');
-    expect(screen.getByTestId('mobile-developer-relay-debug-toggle').closest('details')).toBe(developer);
+    expect(screen.queryByTestId('request-mock-signatures')).toBeNull();
+    fireEvent.click(screen.getByTestId('mobile-developer-submenu'));
+    expect(screen.getByTestId('mobile-developer-relay-debug-toggle').closest('details')).toBeNull();
+    expect(screen.getByTestId('request-mock-signatures')).toBeVisible();
+    fireEvent.click(screen.getByTestId('prefs-detail-back'));
+    expect(screen.queryByTestId('developer-signature-test')).toBeNull();
   });
 
   it('renders preferences from the configured language', () => {

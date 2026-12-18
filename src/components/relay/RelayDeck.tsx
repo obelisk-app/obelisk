@@ -31,7 +31,7 @@ export default function RelayDeck({ relays, activeRelay, onSelect, onClose, onFi
       </div>
       <div className="flex items-center justify-center gap-3 px-4 py-2">
         {relays.length > 1 && <Button variant="secondary" size="icon" className="relay-switcher-control" aria-label={t('common.previous')} onClick={() => vm.step(-1)}><ChevronUpIcon size={22} /></Button>}
-        {onAdd && <Button variant="outlinePill" className="min-h-12" onClick={onAdd}><PlusIcon size={19} />{t('mobile.rail.addRelay')}</Button>}
+        {onAdd && <Button variant="pill" size="sm" className="min-h-12 min-w-0 whitespace-normal" onClick={onAdd}><PlusIcon size={19} />{t('shell.rail.addRelay')}</Button>}
         {relays.length > 1 && <Button variant="secondary" size="icon" className="relay-switcher-control" aria-label={t('common.next')} onClick={() => vm.step(1)}><ChevronDownIcon size={22} /></Button>}
       </div>
     </div>

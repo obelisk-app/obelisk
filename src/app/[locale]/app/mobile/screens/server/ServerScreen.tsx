@@ -45,7 +45,7 @@ export function ServerScreen({
             onOpenMenu={vm.openActiveRelayMenu}
           />
 
-          <div className="channel-list native-scroll-y" ref={channelListRef}>
+          <div className="channel-list native-scroll-y" ref={channelListRef} data-tour="channels-list">
             <ServerChannelList vm={vm} />
           </div>
         </section>
@@ -62,6 +62,7 @@ export function ServerScreen({
       {vm.relayMenuFor && (
         <RelayMenuSheet
           close={vm.closeRelayMenu}
+          onAdd={vm.openAddRelay}
           relayUrl={vm.relayMenuFor.url}
           label={vm.relayMenuFor.label}
           iconUrl={vm.relayMenuFor.iconUrl}

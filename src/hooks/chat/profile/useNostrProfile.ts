@@ -9,6 +9,7 @@ import type { ComposerMode } from '@/hooks/social/composer/useNoteDraft';
 import { copyWithToast } from '@/services/common/clipboard';
 import { displayNameFor } from '@/utils/identity/display-name';
 import { safeNpub } from '@/utils/identity/short-npub';
+import { scrollBehavior } from '@/utils/layout/scroll-behavior';
 import { useProfileMeta } from './useProfileMeta';
 import { useProfileFollow } from './useProfileFollow';
 import { useProfileFeed } from './useProfileFeed';
@@ -29,6 +30,19 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
   const [expandedMedia, setExpandedMedia] = useState<string | null>(null);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [openArticle, setOpenArticle] = useState<NostrEvent | null>(null);
+  // The You tab scrolls its header and all four feeds in the same element.
+  // Reattach after returning from an inline thread or article.
+  const [scrolled, setScrolled] = useState<HTMLDivElement | null>(null);
+  const ownProfileRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const update = () => setScrolled(node.scrollTop > Math.max(360, node.clientHeight / 2) ? node : null);
+    update();
+    node.addEventListener('scroll', update, { passive: true });
+    return () => {
+      node.removeEventListener('scroll', update);
+      setScrolled(null);
+    };
+  }, []);
   const displayName = displayNameFor(pubkey, meta);
 
   // Stable identity: NoteCard's memo compares handlers by reference.
@@ -40,6 +54,8 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
     meta,
     follow,
     isMe: follow.isMe,
+    ownProfileRef,
+    backToTop: scrolled ? () => scrolled.scrollTo({ top: 0, behavior: scrollBehavior() }) : undefined,
     displayName,
     tab,
     setTab,

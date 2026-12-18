@@ -1,10 +1,15 @@
 # Onboarding: discovery hints
 
-New accounts land on an empty shell. Nothing in the UI says that a relay is
-a community rather than a server you have an account on, that the feed is
-all of Nostr rather than the relay you're chatting in, or that the key *is*
-the account. The hints explain each of those where it lives, the first time
-you get there.
+Tips are off by default. After login the server screen (or desktop channel)
+offers **Show tips** and **Skip** inline. Relay access problems suppress the
+offer. Until a choice is made there are no dots, callouts or learning listeners.
+Store version 2 remembers `pending`, `on` or `off` per account on this device.
+A historical mute stays off; the former automatic default is not consent.
+
+Following with no contacts offers the reviewed La Crypta snapshot first, even
+before social relay discovery. Its 73 members include León. Obelisk adds Fabri
+to the displayed selection only, leaving the signed event intact. Following is
+an explicit action that merges contacts into one kind-3 publication.
 
 They are **not** a tour. There is no forced sequence, nothing dims, nothing
 stops taking clicks, and no step demands attention before you can use the
@@ -48,7 +53,7 @@ it for good.
   button is never told what the feed button is.
 - **Ignoring is not dismissing.** Clicking elsewhere leaves the hint for
   next time; only "Got it", Escape, or using the control end it.
-- **Muting is not seeing.** "Don't show tips" sets `muted`, leaving `seen`
+- **Muting is not seeing.** "Don't show tips" sets `mode: 'off'`, leaving `seen`
   alone, so "Show tips again" restores the whole set rather than the
   remainder.
 - **Per account.** Switching accounts clears the in-memory set before

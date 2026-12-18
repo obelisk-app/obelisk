@@ -363,6 +363,9 @@
     "failed": "La búsqueda falló. Probá de nuevo."
   },
   "hints": {
+    "offer": "¿Querés tips para usar Obelisk?",
+    "start": "Ver tips",
+    "skip": "Omitir",
     "gotIt": "Entendido",
     "dismissAll": "No mostrar tips",
     "replay": "Ver los tips de nuevo",

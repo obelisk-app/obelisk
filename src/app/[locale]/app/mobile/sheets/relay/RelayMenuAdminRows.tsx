@@ -9,21 +9,11 @@ import { HashIcon, ImageIcon, SmileIcon, StarIcon, UsersIcon } from '@/assets/ic
 export function RelayMenuAdminRows({ onOpen }: { onOpen: (panel: RelayMenuPanel) => void }) {
   const t = useTranslations();
   return (
-    <>
-      <div
-        data-testid="mobile-relay-admin-section"
-        style={{
-          marginTop: 6,
-          padding: '0 4px',
-          fontSize: 10,
-          fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.12em',
-          color: 'var(--app-text-mute)',
-        }}
-      >
+    <section>
+      <div data-testid="mobile-relay-admin-section" className="mb-2 px-1 text-sm font-semibold text-lc-green">
         {t('mobile.members.admin')}
       </div>
+      <div className="preference-group">
       <RelayMenuRow
         icon={<ImageIcon size={20} strokeWidth={1.5} />}
         rowLabel={t('mobile.branding.edit')}
@@ -54,6 +44,7 @@ export function RelayMenuAdminRows({ onOpen }: { onOpen: (panel: RelayMenuPanel)
         hint={t('mobile.space.peopleHint')}
         onClick={() => onOpen('members')}
       />
-    </>
+      </div>
+    </section>
   );
 }

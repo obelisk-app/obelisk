@@ -6,6 +6,8 @@ import { useSuggestedRelayItem } from '@/hooks/relay/rail/useSuggestedRelayItem'
 import Button from '@/components/ui/buttons/Button';
 import ErrorState from '@/components/ui/feedback/ErrorState';
 import RemoteImage from '@/components/ui/media/RemoteImage';
+import { RelayHorizon } from '@/assets/illustrations/relay/RelayHorizon';
+import { CheckIcon } from '@/assets/icons';
 
 /** One suggested relay in the add-relay dialog: icon, name, URL, description and Add. */
 export function SuggestedRelayItem({
@@ -20,7 +22,10 @@ export function SuggestedRelayItem({
   const t = useTranslations();
   const item = useSuggestedRelayItem(url, alreadyAdded, onAdded);
   return (
-    <li data-testid={`suggested-community-${item.host}`} className="flex items-center gap-3 rounded-xl border border-lc-border bg-lc-card/60 p-3">
+    <li data-testid={`suggested-community-${item.host}`} className="relative isolate overflow-hidden rounded-2xl border border-white/15 bg-black p-3 text-white">
+      <RelayHorizon accent={item.accent} />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/40" />
+      <div className="relative flex items-center gap-2">
       <div
         className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl text-base font-bold text-white"
         style={{ background: item.icon ? '#000' : item.accent }}
@@ -37,14 +42,16 @@ export function SuggestedRelayItem({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <Text as="div" size="sm" tone="default" weight="semibold" className="truncate">{item.name}</Text>
-        {item.name !== item.host && <Text as="div" variant="caption" className="truncate">{item.host}</Text>}
-        {item.description && <Text as="div" variant="caption" className="mt-0.5 truncate">{item.description}</Text>}
-        {item.error && <ErrorState as="div" className="mt-1">{item.error}</ErrorState>}
+        <Text as="div" weight="semibold" className="break-words leading-tight text-white">{item.name}</Text>
+        {item.name !== item.host && <Text as="div" size="xs" className="mt-1 break-all text-white/80">{item.host}</Text>}
       </div>
-      <Button variant="outline" size="sm" onClick={() => void item.add()} disabled={alreadyAdded || item.busy} className="shrink-0">
+      <Button variant={alreadyAdded ? 'outlinePill' : 'pill'} size="sm" onClick={() => void item.add()} disabled={alreadyAdded || item.busy} className="min-h-11 shrink-0 disabled:opacity-90">
+        {alreadyAdded && <CheckIcon size={15} />}
         {alreadyAdded ? t('shell.rail.addModal.added') : item.busy ? t('shell.rail.addModal.adding') : t('shell.rail.addModal.add')}
       </Button>
+      </div>
+      {item.description && <Text as="div" size="sm" className="relative mt-3 line-clamp-3 break-words text-white/90">{item.description}</Text>}
+      {item.error && <ErrorState as="div" className="relative mt-1">{item.error}</ErrorState>}
     </li>
   );
 }

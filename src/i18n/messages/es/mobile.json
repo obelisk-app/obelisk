@@ -106,8 +106,11 @@
   },
   "search": {
     "aria": "Buscar mensajes, personas y canales",
-    "placeholder": "Buscar mensajes, personas, canales...",
+    "placeholder": "Buscar en el servidor",
     "all": "Todo",
+    "author": "Autor",
+    "mentionsMe": "Me menciona",
+    "images": "Imágenes",
     "channelsHelp": "Escribí para filtrar canales.",
     "serverSideHelp": "La búsqueda de mensajes del servidor usa from:, in:#, has:."
   },

@@ -106,8 +106,11 @@
   },
   "search": {
     "aria": "Buscar mensagens, pessoas e canais",
-    "placeholder": "Buscar mensagens, pessoas, canais...",
+    "placeholder": "Buscar no servidor",
     "all": "Tudo",
+    "author": "Autor",
+    "mentionsMe": "Me menciona",
+    "images": "Imagens",
     "channelsHelp": "Digite para filtrar os canais.",
     "serverSideHelp": "A busca de mensagens no servidor aceita from:, in:#, has:."
   },

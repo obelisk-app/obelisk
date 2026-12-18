@@ -21,7 +21,7 @@ export interface SheetHeaderProps {
   /** A back chevron before the title, for a sheet with sub-views. */
   onBack?: () => void;
   backLabel?: string;
-  /** Title variant: dismiss informational sheets without a separate footer. */
+  /** Title and identity variants: dismiss sheets without a separate footer. */
   onClose?: () => void;
   /** Identity only: the avatar. */
   media?: ReactNode;
@@ -53,6 +53,7 @@ export default function SheetHeader({ title, icon, subtitle, onBack, backLabel, 
           <h2 className="sheet-identity-name" data-testid={titleTestId}>{title}</h2>
           {subtitle !== undefined && <div className="sheet-identity-sub">{subtitle}</div>}
         </div>
+        {onClose && <CloseButton onClick={onClose} className="sheet-title-close" />}
       </div>
     );
   }

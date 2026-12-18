@@ -2446,8 +2446,6 @@
   align-items: center;
   gap: 6px;
   padding: calc(10px + env(safe-area-inset-top)) clamp(8px, 3vw, 16px) 12px;
-  background: linear-gradient(var(--chrome-surface), transparent);
-  border-bottom: 1px solid var(--app-line-soft);
   flex-shrink: 0;
 }
 .obelisk-mobile .dm-protocol-bar {
@@ -2854,11 +2852,19 @@
   50% { transform: scaleY(1); }
 }
 
+.obelisk-mobile .post-editor { background: var(--app-bg); }
+.obelisk-mobile .post-editor > header,
+.obelisk-mobile .search-header,
+.obelisk-mobile .feed-toolbar,
+.obelisk-mobile [data-screen='dms-list'] .app-header,
+.obelisk-mobile .dm-header {
+  background: linear-gradient(to bottom, var(--chrome-surface), var(--app-bg));
+  border-bottom: 1px solid var(--app-line);
+}
 /* Feed and profile share the same compact, scroll-safe source controls. */
 .obelisk-mobile .feed-toolbar {
   padding: calc(9px + env(safe-area-inset-top)) 12px 9px;
   gap: 4px;
-  background: linear-gradient(to bottom, var(--chrome-surface), var(--app-bg));
 }
 .obelisk-mobile .feed-tools { gap: 2px; }
 .obelisk-mobile .feed-tools > button {
@@ -2899,6 +2905,7 @@
 
 /* ===== profile view ===== */
 .obelisk-mobile .profile-view-screen {
+  padding-bottom: 92px;
   /* 104px on a 390px phone, centered on the bottom edge of the cover. */
   --profile-cover-height: clamp(128px, 37vw, 184px);
   --profile-avatar-size: clamp(88px, 26.67vw, 112px);
@@ -3151,8 +3158,12 @@
   gap: 8px;
   padding: 12px 12px 12px;
   flex-shrink: 0;
-  padding-top: max(12px, env(safe-area-inset-top));
+  padding-top: calc(12px + env(safe-area-inset-top));
 }
+.obelisk-mobile .search-header .search-input-wrap { height: 46px; background: var(--chrome-surface); }
+.obelisk-mobile .search-header .search-input-wrap input { font-size: 16px; }
+.obelisk-mobile .search-header .search-input-wrap input::-webkit-search-cancel-button { display: none; }
+.obelisk-mobile .search-header .search-input-wrap svg { width: 18px; height: 18px; color: var(--app-text-dim); }
 .obelisk-mobile .search-input-wrap {
   flex: 1;
   display: flex;
@@ -3184,13 +3195,14 @@
   min-width: 0;
 }
 .obelisk-mobile .search-input-wrap input::placeholder {
-  color: var(--app-text-mute);
+  color: var(--app-text-dim);
 }
 .obelisk-mobile .search-clear {
-  width: 18px;
-  height: 18px;
+  width: 44px;
+  height: 44px;
+  margin-right: -14px;
   border-radius: 50%;
-  background: var(--app-surface-2);
+  background: transparent;
   color: var(--app-text-mute);
   display: flex;
   align-items: center;
@@ -3200,18 +3212,13 @@
   cursor: pointer;
 }
 .obelisk-mobile .search-context-pill {
-  margin: 0 12px 8px;
+  margin: 12px 16px;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  background: var(--accent-soft);
-  border: 1px solid rgba(180, 249, 83, 0.25);
-  border-radius: 999px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  color: var(--accent);
-  width: fit-content;
+  font-size: 14px;
+  color: var(--app-text-dim);
   flex-shrink: 0;
 }
 .obelisk-mobile .search-filter-chips {
@@ -3229,40 +3236,43 @@
 }
 .obelisk-mobile .search-filter-chips::-webkit-scrollbar { display: none; }
 .obelisk-mobile .search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
   padding: 7px 12px;
   border-radius: 999px;
-  background: transparent;
+  background: var(--chrome-surface);
   border: 1px solid var(--app-line);
-  color: var(--app-text-dim);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  color: var(--app-text);
+  font-size: 14px;
   cursor: pointer;
   flex-shrink: 0;
   white-space: nowrap;
 }
-.obelisk-mobile .search-chip.active {
+.obelisk-mobile .search-chip[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 .obelisk-mobile .search-section-label {
-  padding: 8px 16px 4px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--app-text-mute);
+  padding: 12px 8px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-accent);
   flex-shrink: 0;
 }
 .obelisk-mobile .search-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   -webkit-overflow-scrolling: touch;
 }
+.obelisk-mobile .search-body .ch-row { flex: none; min-height: 52px; background: var(--chrome-surface); border-radius: 14px; margin-bottom: 4px; }
+.obelisk-mobile .search-body .ch-name { color: var(--app-text); font-size: 16px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .obelisk-mobile .search-empty {
   text-align: center;
   padding: 32px 24px;
@@ -3731,7 +3741,7 @@
   top: 50%;
   transform: translateY(-50%);
 }
-.obelisk-mobile .sheet-title-row .sheet-title-close {
+.obelisk-mobile :is(.sheet-title-row, .sheet-identity) .sheet-title-close {
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -3740,7 +3750,7 @@
 }
 .obelisk-mobile.connection-overlay { z-index: 160; background: transparent; }
 .obelisk-mobile.connection-overlay::before, .obelisk-mobile.connection-overlay::after { content: none; }
-.obelisk-mobile .sheet-host[data-screen='relay-status'] .sheet {
+.obelisk-mobile .sheet-host:is([data-screen='relay-status'], [data-screen='create-channel'], [data-screen='add-relay'], [data-screen='relay-menu']) > .sheet {
   gap: 8px;
   overflow: hidden;
   background: linear-gradient(var(--chrome-surface), var(--app-surface) 160px);
@@ -3827,13 +3837,14 @@
   cursor: pointer;
   text-align: center;
 }
-.obelisk-mobile .relay-menu-close {
-  align-self: center;
-  padding: 9px 22px;
-  border: 1px solid var(--app-line);
-  border-radius: 999px;
-  background: var(--app-surface);
-}
+.obelisk-mobile :is([data-screen='create-channel'], [data-screen='add-relay']) .sheet-title-row { justify-content: space-between; gap: 10px; flex: none; }
+.obelisk-mobile :is([data-screen='create-channel'], [data-screen='add-relay']) .zap-title { font-size: 21px; line-height: 1.2; text-align: left; }
+.obelisk-mobile .server-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 3px; }
+.obelisk-mobile .server-sheet-body > * { flex: none; }
+.obelisk-mobile .server-sheet-body input { font-size: 16px; min-height: 44px; }
+.obelisk-mobile .server-sheet-body .preference-group { overflow: hidden; }
+.obelisk-mobile .server-option-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 12px; background: rgb(255 255 255 / 6%); }
+.obelisk-mobile .server-sheet-body .server-leave { color: #ff8585; background: rgb(239 68 68 / 7%); border-radius: 18px; font-size: 15px; gap: 12px; }
 
 /* ===== login screen ===== */
 .obelisk-mobile .login-screen {
@@ -4269,7 +4280,7 @@
   line-height: 1.35;
   text-align: left;
 }
-.obelisk-mobile .preference-group > :is(.settings-row, details):not(:first-child) { border-top: 1px solid rgb(255 255 255 / 7%); }
+.obelisk-mobile .preference-group > .settings-row:not(:first-child) { border-top: 1px solid rgb(255 255 255 / 7%); }
 .obelisk-mobile .preference-group .settings-row.action:active { background: rgb(255 255 255 / 6%); }
 .obelisk-mobile .preference-group .settings-row > svg:first-child {
   flex: none;
@@ -4286,11 +4297,6 @@
   max-width: 100%;
   overflow: visible;
   color: var(--app-text-dim);
-}
-.obelisk-mobile .preference-group summary.settings-section-title {
-  min-height: 52px;
-  padding: 15px;
-  color: var(--app-text);
 }
 .obelisk-mobile .preference-group .language-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .obelisk-mobile .language-row [role='group'] { display: flex; flex-wrap: wrap; border-radius: 14px; }
@@ -4998,6 +5004,8 @@
 .obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header {
   padding-top: calc(12px + env(safe-area-inset-top));
   gap: 6px;
+}
+.obelisk-mobile [data-screen='inbox'] .app-header {
   background: linear-gradient(to bottom, var(--chrome-surface), transparent);
 }
 .obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header h2 {

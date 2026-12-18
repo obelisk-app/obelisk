@@ -157,6 +157,19 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
+  it('offers an up arrow after scrolling down on You and hides it again at the top', () => {
+    bridgeMocks.myPubkey = AUTHOR;
+    renderProfile({ settingsMode: true, mobile: true });
+    const profile = screen.getByTestId('nostr-profile');
+    profile.scrollTo = vi.fn();
+    expect(screen.queryByTestId('profile-back-to-top')).toBeNull();
+    fireEvent.scroll(profile, { target: { scrollTop: 810 } });
+    fireEvent.click(screen.getByTestId('profile-back-to-top'));
+    expect(profile.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    fireEvent.scroll(profile, { target: { scrollTop: 0 } });
+    expect(screen.queryByTestId('profile-back-to-top')).toBeNull();
+  });
+
   it('loads the author feed through the shared social core, not its own pool', async () => {
     renderProfile();
     await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalled());

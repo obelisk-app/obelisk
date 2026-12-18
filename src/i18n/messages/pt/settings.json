@@ -356,12 +356,6 @@
     "remove": "Apagar",
     "removing": "Apagando...",
     "learnMore": "Para que serve, e outras formas de apagar",
-    "analytics": {
-      "title": "Google Analytics",
-      "granted": "Permitido. O Google recebe as páginas que você abre (no app, em qual relay e em qual canal você está) e sua localização aproximada a partir do seu endereço IP, e guarda um cookie com um identificador deste dispositivo. Escolha \"Não permitir\" para parar agora; os cookies dele são apagados na hora.",
-      "denied": "Não permitido. Nada do Google carrega, e nenhum cookie do Analytics fica guardado.",
-      "unset": "Ainda sem resposta. Nada do Google carrega até você permitir."
-    },
     "removeAll": {
       "title": "Apagar tudo deste dispositivo",
       "description": "Desconecta você, apaga o seu login criptografado e tudo o que está acima, e depois recarrega.",
@@ -383,7 +377,7 @@
       "wallet": "A conexão da carteira é apagada deste dispositivo e a página recarrega. Para fazer zaps ou pagar de novo pelo Obelisk, cole o link de conexão do app da sua carteira. A carteira e o saldo dela não são afetados.",
       "offline": "Os arquivos salvos do app são apagados. O Obelisk baixa tudo de novo da próxima vez que carregar, e até lá não abre sem conexão.",
       "language": "O Obelisk esquece o idioma que você escolheu e volta ao idioma do seu navegador. A página recarrega.",
-      "analytics": "Sua resposta sobre o Google Analytics e os cookies dele são apagados. O Analytics para, e o Obelisk pergunta de novo; nada do Google carrega se você não permitir."
+      "analytics": "Sua preferência do Google Analytics e os cookies dele são apagados. O Analytics fica desativado até você ativá-lo."
     }
   },
   "invites": {

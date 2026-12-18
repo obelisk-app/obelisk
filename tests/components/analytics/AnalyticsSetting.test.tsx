@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LocaleProvider, translator } from '@tests/support/intl';
-import AnalyticsSetting from '@/components/settings/privacy/AnalyticsSetting';
+import AnalyticsSetting from '@/components/analytics/AnalyticsSetting';
 import LocalDataPanel from '@/components/settings/privacy/LocalDataPanel';
 import { ANALYTICS_CONSENT_KEY } from '@/constants/analytics/consent';
 import { googleScripts, optedOut, resetAnalyticsPage, simulateGtagCookies } from '@tests/support/analytics';
@@ -20,7 +20,8 @@ describe('Settings > Data on this device: Google Analytics', () => {
 
   it.each(['en', 'es', 'pt'] as const)('says there is no answer yet, and nothing loads (%s)', (locale) => {
     renderSetting(locale);
-    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator(locale)('settings.localData.analytics.unset'));
+    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator(locale)('common.analyticsConsent.unset'));
+    expect(screen.getByTestId('analytics-setting')).toHaveTextContent(translator(locale)('common.analyticsConsent.body'));
     expect(googleScripts()).toEqual([]);
   });
 
@@ -29,7 +30,7 @@ describe('Settings > Data on this device: Google Analytics', () => {
     fireEvent.click(screen.getByTestId('analytics-setting-granted'));
     expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('granted');
     expect(googleScripts()).toHaveLength(1);
-    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator('en')('settings.localData.analytics.granted'));
+    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator('en')('common.analyticsConsent.currentGranted'));
     expect(screen.getByTestId('analytics-setting-granted')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -42,7 +43,7 @@ describe('Settings > Data on this device: Google Analytics', () => {
     expect(localStorage.getItem(ANALYTICS_CONSENT_KEY)).toBe('denied');
     expect(optedOut()).toBe(true);
     expect(document.cookie).not.toMatch(/_ga/);
-    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator('en')('settings.localData.analytics.denied'));
+    expect(screen.getByTestId('analytics-setting-status')).toHaveTextContent(translator('en')('common.analyticsConsent.currentDenied'));
     expect(screen.getByTestId('analytics-setting-denied')).toHaveAttribute('aria-pressed', 'true');
   });
 });

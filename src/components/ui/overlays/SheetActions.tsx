@@ -24,7 +24,8 @@ export interface SheetPrimaryAction {
 export interface SheetActionsProps {
   /** The sheet's main action (`.btn-primary`); leave out for a footer that only dismisses. */
   primary?: SheetPrimaryAction;
-  onCancel: () => void;
+  /** Omit when the header already provides the dismiss button. */
+  onCancel?: () => void;
   /** Which word the dismiss button says. */
   dismiss?: 'cancel' | 'close';
   /** Extra class on the dismiss button (the relay menu's outlined Close). */
@@ -55,9 +56,9 @@ export default function SheetActions({ primary, onCancel, dismiss = 'cancel', ca
           {primary.busy && primary.busyLabel ? primary.busyLabel : primary.label}
         </Button>
       )}
-      <Button variant="mobileSecondary" type="button" className={cancelClassName} onClick={onCancel}>
+      {onCancel && <Button variant="mobileSecondary" type="button" className={cancelClassName} onClick={onCancel}>
         {dismiss === 'close' ? t('common.close') : t('common.cancel')}
-      </Button>
+      </Button>}
     </>
   );
 }

@@ -15,6 +15,9 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import { useTranslations } from 'next-intl';
 import FeedList from '@/components/social/feed/FeedList';
+import ComposeFab from '@/components/social/feed/ComposeFab';
+import IconButton from '@/components/ui/buttons/IconButton';
+import { ArrowUpIcon } from '@/assets/icons';
 import { ComposeButton } from '@/components/social/feed/FeedControls';
 import NoteComposer from '@/components/social/composer/NoteComposer';
 import MobileComposer from '@/components/social/composer/MobileComposer';
@@ -102,8 +105,9 @@ export default function NostrProfile({
     );
   }
 
-  return (
+  const profile = (
     <div
+      ref={mobile && settingsMode && vm.isMe ? vm.ownProfileRef : undefined}
       className={(settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
       data-testid="nostr-profile"
     >
@@ -118,7 +122,6 @@ export default function NostrProfile({
         onClose={onClose}
         onEditProfile={onEditProfile}
         onOpenSettings={onOpenSettings}
-        onCreatePost={vm.composeNote}
         onCopyNpub={vm.copyNpub}
         onExpandMedia={vm.setExpandedMedia}
       />
@@ -138,7 +141,7 @@ export default function NostrProfile({
 
       {/*
         Desktop composes in place; a phone gets the full-screen sheet from
-        the ✎ button in the header instead, because an inline row plus a
+        the floating pencil instead, because an inline row plus a
         keyboard leaves about two lines to write in.
       */}
       {vm.isMe && !mobile && (vm.composer?.kind === 'note' ? (
@@ -182,14 +185,6 @@ export default function NostrProfile({
         )}
       </div>
 
-      {mobile && vm.composer && (
-        <MobileComposer
-          mode={vm.composer}
-          onPublished={vm.notePublished}
-          onClose={vm.closeComposer}
-        />
-      )}
-
       {!mobile && vm.composer && vm.composer.kind !== 'note' && (
         <Modal onClose={vm.closeComposer} testId="profile-composer-modal" panelClassName="w-full max-w-lg mx-4 flex max-h-[85vh] flex-col overflow-hidden rounded-xl border border-lc-border bg-lc-dark shadow-xl">
           <ModalHeader
@@ -209,6 +204,24 @@ export default function NostrProfile({
 
       {vm.expandedMedia && (
         <ProfileMediaLightbox url={vm.expandedMedia} onClose={vm.closeMedia} />
+      )}
+    </div>
+  );
+  if (!mobile) return profile;
+  return (
+    <div className="relative h-full min-h-0 flex-1">
+      {profile}
+      {settingsMode && vm.isMe && vm.backToTop && !vm.composer && !vm.expandedMedia && (
+        <IconButton tone="overlay" size="11" aria-label={t('social.profileFeed.backToTop')} onClick={vm.backToTop}
+          data-testid="profile-back-to-top" className="absolute right-4 top-[calc(env(safe-area-inset-top)+78px)] z-20 border border-white/15 shadow-lg">
+          <ArrowUpIcon size={21} />
+        </IconButton>
+      )}
+      {vm.isMe && !vm.composer && !vm.expandedMedia && (
+        <ComposeFab mobile onCompose={vm.composeNote} testId="profile-create-post" />
+      )}
+      {vm.composer && (
+        <MobileComposer mode={vm.composer} onPublished={vm.notePublished} onClose={vm.closeComposer} />
       )}
     </div>
   );

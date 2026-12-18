@@ -49,6 +49,7 @@ export default function AppShell() {
         onJumpToChannel={vm.jumpToChannel}
         onJumpToDm={vm.openDm}
       />
+      <HintHost surface={vm.hintSurface} shell="desktop" />
       <div className="flex flex-1 overflow-hidden relative min-h-0">
         <DesktopSidebar
           relay={vm.relay}
@@ -106,12 +107,6 @@ export default function AppShell() {
           />
         )}
         <FloatingUserPanel sidebarWidth={vm.chrome.sidebarWidth} collapsed={vm.onSocialSurface} />
-        {/*
-          First-run hints for whatever is on screen. Mounted here rather than
-          per-view so a hint survives the view changing underneath it, and so
-          the "using a control teaches it" listener exists app-wide.
-        */}
-        <HintHost surface={vm.hintSurface} shell="desktop" />
       </div>
     </div>
   );

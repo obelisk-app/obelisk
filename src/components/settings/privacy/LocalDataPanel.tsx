@@ -5,7 +5,7 @@ import Card from '@/components/ui/layout/Card';
 import { useTranslations } from 'next-intl';
 import Link from '@/components/ui/navigation/Link';
 import Button from '@/components/ui/buttons/Button';
-import AnalyticsSetting from './AnalyticsSetting';
+import AnalyticsSetting from '@/components/analytics/AnalyticsSetting';
 import LocalDataCategoryRow from './LocalDataCategoryRow';
 import { useClearLocalData } from '@/hooks/shell/settings/useClearLocalData';
 import Text from '@/components/ui/layout/Text';

@@ -124,6 +124,29 @@ describe('useScreenCarousel: drag', () => {
 });
 
 describe('useScreenCarousel: tab presses', () => {
+  it('keeps the profile scroll position when leaving and returning normally', () => {
+    const h = harness({ ...initialNav, screen: 'settings-profile' });
+    h.host.innerHTML = '<div data-screen="settings-profile"><div class="profile-view-screen"></div></div>';
+    const profile = h.host.querySelector<HTMLElement>('.profile-view-screen')!;
+    profile.scrollTo = vi.fn();
+    profile.scrollTop = 640;
+    act(() => h.result.current.onTabPress('server'));
+    act(() => h.result.current.onTabPress('settings-profile'));
+    expect(h.pushNav).toHaveBeenCalledTimes(2);
+    expect(profile.scrollTo).not.toHaveBeenCalled();
+    expect(profile.scrollTop).toBe(640);
+  });
+
+  it('returns to the top on a second You tap without navigating or resetting other tabs', () => {
+    const h = harness({ ...initialNav, screen: 'settings-profile' });
+    h.host.innerHTML = '<div data-screen="settings-profile"><div class="profile-view-screen"></div></div>';
+    const profile = h.host.querySelector<HTMLElement>('.profile-view-screen')!;
+    profile.scrollTo = vi.fn();
+    act(() => h.result.current.onTabPress('settings-profile'));
+    expect(profile.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(h.pushNav).not.toHaveBeenCalled();
+    expect(h.setNav).not.toHaveBeenCalled();
+  });
   it('tapping the active tab does nothing', () => {
     const h = harness();
     act(() => { h.result.current.onTabPress('server'); });

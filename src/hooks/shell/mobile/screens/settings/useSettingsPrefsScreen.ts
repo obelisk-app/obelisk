@@ -8,7 +8,7 @@ import { useCanInvite } from '@/hooks/settings/invite/useCanInvite';
 import { acknowledgeSettingsSection, onOpenSettings, requestedSettingsSection, type SettingsSection } from '@/services/settings/open-settings';
 
 /** The preferences sub-screens that replace the list while open. */
-export type SettingsPrefsView = 'main' | 'appearance' | 'data' | 'invites' | 'notifications' | 'relays' | 'calls' | 'wallet' | 'privacy';
+export type SettingsPrefsView = 'main' | 'appearance' | 'data' | 'invites' | 'notifications' | 'relays' | 'calls' | 'wallet' | 'privacy' | 'developer';
 
 function requestedView(section: SettingsSection | null): SettingsPrefsView {
   switch (section) {
@@ -36,7 +36,7 @@ export function useSettingsPrefsScreen() {
     if (view === 'main' && listRef.current) listRef.current.scrollTop = scroll.current;
   }, [view]);
   useEffect(() => {
-    if (view !== 'main' && view !== 'calls') acknowledgeSettingsSection(view);
+    if (view !== 'main' && view !== 'calls' && view !== 'developer') acknowledgeSettingsSection(view);
   }, [view]);
   useEffect(() => onOpenSettings(({ section }) => {
     setView(requestedView(section));

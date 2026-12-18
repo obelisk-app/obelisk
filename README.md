@@ -116,7 +116,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-No `.env` is required for local development. New installs currently start with `wss://public.obelisk.ar` and `wss://lacrypta-relay.obelisk.ar`; optional relay suggestions come from `NEXT_PUBLIC_RECOMMENDED_RELAYS`.
+No `.env` is required for local development. New installs currently start with `wss://public.obelisk.ar` and `wss://lacrypta-relay.obelisk.ar`. Add a community shows `NEXT_PUBLIC_RECOMMENDED_RELAYS` (comma-separated secure relay URLs), falling back to the deployment's own defaults. Isolated staging defaults to `wss://test-relay.obelisk.ar` only.
 
 For HTTPS dev (needed for NIP-07 / mobile testing): `npm run dev:raise` (requires a Cloudflare tunnel, see [docs/operations/cloudflare-tunnel.md](docs/operations/cloudflare-tunnel.md)).
 

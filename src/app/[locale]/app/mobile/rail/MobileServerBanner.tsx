@@ -7,7 +7,7 @@ import MobileRelayStatus from '@/components/relay/MobileRelayStatus';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import { useMobileServerBanner } from '@/hooks/shell/mobile/rail/useMobileServerBanner';
 import { avatarStyle } from '@/utils/shell/mobile/avatar-style';
-import { BellIcon, MoreIcon, PlusIcon, SearchIcon } from '@/assets/icons';
+import { BellIcon, MenuIcon, PlusIcon, SearchIcon } from '@/assets/icons';
 import HintDot from '@/components/hints/HintDot';
 import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
 import Heading from '@/components/ui/layout/Heading';
@@ -67,7 +67,7 @@ export function MobileServerBanner({
           </Button>
         )}
         <Button variant="mobileIcon" className="action-search" aria-label={t('mobile.header.search')} onClick={onSearch}>
-          <SearchIcon size={20} strokeWidth={1.5} />
+          <SearchIcon size={20} strokeWidth={2} />
         </Button>
         <Button
           variant="mobileIcon"
@@ -79,7 +79,7 @@ export function MobileServerBanner({
           <PlusIcon size={20} />
         </Button>
         <Button variant="mobileIcon" className="action-menu" aria-label={t('mobile.header.spaceMenu')} onClick={onOpenMenu}>
-          <MoreIcon size={20} strokeWidth={1.5} />
+          <MenuIcon size={20} strokeWidth={2} />
         </Button>
       </div>
       <div className="server-banner-meta">

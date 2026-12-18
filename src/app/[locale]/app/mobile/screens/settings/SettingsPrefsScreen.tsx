@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   BellIcon, ChatIcon, FileIcon, HelpCircleIcon, LogOutIcon, PaletteIcon, PhoneIcon,
-  ServerIcon, ShieldIcon, SmileIcon, UserPlusIcon, ZapIcon,
+  ServerIcon, ShieldIcon, SmileIcon, TerminalIcon, UserPlusIcon, ZapIcon,
 } from '@/assets/icons';
 import Section from '@/components/ui/layout/Section';
 import Heading from '@/components/ui/layout/Heading';
@@ -39,6 +39,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
     calls: t('settings.calls.title'),
     wallet: t('settings.wallet.title'),
     privacy: t('settings.moderation.title'),
+    developer: t('settings.developer.title'),
   };
 
   if (vm.view !== 'main') return (
@@ -52,6 +53,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
       {vm.view === 'calls' && <CallSettings mobile />}
       {vm.view === 'wallet' && <WalletSettings mobile />}
       {vm.view === 'privacy' && <MutedAndBlocked mobile />}
+      {vm.view === 'developer' && <DeveloperSignatureTest mobile />}
     </SettingsSubScreen>
   );
 
@@ -85,7 +87,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
           </Section>
           <Section variant="mobile" headingAs="h3" title={t('settings.preferences.backup.advanced')} contentClassName="preference-group">
             <AccountBackupExport mobile />
-            <DeveloperSignatureTest mobile />
+            <PreferenceRow icon={<TerminalIcon />} label={titles.developer} onClick={() => vm.openView('developer')} testId="mobile-developer-submenu" />
           </Section>
           <Button variant="mobileDanger" onClick={vm.askLogout} data-testid="disconnect-btn">
             <LogOutIcon size={null} strokeWidth={2} />{t('mobile.settings.disconnect')}

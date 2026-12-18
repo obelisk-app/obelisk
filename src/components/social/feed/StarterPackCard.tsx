@@ -26,7 +26,8 @@ export default function StarterPackCard({
   const t = useTranslations();
   const { pack, already, remaining, faces, overflow } = row;
   return (
-    <Card as="section" data-testid="starter-pack">
+    <Card as="section" data-testid="starter-pack" radius="2xl" className={pack.featured ? 'border-lc-green/50 bg-gradient-to-b from-lc-green/10 to-transparent' : undefined}>
+      {pack.featured && <Text as="p" size="xs" className="mb-2 text-lc-green">{t('social.featuredPack', { account: 'fabri@obelisk.ar' })}</Text>}
       <Row gap="3" align="start">
         <div className="min-w-0 flex-1">
           <Heading as="h3" variant="panel" className="truncate">{pack.title}</Heading>

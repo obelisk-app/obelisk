@@ -42,7 +42,7 @@ export function DmThreadScreen({
 
   return (
     <div className="screen active" data-screen="dm-thread">
-      <div className="dm-header">
+      <div className="dm-header lc-header-surface">
         <BackButton onClick={back} />
         <Button variant="bare" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => openProfile(peer)}>
           <span className="dm-ava-list" style={avatarStyle(peer)} aria-hidden="true">

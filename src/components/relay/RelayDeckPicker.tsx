@@ -17,7 +17,7 @@ export default function RelayDeckPicker({ relays, activeRelay, onSelect, onAdd, 
     <Button variant="bare" className="relay-deck-trigger flex w-full min-w-0 items-center gap-3 text-left text-lc-white"
       aria-label={t('mobile.nav.servers')} aria-haspopup="dialog" aria-expanded={vm.open}
       aria-description={backgroundPings ? t('shell.rail.backgroundUnread', { count: String(backgroundPings) }) : undefined}
-      onClick={vm.show} data-testid="relay-deck-picker">
+      onClick={vm.show} data-testid="relay-deck-picker" data-tour="rail-relay">
       <span className="min-w-0 flex-1 truncate">{children || activeRelay}</span>
       <span className="relay-deck-chevron" aria-hidden="true"><ChevronDownIcon size={24} />
         {!!backgroundPings && <span className="activity-dot" />}

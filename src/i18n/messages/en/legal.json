@@ -71,7 +71,7 @@
       "title": "The obelisk.ar website",
       "p1": "The server that delivers obelisk.ar receives your IP address and browser details with each request, as any web server does.",
       "p2": "Link previews. When the web app shows a preview card for a link in a message, it asks obelisk.ar to fetch that page's title, description and image address, so the linked site sees our server and not you. The request carries the address of the link. The server counts requests per IP address in memory for one minute to limit abuse, and keeps the result in memory for up to an hour. This code writes nothing to a log or a database. The image in a preview is then loaded by your browser from its own host.",
-      "p3": "Google Analytics. The website asks whether you allow Google Analytics. Nothing from Google loads unless you say yes. If you allow it, Analytics sets its own cookies and tells Google which pages you open and, from your IP address, roughly where you are, under Google's privacy policy. You can change your answer at any time from the footer of this site or in Settings > Data on this device.",
+      "p3": "Google Analytics is off by default. If enabled, it sets cookies and tells Google which pages you open (including the relay and channel) and, from your IP address, roughly where you are, under Google's privacy policy. You can change this preference at any time from the footer of this site or in Settings > Data on this device.",
       "p4": "Cookies. The site sets one cookie of its own, which remembers your language. Google Analytics cookies exist only if you allowed Analytics."
     },
     "device": {

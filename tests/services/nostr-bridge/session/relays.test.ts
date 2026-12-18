@@ -27,6 +27,20 @@ describe('session/relays (the rail)', () => {
     expect(JSON.parse(window.localStorage.getItem(RELAYS_KEY)!)).toEqual(state.configuredRelays.get());
   });
 
+  it('keeps tile order through reload and account recovery without switching or adding relays', async () => {
+    const { r, state, switchRelay } = rail();
+    await r.addRelay('wss://extra.example');
+    r.moveRelay('wss://extra.example', DEFAULT_RELAYS[0]);
+    r.moveRelay('wss://unknown.example', DEFAULT_RELAYS[0]);
+    expect(state.configuredRelays.get()).toEqual(['wss://extra.example', ...DEFAULT_RELAYS]);
+    expect(switchRelay).not.toHaveBeenCalled();
+    const next = rail();
+    next.r.restore();
+    expect(next.state.configuredRelays.get()).toEqual(state.configuredRelays.get());
+    next.r.restoreConnections([...DEFAULT_RELAYS, 'wss://extra.example']);
+    expect(next.state.configuredRelays.get()).toEqual(state.configuredRelays.get());
+  });
+
   it('ignores a corrupt or empty stored rail', () => {
     window.localStorage.setItem(RELAYS_KEY, '{not json');
     const { r, state } = rail();

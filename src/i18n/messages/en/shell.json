@@ -363,6 +363,9 @@
     "failed": "Search failed. Try again."
   },
   "hints": {
+    "offer": "Want tips as you explore Obelisk?",
+    "start": "Show tips",
+    "skip": "Skip",
     "gotIt": "Got it",
     "dismissAll": "Don't show tips",
     "replay": "Show tips again",

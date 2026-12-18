@@ -10,7 +10,7 @@ import Text from '@/components/ui/layout/Text';
 import Skeleton from '@/components/ui/animations/Skeleton';
 
 /**
- * Settings > Data on this device: the Analytics answer, changeable at any
+ * Settings > Data on this device and the site footer: changeable at any
  * time. "Don't allow" takes effect at once, without a reload: Google's
  * opt-out flag is set and the `_ga*` cookies are deleted.
  */
@@ -18,20 +18,21 @@ export default function AnalyticsSetting() {
   const t = useTranslations();
   const { known, choice } = useAnalyticsConsent();
   const status = choice === 'granted'
-    ? t('settings.localData.analytics.granted')
+    ? t('common.analyticsConsent.currentGranted')
     : choice === 'denied'
-      ? t('settings.localData.analytics.denied')
-      : t('settings.localData.analytics.unset');
+      ? t('common.analyticsConsent.currentDenied')
+      : t('common.analyticsConsent.unset');
   return (
     <Card as="section" surface="transparent" radius="lg" data-testid="analytics-setting">
-      <Heading as="h3" variant="panel">{t('settings.localData.analytics.title')}</Heading>
+      <Heading as="h3" variant="panel">{t('common.analyticsConsent.title')}</Heading>
+      <Text as="p" variant="caption" className="mt-1 leading-5">{t('common.analyticsConsent.body')}</Text>
       {known ? (
-        <Text as="p" variant="caption" className="mt-0.5 leading-5" data-testid="analytics-setting-status">{status}</Text>
+        <Text as="p" role="status" className="mt-2 text-sm" data-testid="analytics-setting-status">{status}</Text>
       ) : (
         <Skeleton variant="pulse" className="mt-1.5 h-3 w-40 rounded bg-lc-border" />
       )}
       <div className="mt-3 sm:max-w-xs">
-        <AnalyticsChoiceButtons choice={choice} onChoose={setAnalyticsConsent} testIdPrefix="analytics-setting" />
+        <AnalyticsChoiceButtons choice={choice} onChoose={setAnalyticsConsent} />
       </div>
     </Card>
   );

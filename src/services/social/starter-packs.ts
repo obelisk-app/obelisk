@@ -47,6 +47,7 @@
  */
 
 import { tagValue } from '@/utils/social/note-tags';
+import laCrypta from '@/constants/social/la-crypta.json';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { querySocial } from './pool';
 import { KIND_FOLLOW_SET, KIND_STARTER_PACK } from '@/constants/nostr/nip-kinds';
@@ -82,6 +83,7 @@ export type StarterPack = {
   curator: string;
   members: string[];
   createdAt: number;
+  featured?: boolean;
 };
 
 /**
@@ -126,6 +128,15 @@ export function parseStarterPack(event: NostrEvent): StarterPack | null {
     members,
     createdAt: event.created_at,
   };
+}
+
+/** Pin the reviewed snapshot, not an arbitrary later edit at its address.
+ * Keep Obelisk's additions outside the signed event. */
+export function featuredStarterPack(): StarterPack {
+  const pack = parseStarterPack(laCrypta)!;
+  const fabri = 'd9590d95a7811e1cb312be66edd664d7e3e6ed57822ad9f213ed620fc6748be8';
+  const leon = '419b7df0b0701bc75c7a105722549dd16220c41f51e79d92b7697d6e7124181a';
+  return { ...pack, featured: true, members: [...new Set([pack.curator, fabri, leon, ...pack.members])] };
 }
 
 /** Newest edit of each pack wins; then newest pack first, bigger breaking ties. */
