@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import BackButton from '@/components/ui/buttons/BackButton';
+import CloseButton from '@/components/ui/buttons/CloseButton';
 
 /**
  * `title`: the centred sheet title with its accent glyph and an optional help
@@ -20,6 +21,8 @@ export interface SheetHeaderProps {
   /** A back chevron before the title, for a sheet with sub-views. */
   onBack?: () => void;
   backLabel?: string;
+  /** Title variant: dismiss informational sheets without a separate footer. */
+  onClose?: () => void;
   /** Identity only: the avatar. */
   media?: ReactNode;
   variant?: SheetHeaderVariant;
@@ -32,7 +35,7 @@ export interface SheetHeaderProps {
  * `SheetActions` is the matching footer. Renders a fragment, so the title and
  * the help line stay direct children of the sheet and keep its 14px gap.
  */
-export default function SheetHeader({ title, icon, subtitle, onBack, backLabel, media, variant = 'title', titleTestId }: SheetHeaderProps) {
+export default function SheetHeader({ title, icon, subtitle, onBack, backLabel, onClose, media, variant = 'title', titleTestId }: SheetHeaderProps) {
   if (variant === 'confirm') {
     return (
       <>
@@ -58,6 +61,7 @@ export default function SheetHeader({ title, icon, subtitle, onBack, backLabel, 
       <div className="sheet-title-row">
         {onBack && <BackButton onClick={onBack} label={backLabel} className="sheet-title-back" />}
         <h2 className="zap-title" data-testid={titleTestId}>{icon}{title}</h2>
+        {onClose && <CloseButton onClick={onClose} className="sheet-title-close" />}
       </div>
       {subtitle !== undefined && <p className="sheet-subtitle">{subtitle}</p>}
     </>

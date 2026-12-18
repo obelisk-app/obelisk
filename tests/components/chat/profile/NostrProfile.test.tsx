@@ -229,7 +229,22 @@ describe('NostrProfile', () => {
     expect(screen.getByText('Share profile')).toBeInTheDocument();
   });
 
-  it('embeds the shared owner profile cleanly in mobile settings', () => {
+  it('copies the displayed Nostr address on mobile and keeps the npub in the menu', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      renderProfile({ mobile: true });
+      expect(screen.queryByTestId('profile-npub-row')).toBeNull();
+      fireEvent.click(screen.getByTestId('copy-nip05'));
+      expect(writeText).toHaveBeenCalledWith('alice@example.com');
+      fireEvent.click(screen.getByTestId('profile-more-button'));
+      expect(screen.getByTestId('profile-menu-copy-npub')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('embeds the shared owner profile cleanly in desktop settings', () => {
     bridgeMocks.myPubkey = AUTHOR;
     const onEditProfile = vi.fn();
     renderProfile({ settingsMode: true, onEditProfile });

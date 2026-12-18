@@ -25,7 +25,9 @@
 
 import Row from '@/components/ui/layout/Row';
 import Button from '@/components/ui/buttons/Button';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
+import AnchoredMenu from '@/components/common/AnchoredMenu';
+import type { useMobileRelayStatus } from '@/hooks/relay/status/useMobileRelayStatus';
 import { useTranslations } from 'next-intl';
 import RelayStatusDetails from './RelayStatusDetails';
 import { useRelayStatusPill } from '@/hooks/relay/status/useRelayStatusPill';
@@ -44,10 +46,8 @@ export default function RelayStatusPill({
   compact = false,
   indicate = 'social',
   mobileSigning,
-  children,
 }: {
-  mobileSigning?: { label: string; dotClass: string; status: string };
-  children?: ReactNode;
+  mobileSigning?: ReturnType<typeof useMobileRelayStatus>;
   relays: readonly string[];
   /**
    * The NIP-29 relay this session is bound to. It's a different question
@@ -89,6 +89,7 @@ export default function RelayStatusPill({
         title={vm.label}
         aria-label={mobileSigning ? `${vm.label} · ${mobileSigning.label}` : vm.label}
         aria-expanded={vm.open}
+        aria-haspopup={mobileSigning ? 'dialog' : 'menu'}
         data-testid="relay-status-pill"
         data-tour="relay-status"
         data-state={vm.dotState}
@@ -99,14 +100,9 @@ export default function RelayStatusPill({
         {vm.showCount && <span className="tabular-nums">{vm.summary.connected}/{vm.summary.total}</span>}
       </Button>
 
-      <RelayStatusDetails
-        mobile={!!mobileSigning}
-        open={vm.open}
-        onClose={vm.close}
-        anchorRef={triggerRef}
-      >
+      {mobileSigning && vm.open && <RelayStatusDetails activeRelay={activeRelay} vm={vm} signing={mobileSigning} />}
+      {!mobileSigning && <AnchoredMenu open={vm.open} onClose={vm.close} anchorRef={triggerRef} width={272} testId="relay-status-popover">
         <div className="p-1">
-          {children}
           {activeRelay && (
             <>
               <Text as="p" size="10" weight="semibold" variant="label" tone="muted" className="px-2.5 pb-1 pt-2">
@@ -171,7 +167,7 @@ export default function RelayStatusPill({
             </TextButton>
           )}
         </div>
-      </RelayStatusDetails>
+      </AnchoredMenu>}
     </>
   );
 }

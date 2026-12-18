@@ -1,5 +1,7 @@
 {
   "settings": {
+    "communication": "Communication",
+    "account": "Account and privacy",
     "identity": "Identity",
     "openOtherClient": "Open in another client",
     "editNostrProfile": "Edit Nostr Profile",
@@ -121,6 +123,17 @@
   },
   "navigation": {
     "pressBackAgain": "Press back again to exit"
+  },
+  "connections": {
+    "title": "Connections",
+    "manage": "Manage",
+    "empty": "No feed relays configured.",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "unknown": "Unchecked",
+    "offline": "Offline",
+    "failed": "Failed",
+    "notes": "{count, plural, one {# note} other {# notes}}"
   },
   "signing": {
     "label": "Signature status",

@@ -1,5 +1,7 @@
 {
   "settings": {
+    "communication": "Comunicación",
+    "account": "Cuenta y privacidad",
     "identity": "Identidad",
     "openOtherClient": "Abrir en otro cliente",
     "editNostrProfile": "Editar perfil Nostr",
@@ -121,6 +123,17 @@
   },
   "navigation": {
     "pressBackAgain": "Presioná atrás otra vez para salir"
+  },
+  "connections": {
+    "title": "Conexiones",
+    "manage": "Configurar",
+    "empty": "No hay relays configurados para el feed.",
+    "connected": "Conectado",
+    "connecting": "Conectando…",
+    "unknown": "Sin verificar",
+    "offline": "Sin conexión",
+    "failed": "Falló",
+    "notes": "{count, plural, one {# nota} other {# notas}}"
   },
   "signing": {
     "label": "Estado de firma",

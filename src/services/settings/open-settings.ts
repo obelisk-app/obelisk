@@ -54,6 +54,11 @@ export function requestedSettingsSection(): SettingsSection | null {
   return pendingRequest?.section ?? null;
 }
 
+/** A phone sub-screen has handled the request. Invites consume their relay separately. */
+export function acknowledgeSettingsSection(section: SettingsSection): void {
+  if (section !== 'invites' && pendingRequest?.section === section) pendingRequest = null;
+}
+
 /**
  * The relay the last `invites` request named, once: the invite panel takes it
  * when it mounts, so a later visit opens on the relay in view again.

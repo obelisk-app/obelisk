@@ -61,9 +61,16 @@ Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-over
 
 - Tap the server name or chevron to browse servers. Drag vertically, tap a neighboring card, use the up/down buttons, or use ArrowUp/ArrowDown/Home/End. Only the settled front card opens a server. The current card returns to the channel list. Add is separate, removal requires confirmation and the last server cannot be removed. System Back dismisses the picker first.
 - The server banner groups connection/signing details on the left and Inbox, search, create and menu on the right. The Inbox bell marks mentions and replies on the active server. The picker marks pings on other configured servers.
+- Header actions share a round 44px target across server artwork, channels, DMs, Inbox and back navigation. The status dot opens Connections: current server and access first, signing status, then feed relays. Manage opens the feed relay editor directly.
 - `useMobileBadges` counts incoming unread channel messages from visible, followed groups and unions unread mention/reply cards by event ID. It includes background pings since the last visit, using the existing notification cache. Visiting acknowledges a server's background indicator without clearing its unread cards. There are no extra background subscriptions.
 - DMs counts unread incoming messages and unopened encrypted envelopes when opted in. The Feed's pending notes stay within Feed. Visible counts cap at `99+`; accessible descriptions include the actual number.
 - The Inbox is a review screen with separate Mentions and DM streams. Mark read applies to the selected stream. Old `?s=inbox` links seed Servers behind the Inbox so Back returns to the channel list.
+
+### Profile and preferences
+
+- The profile picture straddles the banner edge, scaling from 88px to 112px (104px at 390px). Tap the Nostr address to copy it. Copy npub lives in the profile menu. The website and Lightning address each have a line below the bio.
+- Preferences groups app controls, communication, account and privacy, and advanced actions. Language uses its own full row. Opening a detail mounts just its controls, and Back restores the list position. Opening invitation settings still requires a separate action to request a signature.
+- With DMs off, the DMs tab offers device opt-in. Enabling message delivery and unlocking message contents are separate actions.
 
 ### Sub-screens (overlay layer)
 

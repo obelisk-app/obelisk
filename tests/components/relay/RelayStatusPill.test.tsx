@@ -247,6 +247,21 @@ it('opens relay and signing diagnostics from one mobile status square', () => {
   expect(screen.getByTestId('relay-status-manage')).toBeInTheDocument();
 });
 
+it('keeps feed retry scoped to its relay and closes the sheet when managing relays', () => {
+  mocks.statuses = { [A]: status(A), [B]: status(B, { state: 'failed' }) };
+  const manage = vi.fn();
+  render(<LocaleProvider><MobileRelayStatus relays={[A, B]} activeRelay={A} onOpenSettings={manage} /></LocaleProvider>);
+  fireEvent.click(screen.getByTestId('relay-status-pill'));
+  expect(screen.getByTestId('mobile-signing-details')).toHaveTextContent('Ready');
+  expect(screen.queryByText('No signature request is active.')).toBeNull();
+  fireEvent.click(screen.getByTestId('relay-retry'));
+  expect(mocks.probeRelay).toHaveBeenCalledWith(B);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('relay-status-manage'));
+  expect(manage).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('uses one dot and opens a dialog for mobile diagnostics', () => {
   render(<LocaleProvider><MobileRelayStatus relays={[A]} activeRelay={A} onOpenSettings={vi.fn()} /></LocaleProvider>);
   const trigger = screen.getByTestId('relay-status-pill');

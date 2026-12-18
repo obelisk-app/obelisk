@@ -8,6 +8,7 @@ import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
 import { ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
+import { copyWithToast } from '@/services/common/clipboard';
 import IconButton from '@/components/ui/buttons/IconButton';
 
 type Meta = Partial<JsUserMetadata> | null | undefined;
@@ -103,7 +104,7 @@ export function ProfileHeader({
           <UserAvatar
             pubkey={pubkey}
             picture={meta?.picture}
-            size={mobile ? 23 : 28}
+            size={28}
             name={displayName}
             alt={displayName}
             className="profile-view-avatar border-4 border-lc-black"
@@ -149,15 +150,16 @@ export function ProfileHeader({
 
       <div className="profile-view-meta shrink-0 px-5 pb-1 pt-3">
         <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>
-        {meta?.nip05 && <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{meta.nip05}</div>}
-        <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
-          {mobile && settingsMode ? (
-            <Button variant="bare" className="profile-view-npub inline-flex min-w-0 items-center gap-2" onClick={onCopyNpub}
-              aria-label={t('social.profileFeed.copyNpub')} data-testid="copy-npub">
-              <span className="truncate">{profileShortNpub(pubkey)}</span><CopyIcon size={15} />
-            </Button>
-          ) : <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>}
-          {settingsMode && !mobile && (
+        {meta?.nip05 && (mobile ? (
+          <Button variant="bare" className="profile-view-nip05" data-testid="copy-nip05"
+            aria-label={t('common.copy', { label: meta.nip05 })}
+            onClick={() => copyWithToast(meta.nip05!, t('common.copied'), meta.nip05!)}>
+            <span>{meta.nip05}</span><CopyIcon size={15} className="shrink-0" />
+          </Button>
+        ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{meta.nip05}</div>)}
+        {!mobile && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
+          <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
+          {settingsMode && (
             <Button
               variant="secondary"
               size="xs"
@@ -168,7 +170,7 @@ export function ProfileHeader({
               {t('social.profileFeed.copyNpub')}
             </Button>
           )}
-        </div>
+        </div>}
       </div>
     </>
   );

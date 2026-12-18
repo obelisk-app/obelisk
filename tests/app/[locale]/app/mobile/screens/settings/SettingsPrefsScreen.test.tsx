@@ -4,6 +4,7 @@ import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { useHintsStore } from '@/store/hints';
 import { useToastStore } from '@/store/feedback/toast';
+import { openSettings } from '@/services/settings/open-settings';
 import { SettingsPrefsScreen } from '@/app/[locale]/app/mobile/screens/settings/SettingsPrefsScreen';
 
 vi.mock('@/components/media/library/MediaLibraryModal', () => ({
@@ -19,6 +20,28 @@ function mount(methods: Record<string, unknown> = {}) {
 beforeEach(() => useToastStore.setState({ toasts: [] }));
 
 describe('SettingsPrefsScreen (phone) actions', () => {
+  it('opens the feed relays from diagnostics only for the requested visit', () => {
+    openSettings('relays');
+    const first = renderWithBridge(<SettingsPrefsScreen go={vi.fn()} />, fakeBridge());
+    expect(screen.getByTestId('social-relay-settings')).toBeInTheDocument();
+    first.unmount();
+    mount();
+    expect(screen.queryByTestId('social-relay-settings')).toBeNull();
+    expect(screen.getByTestId('mobile-relays-submenu')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['notifications', 'notification-settings'], ['calls', 'call-settings'], ['wallet', 'wallet-settings'],
+    ['privacy', 'muted-and-blocked'], ['relays', 'social-relay-settings'],
+  ])('mounts %s on demand and returns to preferences', (name, panel) => {
+    mount();
+    expect(screen.queryByTestId(panel)).toBeNull();
+    fireEvent.click(screen.getByTestId(`mobile-${name}-submenu`));
+    expect(screen.getByTestId(panel)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('prefs-detail-back'));
+    expect(screen.getByTestId('prefs-back')).toBeInTheDocument();
+  });
+
   it('goes back to the profile', () => {
     const { go } = mount();
     fireEvent.click(screen.getByTestId('prefs-back'));
