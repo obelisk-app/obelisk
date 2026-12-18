@@ -16,7 +16,7 @@ import { ChannelKindPicker } from '@/components/chat/channel/ChannelKindPicker';
  * unfolds a one-line form. The form itself is `createChannelForm`, shared
  * with the phone's `CreateChannelSheet`.
  */
-export function CreateGroupSection({ count, onCreated }: { count: number; onCreated: (groupId: string) => void }) {
+export function CreateGroupSection({ count, onCreated }: { count: number | null; onCreated: (groupId: string) => void }) {
   const t = useTranslations();
   const { open, form, toggle } = useCreateGroupSection(onCreated);
   const toggleLabel = open ? t('common.cancel') : t('shell.channel.create.submit');
@@ -24,10 +24,10 @@ export function CreateGroupSection({ count, onCreated }: { count: number; onCrea
   return (
     <div className="mt-2 shrink-0">
       <Text as="div" variant="label" size="10" tone="muted" weight="bold" className="flex items-center justify-between px-3 py-1">
-        <span className="truncate">{t('shell.channel.create.header', { count: String(count) })}</span>
+        <span className="truncate">{count === null ? t('shell.search.channels') : t('shell.channel.create.header', { count: String(count) })}</span>
         {/* Icons rather than the `×` / `+` glyphs, which rendered in the OS font. */}
         <Button variant="ghost" size="icon" onClick={toggle} className="-my-0.5 shrink-0" title={toggleLabel} aria-label={toggleLabel}>
-          {open ? <CloseIcon size={12} /> : <PlusIcon size={12} />}
+          {open ? <CloseIcon size={16} /> : <PlusIcon size={16} />}
         </Button>
       </Text>
       {open && (

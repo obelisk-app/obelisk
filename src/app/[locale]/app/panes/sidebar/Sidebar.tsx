@@ -1,6 +1,7 @@
 'use client';
 
 import Text from '@/components/ui/layout/Text';
+import Skeleton from '@/components/ui/animations/Skeleton';
 import { useTranslations } from 'next-intl';
 import type { View } from '@/utils/shell/desktop/view';
 import { CreateGroupSection } from './CreateGroupSection';
@@ -39,7 +40,7 @@ export function Sidebar({
 
       {vm.channelsVisible && (
         <CreateGroupSection
-          count={vm.groups.length}
+          count={vm.groups.length || (vm.groupMetadataEose ? 0 : null)}
           onCreated={vm.selectGroup}
         />
       )}
@@ -56,12 +57,15 @@ export function Sidebar({
       >
         {/* Relay/AUTH state lives in the unified bottom-right activity stack. */}
         {vm.groups.length === 0 && vm.channelsVisible && !vm.groupMetadataEose && (
-          <Text as="div" variant="caption"
-            className="px-2 py-3 flex items-center gap-2"
-            data-testid="channels-loading">
-            <div className="lc-spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
-            <span>{t('shell.desktop.channels.loading')}</span>
-          </Text>
+          <div role="status" className="px-1 pt-1" data-testid="channels-loading">
+            <span className="sr-only">{t('shell.desktop.channels.loading')}</span>
+            {['w-2/5', 'w-3/5', 'w-1/3', 'w-1/2'].map(width => (
+              <div key={width} aria-hidden className="flex h-8 items-center gap-2.5 last:opacity-50">
+                <Skeleton className="size-3.5 rounded motion-reduce:animate-none" />
+                <Skeleton className={`h-2.5 rounded-full motion-reduce:animate-none ${width}`} />
+              </div>
+            ))}
+          </div>
         )}
         {vm.groups.length === 0 && vm.channelsVisible && vm.groupMetadataEose && (
           <Text as="div" variant="caption"

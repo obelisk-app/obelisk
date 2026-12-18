@@ -125,11 +125,13 @@ describe('Sidebar', () => {
   it('shows the loading state until the channel list has arrived, then the empty one', () => {
     mount({ groups: [], groupMetadataEose: false });
     expect(screen.getByTestId('channels-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Channels · 0')).toBeNull();
   });
 
   it('says so when the relay has no channels', () => {
     mount({ groups: [], groupMetadataEose: true });
     expect(screen.getByTestId('channels-empty')).toBeInTheDocument();
+    expect(screen.getByText('Channels · 0')).toBeInTheDocument();
     expect(screen.queryByTestId('channels-loading')).toBeNull();
   });
 

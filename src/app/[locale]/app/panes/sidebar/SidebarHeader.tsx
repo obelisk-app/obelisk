@@ -38,9 +38,11 @@ export function SidebarHeader({
   const loginMethod = useMyLoginMethod();
   const status = relayStatus(conn, access, loginMethod, shortHost(relay), t);
   const label = status?.label ?? connectionLabel(conn, t);
+  const name = branding.name?.trim() || info?.name?.trim() || host;
+  const description = branding.description?.trim() || info?.description?.trim() || (branding.name || info?.name ? host : label);
   return (
     <div
-      className="group relative shrink-0 border-b border-transparent shadow-sm transition-colors hover:border-lc-border"
+      className="relative shrink-0 overflow-hidden border-b border-lc-border"
       data-testid="sidebar-header"
     >
       <RelayHorizon accent={accent} />
@@ -53,8 +55,9 @@ export function SidebarHeader({
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-br from-lc-black/90 via-lc-black/60 to-transparent" />
-      <div className="relative flex h-14 items-center gap-3 overflow-hidden px-4">
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-lc-black/95 via-lc-black/75 to-lc-black/45" />
+      <div className="relative flex items-center gap-2.5 px-3 pt-3">
+        <div className="relative shrink-0">
         {icon && icon !== failedIcon ? (
           <RemoteImage
             src={icon}
@@ -65,17 +68,18 @@ export function SidebarHeader({
         ) : (
           <span aria-hidden style={{ backgroundColor: accent }} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg font-bold text-lc-white">{letterFor(host)}</span>
         )}
-        <div className="min-w-0 flex-1 truncate text-base font-bold text-lc-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-          {branding.name?.trim() || info?.name?.trim() || host}
-        </div>
         <span
           title={label}
           aria-label={label}
           className={
-            'inline-block h-2.5 w-2.5 shrink-0 rounded-full ' +
+            'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-lc-black ' +
             (conn === 'Connected' ? accessDotClass(access) : conn === 'Connecting' ? 'bg-yellow-500' : 'bg-red-500')
           }
         />
+        </div>
+        <div title={name} className="min-w-0 flex-1 break-words text-sm font-bold leading-[18px] text-lc-white line-clamp-2">
+          {name}
+        </div>
         {isRelayOperator && (
           <Button
             variant="ghost"
@@ -89,10 +93,8 @@ export function SidebarHeader({
           </Button>
         )}
       </div>
-      <div className="relative h-24 px-4">
-        <div className="line-clamp-3 max-w-[72%] break-words text-xs text-lc-white drop-shadow-md">
-          {branding.description?.trim() || info?.description?.trim() || (branding.name || info?.name ? host : label)}
-        </div>
+      <div className="relative px-3 pb-3 pt-2.5">
+        <div title={description} className="line-clamp-3 break-words text-xs leading-[18px] text-lc-white/80">{description}</div>
       </div>
     </div>
   );
