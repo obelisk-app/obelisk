@@ -2916,10 +2916,16 @@
 }
 
 /* ===== profile view ===== */
-.obelisk-mobile .profile-view-screen { background: var(--app-bg); }
+.obelisk-mobile .profile-view-screen {
+  /* Size the portrait from the artwork, independent of the phone's notch. */
+  --profile-cover-height: clamp(128px, 37vw, 184px);
+  --profile-avatar-size: calc(var(--profile-cover-height) / 2);
+  --profile-overlap: calc(var(--profile-avatar-size) * 0.4);
+  background: var(--app-bg);
+}
 .obelisk-mobile .profile-view-banner {
   position: relative;
-  height: calc(clamp(128px, 37vw, 184px) + env(safe-area-inset-top));
+  height: calc(var(--profile-cover-height) + env(safe-area-inset-top));
   background: radial-gradient(ellipse at 90% 100%, var(--app-accent-bg), transparent 70%), linear-gradient(125deg, #263c4d, #161b20);
   flex-shrink: 0;
   padding-top: env(safe-area-inset-top);
@@ -2950,10 +2956,11 @@
   padding-inline: 14px;
 }
 .obelisk-mobile .profile-identity-row {
-  margin-top: -38px;
+  margin-top: calc(-1 * var(--profile-overlap));
+  align-items: flex-start;
   padding: 0 18px;
 }
-.obelisk-mobile .profile-identity-actions { margin: 0; gap: 6px; }
+.obelisk-mobile .profile-identity-actions { margin: calc(var(--profile-overlap) + 8px) 0 0; gap: 6px; }
 .obelisk-mobile .profile-identity-actions > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
 .obelisk-mobile .profile-view-topbar .icon-btn,
 .obelisk-mobile .profile-view-topbar .back-btn {
@@ -2965,25 +2972,23 @@
 }
 .obelisk-mobile .profile-view-avatar {
   position: relative;
+  /* UserAvatar supplies the same intrinsic size for photos and initials. */
+  max-width: var(--profile-avatar-size);
+  max-height: var(--profile-avatar-size);
   border-radius: 50%;
   margin: 0;
   background: var(--app-accent-bg);
-  border: 4px solid var(--app-bg);
+  border: 3px solid var(--app-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 30px;
+  font-size: calc(var(--profile-avatar-size) / 3);
   color: #fff;
   letter-spacing: -0.02em;
   flex-shrink: 0;
   z-index: 1;
   overflow: hidden;
-}
-.obelisk-mobile .profile-view-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .obelisk-mobile .profile-view-meta {
   padding: 8px 18px 4px;
