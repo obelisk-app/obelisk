@@ -4,8 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useCurrentRelayUrl, useMyFollows, type JsGroup } from '@/services/nostr-bridge';
 import { useIsLoggedIn, useIsRehydrating, useMyPubkey } from '@/hooks/session/useSession';
 import type { Translate } from '@/i18n/keys';
-import { useNotificationBadgeCount } from '@/hooks/notifications/useNotificationSelectors';
-import { useTotalDMUnread } from '@/hooks/read-state/useUnreadCounts';
+import { useMobileBadges } from './useMobileBadges';
 import { useChatStore } from '@/store/chat';
 import { useDmOptInEnabled } from '@/hooks/chat/dm/unlock/useDmOptInEnabled';
 import { useScreenCarousel } from '@/hooks/shell/mobile/carousel/useScreenCarousel';
@@ -31,6 +30,7 @@ export interface MobileMessageContext {
 export interface MobileScreenProps {
   readonly t: Translate;
   readonly dmOptInEnabled: boolean;
+  readonly backgroundPings?: number;
   readonly myFollows: ReadonlyArray<string>;
   readonly go: (screen: ScreenName, dir?: 'forward' | 'back') => void;
   readonly selectGroup: (groupId: string, kind: JsGroup['kind']) => void;
@@ -48,7 +48,7 @@ export interface MobileScreenProps {
 /**
  * The phone shell's view model: login state, the navigation state machine
  * and its browser history, the drag carousel, the keyboard inset, the DM and
- * inbox badges, and the actions every screen gets. Navigation state and
+ * server badges, and the actions every screen gets. Navigation state and
  * history are `useMobileNavState` / `useMobileHistorySync`; this wires them.
  */
 export function usePhoneShell() {
@@ -93,8 +93,9 @@ export function usePhoneShell() {
   const kbInset = useKeyboardInset();
 
   const openVoiceChat = useCallback(() => { pushNav((n) => ({ ...n, screen: 'channel' })); }, [pushNav]);
+  const { dmBadge, serverBadge, backgroundPings } = useMobileBadges(currentRelayUrl, myPubkey);
   const screenProps: MobileScreenProps = {
-    t, dmOptInEnabled, myFollows, openVoiceChat,
+    t, dmOptInEnabled, myFollows, openVoiceChat, backgroundPings,
     go: actions.go, selectGroup: actions.selectGroup, selectPeer: actions.selectPeer, exploreProfile: actions.exploreProfile,
     openProfile: actions.openProfile, openMembers: actions.openMembers, openMsgActions: actions.openMsgActions,
     openZap: actions.openZap, backFromChannel: actions.backFromChannel, backFromProfile: actions.backFromProfile,
@@ -103,13 +104,6 @@ export function usePhoneShell() {
   useActiveConversationMirror(nav, dmOptInEnabled);
   // Send the reaction the msg-actions sheet emits.
   useMobileReactionSender(nav.groupId, serverEmojis);
-
-  // Both badges come from the persisted read-state cursor: they survive
-  // reloads and converge across tabs via Zustand persist's storage events.
-  // The bell counts unread mentions on the ACTIVE relay plus unread DMs;
-  // other relays are not scanned while inactive (src/store/notifications/).
-  const dmBadge = useTotalDMUnread();
-  const inboxBadge = useNotificationBadgeCount(currentRelayUrl);
 
   return {
     isLoggedIn,
@@ -131,8 +125,8 @@ export function usePhoneShell() {
     slideClass: slideClassFor(suppressSlideRef.current, slideDir),
     /** The screen id doubles as the hint surface: the registry's surfaces were named after these tabs. */
     hintSurface: hintSurfaceFor(nav.screen),
-    dmBadge,
-    inboxBadge,
+    dmBadge: dmOptInEnabled ? dmBadge : 0,
+    serverBadge,
     profilePopupPubkey,
     closeProfilePopup,
   };

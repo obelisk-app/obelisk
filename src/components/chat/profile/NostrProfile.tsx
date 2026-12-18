@@ -159,7 +159,7 @@ export default function NostrProfile({
         />
       ))}
 
-      <ProfileFeedTabs tab={vm.tab} onTab={vm.setTab} />
+      <ProfileFeedTabs mobile={mobile} tab={vm.tab} onTab={vm.setTab} />
 
       <div className="profile-feed-content min-h-40 flex-1" aria-live="polite" role="tabpanel">
         {vm.tab === 'media' ? (

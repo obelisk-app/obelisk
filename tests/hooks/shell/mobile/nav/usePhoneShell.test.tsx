@@ -1,5 +1,8 @@
 import { useChatStore } from '@/store/chat';
-import { groupFixture } from '@tests/support/mocks/nostr-bridge';
+import { BRIDGE_MOCK_RELAY, directMessageFixture, groupFixture, messageFixture } from '@tests/support/mocks/nostr-bridge';
+import { useNotificationsStore } from '@/store/notifications';
+import { useChannelPrefsStore } from '@/store/chat/channel-prefs';
+import { setPreference } from '@/services/preferences/preferences';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { fakeBridge } from '@tests/support/fake-bridge';
@@ -7,6 +10,7 @@ import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { usePhoneShell } from '@/hooks/shell/mobile/nav/usePhoneShell';
 
 afterEach(() => {
+  setPreference('directMessagesEnabled', false);
   vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
@@ -35,6 +39,33 @@ describe('usePhoneShell', () => {
     expect(result.current.nav.screen).toBe('search');
     expect(result.current.hideNav).toBe(true);
     expect(result.current.hintSurface).toBeNull();
+  });
+
+  it('separates locked and open DMs from channel traffic and counts a loaded mention once', () => {
+    setPreference('directMessagesEnabled', true);
+    const relay = BRIDGE_MOCK_RELAY;
+    const other = 'wss://other.test';
+    const peer = 'a'.repeat(64);
+    const createdAt = Math.floor(Date.now() / 1000);
+    const card = { id: 'ping', channelId: 'general', relay, senderPubkey: peer, preview: '', createdAt: createdAt * 1000 };
+    useNotificationsStore.setState({ mentionsByRelay: { [relay]: [card], [other]: [{ ...card, relay: other, id: 'reply' }] } });
+    const { result } = run({
+      configuredRelays: [relay, other], groups: [groupFixture({ id: 'general' })],
+      messagesByGroup: { general: [messageFixture({ id: 'mine', createdAt }),
+        messageFixture({ id: 'ping', createdAt, pubkey: peer }), messageFixture({ id: 'chat', createdAt, pubkey: peer })] },
+      dmsByPeer: { [peer]: [directMessageFixture({ id: 'dm', counterparty: peer, createdAt })] },
+      dmLock: { status: 'locked', unopened: [createdAt * 1000] },
+    });
+    expect(result.current.dmBadge).toBe(2);
+    expect(result.current.serverBadge).toBe(3);
+    act(() => useNotificationsStore.getState().visitRail(other));
+    expect(result.current.serverBadge).toBe(2);
+    act(() => useChannelPrefsStore.getState().setFollowing(relay, 'general', false));
+    expect(result.current.serverBadge).toBe(1);
+    act(() => useNotificationsStore.getState().markMentionsRead(relay));
+    expect(result.current.serverBadge).toBe(0);
+    expect(result.current.dmBadge).toBe(2);
+    act(() => useChannelPrefsStore.getState().reset());
   });
 
   it('opens the channel chat from a voice room', () => {

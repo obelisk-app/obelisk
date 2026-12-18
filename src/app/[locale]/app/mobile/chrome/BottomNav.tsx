@@ -7,11 +7,11 @@ import HintDot from '@/components/hints/HintDot';
 import { type ScreenName, type NavState } from '@/utils/shell/mobile/url-state';
 import { activeTabFor, badgeLabel } from '@/utils/shell/mobile/bottom-nav';
 import { NAV_HINT_ANCHOR, NAV_HINT_ID } from '@/constants/shell/mobile';
-import { BellIcon, GlobeIcon, GridIcon, SendIcon, UserIcon } from '@/assets/icons';
+import { GlobeIcon, GridIcon, SendIcon, UserIcon } from '@/assets/icons';
 
 interface NavTab { id: ScreenName; icon: ReactNode; label: string; badge?: number }
 
-const NAV_ICONS: Record<'servers' | 'feed' | 'dms' | 'inbox' | 'you', ReactNode> = {
+const NAV_ICONS = {
   servers: (
     <GridIcon size={null} />
   ),
@@ -20,9 +20,6 @@ const NAV_ICONS: Record<'servers' | 'feed' | 'dms' | 'inbox' | 'you', ReactNode>
   ),
   dms: (
     <SendIcon size={null} />
-  ),
-  inbox: (
-    <BellIcon size={null} strokeWidth={1.5} />
   ),
   you: (
     <UserIcon size={null} />
@@ -33,20 +30,19 @@ export function BottomNav({
   nav,
   onTabPress,
   dmBadge,
-  inboxBadge,
+  serverBadge,
 }: {
   nav: NavState;
   onTabPress: (target: ScreenName) => void;
   dmBadge?: number;
-  inboxBadge?: number;
+  serverBadge?: number;
 }) {
-  const t = useTranslations();
+  const translate = useTranslations();
   const tabs: NavTab[] = [
-    { id: 'server', icon: NAV_ICONS.servers, label: t('mobile.nav.servers') },
-    { id: 'feed', icon: NAV_ICONS.feed, label: t('social.feed') },
-    { id: 'dms-list', icon: NAV_ICONS.dms, label: t('mobile.nav.dms'), badge: dmBadge },
-    { id: 'inbox', icon: NAV_ICONS.inbox, label: t('shell.inbox.title'), badge: inboxBadge },
-    { id: 'settings-profile', icon: NAV_ICONS.you, label: t('settings.you') },
+    { id: 'server', icon: NAV_ICONS.servers, label: translate('mobile.nav.servers'), badge: serverBadge },
+    { id: 'dms-list', icon: NAV_ICONS.dms, label: translate('mobile.nav.dms'), badge: dmBadge },
+    { id: 'feed', icon: NAV_ICONS.feed, label: translate('social.feed') },
+    { id: 'settings-profile', icon: NAV_ICONS.you, label: translate('settings.you') },
   ];
   const activeTab = activeTabFor(nav);
   return (
@@ -58,14 +54,18 @@ export function BottomNav({
           className={`nav-item ${activeTab === t.id ? 'active' : ''}`}
           onClick={() => onTabPress(t.id)}
           aria-label={t.label}
+          aria-current={activeTab === t.id ? 'page' : undefined}
+          aria-description={t.badge ? translate('shell.desktop.channels.unread', { count: t.badge }) : undefined}
           // Anchors the first-run hint for that screen, and carries its dot
           // until the screen has been visited or the hint dismissed.
           data-tour={NAV_HINT_ANCHOR[t.id]}
         >
-          {t.icon}
+          <span className="nav-symbol" aria-hidden="true">
+            {t.icon}
+            {badgeLabel(t.badge) ? <span className="nav-badge">{badgeLabel(t.badge)}</span>
+              : NAV_HINT_ID[t.id] && <HintDot hintId={NAV_HINT_ID[t.id] as string} />}
+          </span>
           <span>{t.label}</span>
-          {NAV_HINT_ID[t.id] && <HintDot hintId={NAV_HINT_ID[t.id] as string} />}
-          {badgeLabel(t.badge) && <span className="nav-badge">{badgeLabel(t.badge)}</span>}
         </Button>
       ))}
     </nav>

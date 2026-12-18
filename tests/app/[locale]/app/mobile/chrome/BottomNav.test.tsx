@@ -13,28 +13,29 @@ const renderNav = (props: Partial<React.ComponentProps<typeof BottomNav>> = {}) 
 );
 
 describe('BottomNav', () => {
-  it('renders the five tabs in order with their hint anchors', () => {
+  it('puts conversations first and keeps the Inbox out of primary navigation', () => {
     renderNav();
     const tabs = screen.getAllByRole('button');
-    expect(tabs.map((b) => b.getAttribute('aria-label'))).toEqual(['Servers', 'Feed', 'DMs', 'Inbox', 'You']);
-    expect(tabs.map((b) => b.getAttribute('data-tour'))).toEqual([null, 'nav-feed', 'dm-list', 'inbox-tabs', 'profile-button']);
+    expect(tabs.map((b) => b.getAttribute('aria-label'))).toEqual(['Servers', 'DMs', 'Feed', 'You']);
+    expect(tabs.map((b) => b.getAttribute('data-tour'))).toEqual([null, 'dm-list', 'nav-feed', 'profile-button']);
   });
 
   it('marks the tab of a top-level screen active', () => {
-    renderNav({ nav: nav({ screen: 'inbox' }) });
-    expect(screen.getByLabelText('Inbox').className).toContain('active');
+    renderNav({ nav: nav({ screen: 'feed' }) });
+    expect(screen.getByLabelText('Feed')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByLabelText('Servers').className).not.toContain('active');
   });
 
   it('marks the parent tab active on a sub-screen, preferring where the person came from', () => {
     renderNav({ nav: nav({ screen: 'profile-view', parentScreen: 'inbox' }) });
-    expect(screen.getByLabelText('Inbox').className).toContain('active');
+    expect(screen.getByLabelText('Servers')).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows the badges, capped at 99+, and none for zero', () => {
-    renderNav({ dmBadge: 4, inboxBadge: 150 });
+    renderNav({ dmBadge: 4, serverBadge: 150 });
     expect(screen.getByLabelText('DMs').querySelector('.nav-badge')?.textContent).toBe('4');
-    expect(screen.getByLabelText('Inbox').querySelector('.nav-badge')?.textContent).toBe('99+');
+    expect(screen.getByLabelText('Servers').querySelector('.nav-badge')?.textContent).toBe('99+');
+    expect(screen.getByLabelText('Servers')).toHaveAccessibleDescription('150 unread messages');
     renderNav({ dmBadge: 0 });
     expect(screen.getAllByLabelText('DMs')[1].querySelector('.nav-badge')).toBeNull();
   });

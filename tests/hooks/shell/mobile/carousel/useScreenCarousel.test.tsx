@@ -64,7 +64,7 @@ describe('useScreenCarousel: drag', () => {
     expect(h.pushNav).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(180); });
     expect(h.pushNav).toHaveBeenCalledTimes(1);
-    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'feed' });
+    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'dms-list' });
     expect(h.pushNav.mock.calls[0][1]).toBe('forward');
     // The freshly mounted tab must not replay a slide-in over the drag.
     expect(h.suppressSlideRef.current).toBe(true);
@@ -119,7 +119,7 @@ describe('useScreenCarousel: drag', () => {
 
   it('reports the neighbours of the current tab', () => {
     const h = harness();
-    expect(h.result.current.dragNeighbors).toEqual({ left: null, right: 'feed' });
+    expect(h.result.current.dragNeighbors).toEqual({ left: null, right: 'dms-list' });
   });
 });
 
@@ -134,21 +134,21 @@ describe('useScreenCarousel: tab presses', () => {
 
   it('tapping an adjacent tab slides the layer, then pushes the bare tab', () => {
     const h = harness();
-    act(() => { h.result.current.onTabPress('feed'); });
+    act(() => { h.result.current.onTabPress('dms-list'); });
     expect(h.result.current.isDragging).toBe(true);
     expect(h.layer.style.transform).toBe(`translateX(-${WIDTH}px)`);
     expect(h.pushNav).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(180); });
-    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'feed' });
+    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'dms-list' });
     expect(h.suppressSlideRef.current).toBe(true);
     expect(h.result.current.isDragging).toBe(false);
   });
 
   it('tapping a non-adjacent tab pushes it at once, without the carousel slide', () => {
     const h = harness();
-    act(() => { h.result.current.onTabPress('inbox'); });
+    act(() => { h.result.current.onTabPress('feed'); });
     expect(h.pushNav).toHaveBeenCalledTimes(1);
-    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'inbox' });
+    expect(h.navRef.current).toEqual({ ...initialNav, screen: 'feed' });
     expect(h.result.current.isDragging).toBe(false);
   });
 
@@ -173,7 +173,7 @@ describe('useScreenCarousel: tab presses', () => {
 
   it('a direct navigation cancels a pending tab animation', () => {
     const h = harness();
-    act(() => { h.result.current.onTabPress('feed'); });
+    act(() => { h.result.current.onTabPress('dms-list'); });
     act(() => { h.result.current.cancelPendingTabTransition(); });
     expect(h.result.current.isDragging).toBe(false);
     expect(h.layer.style.transform).toBe('');

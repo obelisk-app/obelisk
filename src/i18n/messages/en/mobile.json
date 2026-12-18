@@ -95,6 +95,7 @@
     "replyingToMessage": "replying to a message"
   },
   "profile": {
+    "media": "Media",
     "more": "More",
     "follow": "Follow",
     "message": "Message",
@@ -162,6 +163,7 @@
   },
   "rail": {
     "addRelay": "Add relay",
+    "openServer": "Open server",
     "addTitle": "Add a community",
     "addHelp": "Paste a NIP-29 group relay URL. Each relay is a separate “server” in the rail.",
     "adding": "Adding…",

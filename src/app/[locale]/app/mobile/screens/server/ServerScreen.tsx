@@ -18,7 +18,9 @@ import { ServerChannelList } from './ServerChannelList';
 export function ServerScreen({
   go,
   selectGroup,
+  backgroundPings,
 }: {
+  backgroundPings?: number;
   go: (s: ScreenName) => void;
   selectGroup: (groupId: string, kind: JsGroup['kind']) => void;
 }) {
@@ -37,6 +39,8 @@ export function ServerScreen({
             iconUrl={vm.space.icon}
             bannerUrl={vm.space.banner}
             onSearch={() => go('search')}
+            onInbox={() => go('inbox')}
+            backgroundPings={backgroundPings}
             onCreateChannel={vm.openCreateChannel}
             onOpenMenu={vm.openActiveRelayMenu}
           />

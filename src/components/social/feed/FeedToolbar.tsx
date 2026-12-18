@@ -69,7 +69,7 @@ export default function FeedToolbar({
       body and the relay top bar both let through, and an opaque bar here
       made the feed look like a different app bolted into the window.
     */}
-    <div className="lc-header-surface flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-lc-border px-5 py-2">
+    <div className="feed-toolbar lc-header-surface flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-lc-border px-5 py-2">
       <Heading as="h1" className="sr-only">{t('social.feed')}</Heading>
 
       {/*
@@ -184,7 +184,7 @@ export default function FeedToolbar({
         a half-width pane on a wide screen it left the actions bunched
         against the source pill with the rest of the row empty.
       */}
-      <div className={`ml-auto flex shrink-0 items-center gap-1 ${compact ? '' : 'lg:ml-0'}`}>
+      <div className={`feed-tools ml-auto flex shrink-0 items-center gap-1 ${compact ? '' : 'lg:ml-0'}`}>
         {/*
           One target for "what am I looking at" on a phone, sized like the
           rest of Obelisk's header buttons rather than an 11px chip.

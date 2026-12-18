@@ -8,11 +8,11 @@ const at = (patch: Partial<NavState>): NavState => ({ ...initialNav, ...patch })
 
 describe('slotRoleFor', () => {
   it('puts the active tab in the middle and its neighbours either side', () => {
-    const nav = at({ screen: 'feed' });
+    const nav = at({ screen: 'dms-list' });
     const n = neighborsFor(nav);
-    expect(slotRoleFor('feed', nav, n)).toBe('drag-curr');
+    expect(slotRoleFor('dms-list', nav, n)).toBe('drag-curr');
     expect(slotRoleFor('server', nav, n)).toBe('drag-prev');
-    expect(slotRoleFor('dms-list', nav, n)).toBe('drag-next');
+    expect(slotRoleFor('feed', nav, n)).toBe('drag-next');
     expect(slotRoleFor('settings-profile', nav, n)).toBe('drag-hidden');
   });
 
@@ -72,10 +72,10 @@ describe('rubberBandDx', () => {
 describe('the carousel slots and the overlay', () => {
   const nav = (over: Partial<NavState>): NavState => ({ ...initialNav, ...over });
 
-  it('lists the five tabs in order with their roles', () => {
-    const slots = carouselSlots(nav({ screen: 'feed' }), { left: 'server', right: 'dms-list' });
-    expect(slots.map((s) => s.screen)).toEqual(['server', 'feed', 'dms-list', 'inbox', 'settings-profile']);
-    expect(slots.map((s) => s.role)).toEqual(['drag-prev', 'drag-curr', 'drag-next', 'drag-hidden', 'drag-hidden']);
+  it('lists the four tabs in order with their roles', () => {
+    const slots = carouselSlots(nav({ screen: 'dms-list' }), { left: 'server', right: 'feed' });
+    expect(slots.map((s) => s.screen)).toEqual(['server', 'dms-list', 'feed', 'settings-profile']);
+    expect(slots.map((s) => s.role)).toEqual(['drag-prev', 'drag-curr', 'drag-next', 'drag-hidden']);
   });
 
   it('has a body for every screen but a message sheet over a base that cannot mount', () => {
@@ -88,7 +88,8 @@ describe('the carousel slots and the overlay', () => {
 
   it('shows the overlay for a sub-screen, never for a tab', () => {
     expect(showsOverlay(nav({ screen: 'search' }))).toBe(true);
-    expect(showsOverlay(nav({ screen: 'inbox' }))).toBe(false);
+    expect(showsOverlay(nav({ screen: 'inbox' }))).toBe(true);
+    expect(showsOverlay(nav({ screen: 'feed' }))).toBe(false);
     expect(showsOverlay(nav({ screen: 'msg-actions', groupId: 'g' }))).toBe(true);
     expect(showsOverlay(nav({ screen: 'msg-actions', baseScreen: 'channel' }))).toBe(false);
   });

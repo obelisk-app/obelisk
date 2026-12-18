@@ -6,7 +6,7 @@ import ProfileMenu from '@/components/social/profile/ProfileMenu';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
-import { ChevronLeftIcon, CloseIcon, EditIcon, GearIcon } from '@/assets/icons';
+import { ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
 import IconButton from '@/components/ui/buttons/IconButton';
 
@@ -98,19 +98,19 @@ export function ProfileHeader({
         phone expects the profile's own controls: settings on your own
         profile, and the button that opens the composer.
       */}
-      <div className="relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
+      <div className="profile-identity-row relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
         <Button variant="bare" type="button" disabled={!meta?.picture} aria-label={t('social.profileFeed.media')} onClick={() => onExpandMedia(meta!.picture!)}>
           <UserAvatar
             pubkey={pubkey}
             picture={meta?.picture}
-            size={28}
+            size={mobile ? 23 : 28}
             name={displayName}
             alt={displayName}
             className="profile-view-avatar border-4 border-lc-black"
             initialClassName="text-3xl"
           />
         </Button>
-        <div className="mb-2 flex items-center gap-2">
+        <div className="profile-identity-actions mb-2 flex items-center gap-2">
           {/*
             The ⋯ lives here on every profile. On your own it used to sit
             alone in a row under the bio, left-aligned, with its panel
@@ -151,8 +151,13 @@ export function ProfileHeader({
         <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>
         {meta?.nip05 && <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{meta.nip05}</div>}
         <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
-          <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
-          {settingsMode && (
+          {mobile && settingsMode ? (
+            <Button variant="bare" className="profile-view-npub inline-flex min-w-0 items-center gap-2" onClick={onCopyNpub}
+              aria-label={t('social.profileFeed.copyNpub')} data-testid="copy-npub">
+              <span className="truncate">{profileShortNpub(pubkey)}</span><CopyIcon size={15} />
+            </Button>
+          ) : <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>}
+          {settingsMode && !mobile && (
             <Button
               variant="secondary"
               size="xs"

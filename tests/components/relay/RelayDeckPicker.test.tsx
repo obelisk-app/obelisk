@@ -52,6 +52,20 @@ it('keeps adding a relay available without the side rail', () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+it('keeps keyboard focus on the displayed card and returns it to the picker on Escape', () => {
+  renderWithBridge(<RelayDeckPicker relays={['wss://one.test', 'wss://two.test']} activeRelay="wss://one.test" onSelect={vi.fn()} />, fakeBridge());
+  const picker = screen.getByTestId('relay-deck-picker');
+  picker.focus();
+  fireEvent.click(picker);
+  const first = screen.getByRole('button', { name: 'wss://one.test' });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  act(() => vi.advanceTimersByTime(660));
+  expect(screen.getByRole('button', { name: 'wss://two.test' })).toHaveFocus();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(picker).toHaveFocus();
+});
+
 
 it('removes the displayed relay after confirmation without selecting it', async () => {
   const select = vi.fn();

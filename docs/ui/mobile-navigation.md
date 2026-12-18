@@ -24,23 +24,23 @@ subs + connection lifecycle) and [`read-state.md`](../architecture/read-state.md
 │  │ 2. Sub-screen overlay (`.drag-overlay`)            │  │
 │  │    channel · dm-thread · profile-view · forum ·    │  │
 │  │    voice-room · member-list · search · compose-dm ·│  │
-│  │    settings-prefs · profile-edit                   │  │
+│  │    settings-prefs · profile-edit · inbox           │  │
 │  │    Mounts/unmounts; uses `.screen-anim` slide      │  │
 │  └────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────┐  │
 │  │ 1. Top-level tab carousel (`.drag-layer`)          │  │
-│  │    server | feed | dms-list | inbox |              │  │
+│  │    server | dms-list | feed |                      │  │
 │  │    settings-profile                                │  │
 │  │    Mount on first exposure, then retain state     │  │
 │  │    Roles: drag-prev / drag-curr / drag-next         │  │
 │  └────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────┐  │
-│  │ Bottom-nav (5 buttons + active highlight)          │  │
+│  │ Bottom-nav (4 buttons + active highlight)          │  │
 │  └────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────┘
 ```
 
-Layer 1 keeps five stable `.drag-slot` containers, but mounts each tab's contents only when it is first active, is the parent behind a sub-screen, or is revealed as a neighbor during a drag or adjacent-tab animation. `useCarouselSlots` then retains that tab for the shell's lifetime, including cancelled swipes, preserving drafts and scroll position. Unvisited feed and profile tabs do not start their fetches, live tails, or engagement lookups. DM and inbox badge subscriptions remain in the shell, independently of whether their tabs have been visited.
+Layer 1 keeps four stable `.drag-slot` containers. A tab mounts when first active, behind a sub-screen, or revealed during a drag or adjacent-tab animation. `useCarouselSlots` then retains its drafts and scroll position, including after cancelled swipes. Covered and offscreen slots are inert. The shell can count unread messages without mounting the DM list or Feed.
 
 Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-overlay`). Layer 3 is a separate React subtree that mounts/unmounts on `nav.screen === 'msg-actions'`. The zap button (on a message, or "zap" in the actions sheet) opens the shared `MessageZapModal` through `useMessageZapStore`, the same modal the desktop uses; it is not a screen and pushes no history entry. An entry saved by an older build that still names a `zap-modal` screen restores the screen under it (`restoredNav` in `url-state.ts`).
 
@@ -51,23 +51,26 @@ Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-over
 | Screen | Purpose | Bottom-nav label |
 |---|---|---|
 | `server` | Active-relay group list + channel browser | Servers |
-| `feed` | Nostr feed (Following + Global) over the social relays, NOT the active NIP-29 relay | Feed |
 | `dms-list` | DM thread list with follows + recents | DMs |
-| `inbox` | Mentions, replies, reactions, zaps | Inbox |
+| `feed` | Nostr feed (Following + Global) over the social relays, NOT the active NIP-29 relay | Feed |
 | `settings-profile` | Profile editor entry + settings home | You |
 
-`NAV_ORDER = ['server', 'feed', 'dms-list', 'inbox', 'settings-profile']`
-(`swipe-nav.ts:5`). `feed` sits next to `server` because both are
-"read things other people wrote" surfaces; DMs and Inbox are the
-personal half of the app. Left-to-right is the spatial order users feel when
-swiping or tapping nav buttons; this is the only ordering that
-matters for animation direction.
+`NAV_ORDER` in `src/constants/shell/mobile.ts` defines the swipe order. Keep the two conversation destinations adjacent in an Android client. Servers is the default, and the active tab has both a filled icon background and an accessible current-page state. The bar clears the bottom system inset and hides for the keyboard.
+
+### Server controls and attention
+
+- Tap the server name or chevron to browse servers. Drag vertically, tap a neighboring card, use the up/down buttons, or use ArrowUp/ArrowDown/Home/End. Only the settled front card opens a server. The current card returns to the channel list. Add is separate, removal requires confirmation and the last server cannot be removed. System Back dismisses the picker first.
+- The server banner groups connection/signing details on the left and Inbox, search, create and menu on the right. The Inbox bell marks mentions and replies on the active server. The picker marks pings on other configured servers.
+- `useMobileBadges` counts incoming unread channel messages from visible, followed groups and unions unread mention/reply cards by event ID. It includes background pings since the last visit, using the existing notification cache. Visiting acknowledges a server's background indicator without clearing its unread cards. There are no extra background subscriptions.
+- DMs counts unread incoming messages and unopened encrypted envelopes when opted in. The Feed's pending notes stay within Feed. Visible counts cap at `99+`; accessible descriptions include the actual number.
+- The Inbox is a review screen with separate Mentions and DM streams. Mark read applies to the selected stream. Old `?s=inbox` links seed Servers behind the Inbox so Back returns to the channel list.
 
 ### Sub-screens (overlay layer)
 
 | Screen | Default parent | Typical entry points | Notes |
 |---|---|---|---|
 | `channel` | `server` | server (channel list) | NIP-29 group chat |
+| `inbox` | `server` | server banner bell | mentions, replies and direct message notifications |
 | `voice-room` | `server` | channel header, server, jump-to-voice | mesh or SFU |
 | `forum` | `server` | server (publications-kind group) | publications feed (the route id keeps the `forum` wire name) |
 | `member-list` | dynamic | channel, voice-room | group members |
@@ -126,44 +129,26 @@ The resolved parent is what drives:
 - The swipe-neighbor calculation (`neighborsFor`)
 - The horizontal-swipe target (`decideSwipeNav`)
 
-```ts
-// swipe-nav.ts
-export function resolveParent(nav: NavState): ScreenName | null {
-  if (NAV_ORDER.includes(nav.screen)) return null;   // top-level has no parent
-  return nav.parentScreen ?? SUB_TO_NAV[nav.screen] ?? null;
-}
-```
-
-`resolveParent` returns the **top-level tab** the screen belongs to,
-not the immediate predecessor. So `profile-view` opened from a
-mention notification resolves to `inbox`, not to the specific inbox
-event entry. The active highlight follows the top-level tab; the
-back arrow follows the immediate predecessor (which is just one
-history pop).
+`resolveParent` follows the recorded parent and then the static map until it reaches a top-level tab. For example, `profile-view` opened from `inbox` resolves to `server`. The header back arrow follows the immediate predecessor in history.
 
 ## 4. Navigation triggers and animations
 
 | Trigger | From → To | Animation | History op |
 |---|---|---|---|
-| Open sub-screen (`selectGroup`, `selectPeer`, `openProfile`, ...) | tab → sub, or sub → sub | `.screen-anim slide-forward` 260ms | `pushState` |
-| Header back arrow (`backFromChannel`, etc.) | sub → predecessor | `.screen-anim slide-back` 260ms (popstate sets `slideDir='back'`) | `history.back()` |
-| Bottom-nav: different tab | tabA / subA → tabB | drag-layer carousel translate 240ms, direction = sign(targetIdx − currentTabIdx) in NAV_ORDER | `pushState` (restores remembered sub-screen for target if any) |
-| Bottom-nav: same tab while on sub-screen | subA → tabA (bare) | drag-layer carousel translate 240ms, direction = `back` | `replaceState` (sub entry becomes the bare tab) |
+| Open sub-screen (`selectGroup`, `selectPeer`, `openProfile`, ...) | tab → sub, or sub → sub | mount overlay | `pushState` |
+| Header back arrow (`backFromChannel`, etc.) | sub → predecessor | restore previous screen | `history.back()` |
+| Bottom-nav: different tab | tabA / subA → tabB | adjacent: 180ms in NAV_ORDER direction; distant: immediate | `pushState` (target root) |
+| Bottom-nav: same tab while on sub-screen | subA → tabA (bare) | overlay slides right, 180ms | `replaceState` (sub entry becomes the bare tab) |
 | Bottom-nav: same tab while bare | tabA → tabA | none | no-op |
-| Swipe horizontal commit | tabA / subA → adjacent tab | drag-layer carousel translate 240ms, direction follows swipe | `pushState` |
-| Swipe horizontal revert | unchanged | drag-layer translate back to 0 (240ms) | none |
-| Settings sub-tab switch (`settings-profile ↔ settings-prefs`) | settings-profile ↔ settings-prefs | suppressed (the two tabs visually share a strip) | `pushState` |
+| Swipe horizontal commit | tabA / subA → adjacent tab | drag-layer carousel translate 180ms, direction follows swipe | `pushState` |
+| Swipe horizontal revert | unchanged | drag-layer translate back to 0 (180ms) | none |
+| Profile gear | settings-profile → settings-prefs | mount overlay | `pushState` |
 | Open `msg-actions` | sub → sheet | `obelisk-sheet-up` 280ms; underlying screen does not slide | `pushState` |
 | Close sheet | sheet → base | sheet-down; underlying screen does not slide | `history.back()` |
 | Browser back on guard sentinel | guard → guard | exit toast (`"Press back again to exit"`) | re-pushes current nav |
 | Browser back, second within 2 s on guard | guard → landing | none | `router.push('/')` |
 
-**Why three different animation mechanisms?**
-
-- **Sub-screen mounts** use a CSS keyframe (`slide-forward`/`slide-back`)
-  applied to a fresh `.screen-anim` element. The element didn't exist
-  before, so the keyframe fires once. Direction is set imperatively by
-  `setSlideDir('forward' | 'back')`.
+- **Sub-screen mounts** replace the overlay content without replaying a horizontal slide.
 - **Carousel tab switches** translate `.drag-layer` imperatively via
   `dragLayerRef.current.style.transform`. This avoids re-mounting any
   of the four top-level screens; only their CSS role-class flips.
@@ -203,55 +188,11 @@ history pop).
   one entry and returns to the underlying screen without re-rendering
   it.
 
-## 6. Tab-aware "where I was" memory
+## 6. Tab state and conversation history
 
-`lastSubScreenByTabRef` (in `PhoneShell` body) remembers the last
-sub-screen the user was on for each top-level tab. When the user
-switches to a different tab (via bottom-nav tap or swipe-commit),
-the system:
+Taps and swipes land on a tab's root. From a channel, swipe to DMs and back to return to the channel list with its scroll position intact. System Back instead follows history and can restore the channel. A tab switch clears the active conversation so a hidden thread cannot mark new messages read.
 
-1. Snapshots the current nav under the *leaving* tab's slot, unless
-   the user is currently on the bare tab (then it clears the slot).
-2. If the *target* tab has a remembered sub-screen, restores it as
-   the new nav. Otherwise pushes the bare tab.
-
-So: open channel-A on Servers, swipe to DMs, swipe back to Servers,
-you're back on channel-A, not the channel list. Tap "Servers" while
-already inside channel-A and you collapse to the bare channel list
-(see Section 4 row 4).
-
-Memory is cleared for the leaving tab if the user was on its bare
-top-level: there's nothing to remember.
-
-### Two animation paths for tab switches
-
-`commitCarouselTransition` and the swipe-commit branch of
-`finishDrag` both branch on whether the target tab has a remembered
-sub-screen. They have to, because the two cases have opposite
-visual contracts:
-
-**Path A - no remembered (plain tab swap).** Animate the drag-layer
-first, push the new nav after the 240 ms transition completes. The
-leaving overlay (if the user was on a sub-screen) stays mounted
-throughout the slide and rides inside the layer to the off-screen
-side. The destination bare tab is already pre-rendered in the
-neighbor slot (`drag-prev` / `drag-next`) and slides into view as
-the layer translates. Crucially the channel does NOT unmount mid-
-slide; without this, the leaving overlay disappears the instant
-the layer starts moving and the user sees a "fade-away" glitch
-instead of a clean slide.
-
-**Path B - has remembered (restore previous sub-screen).** Push the
-new nav FIRST via `flushSync`, then position the layer at the
-offset that keeps the leaving screen visually at viewport center,
-then transition to `translateX(0)`. The destination overlay is
-mounted from the first paint and rides inside the layer along with
-everything else, so the user sees their remembered channel sliding
-in, never the bare destination tab flashing first.
-
-In both paths the post-animation cleanup is identical: a 240 ms
-timer flips `setIsDragging(false)`, the layout effect clears the
-inline transform and resets `suppressSlideRef` in a rAF.
+For adjacent switches the overlay travels with the leaving tab. After 180ms the shell commits the target root and clears the transform. With reduced motion, tab taps and swipe releases skip the animated transition.
 
 Rapid taps share a single `tabAnimTimerRef`; a new tap cancels any
 pending cleanup timer from the previous animation so its
@@ -273,9 +214,7 @@ pending cleanup timer from the previous animation so its
   the inline transform on `.drag-layer` and resets `suppressSlideRef`
   + `slideDir` in a `requestAnimationFrame`, so the next render
   starts from a clean state.
-- `prefers-reduced-motion: reduce` zeros the keyframe duration; a 1ms
-  fallback animation still fires `animationend`, keeping the cleanup
-  path consistent.
+- The server wheel also honors reduced motion and settles immediately.
 
 ## 8. Common pitfalls (failure modes seen in the wild)
 
@@ -291,18 +230,14 @@ pending cleanup timer from the previous animation so its
   double-slide. The drag-layer commit must set `suppressSlideRef`
   before the new sub-screen mounts.
 - **Static parent for cross-context screens.** `profile-view` from
-  Inbox should highlight Inbox in the bottom-nav and swipe-right
-  toward Servers. Always go through `resolveParent(nav)`; don't
+  Inbox belongs to Servers; from Feed it belongs to Feed.
+  Always go through `resolveParent(nav)`; don't
   shortcut to `SUB_TO_NAV[nav.screen]`.
 - **Forgetting to thread `parentScreen` through a new opener.** Any
   new sub-screen entry point must stamp `parentScreen:
   navRef.current.screen` at push time. Without this the new screen
   inherits whatever the static fallback decided, which is usually
   wrong for cross-tab entries.
-- **Pushing on settings sub-tab switch with `slideDir='forward'`.**
-  The two tabs visually share a strip; sliding them produces
-  Refresh-Like flicker. The settings tab-switch branch in `go()`
-  detects this pair and suppresses the slide.
 
 ## 9. Where the logic lives
 
@@ -313,7 +248,7 @@ src/app/[locale]/app/mobile/
 ├── mobile-shell.css     (.drag-layer, .drag-slot.*, .drag-overlay,
 │                         .screen-anim slide keyframes, sheet keyframes)
 ├── carousel/            (MobileScreensHost: the slots; TopLevelScreen: the
-│                         five retained tab slots; MobileScreenBody: the
+│                         four retained tab slots; MobileScreenBody: the
 │                         sub-screen for `nav.screen`)
 ├── chrome/              (BottomNav, the voice status slot)
 ├── common/              (NameAvatar, shared by screens and sheets)

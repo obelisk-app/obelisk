@@ -1,8 +1,8 @@
 /*
  * Obelisk mobile shell - full-screen mobile experience for /app on phones.
  *
- * Every selector is nested under `.obelisk-mobile` so this file cannot leak
- * into the desktop AppShell tree. Token names mirror the mobile design study
+ * Rules live under `.obelisk-mobile` or its portalled `.relay-switcher`.
+ * Token names mirror the mobile design study
  * (Inter font, JetBrains Mono for tags, La Crypta accent).
  */
 
@@ -23,6 +23,8 @@
   --app-text-mute: #6b6b6b;
   --app-accent: var(--obelisk-accent, #b4f953);
   --app-accent-bg: var(--obelisk-accent-soft, #2d3a1a);
+  --chrome-surface: color-mix(in srgb, var(--app-accent) 6%, #17191c);
+  --chrome-edge: color-mix(in srgb, var(--app-accent) 12%, #27292b);
   --accent: var(--obelisk-accent, #b4f953);
   --accent-deep: var(--obelisk-accent-deep, #8bc34a);
   --accent-soft: var(--obelisk-accent-soft, #2d3a1a);
@@ -442,9 +444,10 @@
   bottom: 0;
   z-index: 30;
   margin-top: auto;
-  border-top: 1px solid var(--app-line-soft);
-  padding: 8px 8px calc(10px + env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)));
-  background: var(--app-bg);
+  border-top: 1px solid var(--chrome-edge);
+  padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px))) max(6px, env(safe-area-inset-left));
+  background: linear-gradient(165deg, var(--chrome-surface), #16181b 76%);
+  box-shadow: 0 -6px 22px rgb(0 0 0 / 18%);
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -456,9 +459,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px 0 4px;
-  color: var(--app-text-mute);
+  gap: 3px;
+  padding: 3px 0;
+  min-height: 54px;
+  justify-content: center;
+  border-radius: 16px;
+  color: #bbc0bc;
+  line-height: 1.25;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   position: relative;
@@ -468,34 +476,47 @@
 }
 .obelisk-mobile .nav-item.active {
   color: var(--app-accent);
+  font-weight: 700;
 }
-.obelisk-mobile .nav-item.active::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 18px;
-  height: 2px;
-  background: var(--app-accent);
-  border-radius: 2px;
+.obelisk-mobile .nav-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: 999px;
+}
+.obelisk-mobile .nav-item.active .nav-symbol {
+  background: color-mix(in srgb, var(--app-accent) 17%, transparent);
+}
+.obelisk-mobile .nav-symbol .hint-dot {
+  right: 6px;
+  top: 1px;
 }
 .obelisk-mobile .nav-item svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.5;
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.8;
 }
 .obelisk-mobile .nav-badge {
   position: absolute;
-  top: 0;
-  right: calc(50% - 18px);
+  top: -4px;
+  left: 35px;
   background: var(--app-accent);
   color: var(--accent-ink);
-  font-size: 9px;
+  box-shadow: 0 0 0 2px var(--chrome-surface);
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 8px;
-  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 17px;
+}
+.obelisk-mobile .nav-item:focus-visible,
+.obelisk-mobile .server-banner button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
 }
 
 /* ===== server screen ===== */
@@ -825,26 +846,39 @@
 
 .obelisk-mobile .server-banner-actions {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: calc(12px + env(safe-area-inset-top));
+  left: 18px;
   right: 18px;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.obelisk-mobile .server-banner-actions .icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+.obelisk-mobile .server-banner .server-banner-actions .icon-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   color: var(--app-text);
-  background: rgba(10, 10, 10, 0.46);
-  border: 1px solid rgba(250, 250, 250, 0.08);
+  background: rgba(10, 12, 14, 0.6);
+  border: 1px solid rgba(250, 250, 250, 0.15);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
-.obelisk-mobile .server-banner-actions .icon-btn:active {
+.obelisk-mobile .server-banner .server-banner-actions .icon-btn:active {
   background: rgba(23, 23, 23, 0.82);
+}
+.obelisk-mobile .server-banner .action-sign { margin-right: auto; }
+.obelisk-mobile .server-banner .activity-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  top: 4px;
+  right: 4px;
+  background: var(--app-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #131519;
 }
 
 .obelisk-mobile .icon-btn.action-sign { background: rgba(180, 249, 83, 0.15); color: #b4f953; }
@@ -895,7 +929,7 @@
 .obelisk-mobile .server-banner-copy h2 {
   margin: 0;
   color: var(--app-text);
-  font-size: 24px;
+  font-size: clamp(19px, 5.5vw, 24px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: 0;
@@ -905,8 +939,17 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
 }
 
+.obelisk-mobile .relay-deck-trigger > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.15;
+}
 /* Match the relay avatar and keep the picker aligned with channel controls. */
 .obelisk-mobile .relay-deck-chevron {
+  position: relative;
   width: 46px;
   height: 46px;
   flex: 0 0 46px;
@@ -914,8 +957,54 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  border: 1px solid var(--app-line);
-  background: var(--app-surface);
+  border: 1px solid rgb(255 255 255 / 15%);
+  background: rgb(10 12 14 / 60%);
+}
+
+/* The deck is portalled outside the phone. Only the relay cards have edges. */
+.relay-switcher {
+  background: rgb(5 8 11 / 85%);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  padding: calc(8px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+.relay-switcher .relay-switcher-panel {
+  max-height: 100%;
+  scrollbar-width: none;
+}
+.relay-switcher .relay-wheel {
+  container: relay-wheel / size;
+  height: clamp(300px, calc(100dvh - 148px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 472px);
+}
+/* Keep the neighboring names between the front card and the wheel edge.
+ * A two-server deck has a shallower rear card and needs no extra inset. */
+.relay-wheel:has(> :nth-child(3)) .relay-peek {
+  margin-block: clamp(0px, 220px - 50cqh, 54px);
+}
+@container relay-wheel (height < 350px) {
+  .relay-peek { visibility: hidden; }
+}
+.relay-switcher .relay-switcher-header { padding: 6px 18px; border: 0; }
+.relay-switcher .relay-switcher-header h2 { font-size: 23px; letter-spacing: -0.025em; }
+.relay-switcher .relay-switcher-control,
+.relay-switcher .relay-switcher-remove {
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 9%);
+  color: white;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.relay-switcher .relay-switcher-remove {
+  background: rgb(0 0 0 / 50%);
+  width: 44px;
+  height: 44px;
+}
+.relay-switcher .relay-switcher-remove:disabled { visibility: hidden; }
+.relay-switcher .relay-switcher-remove:enabled:is(:active, :hover, :focus-visible) { background: #942f38; }
+.relay-switcher .relay-switcher-control:active { background: rgb(255 255 255 / 18%); }
+@media (prefers-reduced-motion: reduce) {
+  .obelisk-mobile :is(.drag-layer, .drag-overlay) { transition: none !important; }
 }
 
 /* Horizontal category pills - strip above the channel list. Tapping a pill
@@ -2234,6 +2323,7 @@
 }
 .obelisk-mobile .dms-tabs::-webkit-scrollbar { display: none; }
 .obelisk-mobile .filter-tab {
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: 18px;
   font-size: 13.5px;
@@ -2696,14 +2786,14 @@
   font-weight: 700;
 }
 .obelisk-mobile .mark-all-read {
-  font-size: 12.5px;
-  color: var(--accent-ink);
-  font-weight: 600;
-  padding: 8px 14px;
+  color: var(--app-accent);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
   border-radius: 999px;
   cursor: pointer;
-  background: var(--app-accent);
-  border: 1px solid var(--app-accent);
+  background: var(--chrome-surface);
+  border: 1px solid var(--chrome-edge);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2711,7 +2801,7 @@
   letter-spacing: 0.005em;
 }
 .obelisk-mobile .mark-all-read:active {
-  background: var(--accent-deep);
+  background: var(--accent-soft);
   border-color: var(--accent-deep);
 }
 
@@ -2782,12 +2872,55 @@
   50% { transform: scaleY(1); }
 }
 
+/* Feed and profile share the same compact, scroll-safe source controls. */
+.obelisk-mobile .feed-toolbar {
+  padding: calc(9px + env(safe-area-inset-top)) 12px 9px;
+  gap: 4px;
+  background: linear-gradient(to bottom, var(--chrome-surface), var(--app-bg));
+}
+.obelisk-mobile .feed-tools { gap: 2px; }
+.obelisk-mobile .feed-tools > button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.obelisk-mobile .feed-toolbar .lc-segment,
+.obelisk-mobile .profile-feed-tabs .lc-segment {
+  border-color: var(--chrome-edge);
+  background: var(--chrome-surface);
+  padding: 2px;
+}
+.obelisk-mobile .feed-toolbar .lc-segment-item,
+.obelisk-mobile .profile-feed-tabs .lc-segment-item {
+  padding: 0 10px;
+  justify-content: center;
+  min-height: 44px;
+  color: #c7ccc8;
+  font-size: 13px;
+}
+.obelisk-mobile :is(.feed-toolbar, .profile-feed-tabs) .lc-segment-item[aria-selected='true'] {
+  background: var(--app-accent);
+  color: var(--accent-ink);
+}
+@media (max-width: 400px) {
+  .obelisk-mobile .feed-toolbar .lc-segment-item svg { display: none; }
+  .obelisk-mobile .feed-toolbar .lc-segment-item { padding: 0 8px; }
+}
+@media (max-width: 350px) {
+  .obelisk-mobile .feed-toolbar { padding-inline: 6px; }
+}
+.obelisk-mobile .feed-pending {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: 13px;
+}
+
 /* ===== profile view ===== */
 .obelisk-mobile .profile-view-screen { background: var(--app-bg); }
 .obelisk-mobile .profile-view-banner {
   position: relative;
-  height: 100px;
-  background: linear-gradient(135deg, #312e81, #5b21b6, #2d3a1a);
+  height: calc(clamp(128px, 37vw, 184px) + env(safe-area-inset-top));
+  background: radial-gradient(ellipse at 90% 100%, var(--app-accent-bg), transparent 70%), linear-gradient(125deg, #263c4d, #161b20);
   flex-shrink: 0;
   padding-top: env(safe-area-inset-top);
   background-size: cover;
@@ -2797,21 +2930,31 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background: linear-gradient(rgb(0 0 0 / 30%), transparent 55%, rgb(0 0 0 / 15%));
   pointer-events: none;
 }
 .obelisk-mobile .profile-view-topbar {
   position: absolute;
-  top: max(8px, calc(env(safe-area-inset-top) + 4px));
-  left: 8px;
-  right: 8px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 18px;
+  right: 18px;
   display: flex;
   justify-content: space-between;
   z-index: 2;
 }
+.obelisk-mobile .profile-view-topbar button {
+  min-height: 44px;
+  background: rgb(10 12 14 / 72%);
+  border: 1px solid rgb(255 255 255 / 20%);
+  color: white;
+  padding-inline: 14px;
+}
+.obelisk-mobile .profile-identity-row {
+  margin-top: -38px;
+  padding: 0 18px;
+}
+.obelisk-mobile .profile-identity-actions { margin: 0; gap: 6px; }
+.obelisk-mobile .profile-identity-actions > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
 .obelisk-mobile .profile-view-topbar .icon-btn,
 .obelisk-mobile .profile-view-topbar .back-btn {
   background: rgba(96, 165, 250, 0.18);
@@ -2822,11 +2965,9 @@
 }
 .obelisk-mobile .profile-view-avatar {
   position: relative;
-  width: 80px;
-  height: 80px;
   border-radius: 50%;
-  margin: -40px 0 0 18px;
-  background: linear-gradient(135deg, #4a78a8, #7ec8ff);
+  margin: 0;
+  background: var(--app-accent-bg);
   border: 4px solid var(--app-bg);
   display: flex;
   align-items: center;
@@ -2849,7 +2990,8 @@
   flex-shrink: 0;
 }
 .obelisk-mobile .profile-view-name {
-  font-size: 20px;
+  font-size: 23px;
+  overflow-wrap: anywhere;
   font-weight: 800;
   color: var(--app-text);
   letter-spacing: -0.025em;
@@ -2859,24 +3001,41 @@
   flex-wrap: wrap;
 }
 .obelisk-mobile .profile-view-nip05 {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--accent);
   margin-top: 2px;
   word-break: break-all;
 }
 .obelisk-mobile .profile-view-npub {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--app-text-dim);
-  margin-top: 4px;
 }
+.obelisk-mobile button.profile-view-npub { min-height: 44px; margin-block: -4px; }
 .obelisk-mobile .profile-view-bio {
-  margin: 12px 18px 4px;
-  font-size: 13px;
+  margin: 0;
+  padding: 4px 18px 14px;
+  font-size: 14px;
   color: var(--app-text-dim);
   line-height: 1.5;
   white-space: pre-wrap;
-  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.obelisk-mobile .profile-view-bio > p { color: #d4d7d4; line-height: 1.5; }
+.obelisk-mobile .profile-view-bio :is(a, button) { max-width: 100%; white-space: normal; }
+.obelisk-mobile .profile-feed-tabs {
+  top: env(safe-area-inset-top);
+  padding: 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+.obelisk-mobile .profile-feed-tabs .lc-segment { min-width: max-content; }
+.obelisk-mobile .profile-feed-tabs .lc-segment-item {
+  flex: 1 0 auto;
+  padding-inline: clamp(4px, calc(6vw - 15px), 12px);
+  font-size: clamp(12px, 3.3vw, 14px);
 }
 .obelisk-mobile .profile-view-actions {
   display: flex;
@@ -4737,6 +4896,22 @@
   }
 }
 
-/* The main server banner has no back button: split its actions. */
-.obelisk-mobile .server-banner .server-banner-actions { left: 18px; }
-.obelisk-mobile .server-banner .action-search { margin-right: auto; }
+.obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header {
+  padding-top: calc(12px + env(safe-area-inset-top));
+  gap: 6px;
+  background: linear-gradient(to bottom, var(--chrome-surface), transparent);
+}
+.obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header h2 {
+  font-size: clamp(17px, 5.2vw, 22px);
+  line-height: 1.15;
+}
+.obelisk-mobile [data-screen='inbox'] .back-btn,
+.obelisk-mobile [data-screen='dms-list'] .app-header .icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(10 12 14 / 60%);
+  border: 1px solid rgb(255 255 255 / 15%);
+}
+.obelisk-mobile [data-screen='dms-list'] .app-header .icon-btn svg { width: 20px; height: 20px; }
+.obelisk-mobile [data-screen='dms-list'] .app-header > div { flex-shrink: 0; }

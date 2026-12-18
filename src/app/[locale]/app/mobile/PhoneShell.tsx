@@ -60,7 +60,7 @@ export default function MobileShell() {
         openZap={vm.screenProps.openZap}
       />
       <MobileVoiceStatusSlot screen={vm.nav.screen} kbInset={vm.kbInset} />
-      {!vm.hideNav && <BottomNav nav={vm.nav} onTabPress={vm.carousel.onTabPress} dmBadge={vm.dmBadge} inboxBadge={vm.inboxBadge} />}
+      {!vm.hideNav && <BottomNav nav={vm.nav} onTabPress={vm.carousel.onTabPress} dmBadge={vm.dmBadge} serverBadge={vm.serverBadge} />}
       <HintHost surface={vm.hintSurface} shell="mobile" />
       {vm.profilePopupPubkey && (
         <ProfilePopover

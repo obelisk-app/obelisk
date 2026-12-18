@@ -5,7 +5,6 @@ import type { MobileScreenProps } from '@/hooks/shell/mobile/nav/usePhoneShell';
 import type { ScreenName } from '@/utils/shell/mobile/url-state';
 import { DmsListScreen } from '../screens/dm/DmsListScreen';
 import { MobileDmOptInScreen } from '../screens/dm/MobileDmOptInScreen';
-import { InboxScreen } from '../screens/inbox/InboxScreen';
 import { ServerScreen } from '../screens/server/ServerScreen';
 import { SettingsProfileScreen } from '../screens/settings/SettingsProfileScreen';
 
@@ -17,15 +16,13 @@ import { SettingsProfileScreen } from '../screens/settings/SettingsProfileScreen
 export function TopLevelScreen({ screen, p }: { screen: ScreenName; p: MobileScreenProps }) {
   switch (screen) {
     case 'server':
-      return <ServerScreen go={p.go} selectGroup={p.selectGroup} />;
+      return <ServerScreen go={p.go} selectGroup={p.selectGroup} backgroundPings={p.backgroundPings} />;
     case 'feed':
       return <FeedScreen mobile onOpenProfile={p.exploreProfile} />;
     case 'dms-list':
       return p.dmOptInEnabled
         ? <DmsListScreen go={p.go} selectPeer={p.selectPeer} myFollows={p.myFollows} />
         : <MobileDmOptInScreen onSecondary={() => p.go('server')} />;
-    case 'inbox':
-      return <InboxScreen go={p.go} selectGroup={p.selectGroup} selectPeer={p.selectPeer} />;
     case 'settings-profile':
       return <SettingsProfileScreen go={p.go} />;
     default:

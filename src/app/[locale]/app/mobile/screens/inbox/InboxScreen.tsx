@@ -8,7 +8,8 @@ import { useInboxScreen } from '@/hooks/shell/mobile/screens/inbox/useInboxScree
 import { MentionInboxCard } from './MentionInboxCard';
 import { DmInboxCard } from './DmInboxCard';
 import { LockedDmsCard } from './LockedDmsCard';
-import { BellIcon } from '@/assets/icons';
+import { BellIcon, ChevronLeftIcon, CheckIcon } from '@/assets/icons';
+import { historyBack } from '@/services/shell/mobile/history';
 import Heading from '@/components/ui/layout/Heading';
 
 /** The phone inbox: mentions on the active relay and DM pings, a tab each. */
@@ -27,14 +28,16 @@ export function InboxScreen({
   return (
     <div className="screen active" data-screen="inbox">
       <div className="app-header">
+        <Button variant="bare" className="back-btn" aria-label={t('common.back')} onClick={historyBack}><ChevronLeftIcon size={20} /></Button>
         <Heading as="h2">{t('shell.inbox.title')}</Heading>
-        <Button variant="bare" className="mark-all-read" onClick={vm.markAllRead}>{t('shell.inbox.markAllRead')}</Button>
+        <Button variant="bare" className="mark-all-read" aria-label={t('shell.inbox.markAllRead')} title={t('shell.inbox.markAllRead')} onClick={vm.markAllRead}><CheckIcon size={20} /></Button>
       </div>
-      <div className="filter-tabs native-scroll-x">
+      <div className="filter-tabs native-scroll-x" data-tour="inbox-tabs">
         <Button
           variant="bare"
           className={`filter-tab ${vm.tab === 'mentions' ? 'active' : ''}`}
           data-testid="inbox-tab-mentions"
+          aria-pressed={vm.tab === 'mentions'}
           onClick={() => vm.setTab('mentions')}
         >
           {t('shell.inbox.tab.mentions')}{vm.unreadMentions > 0 ? ` · ${vm.unreadMentions}` : ''}
@@ -43,6 +46,7 @@ export function InboxScreen({
           variant="bare"
           className={`filter-tab ${vm.tab === 'dms' ? 'active' : ''}`}
           data-testid="inbox-tab-dms"
+          aria-pressed={vm.tab === 'dms'}
           onClick={() => vm.setTab('dms')}
         >
           {t('shell.inbox.tab.dms')}{vm.unreadDms > 0 ? ` · ${vm.unreadDms}` : ''}

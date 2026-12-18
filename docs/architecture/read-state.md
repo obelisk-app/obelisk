@@ -222,7 +222,8 @@ ServerRail relay-tile `@` overlay on the active relay.
 | Relay-tile `@` overlay | `src/app/[locale]/app/rail/ServerRail.tsx` (RelayTile) | Tiny green `@` badge when the active relay has unread mentions or replies in any channel. Cross-relay surveillance is a follow-up. |
 | Channel row badges | desktop `DesktopShell.tsx` (`GroupNode`), mobile `PhoneShell.tsx` (channel list) | Gray unread count + green pill for `mentions + replies`. Bold name when unread > 0. |
 | MentionNavigator | `src/components/chat/mentions/MentionNavigator.tsx` | Floating bottom-right of the message viewport. `↑ N / total ↓` when there are highlights; `F7` / `Shift+F7` keyboard shortcuts. Plus a `⌄` jump-to-latest button when scrolled away from the bottom. |
-| Inbox bell | desktop `DesktopShell.tsx` (`RelayTopBar`), mobile inbox tab | Two tabs: **Mentions** (active relay) and **DMs**, with independent counts, independent "mark read", and independent "clear". The bell glyph shows their sum. |
+| Inbox bell | desktop `RelayTopBar`, mobile `MobileServerBanner` | **Mentions** (active relay) and **DMs** have independent counts and mark-read actions. Desktop shows their sum. The mobile bell marks active-server mentions and replies. |
+| Mobile bottom bar | `useMobileBadges` | Servers counts unread loaded channel events and mention cards once per event, plus unacknowledged background pings. DMs counts unread conversations' messages and unopened envelopes when enabled. See [mobile navigation](../ui/mobile-navigation.md#server-controls-and-attention). |
 | Tab title + favicon | `src/hooks/notifications/useFaviconBadge.ts` | `useTotalDMUnread` + unread mentions on the active relay. Ordinary channel traffic does **not** badge the tab; a busy relay would otherwise pin it at `(99+)` forever. |
 
 ## 7. Encrypted multi-device sync

@@ -108,7 +108,7 @@ export default function FeedList({
           <Button
             variant="pill"
             size="xs"
-            className="pointer-events-auto shadow-lg shadow-black/40"
+            className="feed-pending pointer-events-auto shadow-lg shadow-black/40"
             onClick={showPending}
             data-testid="feed-pending"
           >

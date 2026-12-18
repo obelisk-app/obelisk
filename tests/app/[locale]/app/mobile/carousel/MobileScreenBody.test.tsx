@@ -58,7 +58,7 @@ const dataOf = (id: string) => JSON.parse(screen.getByTestId(id).getAttribute('d
 
 describe('the phone screen table', () => {
   it('mounts each top-level tab, the DM opt-in in place of DMs when they are off, nothing for a sub-screen', () => {
-    for (const [s, id] of [['server', 'server'], ['feed', 'feed'], ['inbox', 'inbox'], ['settings-profile', 'you'], ['dms-list', 'dms']] as const) {
+    for (const [s, id] of [['server', 'server'], ['dms-list', 'dms'], ['feed', 'feed'], ['settings-profile', 'you']] as const) {
       const { unmount } = top(s);
       expect(shown()).toBe(id);
       unmount();
@@ -66,9 +66,11 @@ describe('the phone screen table', () => {
     const off = top('dms-list', props(false));
     expect(shown()).toBe('optin');
     off.unmount();
-    const sub = top('channel');
-    expect(shown()).toBeNull();
-    sub.unmount();
+    for (const name of ['channel', 'inbox'] as const) {
+      const sub = top(name);
+      expect(shown()).toBeNull();
+      sub.unmount();
+    }
   });
 
   it('keeps the profile callback stable across unrelated shell renders', () => {

@@ -27,17 +27,19 @@ describe('persistent mobile carousel', () => {
     const view = render(host(at('server')));
     expect(screen.queryByTestId('feed')).toBeNull();
     expect(screen.queryByTestId('settings-profile')).toBeNull();
-    expect(view.container.querySelectorAll('.drag-slot')).toHaveLength(5);
+    expect(view.container.querySelectorAll('.drag-slot')).toHaveLength(4);
     view.rerender(host(at('server'), true));
-    const feed = screen.getByTestId('feed');
-    fireEvent.change(feed, { target: { value: 'Keep my draft' } });
-    view.rerender(host(at('feed')));
-    expect(screen.getByTestId('feed')).toBe(feed);
+    const dms = screen.getByTestId('dms-list');
+    fireEvent.change(dms, { target: { value: 'Keep my draft' } });
+    view.rerender(host(at('dms-list')));
+    expect(screen.getByTestId('dms-list')).toBe(dms);
     view.rerender(host(at('inbox')));
-    expect(screen.getByTestId('feed')).toHaveValue('Keep my draft');
+    expect(screen.getByTestId('dms-list')).toHaveValue('Keep my draft');
+    expect(screen.getByTestId('server').closest('.drag-slot')).toHaveAttribute('inert');
+    expect(screen.getByTestId('overlay')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-profile')).toBeNull();
-    view.rerender(host(at('feed')));
-    expect(screen.getByTestId('feed')).toBe(feed);
+    view.rerender(host(at('dms-list')));
+    expect(screen.getByTestId('dms-list')).toBe(dms);
   });
   it('preserves the parent tab while opening a sub-screen', () => {
     const view = render(host(at('server')));
