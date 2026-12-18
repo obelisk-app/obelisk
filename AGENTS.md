@@ -128,6 +128,8 @@ Publications are top-level channels with one level of discussions. Desktop and m
 
 ### Single-relay rule for groups
 
+Channel moderation v1: [permission guide](docs/features/channel-permissions.md). `useChannelRights` combines the active relay's NIP-11 public editor policy with its signed 39002 grants. Desktop and phone share `ChannelRoles` and the restricted metadata form. Display badges never authorize a write. Browsing never claims creator admin rights; use 39001 for current admins. A 9021 acknowledgment alone is not proof of membership.
+
 **Groups bind to the active relay. Only DMs run cross-relay.** This keeps the user's pubkey from reaching, through NIP-42 AUTH, relays they are not browsing.
 
 | Traffic | Relays |

@@ -49,7 +49,9 @@ export const nostrActions = {
     (await getBridge()).cancelPendingDirectMessage(counterparty, clientTag),
   /** Settings > Data on this device: stop the encrypted DM store writing before its database goes. */
   forgetDirectMessages: async () => (await getBridge()).forgetDirectMessages(),
-  joinGroup: async (groupId: string) => (await getBridge()).joinGroup(groupId),
+  joinGroup: async (groupId: string, code?: string) => (await getBridge()).joinGroup(groupId, code),
+  channelAction: async (...args: Parameters<Awaited<ReturnType<typeof getBridge>>['channelAction']>) =>
+    (await getBridge()).channelAction(...args),
   leaveGroup: async (groupId: string) => (await getBridge()).leaveGroup(groupId),
   createGroup: async (opts: Parameters<Awaited<ReturnType<typeof getBridge>>['createGroup']>[0]) =>
     (await getBridge()).createGroup(opts),

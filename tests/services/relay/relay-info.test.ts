@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchRelayInfo, operatorPubkeyFromRelayInfo, suggestedRelaysFromEnv } from '@/services/relay/relay-info';
+import { fetchRelayInfo, isPublicEditor, operatorPubkeyFromRelayInfo, suggestedRelaysFromEnv } from '@/services/relay/relay-info';
+import { createHash } from 'node:crypto';
 
 import { removeLocalDataCategory } from '@/services/local-data/remove';
 import { lowerAllWriteFences } from '@/services/local-data/write-fence';
@@ -55,6 +56,19 @@ describe('relay information cache invalidation', () => {
     vi.unstubAllGlobals();
     lowerAllWriteFences();
     localStorage.clear();
+  });
+
+  it('scopes moderator fingerprints to the service key and ignores unknown capability versions', async () => {
+    const key = 'b'.repeat(64);
+    const digest = createHash('sha256').update(`${SERVICE_KEY}:${key}`).digest('hex');
+    const document = (version: number) => ({ ok: true, json: async () => ({ pubkey: SERVICE_KEY, contact: CONTACT_NPUB,
+      channel_moderation: { version, public_editors: [digest, 3, 'bad value'] } }) });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(document(1)).mockResolvedValueOnce(document(2)));
+    const info = await fetchRelayInfo('wss://roles.test');
+    expect(info?.publicEditors).toEqual([digest]);
+    expect(isPublicEditor(info, key)).toBe(true);
+    expect(isPublicEditor({ ...info!, pubkey: 'c'.repeat(64) }, key)).toBe(false);
+    expect((await fetchRelayInfo('wss://unsupported.test'))?.publicEditors).toBeUndefined();
   });
 
   it('refetches a successfully cached relay after its category is removed', async () => {

@@ -335,6 +335,27 @@
     "addFailed": "Could not add that relay."
   },
   "channelSettings": {
+    "roles": {
+      "admin": "Admin", "editor": "Moderator", "member": "Member", "banned": "Banned", "cancel": "Cancel",
+      "empty": "No matching people in this role.",
+      "inherited": "Can also edit through a relay-wide grant.",
+      "lastAdmin": "Promote another admin before removing the last one.",
+      "help": "Admins manage access and roles. Moderators edit the name, description and picture. Relay admins and relay moderators can also edit public channels. Relay admins can read private channels.",
+      "search": "Search by name or public key",
+      "actions": {
+        "promote": "Make admin", "demote": "Remove admin", "grant-editor": "Make moderator", "revoke-editor": "Remove moderator",
+        "remove": "Kick", "ban": "Ban", "unban": "Lift ban"
+      },
+      "confirm": {
+        "promote": "Allow {name} to manage settings, people and roles in this channel?",
+        "demote": "Remove admin rights from {name} and keep them as a member?",
+        "grant-editor": "Let {name} edit only the name, description and picture of this channel?",
+        "revoke-editor": "Remove the channel editor grant for {name}? Relay-wide permissions still apply.",
+        "remove": "Kick {name}? They can rejoin an open channel immediately.",
+        "ban": "Ban {name} from posting and joining until you lift the ban? Public messages stay visible.",
+        "unban": "Let {name} join again under the normal access rules? This won’t restore their roles."
+      }
+    },
     "sfuUrlRequired": "SFU URL is required",
     "notNpub": "Not an npub",
     "badMember": "Provide an npub or 64-char hex pubkey",

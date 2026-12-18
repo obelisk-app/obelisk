@@ -13,11 +13,13 @@ export default function ChannelAppearanceInput({
   banner,
   onPictureChange,
   onBannerChange,
+  pictureOnly,
 }: {
   picture: string;
   banner: string;
   onPictureChange: (url: string) => void;
   onBannerChange: (url: string) => void;
+  pictureOnly?: boolean;
 }) {
   const t = useTranslations();
   const { uploading, error, picked } = useChannelAppearanceInput(onPictureChange, onBannerChange);
@@ -41,7 +43,7 @@ export default function ChannelAppearanceInput({
         {([
           ['picture', t('media.blossom.uploadPicture')],
           ['banner', t('media.blossom.uploadBanner')],
-        ] as const).map(([kind, label]) => (
+        ] as const).slice(0, pictureOnly ? 1 : 2).map(([kind, label]) => (
           <Label key={kind} className="lc-pill lc-pill-secondary cursor-pointer whitespace-nowrap text-xs">
             {uploading === kind ? t('media.blossom.uploading') : label}
             <FileInput

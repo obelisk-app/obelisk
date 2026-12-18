@@ -1,9 +1,10 @@
 'use client';
 
 import { useChannelReplyDraft } from '@/hooks/chat/composer/useConversationDraft';
+import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useCurrentRelayUrl, useGroupById, useMessages, useMessagesStatus, useGroupMetadataEose, useReactions, useAdmins, useGroupCreator, useRelayAccess } from '@/services/nostr-bridge';
+import { useCurrentRelayUrl, useGroupById, useMessages, useMessagesStatus, useGroupMetadataEose, useReactions, useAdmins, useRelayAccess } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { useVoiceStore } from '@/store/voice';
 import { useChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
@@ -11,7 +12,7 @@ import { useVoiceChatPane } from '@/hooks/shell/panes/channel/useVoiceChatPane';
 import { useMessageZaps } from '@/hooks/chat/zaps/useMessageZaps';
 import { useChannelGamesSubscription } from '@/hooks/games/channel/useChannelGames';
 import type { ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
-import { useChannelLoadGates, useCreatorAdminClaim } from '@/hooks/shell/panes/channel/useChannelPanelState';
+import { useChannelLoadGates } from '@/hooks/shell/panes/channel/useChannelPanelState';
 import { useChannelViewport } from '@/hooks/shell/panes/channel/useChannelViewport';
 import { channelEmptyStage } from '@/utils/chat/timeline/channel-list-state';
 import { channelPaneBody, indexMessagesById } from '@/utils/shell/panes/channel/channel-pane';
@@ -52,8 +53,8 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
   const { channelMissingGrace, metadataFetchDone } = useChannelLoadGates(groupId, !!group);
   const admins = useAdmins(groupId);
   const myPubkey = useMyPubkey();
-  const groupCreator = useGroupCreator(groupId);
   const relay = useCurrentRelayUrl();
+  const rights = useChannelRights(group, relay, myPubkey);
   // The compose form is gated on positive AUTH evidence so the user doesn't
   // type into a channel the relay won't accept events from. The list itself
   // renders unconditionally: a cached or partial history is more useful than
@@ -65,7 +66,6 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
     setReplyDraft(message);
     if (message) composerRef.current?.focus();
   }, [setReplyDraft]);
-  useCreatorAdminClaim({ groupId, myPubkey, groupCreator, admins, relay, relayAccess });
   const voiceMainRef = useRef<HTMLDivElement>(null);
   // Highlights drive the floating mention/reply navigator at the bottom-right
   // of the message viewport: the same data the channel-row badges read.
@@ -88,6 +88,7 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
     reactions,
     zapTotals,
     isAdmin: !!myPubkey && admins.includes(myPubkey),
+    rights,
     messagesVisible: relayAccess === 'ok',
     emptyStage: channelEmptyStage({ group, messagesStatus, groupMetadataEose, channelMissingGrace, metadataFetchDone }),
     highlightIds: channelHighlights.eventIds,

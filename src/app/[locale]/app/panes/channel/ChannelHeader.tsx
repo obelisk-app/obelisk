@@ -14,13 +14,14 @@ type Props = {
   groupId: string;
   group: JsGroup | null | undefined;
   isAdmin: boolean;
+  canEdit?: boolean;
   showMembers: boolean;
   onToggleMembers: () => void;
   onOpenSettings: () => void;
 };
 
 /** The channel's title bar: name, admin badge, settings, members toggle, invite link, search. */
-export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMembers, onOpenSettings }: Props) {
+export function ChannelHeader({ groupId, group, isAdmin, canEdit, showMembers, onToggleMembers, onOpenSettings }: Props) {
   const t = useTranslations();
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-lc-border bg-lc-dark px-5 shadow-sm">
@@ -41,7 +42,7 @@ export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMe
         </div>
       </div>
       <Row gap="2" align="center">
-        {isAdmin && (
+        {(isAdmin || canEdit) && (
           <IconButton
             size="9"
             shape="square"

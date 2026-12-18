@@ -12,6 +12,8 @@ Start with [repository setup](../README.md#run-locally) and [AGENTS.md](../AGENT
 
 ## Frequently used references
 
+- [Channel permissions](features/channel-permissions.md): moderator scope, kick versus ban, pending membership and recovery.
+
 - [Code conventions](ui/conventions.md): layer ownership, cohesive screens, shared Link/List/Text and other UI primitives.
 - [App shell ownership](architecture/app-shells.md): desktop/phone responsibilities, shared behavior and loading boundaries.
 - [Rendering and CSP](architecture/static-public-pages.md): immutable public artifacts, dynamic nonces and deployment verification.

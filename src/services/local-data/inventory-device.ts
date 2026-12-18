@@ -50,7 +50,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   pref('search-history', 'obelisk-dex/search-history', 'exact', 'Recent relay searches.', 'src/services/chat/search/search-history.ts'),
   pref('stacker-audio', 'obelisk-dex/stacker/audio', 'exact', 'Stacker game sound and music switches.', 'src/lib/games/stacker/audio.ts'),
   pref('stacker-keys', 'obelisk-dex/stacker/keys', 'exact', 'Stacker game key bindings.', 'src/lib/games/stacker/keymap.ts'),
-  pref('claimed-admin', 'obelisk:claimed-admin:', 'prefix', 'Groups where this account already claimed creator admin rights, per relay.', 'src/hooks/shell/panes/channel/useChannelPanelState.ts'),
+  pref('claimed-admin', 'obelisk:claimed-admin:', 'prefix', 'Old creator-admin claim attempts, per relay.', 'src/hooks/shell/panes/channel/useChannelPanelState.ts', true),
   pref('mobile-setup-seen', 'obelisk-dex/mobile-setup-seen/', 'prefix', 'An old "phone tutorial seen" flag.', 'src/services/local-data/cache-clear.ts', true),
   pref('just-generated', 'obelisk-dex/just-generated/', 'prefix', 'An old "key just generated" flag.', 'src/services/local-data/cache-clear.ts', true),
   pref('forum-follow', 'obelisk-forum-follow', 'prefix', 'An old per-account publication follow store.', 'src/services/local-data/cache-clear.ts', true),

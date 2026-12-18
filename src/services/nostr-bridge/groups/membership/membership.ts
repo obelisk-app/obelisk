@@ -17,7 +17,7 @@ import { readMembershipSeed } from './membership-seed';
 
 export type MembershipContext = Pick<
   BridgeContext,
-  'session' | 'relays' | 'currentRelayUrl' | 'subscribeWatched' | 'track' | 'untrack' | 'closeTracked' | 'signAndPublish'
+  'session' | 'relays' | 'currentRelayUrl' | 'subscribeWatched' | 'track' | 'untrack' | 'closeTracked' | 'signAndPublish' | 'queryRelaysWithConfidence'
 >;
 
 export interface MembershipDeps {
@@ -26,9 +26,12 @@ export interface MembershipDeps {
   ensureUserMetadata(pubkey: string): void;
 }
 
+export type ChannelModeration = { editors: string[]; banned: string[]; author: string };
+
 export class MembershipModule {
   readonly adminsByGroup = new StateStore<Record<string, string[]>>({});
   readonly membersByGroup = new StateStore<Record<string, string[]>>({});
+  readonly moderationByGroup = new StateStore<Record<string, ChannelModeration>>({});
   /**
    * Per-group flag flipped to `true` once the relay has delivered at least
    * one kind 39001 (admins) or 39002 (members) event for that group. The
@@ -195,6 +198,10 @@ export class MembershipModule {
     this.adminMemberLatestAt.set(cacheKey, ev.created_at);
 
     const pubkeys = getAllTags(ev, 'p');
+    if (ev.kind === KIND_GROUP_MEMBERS) {
+      const permissions = { editors: getAllTags(ev, 'editor'), banned: getAllTags(ev, 'banned'), author: ev.pubkey };
+      this.moderationByGroup.update((prev) => ({ ...prev, [groupId]: permissions }));
+    }
     const store = ev.kind === KIND_GROUP_ADMINS ? this.adminsByGroup : this.membersByGroup;
     store.update((prev) => ({ ...prev, [groupId]: pubkeys }));
     // Persist for next reload, paints instantly before the relay round-trip
@@ -247,6 +254,7 @@ export class MembershipModule {
   }
 
   resetLists(): void {
+    this.moderationByGroup.set({});
     this.adminsByGroup.set({});
     this.membersByGroup.set({});
   }

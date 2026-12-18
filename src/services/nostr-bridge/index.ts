@@ -50,11 +50,13 @@ export {
   useAdmins,
   useAdminsByGroup,
   useMembers,
+  useChannelModeration,
   useMembersByGroup,
   useRelayPeople,
   useGroupMemberInfo,
 } from './hooks/members';
 export type { JsMemberInfo } from './hooks/members';
+export type { ChannelAction } from './groups/membership/membership-commands';
 export { useActiveCallByChannel, useActiveCall } from './hooks/calls';
 export type { ActiveCallInfo } from './hooks/calls';
 export type {

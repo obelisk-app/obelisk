@@ -19,6 +19,10 @@ import { unregisterBridge } from '@/services/nostr-bridge/facade/bridge-slot';
 
 type PublishOutcome = 'ok' | { reject: string };
 
+vi.mock('@/services/relay/relay-info', async (original) => ({
+  ...await original<typeof import('@/services/relay/relay-info')>(), fetchRelayInfo: async () => null,
+}));
+
 const fake = vi.hoisted(() => {
   const state = {
     published: [] as NostrEvent[],
@@ -174,6 +178,7 @@ describe('optimistic group messages', () => {
     const bridge = await getBridge();
     await bridge.loginWithNip07(pkHex);
 
+    fake.state.published.push(finalizeEvent({ kind: 39002, created_at: 1, content: '', tags: [['d', 'nip07-group'], ['p', pkHex]] }, generateSecretKey()));
     await bridge.joinGroup('nip07-group');
     await bridge.sendMessage('nip07-group', 'signed by extension');
     await flush();
@@ -193,6 +198,7 @@ describe('optimistic group messages', () => {
     const bridge = await getBridge();
     await bridge.loginWithNsec(skHex, pkHex);
     fake.state.nextOutcomes.push({ reject: 'duplicate: User is already a member' });
+    fake.state.published.push(finalizeEvent({ kind: 39002, created_at: 1, content: '', tags: [['d', 'existing-member-group'], ['p', pkHex]] }, generateSecretKey()));
 
     await expect(bridge.joinGroup('existing-member-group')).resolves.toBeUndefined();
   });

@@ -7,11 +7,24 @@
  */
 import type { Event as NostrEvent } from 'nostr-tools';
 import { KIND_GROUP_JOIN_REQUEST } from '@/constants/nostr/nip-kinds';
+import type { ErrorCode } from '@/utils/errors/codes';
 import type { BridgeContext } from '../facade/context';
 import { pushRelayDebug } from '../relay/relay-debug';
 import { isWhitelistRefusal, parseRelayRejection } from './relay-rejection';
 
 export type PublishResults = PromiseSettledResult<string>[];
+
+export function refusalCode(results: PublishResults): ErrorCode {
+  for (const row of results) {
+    if (row.status !== 'rejected') continue;
+    const reason = reasonOf(row);
+    for (const code of ['channel-banned', 'channel-invite-invalid', 'channel-fields', 'channel-last-admin', 'channel-denied'] as const) {
+      if (reason.includes(code)) return code;
+    }
+    if (reason.includes('channel-action:')) return 'channel-denied';
+  }
+  return 'publish-rejected';
+}
 
 /** The refusal text of one relay's result. */
 export function reasonOf(r: PromiseRejectedResult): string {

@@ -23,7 +23,7 @@ export interface SfuVerification {
  * after open), its `/info` check has its own busy flag and result, and a
  * failed check speaks through the metadata form's error line.
  */
-export function useChannelSettingsForm(group: JsGroup, onSaved: () => void) {
+export function useChannelSettingsForm(group: JsGroup, onSaved: () => void, limited = false) {
   const t = useTranslations();
   const members = useMembers(group.id);
   const admins = useAdmins(group.id);
@@ -36,6 +36,7 @@ export function useChannelSettingsForm(group: JsGroup, onSaved: () => void) {
   const [checking, setChecking] = useState(false);
   const [verified, setVerified] = useState<SfuVerification | null>(null);
   useEffect(() => {
+    if (limited) return;
     let cancelled = false;
     (async () => {
       const { resolveSfuPin } = await import('@/services/voice/sfu-pin');
@@ -45,9 +46,12 @@ export function useChannelSettingsForm(group: JsGroup, onSaved: () => void) {
       setVerified(null);
     })();
     return () => { cancelled = true; };
-  }, [group.id]);
+  }, [group.id, limited]);
 
-  const meta = useForm(channelMetaForm(group, { url: sfuUrl, verify: () => verifySfu().catch(() => null) }, onSaved));
+  // Compare a moderator's patch to the draft's original snapshot, not to
+  // a newer remote edit that arrived while the form was open.
+  const [original] = useState(group);
+  const meta = useForm(channelMetaForm(limited ? original : group, { url: sfuUrl, verify: () => verifySfu().catch(() => null) }, onSaved, limited));
   const member = useForm(addMemberForm(group.id));
 
   /** Probe `/info` on the SFU; resolves to the endpoint info, or records the error and throws. */

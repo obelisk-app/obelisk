@@ -17,6 +17,8 @@ import ForumTagsEditor from '@/components/chat/forum/ForumTagsEditor';
 import ChannelAppearanceInput from '@/components/media/upload/ChannelAppearanceInput';
 import { useTranslations } from 'next-intl';
 import { ManageMemberRow } from './ManageMemberRow';
+import { ChannelRoles } from '@/components/chat/members/ChannelRoles';
+import type { ChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import Field from '@/components/ui/forms/Field';
 import SectionHeader from '@/components/ui/layout/SectionHeader';
 import ToggleCard from '@/components/ui/forms/ToggleCard';
@@ -24,10 +26,10 @@ import Chip from '@/components/ui/data/Chip';
 import Text from '@/components/ui/layout/Text';
 import Label from '@/components/ui/forms/Label';
 
-export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClose: () => void }) {
+export function ChannelSettingsModal({ group, onClose, limited = false, rights }: { group: JsGroup; onClose: () => void; limited?: boolean; rights?: ChannelRights }) {
   const t = useTranslations();
   const sfuUrlId = useId();
-  const { meta, publicationsDisabled, member, sfu, members, adminSet, allPubkeys } = useChannelSettingsForm(group, onClose);
+  const { meta, publicationsDisabled, member, sfu, members, adminSet, allPubkeys } = useChannelSettingsForm(group, onClose, limited);
   const { access, kind: channelKind } = meta.values;
 
   return (
@@ -41,7 +43,9 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
           {/* Appearance ----------------------------------------------- */}
           <section className="space-y-4">
             <SectionHeader title={t('shell.desktop.branding.appearance')} />
+            {limited && <Text as="p" size="xs" tone="muted">{t('errors.codes.channel-fields')}</Text>}
             <ChannelAppearanceInput
+              pictureOnly={limited}
               picture={meta.values.picture}
               banner={meta.values.banner}
               onPictureChange={(value) => meta.set('picture', value)}
@@ -67,6 +71,7 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
           </section>
 
           {/* Access --------------------------------------------------- */}
+          {!limited && <>
           <section className="space-y-3">
             <SectionHeader title={t('mobile.channel.access')} hint={t('shell.desktop.channel.accessHint')} />
             <div className="grid gap-2 sm:grid-cols-3">
@@ -206,15 +211,17 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
             </section>
           )}
 
+          </>}
         </Form>
 
+        {!limited && <>
         <div className="border-t border-lc-border" />
 
         <section className="space-y-3 p-5">
           <div className="flex min-w-0 items-center gap-3">
-            <SectionHeader title={t('shell.desktop.channel.members')} hint="NIP-29 kind 9000 / 9001" /* i18n-exempt: protocol term, the NIP-29 event kinds */ />
+            <SectionHeader title={t('shell.desktop.channel.members')} />
             <Text size="11" tone="muted" weight="semibold" className="shrink-0 rounded-full bg-lc-card px-2 py-0.5">
-              {members.length}
+              {allPubkeys.length}
             </Text>
           </div>
           <Form form={member} layout="row">
@@ -240,7 +247,7 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
             </Button>
           </Form>
           <FormError>{member.error}</FormError>
-          <div className="space-y-1 max-h-64 overflow-y-auto">
+          {rights?.relayKey ? <ChannelRoles groupId={group.id} rights={rights} admins={adminSet} members={allPubkeys} /> : <div className="space-y-1 max-h-64 overflow-y-auto">
             {members.map((pk) => (
               <ManageMemberRow key={pk} groupId={group.id} pubkey={pk} isAdmin={adminSet.has(pk)} />
             ))}
@@ -251,8 +258,9 @@ export function ChannelSettingsModal({ group, onClose }: { group: JsGroup; onClo
                   : t('shell.desktop.members.emptyPrivate')}
               </Text>
             )}
-          </div>
+          </div>}
         </section>
+        </>}
       </div>
       <ModalFooter
         meta={t('shell.desktop.channel.saveHelp')}

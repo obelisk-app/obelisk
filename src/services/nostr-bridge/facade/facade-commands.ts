@@ -1,4 +1,5 @@
 import type { ProfileEditOptions } from '@/types/session/profile';
+import type { ChannelAction } from '../groups/membership/membership-commands';
 /**
  * The command half of the bridge facade: group messages, reactions, DMs,
  * group and profile edits, membership, lists, the media library, search,
@@ -155,8 +156,11 @@ export abstract class BridgeCommands extends BridgeReads {
   }
 
   // -- Membership: `groups/membership.ts`.
-  joinGroup(groupId: string): Promise<void> {
-    return this.m.membership.commands.joinGroup(groupId);
+  joinGroup(groupId: string, code?: string): Promise<void> {
+    return this.m.membership.commands.joinGroup(groupId, code);
+  }
+  channelAction(groupId: string, pubkey: string, action: ChannelAction, relayKey: string): Promise<void> {
+    return this.m.membership.commands.channelAction(groupId, pubkey, action, relayKey);
   }
   leaveGroup(groupId: string): Promise<void> {
     return this.m.membership.commands.leaveGroup(groupId);

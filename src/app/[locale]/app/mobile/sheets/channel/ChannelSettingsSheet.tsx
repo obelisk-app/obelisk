@@ -9,6 +9,8 @@ import ForumTagsEditor from '@/components/chat/forum/ForumTagsEditor';
 import ChannelAppearanceInput from '@/components/media/upload/ChannelAppearanceInput';
 import { useTranslations } from 'next-intl';
 import { ManageMemberRowMobile } from './ManageMemberRowMobile';
+import { ChannelRoles } from '@/components/chat/members/ChannelRoles';
+import type { ChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import Sheet from '@/components/ui/overlays/Sheet';
 import Input from '@/components/ui/forms/Input';
 import Form from '@/components/ui/forms/Form';
@@ -24,7 +26,7 @@ import Label from '@/components/ui/forms/Label';
 import Text from '@/components/ui/layout/Text';
 
 // Bottom-sheet for per-channel admin settings (kind 9002 metadata edits +
-// kind 9000/9001/9003 member management). Mirrors the desktop
+// kind 9000/9001/9006 member management). Mirrors the desktop
 // ChannelSettingsModal but trimmed to fit a phone - SFU pin + advanced fields
 // stay desktop-only for now; admins can still toggle the channel kind to
 // voice-sfu which falls through to the env-var defaults.
@@ -40,16 +42,20 @@ const KIND_LABEL = {
 export function ChannelSettingsSheet({
   group,
   close,
+  limited = false,
+  rights,
 }: {
   group: JsGroup;
   close: () => void;
+  limited?: boolean;
+  rights?: ChannelRights;
 }) {
   const t = useTranslations();
   const nameId = useId();
   const aboutId = useId();
   const sfuUrlId = useId();
   const newMemberId = useId();
-  const { meta, publicationsDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close);
+  const { meta, publicationsDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close, limited);
   const { access, kind: channelKind } = meta.values;
 
   return (
@@ -61,7 +67,9 @@ export function ChannelSettingsSheet({
 
       {/* Appearance */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {limited && <Text as="p" size="xs" tone="muted">{t('errors.codes.channel-fields')}</Text>}
         <ChannelAppearanceInput
+          pictureOnly={limited}
           picture={meta.values.picture}
           banner={meta.values.banner}
           onPictureChange={(value) => meta.set('picture', value)}
@@ -94,6 +102,7 @@ export function ChannelSettingsSheet({
 
 
       {/* Access */}
+      {!limited && <>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Label variant="sheet">{t('mobile.channel.access')}</Label>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -184,6 +193,7 @@ export function ChannelSettingsSheet({
         </section>
       )}
 
+      </>}
       <FormError variant="sheet">{meta.error}</FormError>
       <Button
         variant="mobilePrimary"
@@ -197,6 +207,7 @@ export function ChannelSettingsSheet({
       </Button>
 
       {/* Members */}
+      {!limited && <>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Label variant="sheet" htmlFor={newMemberId}>
           {t('mobile.members.addHelp')}
@@ -237,7 +248,7 @@ export function ChannelSettingsSheet({
         <Label variant="sheet">
           {t('mobile.members.count', { count: allPubkeys.length })}
         </Label>
-        {allPubkeys.length === 0 ? (
+        {rights?.relayKey ? <ChannelRoles groupId={group.id} rights={rights} admins={adminSet} members={allPubkeys} /> : allPubkeys.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--app-text-mute)', padding: '6px 4px' }}>
             {t('mobile.members.emptyHelp')}
           </div>
@@ -255,6 +266,7 @@ export function ChannelSettingsSheet({
         )}
       </section>
 
+      </>}
       <SheetActions onCancel={close} dismiss="close" />
     </Sheet>
   );

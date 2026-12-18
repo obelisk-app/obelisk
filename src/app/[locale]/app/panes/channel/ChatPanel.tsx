@@ -45,6 +45,7 @@ export function ChatLayout({
           groupId={groupId}
           group={vm.group}
           isAdmin={vm.isAdmin}
+          canEdit={vm.rights.canEdit}
           showMembers={showMembers}
           onToggleMembers={onToggleMembers}
           onOpenSettings={vm.openSettings}
@@ -77,8 +78,8 @@ export function ChatLayout({
           {vm.showMembersColumn && <MembersPanel groupId={groupId} />}
         </div>
 
-        {vm.showSettings && vm.group && (
-          <ChannelSettingsModal group={vm.group} onClose={vm.closeSettings} />
+        {vm.showSettings && vm.group && (vm.isAdmin || vm.rights.canEdit) && (
+          <ChannelSettingsModal key={vm.group.id} group={vm.group} rights={vm.rights} limited={!vm.isAdmin} onClose={vm.closeSettings} />
         )}
       </FileDropZone>
     </div>
