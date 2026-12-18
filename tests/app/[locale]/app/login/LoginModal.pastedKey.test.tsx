@@ -19,7 +19,6 @@ let sdkProps: Record<string, unknown> = {};
 let providerProps: Record<string, unknown> = {};
 
 vi.mock('@/i18n/navigation', async () => (await import('@tests/support/mocks/i18n-navigation')).navigationMock({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/app/[locale]/app/login/GeneratedProfileEnhancements', () => ({ randomProfileName: () => 'Brave Badger', default: () => null }));
 vi.mock('@nostr-wot/data', async (orig) => ({
   ...await orig<typeof import('@nostr-wot/data')>(),
   getPool: () => ({ publish: () => [Promise.resolve('ok')] }),
@@ -59,9 +58,9 @@ describe('LoginModal: a pasted key', () => {
     await sdkLogin({ method: 'import', nsec: NSEC });
 
     const step = screen.getByTestId('pasted-key-notice');
-    expect(step).toHaveTextContent(/least safe/);
+    expect(step).toHaveTextContent(/browser will use your private key/);
     expect(step).toHaveTextContent(/extension/);
-    expect(step).toHaveTextContent(/bunker/);
+    expect(step).toHaveTextContent(/signer app/);
     expect(actions.loginWithNsec).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue with this key' }));
@@ -70,7 +69,7 @@ describe('LoginModal: a pasted key', () => {
 
   it('goes back to the methods without logging in', async () => {
     await sdkLogin({ method: 'import', nsec: NSEC });
-    fireEvent.click(screen.getByRole('button', { name: 'Use an extension or bunker' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another method' }));
 
     expect(screen.getByTestId('sdk-login')).toBeInTheDocument();
     expect(actions.loginWithNsec).not.toHaveBeenCalled();

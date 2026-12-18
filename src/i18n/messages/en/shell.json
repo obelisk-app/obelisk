@@ -435,10 +435,10 @@
     "profileReady": "Your profile is ready",
     "copyNpub": "Copy my npub",
     "pastedKey": {
-      "title": "You pasted your private key",
-      "body": "This is the least safe way to log in. A signer extension or a bunker keeps your key out of this page.",
+      "title": "Trust this device?",
+      "body": "This browser will use your private key to sign in and post for you. On a shared device, use a signer app or browser extension instead.",
       "continue": "Continue with this key",
-      "useSigner": "Use an extension or bunker"
+      "useSigner": "Choose another method"
     },
     "notice": {
       "extensionUnverified": {
@@ -452,9 +452,9 @@
       "vaultUnavailable": "This browser can't keep your key safely between visits, so you were logged out. A signer extension or a bunker keeps you signed in without storing a key here.",
       "unlockFailed": "We couldn't unlock your saved key, so you were logged out. Log in again."
     },
-    "title": "Connect to Nostr",
-    "subtitle": "Choose your login method",
-    "npubHelp": "Your npub is your public profile address. Share it so people can find and follow you. It is safe to share: your nsec is the key that stays private.",
+    "title": "Welcome to Obelisk",
+    "subtitle": "Create an account or sign in with the one you use on Nostr.",
+    "npubHelp": "This is your public address. Share it if you want people to find you on Nostr.",
     "linkCopied": "Link copied",
     "shareMyProfile": "Share my profile",
     "connecting": "Connecting…",
@@ -470,18 +470,21 @@
       "changeBanner": "Change banner",
       "uploadFailed": "Upload failed",
       "retry": "Retry",
-      "retryBanner": "Retry banner"
+      "retryBanner": "Retry banner",
+      "addPicture": "Add profile photo",
+      "help": "Your name and any photos or bio you add will be public on Nostr. You can edit them later."
     },
     "signer": {
-      "useBunkerUri": "Use bunker URI",
+      "useBunkerUri": "Paste link",
       "openApp": "Open in signer app",
-      "copyUri": "Copy connection URI",
+      "copyUri": "Copy connection link",
       "copied": "Copied",
       "copyFailed": "Could not copy. Try again or open your signer app.",
-      "fallbackHint": "Copy the code and paste it into your NIP-46 signer.",
+      "fallbackHint": "If the app doesn’t open, paste the link into it.",
       "regenerate": "Regenerate connection code",
       "qrCopy": "Copy connection URI from QR code",
-      "connectionMethod": "Remote signer connection method"
+      "connectionMethod": "Remote signer connection method",
+      "help": "Approve the connection in the app that holds your key."
     },
     "keyLoginFailed": "Could not log in with that key.",
     "finishFailed": "Could not finish setting up your account. Try again.",
@@ -489,48 +492,42 @@
       "back": "← Back",
       "signingIn": "Signing in…",
       "methods": {
-        "extension": "Browser extension",
-        "extensionHint": "NIP-07: Nostr WoT, Alby, nos2x",
-        "bunker": "Remote signer (bunker)",
-        "bunkerHint": "NIP-46: Nostr WoT, Amber, or another NIP-46 signer",
+        "extension": "Use browser extension",
+        "extensionHint": "Approve in your installed Nostr extension.",
+        "bunker": "Use a signer app",
+        "bunkerHint": "Amber, Nostr WoT or a QR code.",
         "generate": "Create a new account",
-        "generateHint": "Generates a fresh keypair on this device",
+        "generateHint": "No email or phone number needed.",
         "import": "Paste private key",
-        "importHint": "nsec or 64-character hex, risky in a browser",
-        "importOrFile": "Private key or key file",
-        "importOrFileHint": "Paste your nsec, or upload the key file you saved"
+        "importOrFile": "Use a backup or private key",
+        "importOrFileHint": "Choose your saved file or paste your key."
       },
       "noExtension": {
         "title": "Get the Nostr WoT extension",
-        "hint": "Browser extension with a NIP-07 signer and Web of Trust spam filtering ↗",
         "error": "No NIP-07 extension detected. Install the Nostr WoT extension (nostr-wot.com/download), Alby, nos2x or another Nostr signer and reload."
       },
       "import": {
-        "warning": "⚠️ Pasting your private key into a web page is risky. Prefer a browser extension (NIP-07) or a remote signer (NIP-46) when possible.",
+        "warning": "Only use your own device. Anyone with your key can access your account.",
         "placeholder": "nsec1… or 64-character hex",
         "signIn": "Sign in",
         "invalidKey": "Paste an nsec1… or a 64-character hex private key.",
         "invalidNsec": "Invalid nsec",
-        "or": "or",
-        "uploadFile": "Upload key file",
+        "or": "or paste your private key",
+        "uploadFile": "Choose backup file",
         "uploadFileHint": "The .txt you saved when you created the account",
         "fileNoKey": "No private key (nsec) found in that file.",
         "fileTooBig": "That file is too big to be a key file.",
         "fileUnreadable": "Couldn't read that file."
       },
       "generated": {
-        "title": "Your new key",
-        "backupLead": "Back this up",
-        "backupWhen": "before",
-        "backupTail": "you continue. If you lose it, your identity is gone and there is no recovery.",
+        "title": "Save your backup",
         "nsecLabel": "Private key (nsec), keep it secret",
-        "copyNsec": "Copy nsec",
-        "download": "Download .txt",
-        "acknowledge": "I have backed up my nsec. I understand that losing it means losing access to this account permanently.",
+        "copyNsec": "Copy private key",
+        "acknowledge": "I’ve saved my file and can find it again.",
         "continue": "Continue",
-        "downloadFile": "⬇ Download your key file",
-        "downloadedFile": "✓ Key file saved (download again)",
-        "downloadHint": "Save it somewhere safe. To log in again, upload it or paste the nsec inside."
+        "downloadFile": "Download backup",
+        "downloadedFile": "Download again",
+        "downloadHint": "Keep the .txt file somewhere safe. Never share it, even with support."
       },
       "profile": {
         "title": "Set up your profile",
@@ -540,19 +537,26 @@
         "publishing": "Publishing…"
       },
       "bunker": {
-        "scanQr": "Scan QR",
+        "scanQr": "App or QR",
         "authTitle": "Action required",
         "authBody": "Approve the request in your signer app, then this will continue automatically. Click to open ↗",
         "qrLabel": "Nostr Connect QR code",
-        "qrHint": "Scan with Nostr WoT, Amber, or another NIP-46 signer.",
+        "qrHint": "On another device? Scan this code with your signer app.",
         "slowHint": "Still waiting? Some signer apps scan only once by default, so try reopening the scanner.",
         "restart": "Restart",
         "generatingQr": "Generating QR…",
-        "pasteLabel": "Paste a bunker:// URI from your remote signer",
+        "pasteLabel": "Paste the bunker:// link from your signer app",
         "connect": "Connect"
       }
     },
-    "existingAccount": "I already have an account"
+    "existingAccount": "I already have an account",
+    "step": "Step {step} of 3",
+    "backupHelp": "This file is your way back in. If you lose your key, Obelisk can’t reset it for you.",
+    "showKey": "Show private key",
+    "hideKey": "Hide private key",
+    "copyFailed": "Couldn’t copy. Select the text to copy it manually.",
+    "loginFailed": "We couldn’t connect. Try again or choose another way to sign in.",
+    "importTitle": "Restore your account"
   },
   "channel": {
     "create": {

@@ -1,8 +1,7 @@
 /**
  * Against the REAL @nostr-wot/ui login widget, in Spanish: the widget's own
  * copy (methods, paste step, new key, profile step) reads in the reader's
- * language, with no em dash, and the generated-profile enhancements still find
- * the fields whose placeholders were translated.
+ * language, including the accessible labels in the app-owned profile form.
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,49 +32,56 @@ describe('the SDK login widget in Spanish (real SDK)', () => {
     renderEs(['nip07', 'import', 'generate']);
     expect(await screen.findByText('Crear una cuenta nueva')).toBeInTheDocument();
     // No extension in jsdom: its method is left out, and only the offer to install one shows.
-    expect(screen.queryByText('Extensión del navegador')).toBeNull();
+    expect(screen.queryByText('Usar la extensión')).toBeNull();
     expect(screen.getByText('Ya tengo una cuenta')).toBeInTheDocument();
-    expect(screen.getByText('Clave privada o archivo de clave')).toBeInTheDocument();
-    expect(screen.getByText('Pegá tu nsec o subí el archivo de clave que guardaste')).toBeInTheDocument();
-    expect(screen.getByText('Genera un par de claves nuevo en este dispositivo')).toBeInTheDocument();
-    expect(screen.getByText('Instalá la extensión Nostr WoT')).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'Conectate a Nostr');
+    expect(screen.getByText('Usar mi copia o clave privada')).toBeInTheDocument();
+    expect(screen.getByText('Elegí tu archivo o pegá tu clave.')).toBeInTheDocument();
+    expect(screen.getByText('Sin correo ni teléfono.')).toBeInTheDocument();
+    expect(screen.getByText(/Instalá la extensión Nostr WoT/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-label', 'Entrá a Obelisk');
     expect(dialogText()).not.toMatch(/Browser extension|Private key or key file|Create a new account|I already have|\u2014/);
   });
 
   it('shows the paste step in Spanish', async () => {
     renderEs(['import']);
-    fireEvent.click(await screen.findByText('Clave privada o archivo de clave'));
+    fireEvent.click(await screen.findByText('Usar mi copia o clave privada'));
     expect(await screen.findByPlaceholderText('nsec1… o hex de 64 caracteres')).toBeInTheDocument();
-    expect(screen.getByText('Subir archivo de clave')).toBeInTheDocument();
+    expect(screen.getByText('Elegir archivo de respaldo')).toBeInTheDocument();
     expect(screen.getByText('El .txt que guardaste al crear la cuenta')).toBeInTheDocument();
-    await waitFor(() => expect(dialogText()).toContain('Pegar tu clave privada en una página web es riesgoso.'));
+    await waitFor(() => expect(dialogText()).toContain('Hacelo solo en un dispositivo propio.'));
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '← Volver' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument();
+    const key = screen.getByPlaceholderText(/nsec1/);
+    fireEvent.change(key, { target: { value: 'wrong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisá tu clave');
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Usar mi copia o clave privada')).toBeInTheDocument();
   });
 
   it('shows the new key and the profile step in Spanish, without em dashes', async () => {
     renderEs(['generate']);
     fireEvent.click(await screen.findByText('Crear una cuenta nueva'));
-    expect(await screen.findByText('Tu clave nueva')).toBeInTheDocument();
-    await waitFor(() => expect(dialogText()).toContain('Guardá una copia antes de continuar.'));
-    expect(screen.getByText('Clave privada (nsec): guardala en secreto')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copiar nsec' })).toBeInTheDocument();
+    expect(await screen.findByText('Guardá tu copia')).toBeInTheDocument();
+    await waitFor(() => expect(dialogText()).toContain('Si perdés tu clave, Obelisk no puede recuperarla.'));
+    expect(screen.getByText('Mostrar clave privada')).toBeInTheDocument();
+    expect(screen.queryByText(/nsec1/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Descargar .txt' })).toBeNull();
-    expect(screen.getByText('Guardalo en un lugar seguro. Para volver a entrar, subilo o pegá la nsec que tiene adentro.')).toBeInTheDocument();
+    expect(screen.getByText('Guardá el archivo .txt en un lugar seguro. No lo compartas con nadie, ni con soporte.')).toBeInTheDocument();
     expect(dialogText()).not.toContain('\u2014');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Ya guardé una copia de mi nsec/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Guardé el archivo/ }));
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
     const file = await saveNewKeyFile();
     expect(file).toMatch(/nsec1[02-9ac-hj-np-z]{58}/);
     expect(lastKeyFileName).toMatch(/^obelisk-npub1[02-9ac-hj-np-z]{58}\.txt$/);
-    expect(await screen.findByRole('button', { name: '✓ Archivo de clave guardado (descargar de nuevo)' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Volver a descargar' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(await screen.findByText('Armá tu perfil')).toBeInTheDocument();
     const about = await screen.findByPlaceholderText('Programo, cocino, salgo en bici.');
-    await waitFor(() => expect(about).toHaveAttribute('data-obelisk-tracked', 'true'));
+    expect(about).toHaveAccessibleName('Sobre mí (opcional)');
     expect(screen.getByRole('button', { name: 'Guardar el perfil y continuar' })).toBeInTheDocument();
   });
 });

@@ -10,7 +10,7 @@ import { vi } from 'vitest';
 /** The name the last saved key file was given (its `download` attribute). */
 export let lastKeyFileName = '';
 
-export async function saveNewKeyFile(name: RegExp = /download your key file|descargá tu archivo de clave|baixe seu arquivo de chave/i): Promise<string> {
+export async function saveNewKeyFile(name: RegExp = /download backup|descargar mi copia|baixar backup/i): Promise<string> {
   let text = '';
   URL.createObjectURL = vi.fn((blob: Blob) => { void blob.text().then((t) => { text = t; }); return 'blob:key'; });
   URL.revokeObjectURL = vi.fn();

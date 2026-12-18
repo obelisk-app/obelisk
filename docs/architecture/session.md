@@ -10,6 +10,14 @@ Import account hooks from `src/hooks/session/useSession.ts`. Prefer the smallest
 
 The SDK's local login widget still handles method selection and remote pairing. Its temporary provider disables automatic restore and uses memory-only signer storage. The app bridge adopts a confirmed result and owns the durable session. Imported or generated private keys are transient wizard inputs until the person confirms; they are never fields in the session snapshot.
 
+### Guided login
+
+`LoginModal` uses `guide` on the create-first widget from [Fabricio333/nostr-wot-sdk](https://github.com/Fabricio333/nostr-wot-sdk/tree/batch/2026-12-17-staging/packages/ui). The widget renders translated labels directly. The app supplies `AccountSetup`, which never reads secrets or updates fields through the DOM. A private key is rendered only when explicitly revealed. The backup is an unencrypted, portable `.txt`, so the copy explains that whoever has it controls the account. Starting a download is not proof of saving it: the user must also confirm. Back from the profile keeps the same key, images and draft. Leaving setup discards that draft.
+
+Profile images are uploaded on selection under the generated key. Save publishes one complete public profile. The last screen waits for acknowledgement, offers retry on failure and makes sharing optional. The app adopts the signer on Enter. To restore, choose the saved file or paste a private key and confirm device trust. The extension is offered only when detected on desktop. For remote signing, see [pairing controls](data-system.md#remote-signer-login-controls).
+
+To rebuild the dependency, use Node 22 in the fork, run `npm ci`, `npm run build -w packages/pq -w packages/wot -w packages/sdk -w packages/ui`, `npm run test:run -w @nostr-wot/ui` and `npm run check:dist -w @nostr-wot/ui`. Pack with `npm pack -w @nostr-wot/ui --pack-destination /path/to/obelisk/vendor` and install the new archive in the client to update the lockfile. Check `tests/app/[locale]/app/login/` against the packed SDK. Use disposable accounts and redact private keys, backup contents and pairing codes from screenshots.
+
 ## What a subscription means
 
 A React subscription is an in-memory listener: when a bridge store changes, React is told to read its latest snapshot. It is not itself a WebSocket. Some bridge readers also ensure the requested data is available, which can schedule a relay lookup. RelayHub coordinates the actual relay sockets and deduplicates matching requests.

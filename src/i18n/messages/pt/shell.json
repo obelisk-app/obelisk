@@ -435,10 +435,10 @@
     "profileReady": "Seu perfil está pronto",
     "copyNpub": "Copiar meu npub",
     "pastedKey": {
-      "title": "Você colou sua chave privada",
-      "body": "Esta é a forma menos segura de entrar. Uma extensão de assinatura ou um bunker mantém sua chave fora desta página.",
+      "title": "Você confia neste dispositivo?",
+      "body": "Este navegador usará sua chave privada para entrar e publicar em seu nome. Em um dispositivo compartilhado, prefira um app de assinatura ou uma extensão.",
       "continue": "Continuar com esta chave",
-      "useSigner": "Usar uma extensão ou um bunker"
+      "useSigner": "Escolher outro método"
     },
     "notice": {
       "extensionUnverified": {
@@ -452,11 +452,11 @@
       "vaultUnavailable": "Este navegador não consegue guardar sua chave com segurança entre visitas, então sua sessão foi encerrada. Uma extensão de assinatura ou um bunker mantém você conectado sem guardar uma chave aqui.",
       "unlockFailed": "Não conseguimos abrir sua chave salva, então sua sessão foi encerrada. Entre de novo."
     },
-    "title": "Conecte-se ao Nostr",
-    "subtitle": "Escolha como entrar",
-    "npubHelp": "Sua npub é o endereço público do seu perfil. Compartilhe para que as pessoas encontrem e sigam você. É seguro compartilhar: sua nsec é a chave que fica privada.",
+    "title": "Boas-vindas ao Obelisk",
+    "subtitle": "Crie uma conta ou entre com a que você já usa no Nostr.",
+    "npubHelp": "Este é seu endereço público. Compartilhe se quiser que encontrem você no Nostr.",
     "linkCopied": "Link copiado",
-    "shareMyProfile": "Compartilhar meu perfil",
+    "shareMyProfile": "Compartilhar",
     "connecting": "Conectando…",
     "enter": "Entrar no Obelisk",
     "shareTitle": "Meu perfil Nostr",
@@ -470,18 +470,21 @@
       "changeBanner": "Trocar banner",
       "uploadFailed": "Falha no envio",
       "retry": "Tentar de novo",
-      "retryBanner": "Tentar o banner de novo"
+      "retryBanner": "Tentar o banner de novo",
+      "addPicture": "Adicionar foto de perfil",
+      "help": "Seu nome, suas fotos e sua descrição ficarão públicos no Nostr. Você pode editar depois."
     },
     "signer": {
-      "useBunkerUri": "Usar URI de bunker",
+      "useBunkerUri": "Colar link",
       "openApp": "Abrir no app de assinatura",
-      "copyUri": "Copiar URI de conexão",
+      "copyUri": "Copiar link de conexão",
       "copied": "Copiado",
       "copyFailed": "Não foi possível copiar. Tente novamente ou abra seu app de assinatura.",
-      "fallbackHint": "Copie o código e cole no seu assinador NIP-46.",
+      "fallbackHint": "Se o app não abrir, cole o link nele.",
       "regenerate": "Gerar novo código de conexão",
       "qrCopy": "Copiar URI de conexão do código QR",
-      "connectionMethod": "Método de conexão do assinador remoto"
+      "connectionMethod": "Método de conexão do assinador remoto",
+      "help": "Aprove a conexão no app onde você guarda sua chave."
     },
     "keyLoginFailed": "Não foi possível entrar com essa chave.",
     "finishFailed": "Não foi possível concluir a configuração da sua conta. Tente novamente.",
@@ -489,48 +492,42 @@
       "back": "← Voltar",
       "signingIn": "Entrando…",
       "methods": {
-        "extension": "Extensão do navegador",
-        "extensionHint": "NIP-07: Nostr WoT, Alby, nos2x",
-        "bunker": "Assinador remoto (bunker)",
-        "bunkerHint": "NIP-46: Nostr WoT, Amber ou outro assinador NIP-46",
+        "extension": "Usar a extensão",
+        "extensionHint": "Confirme na extensão do Nostr.",
+        "bunker": "Usar app de assinatura",
+        "bunkerHint": "Amber, Nostr WoT ou código QR.",
         "generate": "Criar uma conta nova",
-        "generateHint": "Gera um novo par de chaves neste dispositivo",
+        "generateHint": "Sem e-mail ou número de telefone.",
         "import": "Colar chave privada",
-        "importHint": "nsec ou hex de 64 caracteres, arriscado no navegador",
-        "importOrFile": "Chave privada ou arquivo de chave",
-        "importOrFileHint": "Cole sua nsec ou envie o arquivo de chave que você salvou"
+        "importOrFile": "Usar backup ou chave privada",
+        "importOrFileHint": "Escolha o arquivo ou cole sua chave."
       },
       "noExtension": {
         "title": "Instale a extensão Nostr WoT",
-        "hint": "Extensão do navegador com assinador NIP-07 e filtro de spam por Web of Trust ↗",
         "error": "Nenhuma extensão NIP-07 encontrada. Instale a extensão Nostr WoT (nostr-wot.com/download), Alby, nos2x ou outro assinador Nostr e recarregue a página."
       },
       "import": {
-        "warning": "⚠️ Colar sua chave privada numa página web é arriscado. Quando puder, prefira uma extensão do navegador (NIP-07) ou um assinador remoto (NIP-46).",
+        "warning": "Use apenas seu próprio dispositivo. Quem tiver sua chave pode acessar sua conta.",
         "placeholder": "nsec1… ou hex de 64 caracteres",
         "signIn": "Entrar",
         "invalidKey": "Cole uma chave privada nsec1… ou em hex de 64 caracteres.",
         "invalidNsec": "nsec inválida",
-        "or": "ou",
-        "uploadFile": "Enviar arquivo de chave",
+        "or": "ou cole sua chave privada",
+        "uploadFile": "Escolher arquivo de backup",
         "uploadFileHint": "O .txt que você salvou ao criar a conta",
         "fileNoKey": "Não encontramos uma chave privada (nsec) nesse arquivo.",
         "fileTooBig": "Esse arquivo é grande demais para ser um arquivo de chave.",
         "fileUnreadable": "Não foi possível ler esse arquivo."
       },
       "generated": {
-        "title": "Sua nova chave",
-        "backupLead": "Faça um backup",
-        "backupWhen": "antes",
-        "backupTail": "de continuar. Se você perder, perde sua identidade e não há como recuperar.",
+        "title": "Salve seu backup",
         "nsecLabel": "Chave privada (nsec): mantenha em segredo",
-        "copyNsec": "Copiar nsec",
-        "download": "Baixar .txt",
-        "acknowledge": "Já fiz backup da minha nsec. Entendo que perdê-la significa perder o acesso a esta conta para sempre.",
+        "copyNsec": "Copiar chave privada",
+        "acknowledge": "Salvei o arquivo e sei onde encontrá-lo.",
         "continue": "Continuar",
-        "downloadFile": "⬇ Baixe seu arquivo de chave",
-        "downloadedFile": "✓ Arquivo de chave salvo (baixar de novo)",
-        "downloadHint": "Guarde-o num lugar seguro. Para entrar de novo, envie o arquivo ou cole a nsec que está nele."
+        "downloadFile": "Baixar backup",
+        "downloadedFile": "Baixar novamente",
+        "downloadHint": "Guarde o arquivo .txt em um lugar seguro. Não compartilhe com ninguém, nem com o suporte."
       },
       "profile": {
         "title": "Configure seu perfil",
@@ -540,19 +537,26 @@
         "publishing": "Publicando…"
       },
       "bunker": {
-        "scanQr": "Escanear QR",
+        "scanQr": "App ou QR",
         "authTitle": "Ação necessária",
         "authBody": "Aprove o pedido no seu app assinador e isto continua sozinho. Clique para abrir ↗",
         "qrLabel": "Código QR do Nostr Connect",
-        "qrHint": "Escaneie com Nostr WoT, Amber ou outro assinador NIP-46.",
+        "qrHint": "Usando outro dispositivo? Escaneie o código com seu app de assinatura.",
         "slowHint": "Ainda esperando? Alguns apps assinadores escaneiam só uma vez por padrão: tente reabrir o leitor.",
         "restart": "Reiniciar",
         "generatingQr": "Gerando QR…",
-        "pasteLabel": "Cole uma URI bunker:// do seu assinador remoto",
+        "pasteLabel": "Cole o link bunker:// do app de assinatura",
         "connect": "Conectar"
       }
     },
-    "existingAccount": "Já tenho uma conta"
+    "existingAccount": "Já tenho uma conta",
+    "step": "Etapa {step} de 3",
+    "backupHelp": "Use este arquivo para entrar de novo. Se perder sua chave, o Obelisk não poderá recuperá-la.",
+    "showKey": "Mostrar chave privada",
+    "hideKey": "Ocultar chave privada",
+    "copyFailed": "Não foi possível copiar. Selecione o texto para copiar manualmente.",
+    "loginFailed": "Não foi possível conectar. Tente de novo ou escolha outra forma de entrar.",
+    "importTitle": "Recupere sua conta"
   },
   "channel": {
     "create": {

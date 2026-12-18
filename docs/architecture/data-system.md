@@ -619,10 +619,8 @@ History pagination owns each outstanding request by identity. Switching conversa
 
 ### Remote signer login controls
 
-The vendored SDK fork's `login-create-first` branch owns the QR and bunker-URI
-switcher. Both desktop and mobile use a green selected segment, aligned Back and
-Close controls, and a primary signer-app link. Selecting the QR copies its current
-connection URI; its central retry control cancels the previous attempt and creates
-a new code. Clipboard feedback and signer recommendations come from the host's
-localized `nip46Connection.labels`. The dialog scrolls within the dynamic viewport
-on short screens, including safe-area padding.
+The [vendored UI fork](session.md#guided-login) owns QR and bunker pairing. Phones
+lead with the app link and a copy fallback. Desktop leads with the QR. Selecting
+the QR copies its current connection link. The separate refresh control cancels
+the previous attempt and creates a new code. A transient disconnect rotates the
+pairing in place. Switching methods clears the pending retry and its error.
