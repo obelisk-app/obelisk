@@ -42,7 +42,7 @@ export function SidebarHeader({
   const description = branding.description?.trim() || info?.description?.trim() || (branding.name || info?.name ? host : label);
   return (
     <div
-      className="relative shrink-0 overflow-hidden border-b border-lc-border"
+      className="relative flex min-h-[9.5rem] shrink-0 flex-col justify-between overflow-hidden border-b border-lc-border"
       data-testid="sidebar-header"
     >
       <RelayHorizon accent={accent} />
