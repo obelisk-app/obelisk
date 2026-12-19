@@ -11,17 +11,17 @@ export default function ProfileCounts({ pubkey, onOpenProfile }: { pubkey: strin
   const { ref, list, setList, close, openPerson, loading, followers, following } = useProfileCounts(pubkey, onOpenProfile);
   return (
     <div ref={ref} data-testid="profile-counts" aria-busy={loading}
-      className="profile-counts col-start-2 row-start-1 mt-16 grid w-full max-w-64 grid-cols-2 text-center text-[13px] font-medium text-lc-white/80 tabular-nums sm:text-sm">
-      <Button variant="bare" className="group flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl hover:bg-lc-green/5 focus-visible:ring-2 focus-visible:ring-lc-green"
-        title={t('social.followerEstimate')} aria-haspopup="dialog" onClick={() => setList('followers')} data-testid="profile-followers">
-        {loading ? <Skeleton className="h-6 w-9" /> : <strong className="text-xl leading-6 text-lc-green">{followers}</strong>}
-        <span className="group-hover:text-lc-white">{t('social.followers')}</span>
-        <span className="sr-only">{t('social.followerEstimate')}</span>
-      </Button>
-      <Button variant="bare" className="group flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl hover:bg-lc-green/5 focus-visible:ring-2 focus-visible:ring-lc-green"
+      className="profile-counts flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2 text-sm font-medium text-lc-white/80 tabular-nums">
+      <Button variant="bare" className="inline-flex items-center gap-1.5 hover:underline focus-visible:ring-2 focus-visible:ring-lc-green after:absolute after:inset-x-0 after:-inset-y-3 relative"
         aria-haspopup="dialog" onClick={() => setList('following')} data-testid="profile-following">
-        {loading ? <Skeleton className="h-6 w-9" /> : <strong className="text-xl leading-6 text-lc-green">{following}</strong>}
-        <span className="group-hover:text-lc-white">{t('social.following')}</span>
+        {loading ? <Skeleton className="h-5 w-7" /> : <strong className="text-base leading-5 text-lc-green">{following}</strong>}
+        {t('social.following')}
+      </Button>
+      <Button variant="bare" className="inline-flex items-center gap-1.5 hover:underline focus-visible:ring-2 focus-visible:ring-lc-green after:absolute after:inset-x-0 after:-inset-y-3 relative"
+        title={t('social.followerEstimate')} aria-haspopup="dialog" onClick={() => setList('followers')} data-testid="profile-followers">
+        {loading ? <Skeleton className="h-5 w-7" /> : <strong className="text-base leading-5 text-lc-green">{followers}</strong>}
+        {t('social.followers')}
+        <span className="sr-only">{t('social.followerEstimate')}</span>
       </Button>
       {list && <ProfileConnections pubkey={pubkey} list={list} onClose={close} onOpenProfile={openPerson} />}
     </div>

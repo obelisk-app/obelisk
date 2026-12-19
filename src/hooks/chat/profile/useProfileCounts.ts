@@ -46,6 +46,6 @@ export function useProfileCounts(pubkey: string, onOpenProfile?: (key: string) =
     return () => { observer?.disconnect(); controller.abort(); };
   }, [pubkey]);
   const number = (value?: number | null) => value != null && Number.isSafeInteger(value) && value >= 0
-    ? formatNumber(value, value >= 10_000 ? { notation: 'compact', maximumFractionDigits: 1 } : undefined) : '–';
+    ? formatNumber(value) : '–';
   return { ref, list, setList, close, openPerson, loading: !counts, following: number(counts?.following), followers: number(counts?.followers) };
 }

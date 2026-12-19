@@ -51,7 +51,7 @@
   margin-top: calc(var(--avatar) / -2);
   padding-inline: var(--gutter);
   align-items: flex-start;
-  column-gap: 12px;
+  gap: 4px;
 }
 .public-profile .profile-view-avatar {
   max-width: var(--avatar);
@@ -60,11 +60,10 @@
 }
 .public-profile .profile-identity-actions { margin: calc(var(--avatar) / 2 + 10px) 0 0; }
 .public-profile .profile-identity-actions > button:first-child { height: 44px; gap: 8px; }
-.public-profile .profile-view-meta { padding: 10px 0 0; }
+.public-profile .profile-view-meta { padding: 10px var(--gutter) 0; }
 .public-profile .profile-view-name { font-size: clamp(24px, 3vw, 30px); font-weight: 800; line-height: 1.22; letter-spacing: -.03em; }
 .public-profile .profile-view-nip05 {
   display: flex;
-  max-width: 100%;
   gap: 8px;
   align-items: center;
   min-height: 44px;
@@ -75,7 +74,14 @@
 }
 .public-profile .profile-view-nip05 svg { color: var(--color-lc-muted); }
 .public-profile .profile-view-bio { padding: 12px var(--gutter) 0; }
-.public-profile .profile-counts { margin-top: calc(var(--avatar) / 2 + 8px); }
+.public-profile .profile-counts { padding: 14px var(--gutter) 0; column-gap: clamp(16px, 5vw, 28px); }
+.public-profile .profile-counts > button + button::before {
+  content: '';
+  position: absolute;
+  left: clamp(-14px, -2.5vw, -8px);
+  height: 14px;
+  border-left: 1px solid var(--edge);
+}
 .public-profile .profile-view-bio > p { color: var(--color-lc-white); line-height: 1.55; }
 .public-profile .profile-contact-links { margin-top: 12px; font-size: 14px; gap: 0 24px; }
 .public-profile .profile-contact-links > :is(a, button) {
@@ -97,10 +103,10 @@
 .public-profile .profile-view-actions { padding-inline: var(--gutter); }
 .public-profile .profile-view-actions button { flex: none; min-width: 130px; }
 @media (max-width: 639px) {
-  .public-profile .profile-identity-actions > button:first-child { width: 44px; padding: 0; }
   .public-profile .profile-contact-links { flex-direction: column; align-items: flex-start; }
   .public-profile .profile-feed-tabs { padding: 8px; }
 }
 @media (max-width: 359px) {
+  .public-profile .profile-identity-actions > button:first-child { padding-inline: 12px; gap: 5px; }
   .public-profile .profile-feed-tabs .lc-segment-item { padding-inline: 3px; }
 }
