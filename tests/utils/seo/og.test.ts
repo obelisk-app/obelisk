@@ -39,7 +39,7 @@ describe('ogImage', () => {
       type: 'image/png',
       alt: t('seo.card.alt', { title: 'Ayuda · Obelisk' }),
     });
-    expect(ogImage(t, 'en', { live: 'profile', id: 'npub1x' }, 'x').url).toBe('https://obelisk.ar/og/profile/npub1x?v=2');
+    expect(ogImage(t, 'en', { live: 'profile', id: 'npub1x' }, 'x').url).toBe('https://obelisk.ar/og/profile/npub1x?v=3');
   });
 });
 

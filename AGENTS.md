@@ -87,7 +87,7 @@ The owner's folder rules, enforced by the guard tests listed under Testing (deta
 - No em dash (U+2014) in any file, code, comments or docs. Write `\u2014` when code must handle the character as data.
 - Pages live under `src/app/[locale]/`. Public marketing, guides, help, legal (`/privacy`, `/terms`, `/support`: copy in the `legal` message module, sections in `src/constants/legal/`, drawn by `src/components/legal/LegalDocument.tsx`) and media-kit routes share navbar/footer and navigation translations in `src/app/[locale]/(site)/layout.tsx`; the route group does not change URLs. The chat surface is `src/app/[locale]/app/`: `AppGate.tsx` picks `desktop/DesktopShell.tsx` or `mobile/PhoneShell.tsx` by `useIsMobile()`; `mounts/AppProviders.tsx` mounts the bridge provider and the runtime translator.
 
-Public profiles (`/p/<npub|nprofile|hex|name@domain>`), notes and hashtags share the `(site)` layout. Their own pages mount `BridgeRoute` and the additional message scope. `src/services/server/viewer/profile-address.ts` resolves NIP-05 names for both page and metadata. The proxy explicitly matches `/p` segments with dots. Only use a resolved address for a named share link, never a profile's self-declared `nip05` field.
+Public profiles (`/p/<npub|nprofile|hex|name@domain>`), notes and hashtags share the `(site)` layout. Their own pages mount `BridgeRoute` and the additional message scope. `src/services/server/viewer/profile-address.ts` resolves NIP-05 names for pages, metadata and profile cards. The proxy explicitly matches `/p` segments with dots. Only use a resolved address for a named share link. Profile cards show the address when its domain confirms the card's key, otherwise `shortNpubLabel`.
 
 ## The relay layer
 

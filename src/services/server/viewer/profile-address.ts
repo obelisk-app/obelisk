@@ -10,8 +10,8 @@ import { parseIdentifier } from '@/services/social/identifier';
 
 /** Only the requested name, over HTTPS. Pin the checked DNS answer to the
  * socket, keep the domain for TLS, and never follow a redirect (NIP-05). */
-async function lookupName(name: string, domain: string): Promise<string | null> {
-  const signal = AbortSignal.timeout(NIP05_FETCH_TIMEOUT_MS);
+async function lookupName(name: string, domain: string, timeoutMs: number): Promise<string | null> {
+  const signal = AbortSignal.timeout(timeoutMs);
   const body = await new Promise<string>((resolve, reject) => {
     const req = get({
       hostname: domain, path: `/.well-known/nostr.json?name=${encodeURIComponent(name)}`,
@@ -47,7 +47,7 @@ async function lookupName(name: string, domain: string): Promise<string | null> 
 
 /** Request-scoped: metadata and the page must see the same name binding.
  * Use a key-based preview URL so a reassignment cannot reuse the old card. */
-export const resolveProfileAddress = cache(async (id: string) => {
+export const resolveProfileAddress = cache(async (id: string, timeoutMs = NIP05_FETCH_TIMEOUT_MS) => {
   let value: string;
   try { value = decodeURIComponent(id).trim().replace(/^nostr:/i, ''); } catch { return null; }
   if (value.includes('@')) {
@@ -56,7 +56,7 @@ export const resolveProfileAddress = cache(async (id: string) => {
     const [, name, domain] = match;
     if (name.length > 255 || domain.length > 253 || domain.split('.').some(label =>
       !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) return null;
-    const pubkey = await lookupName(name, domain).catch(() => null);
+    const pubkey = await lookupName(name, domain, timeoutMs).catch(() => null);
     return { address: `${name}@${domain}`, pubkey, card: pubkey ? nip19.npubEncode(pubkey) : null };
   }
   const target = parseIdentifier(id);

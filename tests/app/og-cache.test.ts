@@ -8,7 +8,8 @@ vi.mock('next/og', () => ({
     }
   },
 }));
-const mocks = vi.hoisted(() => ({ event: vi.fn(), author: vi.fn() }));
+const mocks = vi.hoisted(() => ({ event: vi.fn(), author: vi.fn(), address: vi.fn() }));
+vi.mock('@/services/server/viewer/profile-address', () => ({ resolveProfileAddress: mocks.address }));
 vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({
   ...(await orig<object>()),
   fetchEventForViewer: mocks.event,
@@ -18,6 +19,8 @@ vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({
 import nextConfig from '../../next.config';
 import { GET } from '@/app/[locale]/og/[kind]/[id]/route';
 import { ogImage } from '@/utils/seo/og';
+import { profileCard } from '@/services/server/og/og-cards';
+import { nip19 } from 'nostr-tools';
 import { translator } from '@tests/support/intl';
 import { OG_CARD_VERSIONS } from '@/constants/seo/og';
 
@@ -66,6 +69,36 @@ describe('static preview cards', () => {
 });
 
 describe('live preview cards', () => {
+  it('prefers the address confirmed by the domain, including domain-only identities', async () => {
+    const pubkey = 'a'.repeat(64);
+    for (const [nip05, address, label] of [[' Alice@Example.org ', 'alice@example.org', 'alice@example.org'],
+      ['example.org', '_@example.org', 'example.org']]) {
+      mocks.author.mockResolvedValue({ pubkey, nip05 });
+      mocks.address.mockResolvedValue({ pubkey, address });
+      const card = await profileCard('es', nip19.npubEncode(pubkey));
+      expect(card.props.identity).toBe(label);
+      expect(card.props.title).toBe(label.split('@')[0]);
+      expect(card.found).toBe(true);
+    }
+  });
+
+  it('falls back to the card key when an address is missing, unavailable or belongs to another key', async () => {
+    const pubkey = 'b'.repeat(64);
+    const npub = nip19.npubEncode(pubkey);
+    const fallback = `${npub.slice(0, 10)}…${npub.slice(-4)}`;
+    mocks.address.mockClear();
+    mocks.author.mockResolvedValue({ pubkey, name: 'Bob', nip05: null });
+    expect((await profileCard('en', npub)).props.identity).toBe(fallback);
+    expect(mocks.address).not.toHaveBeenCalled();
+    mocks.author.mockResolvedValue({ pubkey, name: 'Bob', nip05: 'alice@example.org' });
+    mocks.address.mockResolvedValueOnce({ address: 'alice@example.org', pubkey: 'a'.repeat(64) });
+    expect((await profileCard('pt', npub)).props.identity).toBe(fallback);
+    mocks.address.mockResolvedValueOnce({ address: 'alice@example.org', pubkey: null });
+    const unavailable = await profileCard('en', npub);
+    expect(unavailable.props.identity).toBe(fallback);
+    expect(unavailable.found).toBe(false);
+  });
+
   it('get no Cache-Control from next.config.ts, so the route\'s own reaches the client', async () => {
     for (const path of ['/og/note/note1x', '/es/og/tag/nostr', '/pt/og/relay/lacrypta', `/og/profile/${NPUB}`]) {
       expect(await configCache(path), path).toBeUndefined();

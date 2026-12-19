@@ -47,7 +47,7 @@ export function staticCardFile(locale: Locale, ref: StaticCardRef): string {
 export function ogCardPath(locale: Locale, ref: OgCardRef): string {
   if ('live' in ref) {
     const route = localizedPath(locale, `${OG_LIVE_ROUTE}/${ref.live}/${encodeURIComponent(ref.id)}`);
-    return ref.live === 'profile' ? `${route}?v=2` : route;
+    return ref.live === 'profile' ? `${route}?v=3` : route;
   }
   const file = staticCardFile(locale, ref);
   const version = OG_CARD_VERSIONS[file];

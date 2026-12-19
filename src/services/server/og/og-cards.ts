@@ -14,6 +14,8 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n';
 import { parseIdentifier } from '@/services/social/identifier';
 import { displayNameFor, fetchAuthorForViewer, fetchEventForViewer, type ViewerProfile } from '@/services/server/viewer/nostr-fetch';
 import { buildNotePreview } from '@/services/server/viewer/note-preview';
+import { resolveProfileAddress } from '@/services/server/viewer/profile-address';
+import { NIP05_RE } from '@/constants/identity/user-search';
 import { cardFooter, type LiveCard, type OgCardProps, type ProfileCardProps, type RelayCardProps } from '@/utils/seo/cards';
 import { shortNpubLabel } from '@/utils/identity/short-npub';
 import { profilePicture } from './profile-picture';
@@ -58,20 +60,30 @@ export async function profileCard(raw: string, id: string): Promise<LiveCard<Pro
   const { locale, t } = await setup(raw);
   const target = parseIdentifier(id);
   const profile = target?.kind === 'profile' ? await fetchAuthorForViewer(target.pubkey).catch(() => null) : null;
-  const name = profile ? displayNameFor(profile) : t('seo.profile.notFound');
   const source = profile?.picture?.trim();
-  const picture = source ? await profilePicture(source) : null;
+  // The author can put any address in kind 0. Check its domain against
+  // the key in the card URL while the portrait is downloading.
+  const claim = profile?.nip05?.trim();
+  const address = claim && !claim.includes('@') ? `_@${claim}` : claim;
+  const [picture, binding] = await Promise.all([
+    source ? profilePicture(source) : null,
+    address && NIP05_RE.test(address) ? resolveProfileAddress(address, 3000) : null,
+  ]);
+  const pubkey = target?.kind === 'profile' ? target.pubkey : null;
+  const verified = pubkey && binding?.pubkey === pubkey ? binding.address?.replace(/^_@/, '') : null;
+  const name = profile?.displayName?.trim() || profile?.name?.trim() || verified?.split('@')[0]
+    || (profile ? displayNameFor(profile) : t('seo.profile.notFound'));
   const title = excerpt(name, 48);
   const props: ProfileCardProps = {
     label: t('seo.card.label.profile'),
     title, picture,
     titleSize: title.length <= 12 ? 90 : title.length <= 26 ? 72 : 56,
     initial: Array.from(title)[0]?.toLocaleUpperCase(locale) || '?',
-    identity: target?.kind === 'profile' ? shortNpubLabel(target.pubkey) : '',
+    identity: verified || (pubkey ? shortNpubLabel(pubkey) : ''),
     subtitle: excerpt(profile?.about?.trim() || '', 80),
     footer: cardFooter(locale, '/'),
   };
-  return { props, found: known(profile) && (!source || !!picture) };
+  return { props, found: (known(profile) || !!verified) && (!source || !!picture) && (!address || !!binding?.pubkey) };
 }
 
 /** A hashtag's card needs no relay: it is always complete. */

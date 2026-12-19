@@ -31,7 +31,7 @@ export default function ProfileOgCard({ title, subtitle, titleSize, label, pictu
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', borderTop: '2px solid #364033', paddingTop: 16, fontSize: 34, color: '#c2cbbf' }}>
-        <div>{identity}</div>
+        <div style={{ display: 'block', fontSize: 44, color: '#e1e6df', maxWidth: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{identity}</div>
         <div style={{ flex: 1 }} />
         <div>{footer}</div>
       </div>
