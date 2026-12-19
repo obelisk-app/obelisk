@@ -35,6 +35,7 @@ export function ProfilePane({
   const profile = (
     <NostrProfile
       pubkey={pubkey}
+      mainView={full}
       hideClose
       onClose={onClose}
       onOpenProfile={onOpenProfile}

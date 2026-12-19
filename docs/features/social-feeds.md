@@ -193,7 +193,14 @@ It retains useful results after a 250 ms collection window or a 2.2 s
 deadline, with a bounded 45 s cache. Connections close after 30 s idle.
 The sidebar streams separately. No login, signature or group relay is needed.
 
-Only a visible `NostrProfile` calls `/api/profile-counts?pubkey=<hex>`.
+The public `/p` page uses the site grid, lime lighting and shooting stars
+behind the profile. Reduced motion keeps the static lighting without a
+canvas loop. The foreground and feed stay independent of the effects.
+
+`NostrProfile` mounts its count row only for `/p` and for in-app hosts
+that opt in with `mainView`: a phone profile (including You) or an expanded
+desktop profile. The compact desktop pane does not opt in. The row calls
+`/api/profile-counts?pubkey=<hex>` only when it becomes visible.
 Following counts distinct valid `p` tags on the newest returned kind 3.
 Followers is an estimate: the larger valid NIP-45 COUNT from Primal and
 Damus, never their sum. Relays have overlapping and incomplete indexes.

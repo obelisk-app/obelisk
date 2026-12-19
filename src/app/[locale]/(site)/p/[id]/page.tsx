@@ -28,6 +28,7 @@ import { serverLocale } from '@/services/server/i18n/locale';
 import { resolveProfileAddress } from '@/services/server/viewer/profile-address';
 import { Suspense } from 'react';
 import Skeleton from '@/components/ui/animations/Skeleton';
+import ShootingStars from '@/components/ui/animations/ShootingStars';
 import Card from '@/components/ui/layout/Card';
 import './profile.css';
 import {
@@ -103,7 +104,10 @@ export default async function ProfileViewerPage({ params }: Params) {
   return (
     <IntlScope scope="viewer">
       <BridgeRoute>
-        <Container as="main" width="6xl" className="grid grid-cols-1 items-start gap-6 pb-14 pt-16 text-lc-white sm:px-6 sm:pt-24 max-lg:max-w-3xl lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div aria-hidden="true" className="profile-sky pointer-events-none fixed inset-0">
+          <ShootingStars contained />
+        </div>
+        <Container as="main" width="6xl" className="profile-page relative grid grid-cols-1 items-start gap-6 pb-14 pt-16 text-lc-white sm:px-6 sm:pt-24 max-lg:max-w-3xl lg:grid-cols-[minmax(0,1fr)_20rem]">
           <Card surface="black" radius="2xl" padding="none" className="public-profile min-w-0 max-sm:rounded-none max-sm:border-x-0" data-testid="profile-viewer">
             <ProfileViewerClient
               pubkey={pubkey}

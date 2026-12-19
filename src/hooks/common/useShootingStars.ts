@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { startShootingStars } from '@/services/common/shooting-stars';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 /** "Is this the client" never changes for the life of the document. */
 const subscribeToNothing = () => () => {};
@@ -18,7 +19,8 @@ const readFalse = () => false;
  */
 export function useShootingStars({ contained, count }: { contained: boolean; count: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mounted = useSyncExternalStore(subscribeToNothing, readTrue, readFalse);
+  const reducedMotion = usePrefersReducedMotion();
+  const mounted = useSyncExternalStore(subscribeToNothing, readTrue, readFalse) && !reducedMotion;
 
   useEffect(() => {
     if (!mounted) return;

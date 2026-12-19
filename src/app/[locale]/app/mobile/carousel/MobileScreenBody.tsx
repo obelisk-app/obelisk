@@ -71,7 +71,7 @@ export function MobileScreenBody({ nav, p }: { nav: NavState; p: MobileScreenPro
       return <InboxScreen go={p.go} selectGroup={p.selectGroup} selectPeer={p.selectPeer} />;
     case 'profile-view':
       return nav.profilePubkey ? (
-        <NostrProfile mobile pubkey={nav.profilePubkey} onClose={p.backFromProfile} onMessage={p.selectPeer} />
+        <NostrProfile mobile mainView pubkey={nav.profilePubkey} onClose={p.backFromProfile} onMessage={p.selectPeer} />
       ) : <EmptyScreen go={p.go} title={p.t('mobile.empty.noProfileSelected')} />;
     case 'member-list':
       return nav.groupId ? (

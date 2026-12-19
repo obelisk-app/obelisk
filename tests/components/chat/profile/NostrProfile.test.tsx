@@ -159,9 +159,20 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
-  it('fetches one pair of counts for the full profile independently of posts', async () => {
+  it('keeps the compact preview free of counts and social graph requests', async () => {
+    renderProfile({ hideClose: true });
+    await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalled());
+    expect(screen.queryByTestId('profile-counts')).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/profile-counts'), expect.anything());
+  });
+
+  it.each([
+    { publicProfile: { address: null, notes: [], openNote: vi.fn() } },
+    { mainView: true },
+    { mainView: true, mobile: true },
+  ])('fetches counts independently of posts for main profiles: %o', async props => {
     socialMocks.loadProfileFeed.mockImplementation(() => new Promise(() => {}));
-    renderProfile();
+    renderProfile(props);
     const counts = screen.getByTestId('profile-counts');
     await waitFor(() => expect(counts).toHaveTextContent('98Following'));
     expect(counts).toHaveTextContent('184Followers');

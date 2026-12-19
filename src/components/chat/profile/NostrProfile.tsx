@@ -46,6 +46,8 @@ type NostrProfileProps = {
   onOpenSettings?: () => void;
   /** Phone presentation: full-screen composer instead of the inline card. */
   mobile?: boolean;
+  /** Only a primary in-app screen or expanded reader may load social counts. */
+  mainView?: boolean;
   /**
    * Server-fetched kind 0, for the public `/p` page.
    *
@@ -74,6 +76,7 @@ export default function NostrProfile({
   onOpenProfile,
   onOpenSettings,
   mobile = false,
+  mainView = false,
   initialMeta = null,
   publicProfile,
   hideClose = false,
@@ -130,7 +133,7 @@ export default function NostrProfile({
       />
 
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
-      <ProfileCounts key={pubkey} pubkey={pubkey} />
+      {(publicProfile || mainView) && <ProfileCounts key={pubkey} pubkey={pubkey} />}
 
       {(!publicProfile || vm.follow.signedIn) && <ProfileActions
         pubkey={pubkey}

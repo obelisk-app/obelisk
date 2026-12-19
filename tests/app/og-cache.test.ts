@@ -8,7 +8,10 @@ vi.mock('next/og', () => ({
     }
   },
 }));
-const mocks = vi.hoisted(() => ({ event: vi.fn(), author: vi.fn(), address: vi.fn() }));
+const mocks = vi.hoisted(() => ({ event: vi.fn(), author: vi.fn(), address: vi.fn(), counts: vi.fn(), contacts: vi.fn() }));
+vi.mock('@/services/server/viewer/profile-reads', async orig => ({
+  ...(await orig<object>()), profileCounts: mocks.counts, profileContacts: mocks.contacts,
+}));
 vi.mock('@/services/server/viewer/profile-address', () => ({ resolveProfileAddress: mocks.address }));
 vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({
   ...(await orig<object>()),
@@ -69,6 +72,13 @@ describe('static preview cards', () => {
 });
 
 describe('live preview cards', () => {
+  it('renders the profile PNG without fetching either side of the social graph', async () => {
+    mocks.author.mockResolvedValue({ name: 'Alice' });
+    expect(await liveCache('en', 'profile', NPUB)).toBe(LIVE);
+    expect(mocks.counts).not.toHaveBeenCalled();
+    expect(mocks.contacts).not.toHaveBeenCalled();
+  });
+
   it('prefers the address confirmed by the domain, including domain-only identities', async () => {
     const pubkey = 'a'.repeat(64);
     for (const [nip05, address, label] of [[' Alice@Example.org ', 'alice@example.org', 'alice@example.org'],

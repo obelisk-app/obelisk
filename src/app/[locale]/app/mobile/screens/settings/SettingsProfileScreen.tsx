@@ -17,6 +17,7 @@ export function SettingsProfileScreen({ go }: { go: (s: ScreenName) => void }) {
         {myPubkey && (
           <NostrProfile
             mobile
+            mainView
             pubkey={myPubkey}
             onClose={() => {}}
             settingsMode
