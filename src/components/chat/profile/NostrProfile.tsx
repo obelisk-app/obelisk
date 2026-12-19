@@ -27,6 +27,7 @@ import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import InlineReader from '@/components/social/article/InlineReader';
 import ProfileLinks from './ProfileLinks';
+import ProfileCounts from './ProfileCounts';
 import MediaGrid from '../gallery/MediaGrid';
 import { ProfileHeader } from './ProfileHeader';
 import { ProfileActions } from './ProfileActions';
@@ -84,8 +85,7 @@ export default function NostrProfile({
   // opening in a modal on top of it: same reasoning as the feed, a card
   // with a dimmed backdrop gives an article less room than the list it came
   // from.
-  if (vm.openArticle) {
-    return (
+  const reader = vm.openArticle ? (
       <InlineReader
         title={t('social.article')}
         onBack={vm.closeArticle}
@@ -93,11 +93,7 @@ export default function NostrProfile({
       >
         <ArticleReader note={vm.openArticle} onOpenProfile={onOpenProfile} />
       </InlineReader>
-    );
-  }
-
-  if (vm.openNoteId) {
-    return (
+    ) : vm.openNoteId ? (
       <InlineReader
         title={t('social.thread')}
         onBack={vm.closeNote}
@@ -105,11 +101,13 @@ export default function NostrProfile({
       >
         <NoteThread noteId={vm.openNoteId} onOpenProfile={onOpenProfile} onOpenNote={vm.setOpenNoteId} />
       </InlineReader>
-    );
-  }
+    ) : null;
 
   const profile = (
+    <>
+    {reader}
     <div
+      style={reader ? { display: 'none' } : undefined}
       ref={mobile && settingsMode && vm.isMe ? vm.ownProfileRef : undefined}
       className={publicProfile ? 'profile-view-screen' : (settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
       data-testid="nostr-profile"
@@ -132,6 +130,7 @@ export default function NostrProfile({
       />
 
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
+      <ProfileCounts key={pubkey} pubkey={pubkey} />
 
       {(!publicProfile || vm.follow.signedIn) && <ProfileActions
         pubkey={pubkey}
@@ -170,17 +169,9 @@ export default function NostrProfile({
       <ProfileFeedTabs mobile={mobile} tab={vm.tab} onTab={vm.setTab} />
 
       <div className="profile-feed-content min-h-40 flex-1" aria-live="polite" role="tabpanel">
-        {vm.tab === 'media' ? (
-          vm.media.length > 0 ? (
-            <MediaGrid items={vm.media} onOpen={vm.setExpandedMedia} />
-          ) : (
-            <div className="flex min-h-40 items-center justify-center px-6 text-center text-sm text-lc-muted" data-testid="profile-feed-empty">
-              {t(vm.state.error ? 'social.profileFeed.loadFailed' : 'social.profileFeed.empty')}
-            </div>
-          )
-        ) : (
           <FeedList
             state={{ ...vm.state, notes: vm.visibleNotes }}
+            grid={vm.tab === 'media' ? <MediaGrid items={vm.media} onOpen={vm.setExpandedMedia} /> : undefined}
             manualPagination={!!publicProfile}
             onOpenProfile={onOpenProfile}
             onOpenNote={publicProfile?.openNote ?? vm.setOpenNoteId}
@@ -188,7 +179,6 @@ export default function NostrProfile({
             onQuote={vm.startQuote}
             onOpenArticle={vm.handleOpenArticle}
           />
-        )}
       </div>
 
       {!mobile && vm.composer && vm.composer.kind !== 'note' && (
@@ -212,18 +202,19 @@ export default function NostrProfile({
         <ProfileMediaLightbox url={vm.expandedMedia} onClose={vm.closeMedia} />
       )}
     </div>
+    </>
   );
   if (!mobile) return profile;
   return (
     <div className="relative h-full min-h-0 flex-1">
       {profile}
-      {settingsMode && vm.isMe && vm.backToTop && !vm.composer && !vm.expandedMedia && (
+      {!reader && settingsMode && vm.isMe && vm.backToTop && !vm.composer && !vm.expandedMedia && (
         <IconButton tone="overlay" size="11" aria-label={t('social.profileFeed.backToTop')} onClick={vm.backToTop}
           data-testid="profile-back-to-top" className="absolute right-4 top-[calc(env(safe-area-inset-top)+78px)] z-20 border border-white/15 shadow-lg">
           <ArrowUpIcon size={21} />
         </IconButton>
       )}
-      {vm.isMe && !vm.composer && !vm.expandedMedia && (
+      {!reader && vm.isMe && !vm.composer && !vm.expandedMedia && (
         <ComposeFab mobile onCompose={vm.composeNote} testId="profile-create-post" />
       )}
       {vm.composer && (

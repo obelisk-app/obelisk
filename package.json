@@ -63,6 +63,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1",
+    "sharp": "0.35.5",
     "simple-peer": "^9.11.1",
     "vesta": "github:fchurca/vesta#semver:^0",
     "zustand": "^5.0.12"

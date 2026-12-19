@@ -40,7 +40,7 @@
     },
     "server": {
       "title": "Nada disso vai para um servidor do Obelisk",
-      "body": "Esta página mostra os dados do seu navegador. O que você publica (mensagens, reações, seu perfil, arquivos que você envia) vai para os relays e servidores de arquivos que você usa, incluindo os relays que a equipe do Obelisk opera. O servidor web de obelisk.ar envia o app para você e busca as prévias de links; ele não guarda contas nem cópias das suas mensagens. O Google Analytics fica desativado por padrão."
+      "body": "Esta página mostra os dados do seu navegador. O que você publica (mensagens, reações, seu perfil, arquivos que você envia) vai para os relays e servidores de arquivos que você usa, incluindo os relays que a equipe do Obelisk opera. O servidor web de obelisk.ar envia o app para você, busca as prévias de links e armazena por pouco tempo dados públicos do Nostr para mostrar perfis e contagens de seguidores e contas seguidas. Não guarda contas nem mensagens privadas. O Google Analytics fica desativado por padrão e é carregado só se você permitir."
     },
     "categories": {
       "title": "O que fica guardado, e para quê",

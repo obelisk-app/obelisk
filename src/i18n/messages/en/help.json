@@ -40,7 +40,7 @@
     },
     "server": {
       "title": "None of it goes to an Obelisk server",
-      "body": "This page lists data in your browser. What you publish (messages, reactions, your profile, files you upload) goes to the relays and file servers you use, including the relays the Obelisk team runs. The obelisk.ar web server sends you the app and fetches link previews; it keeps no accounts and no copy of your messages. Google Analytics is off by default."
+      "body": "This page lists data in your browser. What you publish (messages, reactions, your profile, files you upload) goes to the relays and file servers you use, including the relays the Obelisk team runs. The obelisk.ar web server delivers the app, fetches link previews and briefly caches public Nostr data for profiles and follow counts. It keeps no accounts or private messages. Google Analytics is off by default and loads only if you allow it."
     },
     "categories": {
       "title": "What is kept, and what it is for",

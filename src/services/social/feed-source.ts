@@ -4,7 +4,9 @@
  */
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { loadFollowingFeed, loadGlobalFeed, loadProfileFeed } from './feed';
-import { FEED_PAGE_SIZE } from '@/constants/social/feed';
+import { AUTHORS_PER_FILTER, FEED_PAGE_SIZE } from '@/constants/social/feed';
+import { chunkItems } from '@/utils/common/arrays';
+import type { FeedRead } from './feed-query';
 import { profileFeedId, type FeedCacheId } from './cache';
 import { FOLLOWING_FEED_ID, GLOBAL_FEED_ID } from '@/constants/social/cache';
 import { kindsForFilter, type ContentFilter } from './kinds';
@@ -14,27 +16,21 @@ export type FeedSource =
   | { kind: 'global' }
   | { kind: 'profile'; pubkey: string };
 
-export function cacheIdFor(source: FeedSource): FeedCacheId {
-  if (source.kind === 'profile') return profileFeedId(source.pubkey);
-  return source.kind === 'following' ? FOLLOWING_FEED_ID : GLOBAL_FEED_ID;
+export function cacheIdFor(source: FeedSource, filter: ContentFilter = 'all', account?: string | null): FeedCacheId {
+  const base = source.kind === 'profile' ? profileFeedId(source.pubkey)
+    : source.kind === 'following' ? FOLLOWING_FEED_ID : GLOBAL_FEED_ID;
+  return `${base}:${account || 'guest'}:${filter}`;
 }
 
 /**
- * Cheap content fingerprint of a follow list.
+ * Exact identity for the in-memory visit. Never persisted in a cache key.
  *
  * Keying on `authors.length` alone meant following one person and unfollowing
  * another produced the same key, so the feed never refetched and the live
- * tail kept filtering against the old set. Recomputed only when the array
- * identity changes, so the O(n) walk is not per-render.
+ * tail kept filtering against the old set. Sampling a pubkey also missed changes.
  */
 export function authorsFingerprint(authors: readonly string[]): string {
-  let hash = 0;
-  for (const author of authors) {
-    for (let i = 0; i < author.length; i += 8) {
-      hash = (Math.imul(hash, 31) + author.charCodeAt(i)) | 0;
-    }
-  }
-  return `${authors.length}:${(hash >>> 0).toString(36)}`;
+  return `${authors.length}:${authors.join(',')}`;
 }
 
 export function sourceKey(source: FeedSource): string {
@@ -48,22 +44,24 @@ export async function fetchPage(
   relays: readonly string[],
   until?: number,
   filter: ContentFilter = 'all',
+  read?: FeedRead,
 ): Promise<NostrEvent[]> {
+  const options = { until, relays, limit: FEED_PAGE_SIZE, filter, read };
   if (source.kind === 'profile') {
     // The filter reaches the REQ here too now: a profile's articles and
     // pictures were invisible while the loader was kind-1 only.
-    return loadProfileFeed(source.pubkey, { until, relays, limit: FEED_PAGE_SIZE, filter });
+    return loadProfileFeed(source.pubkey, options);
   }
   if (source.kind === 'following') {
-    return loadFollowingFeed(source.authors, { until, relays, limit: FEED_PAGE_SIZE, filter });
+    return loadFollowingFeed(source.authors, options);
   }
-  return loadGlobalFeed({ until, relays, limit: FEED_PAGE_SIZE, filter });
+  return loadGlobalFeed(options);
 }
 
 /** The live-tail REQ for a source: new notes only, from `since` on. */
 export function liveTailFilters(source: FeedSource, filter: ContentFilter, since: number): Filter[] {
   const kinds = kindsForFilter(filter);
   if (source.kind === 'profile') return [{ kinds, authors: [source.pubkey], since }];
-  if (source.kind === 'following') return [{ kinds, authors: [...source.authors].slice(0, 300), since }];
+  if (source.kind === 'following') return chunkItems(source.authors, AUTHORS_PER_FILTER).map(authors => ({ kinds, authors, since }));
   return [{ kinds, since }];
 }

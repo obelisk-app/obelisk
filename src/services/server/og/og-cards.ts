@@ -14,7 +14,9 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n';
 import { parseIdentifier } from '@/services/social/identifier';
 import { displayNameFor, fetchAuthorForViewer, fetchEventForViewer, type ViewerProfile } from '@/services/server/viewer/nostr-fetch';
 import { buildNotePreview } from '@/services/server/viewer/note-preview';
-import { cardFooter, type LiveCard, type OgCardProps, type RelayCardProps } from '@/utils/seo/cards';
+import { cardFooter, type LiveCard, type OgCardProps, type ProfileCardProps, type RelayCardProps } from '@/utils/seo/cards';
+import { shortNpubLabel } from '@/utils/identity/short-npub';
+import { profilePicture } from './profile-picture';
 import { BRANDED_RELAYS } from '@/constants/seo/relay';
 import { decodeRelayShareCode } from '@/utils/relay-url/relay-share-link';
 import { excerpt } from '@/utils/seo/og';
@@ -52,19 +54,24 @@ export async function noteCard(raw: string, id: string): Promise<LiveCard<OgCard
   return { props, found: Boolean(note) && known(author) };
 }
 
-export async function profileCard(raw: string, id: string): Promise<LiveCard<OgCardProps>> {
+export async function profileCard(raw: string, id: string): Promise<LiveCard<ProfileCardProps>> {
   const { locale, t } = await setup(raw);
   const target = parseIdentifier(id);
   const profile = target?.kind === 'profile' ? await fetchAuthorForViewer(target.pubkey).catch(() => null) : null;
   const name = profile ? displayNameFor(profile) : t('seo.profile.notFound');
-  const props: OgCardProps = {
+  const source = profile?.picture?.trim();
+  const picture = source ? await profilePicture(source) : null;
+  const title = excerpt(name, 48);
+  const props: ProfileCardProps = {
     label: t('seo.card.label.profile'),
-    title: excerpt(name, 60),
-    subtitle: excerpt(profile?.about?.trim() || t('seo.profile.onNostr', { name }), 170),
-    footer: cardFooter(locale, '/p'),
-    icon: 'profile',
+    title, picture,
+    titleSize: title.length <= 12 ? 90 : title.length <= 26 ? 72 : 56,
+    initial: Array.from(title)[0]?.toLocaleUpperCase(locale) || '?',
+    identity: target?.kind === 'profile' ? shortNpubLabel(target.pubkey) : '',
+    subtitle: excerpt(profile?.about?.trim() || '', 80),
+    footer: cardFooter(locale, '/'),
   };
-  return { props, found: known(profile) };
+  return { props, found: known(profile) && (!source || !!picture) };
 }
 
 /** A hashtag's card needs no relay: it is always complete. */

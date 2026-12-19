@@ -22,6 +22,13 @@ export type OgCardProps = {
   icon: OgIconName;
 };
 
+export type ProfileCardProps = Omit<OgCardProps, 'icon'> & {
+  picture: string | null;
+  initial: string;
+  identity: string;
+  titleSize: number;
+};
+
 /** A relay share link's card: the relay's name and line, its logo as a data URI when it has one. */
 export type RelayCardProps = {
   title: string;

@@ -21,6 +21,7 @@ import 'server-only';
 
 import { SimplePool, nip19, type Event as NostrEvent } from 'nostr-tools';
 import { cache } from 'react';
+import { profileContacts, profileEvents } from './profile-reads';
 import { safeRelayHints, type ViewerTarget } from '@/services/social/identifier';
 
 export type { ViewerTarget };
@@ -82,7 +83,7 @@ function relaysFor(target: ViewerTarget): string[] {
 
 /** Newest wins: replaceable events legitimately arrive more than once. */
 function newest(events: NostrEvent[]): NostrEvent | null {
-  return events.sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+  return [...events].sort((a, b) => b.created_at - a.created_at || a.id.localeCompare(b.id))[0] ?? null;
 }
 
 export async function fetchEventForViewer(target: ViewerTarget): Promise<NostrEvent | null> {
@@ -151,7 +152,7 @@ export function parseProfileContent(event: NostrEvent | null, pubkey: string): V
 
 /** Author profile for a note, so the preview can name who wrote it. */
 export const fetchAuthorForViewer = cache(async (pubkey: string): Promise<ViewerProfile> => {
-  const event = await fetchEventForViewer({ kind: 'profile', pubkey, relays: [] });
+  const event = newest(await profileEvents({ kinds: [0], authors: [pubkey], limit: 1 }));
   return parseProfileContent(event, pubkey);
 });
 
@@ -160,10 +161,7 @@ export async function fetchAuthorNotes(
   pubkey: string,
   opts: { limit?: number; excludeId?: string } = {},
 ): Promise<NostrEvent[]> {
-  const events = await query(
-    [{ kinds: [1], authors: [pubkey], limit: (opts.limit ?? 5) + 1 }],
-    VIEWER_RELAYS,
-  );
+  const events = await profileEvents({ kinds: [1], authors: [pubkey], limit: (opts.limit ?? 5) + 1 });
   return events
     .filter((event) => event.id !== opts.excludeId)
     .sort((a, b) => b.created_at - a.created_at)
@@ -172,13 +170,7 @@ export async function fetchAuthorNotes(
 
 /** Pubkeys this author follows (kind 3). */
 export async function fetchAuthorFollows(pubkey: string, limit = 12): Promise<string[]> {
-  const event = newest(await query([{ kinds: [3], authors: [pubkey], limit: 1 }], VIEWER_RELAYS));
-  if (!event) return [];
-  const seen = new Set<string>();
-  for (const tag of event.tags) {
-    if (tag[0] === 'p' && /^[0-9a-f]{64}$/i.test(tag[1] ?? '')) seen.add(tag[1].toLowerCase());
-  }
-  return [...seen].slice(0, limit);
+  return (await profileContacts(pubkey) ?? []).slice(0, limit);
 }
 
 export type AuthorRelays = { read: string[]; write: string[] };
@@ -188,7 +180,7 @@ export type AuthorRelays = { read: string[]; write: string[] };
  * used for both directions: the common case, and easy to get wrong.
  */
 export async function fetchAuthorRelays(pubkey: string): Promise<AuthorRelays> {
-  const event = newest(await query([{ kinds: [10002], authors: [pubkey], limit: 1 }], VIEWER_RELAYS));
+  const event = newest(await profileEvents({ kinds: [10002], authors: [pubkey], limit: 1 }));
   const read: string[] = [];
   const write: string[] = [];
   if (!event) return { read, write };
@@ -212,7 +204,7 @@ export async function fetchAuthorRelays(pubkey: string): Promise<AuthorRelays> {
 /** Profiles for a batch of pubkeys, for the "follows" rail. */
 export async function fetchProfilesForViewer(pubkeys: readonly string[]): Promise<ViewerProfile[]> {
   if (pubkeys.length === 0) return [];
-  const events = await query([{ kinds: [0], authors: [...pubkeys] }], VIEWER_RELAYS);
+  const events = await profileEvents({ kinds: [0], authors: [...pubkeys] });
   const byPubkey = new Map<string, NostrEvent>();
   for (const event of events) {
     const existing = byPubkey.get(event.pubkey);

@@ -13,6 +13,7 @@ export type ProfileFeedTab = 'posts' | 'replies' | 'media' | 'articles';
  * replies.
  */
 import { isReplyNote } from './feed';
+import { parseImeta } from './imeta';
 import { KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 
 export { isReplyNote as isReply };
@@ -43,7 +44,7 @@ export function filterProfileFeed(notes: readonly NostrEvent[], tab: ProfileFeed
   return notes.filter((note) => {
     switch (tab) {
       case 'replies': return isReplyNote(note);
-      case 'media': return mediaUrls(note).length > 0;
+      case 'media': return parseImeta(note).size > 0 || mediaUrls(note).length > 0;
       case 'articles': return isArticle(note);
       // Posts excludes long-form: an essay in a list of one-liners buries
       // them, and it has a tab of its own.

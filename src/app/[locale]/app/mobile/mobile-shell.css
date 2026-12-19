@@ -3009,6 +3009,7 @@
   overflow-wrap: anywhere;
 }
 .obelisk-mobile .profile-view-bio > p { color: #d4d7d4; line-height: 1.5; }
+.obelisk-mobile .profile-counts { padding: 0 18px 12px; }
 .obelisk-mobile .profile-view-bio :is(a, button) { max-width: 100%; white-space: normal; }
 .obelisk-mobile .profile-contact-links {
   flex-direction: column;

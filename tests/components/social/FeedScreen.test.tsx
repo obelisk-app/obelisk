@@ -95,6 +95,7 @@ const renderFeed = (props = {}) => render(
 );
 
 beforeEach(() => {
+  flushFeedCacheWrites();
   window.localStorage.clear();
   vi.clearAllMocks();
   socialMocks.follows = ['f'.repeat(64)];
@@ -581,7 +582,7 @@ describe('FeedScreen', () => {
     // Picking Media means "I want to look": rows of text with pictures in
     // them is a text feed that happens to contain images.
     socialMocks.loadFollowingFeed.mockResolvedValue([
-      note('m1', 'look https://example.com/a.jpg'),
+      { ...note('m1', 'look https://example.com/a.jpg'), kind: 20 },
     ]);
     renderFeed();
     await waitFor(() => expect(screen.getByTestId('feed-list')).toBeInTheDocument());
@@ -635,17 +636,19 @@ describe('FeedScreen', () => {
   });
 
   it('pages the media grid too, not just the list', async () => {
-    // The grid bypasses FeedList and with it the sentinel that pages the
-    // feed: a wall of images stopped at the first page.
     socialMocks.loadFollowingFeed.mockResolvedValue([
-      note('m1', 'look https://example.com/a.jpg'),
+      { ...note('m1', ''), kind: 20, tags: [['imeta', 'url https://example.com/a.jpg']] },
     ]);
     renderFeed();
     await waitFor(() => expect(screen.getByTestId('feed-list')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('feed-filter-media'));
     await waitFor(() => expect(screen.getByTestId('profile-media-grid')).toBeInTheDocument());
-    expect(screen.getByTestId('infinite-sentinel')).toBeInTheDocument();
+    expect(screen.getByTestId('feed-sentinel')).toBeInTheDocument();
+    socialMocks.loadFollowingFeed.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByTestId('feed-load-more'));
+    expect(await screen.findByText('Retry loading older posts')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-media-grid')).toBeInTheDocument();
   });
 
   it('opens a tag in its own search, seeded, rather than leaving for /t', async () => {
@@ -674,10 +677,7 @@ describe('FeedScreen', () => {
     expect(screen.queryByTestId('starter-packs-loading')).not.toBeInTheDocument();
   });
 
-  it('paints cached notes while the follow list is still loading', async () => {
-    // `authors` is [] both for "follows nobody" and "kind 3 hasn't landed",
-    // and filtering the cached Following feed against an empty set dropped
-    // every note: on exactly the paint the cache exists for.
+  it('waits for the contact list before showing a cached Following window', async () => {
     socialMocks.loadFollowingFeed.mockResolvedValue([note('cached', 'from yesterday', 5000)]);
     const first = renderFeed();
     await waitFor(() => expect(screen.getByText('from yesterday')).toBeInTheDocument());
@@ -689,7 +689,8 @@ describe('FeedScreen', () => {
     socialMocks.contactsReady = false;
     socialMocks.loadFollowingFeed.mockResolvedValue([]);
     renderFeed();
-    expect(screen.getByText('from yesterday')).toBeInTheDocument();
+    expect(screen.queryByText('from yesterday')).not.toBeInTheDocument();
+    expect(screen.getByTestId('feed-loading')).toBeInTheDocument();
   });
 
   it('does not overwrite the cache with nothing while follows are unknown', async () => {

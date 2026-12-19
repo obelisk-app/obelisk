@@ -23,10 +23,7 @@ import { FEED_CACHE_VERSION, FEED_CACHE_LIMIT } from '@/constants/social/cache';
 
 const WRITE_DEBOUNCE_MS = 200;
 
-export type FeedCacheId =
-  | `feed:${string}:following`
-  | `feed:${string}:global`
-  | `profile:${string}:${string}`;
+export type FeedCacheId = `feed:${string}` | `profile:${string}`;
 
 export function profileFeedId(pubkey: string): FeedCacheId {
   return `profile:${FEED_CACHE_VERSION}:${pubkey}` as FeedCacheId;
@@ -77,7 +74,10 @@ export function readFeedCache(
   relays: readonly string[],
   id: FeedCacheId,
 ): NostrEvent[] {
-  const entry = cacheGet<CachedNote[]>(socialRelayKey(relays), KIND_TEXT_NOTE, id);
+  const relayKey = socialRelayKey(relays);
+  const queued = pending.get(`${relayKey}|${id}`);
+  if (queued) return queued.slice();
+  const entry = cacheGet<CachedNote[]>(relayKey, KIND_TEXT_NOTE, id);
   if (!entry || !Array.isArray(entry.value)) return [];
   return entry.value.filter(isCachedNote).map(fromCached);
 }

@@ -11,9 +11,9 @@ const pk = (c: string) => c.repeat(64);
 
 describe('feed source helpers', () => {
   it('maps each source to its cache slot', () => {
-    expect(cacheIdFor({ kind: 'global' })).toBe(GLOBAL_FEED_ID);
-    expect(cacheIdFor({ kind: 'following', authors: [] })).toBe(FOLLOWING_FEED_ID);
-    expect(cacheIdFor({ kind: 'profile', pubkey: pk('a') })).toBe(profileFeedId(pk('a')));
+    expect(cacheIdFor({ kind: 'global' })).toBe(`${GLOBAL_FEED_ID}:guest:all`);
+    expect(cacheIdFor({ kind: 'following', authors: [pk('b')] }, 'media', pk('a'))).toBe(`${FOLLOWING_FEED_ID}:${pk('a')}:media`);
+    expect(cacheIdFor({ kind: 'profile', pubkey: pk('a') })).toBe(`${profileFeedId(pk('a'))}:guest:all`);
   });
 
   it('keys Following by follow-list content, not just its length', () => {
@@ -26,12 +26,13 @@ describe('feed source helpers', () => {
     expect(sourceKey({ kind: 'profile', pubkey: pk('a') })).toBe(`profile:${pk('a')}`);
   });
 
-  it('tails new notes only, capping a Following tail at 300 authors', () => {
+  it('tails all follows in filters of up to 300 authors', () => {
     const kinds = kindsForFilter('all');
     expect(liveTailFilters({ kind: 'global' }, 'all', 100)).toEqual([{ kinds, since: 100 }]);
     expect(liveTailFilters({ kind: 'profile', pubkey: pk('a') }, 'all', 100)).toEqual([{ kinds, authors: [pk('a')], since: 100 }]);
     const many = Array.from({ length: 350 }, (_, i) => i.toString(16).padStart(64, '0'));
-    const [following] = liveTailFilters({ kind: 'following', authors: many }, 'all', 100);
+    const [following, rest] = liveTailFilters({ kind: 'following', authors: many }, 'all', 100);
+    expect(rest).toEqual({ kinds, authors: many.slice(300), since: 100 });
     expect(following?.authors).toHaveLength(300);
     expect(following?.since).toBe(100);
   });

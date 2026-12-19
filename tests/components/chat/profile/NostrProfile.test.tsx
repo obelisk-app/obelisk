@@ -146,6 +146,8 @@ function renderProfile(props: Partial<React.ComponentProps<typeof NostrProfile>>
 }
 
 beforeEach(() => {
+  flushFeedCacheWrites();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ following: 98, followers: 184 })));
   window.localStorage.clear();
   vi.clearAllMocks();
   bridgeMocks.metadata = null;
@@ -157,6 +159,15 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
+  it('fetches one pair of counts for the full profile independently of posts', async () => {
+    socialMocks.loadProfileFeed.mockImplementation(() => new Promise(() => {}));
+    renderProfile();
+    const counts = screen.getByTestId('profile-counts');
+    await waitFor(() => expect(counts).toHaveTextContent('98Following'));
+    expect(counts).toHaveTextContent('184Followers');
+    expect(fetch).toHaveBeenCalledWith(`/api/profile-counts?pubkey=${AUTHOR}`, expect.objectContaining({ credentials: 'omit' }));
+    expect(screen.getByTestId('feed-loading')).toBeInTheDocument();
+  });
   it('offers an up arrow after scrolling down on You and hides it again at the top', () => {
     bridgeMocks.myPubkey = AUTHOR;
     renderProfile({ settingsMode: true, mobile: true });

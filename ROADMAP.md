@@ -15,6 +15,9 @@ Open client and infrastructure issues are tracked in [known bugs](docs/operation
 
 ## Moderation and community features
 
+- [ ] Design author-only message edits with signed history, relay interoperability and a defined fallback for older clients. Protocol and UX pending review.
+- [ ] Keep message emoji reactions free and put all payments behind an explicit Zap confirmation. Cover quick reactions, picker, totals, chips and wallet settings on both shells.
+
 - [ ] Add an in-app NIP-56 reporting flow for messages and profiles, with a reason and optional text. Explain that reports are public signed events and that relay operators determine their handling.
 - [ ] Explore WoT-weighted report display after reporting exists, without trusting arbitrary bulk reports from unknown identities.
 - [ ] Design channel templates, announcements and role-aware navigation against the current relay protocol, rather than the removed database models.

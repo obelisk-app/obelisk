@@ -33,6 +33,7 @@
 }
 .public-profile .profile-view-nip05 svg { color: var(--color-lc-muted); }
 .public-profile .profile-view-bio { padding: 12px var(--gutter) 0; }
+.public-profile .profile-counts { padding: 12px var(--gutter) 0; }
 .public-profile .profile-view-bio > p { color: var(--color-lc-white); line-height: 1.55; }
 .public-profile .profile-contact-links { margin-top: 12px; font-size: 14px; gap: 0 24px; }
 .public-profile .profile-contact-links > :is(a, button) {

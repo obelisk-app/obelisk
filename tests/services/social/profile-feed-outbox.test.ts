@@ -42,7 +42,7 @@ describe('loadProfileFeed - outbox model', () => {
   it('does not open a profile author’s local sockets on the visitor’s machine', async () => {
     mocks.relaysForAuthor.mockResolvedValue(['ws://localhost:4869', 'wss://127.0.0.1', ...THEIRS]);
     await loadProfileFeed(AUTHOR, { relays: MINE });
-    expect(mocks.querySocial.mock.calls[0][1].relays).toEqual(THEIRS);
+    expect(mocks.querySocial.mock.calls.map(([, opts]) => opts.relays)).toEqual([MINE, [THEIRS[0]]]);
   });
 
   it('resolves again for a changed fallback set and after account invalidation', async () => {
@@ -63,7 +63,7 @@ describe('loadProfileFeed - outbox model', () => {
     await loadProfileFeed(AUTHOR, { relays: MINE });
 
     expect(mocks.relaysForAuthor).toHaveBeenCalledWith(AUTHOR, MINE);
-    expect(mocks.querySocial.mock.calls[0][1]).toEqual({ relays: THEIRS });
+    expect(mocks.querySocial.mock.calls.map(([, opts]) => opts.relays)).toEqual([MINE, [THEIRS[0]]]);
   });
 
   it('keeps our relays in the union, for an author with no relay list', async () => {
