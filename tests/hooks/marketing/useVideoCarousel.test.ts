@@ -14,6 +14,7 @@ describe('video navigation', () => {
   it('pauses local media before switching slides', () => {
     const { result } = renderHook(useVideoCarousel);
     const video = document.createElement('video');
+    Object.defineProperty(video, 'paused', { value: false });
     const pause = vi.spyOn(video, 'pause').mockImplementation(() => {});
     result.current.videoRef.current = video;
     act(() => result.current.next());

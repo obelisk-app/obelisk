@@ -493,8 +493,7 @@ nothing on the server; in the browser it reads the answer
   hit and cookie write) and expires the `_ga*` cookies, without a reload.
 
 The answer is changed in Settings > Data on this device
-(`AnalyticsSetting`) or by expanding the same controls inline in the marketing
-footer. Another tab's change arrives through
+(`AnalyticsSetting`). Another tab's change arrives through
 the `storage` event.
 
 A removal that reloads first raises a **write fence**

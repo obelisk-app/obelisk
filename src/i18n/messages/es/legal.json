@@ -71,7 +71,7 @@
       "title": "El sitio obelisk.ar",
       "p1": "El servidor que entrega obelisk.ar recibe tu dirección IP y datos de tu navegador con cada pedido, como cualquier servidor web.",
       "p2": "Vistas previas de enlaces. Cuando la app web muestra la tarjeta de un enlace en un mensaje, le pide a obelisk.ar que busque el título, la descripción y la dirección de la imagen de esa página, así el sitio enlazado ve nuestro servidor y no a vos. El pedido lleva la dirección del enlace. El servidor cuenta los pedidos por dirección IP en memoria durante un minuto para limitar abusos, y guarda el resultado en memoria hasta una hora. Este código no escribe nada en un registro ni en una base de datos. La imagen de la vista previa la carga después tu navegador desde su propio servidor.",
-      "p3": "Google Analytics está desactivado por defecto. Si lo activás, pone cookies y le avisa a Google qué páginas abrís (incluido el relay y el canal) y, por tu dirección IP, más o menos dónde estás, según la política de privacidad de Google. Podés cambiar esta preferencia desde el pie de este sitio o en Ajustes > Datos en este dispositivo.",
+      "p3": "Google Analytics está desactivado por defecto. Si lo activás, pone cookies y le avisa a Google qué páginas abrís (incluido el relay y el canal) y, por tu dirección IP, más o menos dónde estás, según la política de privacidad de Google. Podés cambiar esta preferencia en Ajustes > Datos en este dispositivo.",
       "p4": "Cookies. El sitio pone una sola cookie propia, que recuerda tu idioma. Las cookies de Google Analytics existen solo si permitiste Analytics."
     },
     "device": {

@@ -10,7 +10,7 @@ import Text from '@/components/ui/layout/Text';
 import Skeleton from '@/components/ui/animations/Skeleton';
 
 /**
- * Settings > Data on this device and the site footer: changeable at any
+ * Settings > Data on this device: changeable at any
  * time. "Don't allow" takes effect at once, without a reload: Google's
  * opt-out flag is set and the `_ga*` cookies are deleted.
  */

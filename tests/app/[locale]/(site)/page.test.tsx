@@ -147,7 +147,7 @@ describe('landing route', async () => {
     expect(video.compareDocumentPosition(desktopPreview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('renders the video as a click-to-play facade, not a live YouTube iframe', async () => {
+  it('shows first-party demo posters without fetching video or starting sound', async () => {
     render(
       <LocaleProvider initialLocale="en">
         {await Page()}
@@ -158,11 +158,12 @@ describe('landing route', async () => {
     // No third-party frame on first paint - the whole point of the facade.
     expect(video.querySelector('iframe')).toBeNull();
 
-    const thumb = within(video).getByTestId('youtube-thumbnail');
-    expect(thumb.querySelector('img')?.src).toContain('Z86oghQkUbk');
+    expect(video.querySelector('video')).toHaveAttribute('poster', '/landing/night.webp');
+    expect(video.querySelector('video')).toHaveAttribute('preload', 'none');
+    expect(video.querySelector('video')).not.toHaveAttribute('autoplay');
   });
 
-  it('swaps in the nocookie player once the visitor asks for it', async () => {
+  it('selects the phone recording without autoplaying it', async () => {
     const user = userEvent.setup();
     render(
       <LocaleProvider initialLocale="en">
@@ -171,10 +172,9 @@ describe('landing route', async () => {
     );
 
     const video = screen.getByTestId('landing-demo-video');
-    await user.click(within(video).getByTestId('youtube-thumbnail'));
-
-    const iframe = within(video).getByTestId('youtube-iframe').querySelector('iframe');
-    expect(iframe?.src).toContain('youtube-nocookie.com/embed/Z86oghQkUbk');
+    await user.click(within(video).getByRole('button', { name: 'From server to chat' }));
+    expect(video.querySelector('video')).toHaveAttribute('src', '/landing/pocket.mp4');
+    expect(video.querySelector('video')).not.toHaveAttribute('autoplay');
   });
 
   it('lists the games among the features, in both locales', async () => {

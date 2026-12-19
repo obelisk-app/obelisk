@@ -10,7 +10,7 @@
  *
  * The answer is one localStorage key (`ANALYTICS_CONSENT_KEY`, listed in the
  * local-data inventory under `analytics`). It can be changed in Settings >
- * Data on this device and in the site footer. Another tab's change arrives through
+ * Data on this device. Another tab's change arrives through
  * the `storage` event and is applied here too.
  */
 import { startAnalytics, stopAnalytics } from './gtag';

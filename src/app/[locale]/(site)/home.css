@@ -4,6 +4,20 @@
   overflow: clip;
 }
 .obelisk-home :is(section, [id]) { scroll-margin-top: 76px; }
+@media (prefers-reduced-motion:reduce) {
+  .obelisk-home section:is(.animate-fade-in-up,.opacity-0) { opacity:1; transform:none; animation:none; }
+}
+.obelisk-home :is(.guide-pager,.demo-pager) button {
+  width:46px; height:46px; flex:none; border:1px solid #beff6380; border-radius:50%;
+  background:#1c2915; color:var(--acid); box-shadow:0 4px 20px #0006;
+}
+.obelisk-home :is(.guide-pager,.demo-pager) button:disabled { opacity:.45; }
+.obelisk-home :is(.guide-pager,.demo-pager) button:enabled:is(:hover,:focus-visible) { background:var(--acid); color:#111; }
+@media (min-width:1280px) {
+  .guide-pager button { position:absolute; top:calc(50% - 46px); z-index:2; }
+  .guide-pager button:first-child { left:-54px; }
+  .guide-pager button:last-child { right:-54px; }
+}
 .home-intro { padding-block: 122px 80px; min-height: min(96svh, 920px); }
 .home-intro::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -46,8 +60,11 @@
 .obelisk-home .lc-feature:nth-child(2n) { background:linear-gradient(145deg,#191c22,#101212 85%); }
 .obelisk-home .lc-feature h3 { font-size: 1.35rem; letter-spacing:-.03em; }
 .obelisk-home :is(.lc-feature,#how-it-works) p { color:#c4c9c1; }
-.obelisk-home #how-it-works .lc-card { border:0; border-top:1px solid #bfff5166; border-radius:0; background:transparent; padding:24px 10px; }
-.obelisk-home #how-it-works .lc-card:hover { transform:none; box-shadow:none; }
+.home-steps { background:radial-gradient(ellipse at top left,#243318,transparent 65%),#101310; }
+.obelisk-home #how-it-works h2 { font-size:clamp(28px,3.25vw,46px); line-height:1.1; }
+.obelisk-home .home-tour { background:#101310; border-radius:24px; }
+.home-card-arrow { display:grid; place-items:center; width:36px; height:36px; flex:none; color:var(--acid); background:#bfff510d; border:1px solid #bfff5133; border-radius:50%; }
+:is(.home-tour,.lc-feature):is(:hover,:focus-visible) .home-card-arrow { background:var(--acid); color:#0c100a; }
 .obelisk-home #demo-video { background:radial-gradient(ellipse at center,#25341288,transparent 72%); }
 .obelisk-home #post-quantum { background:linear-gradient(120deg,#13211c99,#11131a77); }
 .obelisk-home #stack .lc-card { padding:16px; }
@@ -70,6 +87,8 @@
   .home-intro p { max-width:400px; }
   .home-kicker { font-size:10px; }
   .home-orbit { max-width:390px; }
+  .home-orbit::before { border:none; box-shadow:none; background:radial-gradient(ellipse,#afff4540,transparent 70%); }
+  .home-orbit::after { display:none; }
   .home-phone { width:min(64vw,260px); border-radius:28px; }
   .home-signal:nth-child(2) { right:-12px; top:-12px; }
   .home-signal:last-child { left:-12px; bottom:-12px; }

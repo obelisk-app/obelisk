@@ -91,7 +91,7 @@
       },
       "analytics": {
         "title": "Google Analytics (só se você permitir)",
-        "purpose": "Sua preferência e, apenas se ativado, dois cookies para este dispositivo e a visita atual. O Google recebe as páginas que você abre, incluindo o relay e o canal, e estima sua localização pelo endereço IP. Desative o Analytics em Configurações > Dados neste dispositivo ou no rodapé do site para interrompê-lo e apagar os cookies. Apagar esta categoria também remove sua preferência e deixa o Analytics desativado."
+        "purpose": "Sua preferência e, apenas se ativado, dois cookies para este dispositivo e a visita atual. O Google recebe as páginas que você abre, incluindo o relay e o canal, e estima sua localização pelo endereço IP. Desative o Analytics em Configurações > Dados neste dispositivo para interrompê-lo e apagar os cookies. Apagar esta categoria também remove sua preferência e deixa o Analytics desativado."
       }
     },
     "settings": {

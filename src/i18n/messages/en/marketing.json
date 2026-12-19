@@ -106,6 +106,14 @@
     "eyebrow": "Open source · Built on Nostr"
   },
   "features": {
+    "actions": {
+      "realtimeChat": "Explore channels",
+      "encryptedDMs": "How encryption works",
+      "voice": "Explore calls",
+      "selfHosted": "Set up a relay",
+      "zaps": "Learn to send sats",
+      "games": "Browse games"
+    },
     "heading": "More than a group chat",
     "subtitle": "Plan the meetup in a channel. Jump into voice to settle the details. Send the address privately.",
     "realtimeChat": {
@@ -299,18 +307,16 @@
     "license": "License",
     "abuse": "Abuse & takedowns",
     "security": "Security",
-    "analytics": "Google Analytics choice",
     "follow": "Follow Obelisk"
   },
   "landing": {
     "video": {
       "heading": "Take a closer look",
-      "subtitle": "Watch a community switch, join a video call or explore Obelisk Sky.",
-      "title": "Obelisk walkthrough video",
-      "skyTitle": "Obelisk Sky: your community on an island",
-      "relayTitle": "Switch communities on mobile",
-      "voiceTitle": "Mate and Alfajor on a video call",
-      "accessTitle": "How relay access works"
+      "subtitle": "Visit Club Obelisco’s Plaza, browse servers on your phone or join a video call.",
+      "night": "A night in the Plaza",
+      "pocket": "From server to chat",
+      "duo": "Mate and Alfajor live",
+      "play": "Play with music"
     },
     "preview": {
       "heading": "One identity, two screens",
@@ -318,14 +324,14 @@
       "desktop": {
         "badge": "Desktop",
         "title": "Keep the whole room in view",
-        "desc": "Server rail, categorized channels, publications, member list, voice with SFU. The full workspace in your browser.",
+        "desc": "Switch channels and see who’s online without losing sight of the conversation.",
         "alt": "Obelisk desktop screenshot: the Plaza chat with channels and five members.",
         "cta": "Tour the desktop UI"
       },
       "mobile": {
         "badge": "Mobile",
         "title": "Bring the chat along",
-        "desc": "Tap your way through servers, categories, voice and publications. Install it as a PWA, no app store required.",
+        "desc": "Add Obelisk to your home screen and get back to your community with a tap.",
         "alt": "Obelisk mobile screenshot: a channel conversation in Plaza.",
         "cta": "Tour the mobile UI"
       }
@@ -343,7 +349,12 @@
     "voiceLive": "Voice live",
     "featured": {
       "heading": "Featured in",
-      "cta": "View the talk"
+      "cta": "View in schedule",
+      "title": "Obelisk: the future of digital communities on Nostr",
+      "date": "Saturday, October 31",
+      "time": "14:50 – 15:10 (ART) · 20 min",
+      "abstract": "What if we could build digital communities without relying on big platforms? Obelisk is a free, open-source, decentralized app built on Nostr that brings together chats, calls, games and Bitcoin payments. Discover a new way to connect, share and build communities without intermediaries.",
+      "speaker": "Speaker"
     },
     "hero": {
       "desktopVideoAlt": "Five friends plan a radio show in the Plaza channel on Obelisk desktop.",

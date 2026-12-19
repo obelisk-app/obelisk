@@ -91,7 +91,7 @@
       },
       "analytics": {
         "title": "Google Analytics (only if you allow it)",
-        "purpose": "Your preference and, only if enabled, two cookies for this device and visit. Google receives the pages you open, including the relay and channel, and estimates your location from your IP address. Turn Analytics off in Settings > Data on this device or in the site footer to stop it and delete its cookies. Removing this category also clears your preference and leaves Analytics off."
+        "purpose": "Your preference and, only if enabled, two cookies for this device and visit. Google receives the pages you open, including the relay and channel, and estimates your location from your IP address. Turn Analytics off in Settings > Data on this device to stop it and delete its cookies. Removing this category also clears your preference and leaves Analytics off."
       }
     },
     "settings": {

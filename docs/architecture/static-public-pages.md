@@ -15,7 +15,11 @@ captures live in `obelisk-media` under `recording/STUDIO.md` and
 `videos/_captures/landing-studio`. Ship only the web encodes, first frames,
 tour stills and two decorative portraits. English uses `/landing/`, with
 `es/` and `pt/` for localized captures. Reduced-motion visitors get posters;
-the walkthrough only embeds a YouTube player after an explicit click.
+the gallery uses first-party MP4s with `preload="none"` and starts music
+only on play. Rebuild the gallery using `recording/score.py` in the media
+repository. The two new recordings are localized; the call is shared.
+Features and device tours use full-card links. The guide track uses native
+scroll snapping, arrow controls and a position bar.
 
 ## CSP follows the document
 

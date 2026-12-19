@@ -7,12 +7,10 @@ import Link from '@/components/ui/navigation/Link';
 import { useTranslations } from 'next-intl';
 import { guidePath } from '@/utils/guides/guide-urls';
 import ObeliskIcon from '@/assets/brand/ObeliskIcon';
-import TextButton from '@/components/ui/buttons/TextButton';
-import AnalyticsSetting from '@/components/analytics/AnalyticsSetting';
 import Text from '@/components/ui/layout/Text';
 import Heading from '@/components/ui/layout/Heading';
 import Row from '@/components/ui/layout/Row';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { InstagramIcon, XLogoIcon, YouTubeIcon } from '@/assets/icons';
 import { SOCIAL_ACCOUNTS, type SocialAccountId } from '@/constants/marketing/social';
 
@@ -31,7 +29,6 @@ const SOCIAL_ICONS: Record<SocialAccountId, ReactElement> = {
 
 export default function Footer() {
   const t = useTranslations();
-  const [showAnalytics, setShowAnalytics] = useState(false);
 
   return (
     <footer className="border-t border-lc-border/50 pt-14 pb-10 px-6" data-testid="site-footer">
@@ -218,25 +215,10 @@ export default function Footer() {
                   {t('marketing.footer.security')}
                 </Link>
               </li>
-              <li>
-                <TextButton
-                  tone="plain"
-                  className="text-left text-sm text-lc-white transition-colors hover:text-lc-green hover:no-underline"
-                  aria-expanded={showAnalytics}
-                  aria-controls="footer-analytics"
-                  onClick={() => setShowAnalytics(!showAnalytics)}
-                  data-testid="footer-analytics-choice"
-                >
-                  {t('marketing.footer.analytics')}
-                </TextButton>
-              </li>
             </List>
           </nav>
         </div>
 
-        <div id="footer-analytics" hidden={!showAnalytics} className="mt-6 max-w-2xl md:ml-auto">
-          {showAnalytics && <AnalyticsSetting />}
-        </div>
         <div className="mt-12 pt-6 border-t border-lc-border/40 flex flex-wrap items-center justify-between gap-3">
           <Text as="p" variant="caption">{t('marketing.footer.tagline')}</Text>
           <Text as="p" variant="caption">© {new Date().getFullYear()} Fabricio Acosta · AGPL-3.0</Text> {/* i18n-exempt: copyright line, a person's name and a license id */}

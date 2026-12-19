@@ -98,7 +98,7 @@ export default async function FeaturesPage() {
 
         <Container width="6xl" as="section" className="space-y-24 px-6 py-12 lg:space-y-32">
           {FEATURES.map((feature, index) => (
-            <article key={feature.id} className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-16">
+            <article key={feature.id} id={feature.id} className="grid scroll-mt-24 items-center gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-16">
               <figure className={index % 2 ? 'lg:order-2' : ''}>
                 <Card padding="none" radius="2xl" className="overflow-hidden shadow-[0_40px_120px_-40px_rgba(180,249,83,0.18)]">
                   <Image src={feature.image} alt={t(`marketing.features.item.${feature.id}.alt`)} width={feature.width} height={feature.height} className="block h-auto w-full" sizes="(max-width: 1024px) 90vw, 680px" />
