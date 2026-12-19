@@ -52,7 +52,7 @@ export default function ProfileMenu({
   return (
     <>
       {publicPage && <Button variant="pill" size="sm" onClick={vm.share} data-testid="share-public-profile">
-        <ShareIcon size={17} />{t('social.share')}
+        <ShareIcon size={17} /><span className="max-sm:sr-only">{t('social.share')}</span>
       </Button>}
       <IconButton
         ref={triggerRef}

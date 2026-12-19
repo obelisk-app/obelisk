@@ -3,6 +3,7 @@
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import { useTranslations } from 'next-intl';
 import ProfileMenu from '@/components/social/profile/ProfileMenu';
+import ProfileCounts from './ProfileCounts';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
@@ -27,6 +28,8 @@ export function ProfileHeader({
   settingsMode,
   hideClose,
   publicPage,
+  showCounts,
+  onOpenProfile,
   address,
   onClose,
   onEditProfile,
@@ -42,6 +45,8 @@ export function ProfileHeader({
   settingsMode: boolean;
   hideClose: boolean;
   publicPage?: boolean;
+  showCounts?: boolean;
+  onOpenProfile?: (pubkey: string) => void;
   address?: string | null;
   onClose: () => void;
   onEditProfile?: () => void;
@@ -98,13 +103,8 @@ export function ProfileHeader({
         </div>
       </div>
 
-      {/*
-        The strip beside the avatar used to be empty black. It's where a
-        phone expects the profile's own controls: settings on your own
-        profile, and the button that opens the composer.
-      */}
-      <div className="profile-identity-row relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
-        <Button variant="bare" type="button" disabled={!meta?.picture} aria-label={t('social.profileFeed.media')} onClick={() => onExpandMedia(meta!.picture!)}>
+      <div className="profile-identity-row relative z-10 -mt-14 grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-5">
+        <Button variant="bare" className="self-start" type="button" disabled={!meta?.picture} aria-label={t('social.profileFeed.media')} onClick={() => onExpandMedia(meta!.picture!)}>
           <UserAvatar
             pubkey={pubkey}
             picture={meta?.picture}
@@ -115,7 +115,8 @@ export function ProfileHeader({
             initialClassName="text-3xl"
           />
         </Button>
-        <div className="profile-identity-actions mb-2 flex items-center gap-2">
+        {showCounts && <ProfileCounts key={pubkey} pubkey={pubkey} onOpenProfile={onOpenProfile} />}
+        <div className="profile-identity-actions col-start-3 row-start-1 mt-16 flex items-center gap-2">
           {/*
             The ⋯ lives here on every profile. On your own it used to sit
             alone in a row under the bio, left-aligned, with its panel
@@ -138,32 +139,25 @@ export function ProfileHeader({
             </IconButton>
           )}
         </div>
-      </div>
-
-      <div className="profile-view-meta shrink-0 px-5 pb-1 pt-3">
-        {publicPage ? <Heading as="h1" className="profile-view-name">{displayName}</Heading>
-          : <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>}
-        {handle && (mobile || publicPage ? (
-          <Button variant="bare" className="profile-view-nip05" data-testid="copy-nip05"
-            aria-label={t('common.copy', { label: handle })}
-            onClick={() => copyWithToast(handle, t('common.copied'), handle)}>
-            <span>{handle}</span><CopyIcon size={15} className="shrink-0" />
-          </Button>
-        ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{handle}</div>)}
-        {!mobile && !publicPage && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
-          <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
-          {settingsMode && (
-            <Button
-              variant="secondary"
-              size="xs"
-              className="shrink-0"
-              onClick={onCopyNpub}
-              data-testid="copy-npub"
-            >
-              {t('social.profileFeed.copyNpub')}
+        <div className="profile-view-meta col-span-full row-start-2 min-w-0 pb-1 pt-3 [overflow-wrap:anywhere]">
+          {publicPage ? <Heading as="h1" className="profile-view-name">{displayName}</Heading>
+            : <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>}
+          {handle && (mobile || publicPage ? (
+            <Button variant="bare" className="profile-view-nip05" data-testid="copy-nip05"
+              aria-label={t('common.copy', { label: handle })}
+              onClick={() => copyWithToast(handle, t('common.copied'), handle)}>
+              <span>{handle}</span><CopyIcon size={15} className="shrink-0" />
             </Button>
-          )}
-        </div>}
+          ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{handle}</div>)}
+          {!mobile && !publicPage && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
+            <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
+            {settingsMode && (
+              <Button variant="secondary" size="xs" className="shrink-0" onClick={onCopyNpub} data-testid="copy-npub">
+                {t('social.profileFeed.copyNpub')}
+              </Button>
+            )}
+          </div>}
+        </div>
       </div>
     </>
   );

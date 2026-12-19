@@ -24,7 +24,7 @@ export function TopLevelScreen({ screen, p }: { screen: ScreenName; p: MobileScr
         ? <DmsListScreen go={p.go} selectPeer={p.selectPeer} myFollows={p.myFollows} />
         : <MobileDmOptInScreen onSecondary={() => p.go('server')} />;
     case 'settings-profile':
-      return <SettingsProfileScreen go={p.go} />;
+      return <SettingsProfileScreen go={p.go} onOpenProfile={p.exploreProfile} />;
     default:
       return null;
   }

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { type ScreenName } from '@/utils/shell/mobile/url-state';
 import Heading from '@/components/ui/layout/Heading';
 
-export function SettingsProfileScreen({ go }: { go: (s: ScreenName) => void }) {
+export function SettingsProfileScreen({ go, onOpenProfile }: { go: (s: ScreenName) => void; onOpenProfile?: (key: string) => void }) {
   const t = useTranslations();
   const myPubkey = useMyPubkey();
 
@@ -18,6 +18,7 @@ export function SettingsProfileScreen({ go }: { go: (s: ScreenName) => void }) {
           <NostrProfile
             mobile
             mainView
+            onOpenProfile={onOpenProfile}
             pubkey={myPubkey}
             onClose={() => {}}
             settingsMode

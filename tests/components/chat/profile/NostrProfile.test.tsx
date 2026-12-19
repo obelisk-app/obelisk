@@ -159,6 +159,27 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
+  it('loads people only after opening a count, retries, and navigates to a selected profile', async () => {
+    const other = 'c'.repeat(64);
+    const onOpenProfile = vi.fn();
+    renderProfile({ mainView: true, onOpenProfile });
+    await screen.findByText('184');
+    const url = `/api/profile-connections?pubkey=${AUTHOR}&list=followers&cursor=0`;
+    expect(fetch).not.toHaveBeenCalledWith(url, expect.anything());
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(Response.json({
+      people: [{ pubkey: other, name: 'River', picture: null }], next: 10,
+    })).mockResolvedValueOnce(Response.json({ people: [{ pubkey: other, name: 'River' }, { pubkey: 'd'.repeat(64), name: 'Sol' }], next: null }));
+    fireEvent.click(screen.getByTestId('profile-followers'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ credentials: 'omit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await screen.findByText('Sol');
+    expect(screen.getAllByTestId('profile-connection')).toHaveLength(2);
+    fireEvent.click(screen.getByText('River'));
+    await waitFor(() => expect(onOpenProfile).toHaveBeenCalledWith(other));
+    expect(screen.queryByTestId('profile-connections')).toBeNull();
+  });
+
   it('keeps the compact preview free of counts and social graph requests', async () => {
     renderProfile({ hideClose: true });
     await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalled());

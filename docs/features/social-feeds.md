@@ -208,6 +208,18 @@ Unavailable figures show a dash, not zero. Complete results are reused for
 two minutes server-side. User cards, search rows and OG images never ask
 for these counters. See [profile preview cards](../architecture/i18n.md#seo).
 
+Followers and Following are buttons beside the portrait, with actions beside
+the name on narrow screens. Opening one requests `/api/profile-connections`
+with `pubkey`, `list` and a numeric `cursor`, without credentials or a signer.
+Following pages through the deduplicated contacts in published order. Followers
+reads matching signed kind 3 events (`#p`) from Primal, Damus and nos.lol.
+It pages backwards by timestamp, keeping returned ties together. Pages target
+20 people. Relay limits, stale lists and missing events can change which names
+appear, so the dialog explains why the estimate can differ. The client merges
+rows by key and keeps earlier pages during retries. Missing metadata falls back
+to a shortened npub. Select a person to open their profile, or use Back to
+dismiss just the list.
+
 ---
 
 ## 6. Adding to this surface

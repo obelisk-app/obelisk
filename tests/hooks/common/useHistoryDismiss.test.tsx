@@ -21,6 +21,19 @@ describe('useHistoryDismiss', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('keeps the parent profile open when Back dismisses a nested list', () => {
+    const profile = vi.fn(), list = vi.fn();
+    renderHook(() => useHistoryDismiss(true, profile));
+    const state = window.history.state;
+    const child = renderHook(() => useHistoryDismiss(true, list));
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate', { state })); });
+    expect(list).toHaveBeenCalledOnce();
+    expect(profile).not.toHaveBeenCalled();
+    child.unmount();
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(profile).toHaveBeenCalledOnce();
+  });
+
   it('closes on back, so a swipe-back does not leave the app', () => {
     // Without this the OS back gesture navigates away from the app entirely,
     // which reads as losing your place rather than closing the reader.

@@ -89,6 +89,8 @@ The owner's folder rules, enforced by the guard tests listed under Testing (deta
 
 Public profiles (`/p/<npub|nprofile|hex|name@domain>`), notes and hashtags share the `(site)` layout. Their own pages mount `BridgeRoute` and the additional message scope. `src/services/server/viewer/profile-address.ts` resolves NIP-05 names for pages, metadata and profile cards. The proxy explicitly matches `/p` segments with dots. Only use a resolved address for a named share link. Profile cards show the address when its domain confirms the card's key, otherwise `shortNpubLabel`.
 
+Full profiles load people from `src/app/api/profile-connections/route.ts` only when a visitor opens Followers or Following. See [profile reads and pagination](docs/features/social-feeds.md#public-profiles-and-counts).
+
 ## The relay layer
 
 Encrypted account configuration sync lives in `nostr-bridge/account-data/`. It restores NIP-29 relay connections and channel preferences from the user inbox without subscribing to groups or performing AUTH. Community settings invitations open the invite panel on the selected relay.

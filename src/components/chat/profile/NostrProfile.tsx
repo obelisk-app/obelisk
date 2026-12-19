@@ -27,7 +27,6 @@ import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import InlineReader from '@/components/social/article/InlineReader';
 import ProfileLinks from './ProfileLinks';
-import ProfileCounts from './ProfileCounts';
 import MediaGrid from '../gallery/MediaGrid';
 import { ProfileHeader } from './ProfileHeader';
 import { ProfileActions } from './ProfileActions';
@@ -124,6 +123,8 @@ export default function NostrProfile({
         settingsMode={settingsMode}
         hideClose={hideClose}
         publicPage={!!publicProfile}
+        showCounts={!!publicProfile || mainView}
+        onOpenProfile={onOpenProfile}
         address={publicProfile?.address}
         onClose={onClose}
         onEditProfile={onEditProfile}
@@ -133,7 +134,6 @@ export default function NostrProfile({
       />
 
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
-      {(publicProfile || mainView) && <ProfileCounts key={pubkey} pubkey={pubkey} />}
 
       {(!publicProfile || vm.follow.signedIn) && <ProfileActions
         pubkey={pubkey}

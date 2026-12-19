@@ -36,11 +36,16 @@ export function profileEvents(filter: Filter): Promise<NostrEvent[]> {
       resolve(events);
     };
     const posts = filter.kinds?.includes(KIND_TEXT_NOTE);
-    const subscription = shared.subscribe(posts ? endpoints : directory, filter, {
+    const followers = filter.kinds?.includes(KIND_CONTACT_LIST) && !!filter['#p'];
+    const missing = new Set(filter.authors);
+    const subscription = shared.subscribe(posts || followers ? endpoints : directory, filter, {
       maxWait: 2200, oneose: finish, onclose: finish,
       onevent(event) {
         if (done || events.length >= 64 || !matchFilter(filter, event)) return;
         events.push(event);
+        // A single fast profile must not cut a batch short for everyone else.
+        missing.delete(event.pubkey);
+        if (followers || missing.size) return;
         // Give competing replaceable events and a burst of posts time to
         // arrive. A silent relay should never hold an already useful page.
         settle ??= setTimeout(finish, 250);
@@ -52,7 +57,9 @@ export function profileEvents(filter: Filter): Promise<NostrEvent[]> {
   cache.set(key, { expires: Date.now() + 45_000, result });
   void result.then(events => {
     if (cache.get(key)?.result !== result) return;
-    if (!events.length || JSON.stringify(events).length > 160_000) cache.delete(key);
+    // Inverse contact reads can contain very large tag sets. Only share
+    // the in-flight read; never serialize or retain those lists in cache.
+    if (filter['#p'] || !events.length || JSON.stringify(events).length > 160_000) cache.delete(key);
   });
   return result;
 }
