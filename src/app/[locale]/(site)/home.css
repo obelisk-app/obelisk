@@ -28,14 +28,9 @@
 .home-kicker::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 16px currentColor; }
 .home-intro h1 { font-size: clamp(48px, 7.45vw, 98px); line-height: 1.01; letter-spacing: -.068em; text-wrap: balance; }
 .home-intro h1 span { padding-right: .07em; }
+/* Extend the gradient's paint box below the baseline without moving the subtitle. */
+.home-intro h1 .lc-shine-text { padding-bottom: .2em; margin-bottom: -.2em; }
 .home-intro .lc-pill-primary { box-shadow: 0 10px 42px -14px #bbff5399; }
-.home-orbit::before,.home-orbit::after {
-  content: ''; position: absolute; z-index: -1; width: 112%; aspect-ratio: 1; top: 50%; left: 50%;
-  border: 1px solid #c7ff7236; border-radius: 50%; transform: translate(-50%,-50%);
-  box-shadow: 0 0 0 50px #bcff4a06, 0 0 0 51px #bcff4a10, 0 0 0 115px #bcff4a04;
-  background: radial-gradient(ellipse, #acfe583d, transparent 70%);
-}
-.home-orbit::after { transform: translate(-50%,-50%) rotate(-24deg) scale(1.35,.44); box-shadow: none; background: transparent; }
 .home-phone {
   width: clamp(244px, min(25vw, 34svh), 306px); border-radius: 36px; overflow: hidden;
   border: 6px solid #171b16; background: black; outline: 1px solid #c7f2a67a;
@@ -86,9 +81,6 @@
   .home-intro .lc-pill-primary,.home-intro .lc-pill-secondary { padding-inline:16px; font-size:14px; }
   .home-intro p { max-width:400px; }
   .home-kicker { font-size:10px; }
-  .home-orbit { max-width:390px; }
-  .home-orbit::before { border:none; box-shadow:none; background:radial-gradient(ellipse,#afff4540,transparent 70%); }
-  .home-orbit::after { display:none; }
   .home-phone { width:min(64vw,260px); border-radius:28px; }
   .home-signal:nth-child(2) { right:-12px; top:-12px; }
   .home-signal:last-child { left:-12px; bottom:-12px; }

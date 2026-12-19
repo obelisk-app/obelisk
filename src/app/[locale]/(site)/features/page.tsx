@@ -10,6 +10,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { standardPageMetadata } from '@/utils/seo/standard';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
+import { withFeatureOrigins } from '@/utils/marketing/feature-origin';
 
 /**
  * The screenshots. Their copy - title, description, and the alt text a
@@ -97,7 +98,7 @@ export default async function FeaturesPage() {
         </MarketingPageHeader>
 
         <Container width="6xl" as="section" className="space-y-24 px-6 py-12 lg:space-y-32">
-          {FEATURES.map((feature, index) => (
+          {withFeatureOrigins(FEATURES).map((feature, index) => (
             <article key={feature.id} id={feature.id} className="grid scroll-mt-24 items-center gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-16">
               <figure className={index % 2 ? 'lg:order-2' : ''}>
                 <Card padding="none" radius="2xl" className="overflow-hidden shadow-[0_40px_120px_-40px_rgba(180,249,83,0.18)]">
@@ -108,6 +109,11 @@ export default async function FeaturesPage() {
                 <Text as="p" size="xs" tone="accent" weight="semibold" className="uppercase tracking-[0.18em]">{t('marketing.features.number', { n: String(index + 1).padStart(2, '0') })}</Text>
                 <Heading as="h2" variant="section" accent={false} className="mt-3 tracking-tight">{t(`marketing.features.item.${feature.id}.title`)}</Heading>
                 <Text as="p" size="base" tone="muted" className="mt-4 leading-relaxed md:text-lg">{t(`marketing.features.item.${feature.id}.description`)}</Text>
+                {feature.origin && (
+                  <Link href={`/#feature-${feature.origin}`} variant="button" buttonVariant="pillSecondary" size="sm" className="mt-5 inline-flex border border-white/20">
+                    {t('guides.index.backHome')}
+                  </Link>
+                )}
               </div>
             </article>
           ))}

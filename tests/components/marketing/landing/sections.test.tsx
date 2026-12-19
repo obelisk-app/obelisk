@@ -56,13 +56,13 @@ describe('landing sections', () => {
     );
     expect(container.querySelector('#features')?.querySelectorAll('.lc-card')).toHaveLength(FEATURE_KEYS.length);
     expect([...container.querySelectorAll('#features a.lc-card')].map(a => a.getAttribute('href'))).toEqual([
-      '/features#groups', '/guides/quantum-safe-dms', '/features#p2p', '/guides/run-your-own-relay', '/guides/bitcoin-zaps', '/features#games',
+      '/features#groups', '/guides/quantum-safe-dms#from-features', '/features#p2p', '/guides/run-your-own-relay#from-features', '/guides/bitcoin-zaps#from-features', '/features#games',
     ]);
     expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(3);
     expect(container.querySelector('#roadmap')?.querySelectorAll('.lc-card')).toHaveLength(ROADMAP_PHASES.length);
     const learn = [...(container.querySelector('#learn')?.querySelectorAll('a.lc-card') ?? [])].map((a) => a.getAttribute('href'));
     expect(learn.length).toBeGreaterThan(LEARN_GUIDES.length);
-    expect(learn.slice(0, LEARN_GUIDES.length)).toEqual(LEARN_GUIDES.map((slug) => guidePath(slug)));
+    expect(learn.slice(0, LEARN_GUIDES.length)).toEqual(LEARN_GUIDES.map((slug) => `${guidePath(slug)}#from-learn`));
     const stack = container.querySelector('#stack');
     expect(stack?.querySelectorAll('a[target="_blank"]')).toHaveLength(TECH_STACK.length);
   });

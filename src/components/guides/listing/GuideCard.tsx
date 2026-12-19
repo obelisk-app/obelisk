@@ -12,16 +12,18 @@ interface Props {
   frontmatter: GuideFrontmatter;
   /** h2 on the guides index; h3 where the cards sit under a section heading (the landing). */
   headingAs?: 'h2' | 'h3';
+  fromLanding?: boolean;
   className?: string;
 }
 
-export default function GuideCard({ slug, frontmatter, headingAs = 'h2', className }: Props) {
+export default function GuideCard({ slug, frontmatter, headingAs = 'h2', fromLanding, className }: Props) {
   const Hero = HERO_REGISTRY[frontmatter.heroComponent];
 
   return (
     <Card variant="interactive" padding="none" asChild>
       <Link
-        href={guidePath(slug)}
+        id={fromLanding ? `learn-${slug}` : undefined}
+        href={fromLanding ? `${guidePath(slug)}#from-learn` : guidePath(slug)}
         variant="card"
         className={cn('group block overflow-hidden', className)}
         data-testid={`guide-card-${slug}`}

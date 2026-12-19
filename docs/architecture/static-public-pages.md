@@ -21,6 +21,13 @@ repository. The two new recordings are localized; the call is shared.
 Features and device tours use full-card links. The guide track uses native
 scroll snapping, arrow controls and a position bar.
 
+Landing links to articles carry `#from-features` or `#from-learn`. The
+article return pill uses the matching home card ID, including after reload.
+Direct links and the guides index keep the default All guides destination.
+Only known paths and card IDs form return links, never a supplied URL.
+Keep the highlighted hero line's extra paint area for descenders in Spanish
+and Portuguese. The phone has no orbital decoration at any breakpoint.
+
 ## CSP follows the document
 
 The final build step, `scripts/security/generate-static-csp.ts`, parses prerendered HTML and hashes each inline script's exact browser text. It writes `.next/server/static-csp.json`, bound to `.next/BUILD_ID`. It rejects missing public routes, locale gaps and routes with timed regeneration. Generated error documents contribute fallback hashes.

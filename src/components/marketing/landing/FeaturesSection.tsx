@@ -28,7 +28,7 @@ export default function FeaturesSection() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {FEATURE_KEYS.map((f) => (
             <Card variant="interactive" padding="2xl" key={f.id} asChild>
-              <Link href={f.href} prefetch={false} variant="card" className="lc-feature group flex flex-col items-start focus-visible:ring-2 focus-visible:ring-lc-green">
+              <Link id={`feature-${f.id}`} href={f.href} prefetch={false} variant="card" className="lc-feature group flex flex-col items-start focus-visible:ring-2 focus-visible:ring-lc-green">
                 <div className="flex w-full items-center justify-between">
                   <FeatureGlyph feature={f.id} />
                   <span className="home-card-arrow" aria-hidden="true"><ChevronRightIcon size={18} /></span>

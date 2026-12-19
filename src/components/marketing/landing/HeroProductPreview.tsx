@@ -16,7 +16,7 @@ type HeroProductPreviewProps = {
 export default function HeroProductPreview({ mobileAlt }: HeroProductPreviewProps) {
   const t = useTranslations();
   return (
-    <div data-testid="hero-product-preview" className="home-orbit relative isolate mx-auto flex w-full min-w-0 justify-center">
+    <div data-testid="hero-product-preview" className="relative isolate mx-auto flex w-full min-w-0 justify-center max-md:max-w-[390px]">
       <figure className="home-phone">
         <HeroClip {...HERO_CLIPS.mobile} alt={mobileAlt} priority sizes="300px" />
       </figure>

@@ -48,6 +48,7 @@ export default function LearnSection({ guides: all }: { guides: readonly { slug:
                 slug={g.slug}
                 frontmatter={g.frontmatter}
                 headingAs="h3"
+                fromLanding
                 className="w-[85%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc((100%-40px)/3)]"
               />
             ))}

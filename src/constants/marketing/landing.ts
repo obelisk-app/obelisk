@@ -8,10 +8,10 @@ import type { MessageKey } from '@/i18n/keys';
 /** The feature grid, in order; `id` picks the card's icon. */
 export const FEATURE_KEYS = [
   { id: 'realtimeChat', href: '/features#groups' },
-  { id: 'encryptedDMs', href: '/guides/quantum-safe-dms' },
+  { id: 'encryptedDMs', href: '/guides/quantum-safe-dms#from-features' },
   { id: 'voice', href: '/features#p2p' },
-  { id: 'selfHosted', href: '/guides/run-your-own-relay' },
-  { id: 'zaps', href: '/guides/bitcoin-zaps' },
+  { id: 'selfHosted', href: '/guides/run-your-own-relay#from-features' },
+  { id: 'zaps', href: '/guides/bitcoin-zaps#from-features' },
   { id: 'games', href: '/features#games' },
 ] as const;
 
