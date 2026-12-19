@@ -54,6 +54,8 @@ type NostrProfileProps = {
    * than what the static page showed before.
    */
   initialMeta?: Partial<JsUserMetadata> | null;
+  /** A public document scrolls with the site and has a reachable footer. */
+  publicProfile?: { address: string | null; notes: NostrEvent[]; openNote: (id: string) => void };
   /**
    * The host draws the close control. Desktop panes have a header with
    * back/expand now, and a second floating ✕ on top of the banner was one
@@ -72,10 +74,11 @@ export default function NostrProfile({
   onOpenSettings,
   mobile = false,
   initialMeta = null,
+  publicProfile,
   hideClose = false,
 }: NostrProfileProps) {
   const t = useTranslations();
-  const vm = useNostrProfile(pubkey, initialMeta);
+  const vm = useNostrProfile(pubkey, initialMeta, publicProfile?.notes);
 
   // A thread or an article takes over the profile surface rather than
   // opening in a modal on top of it: same reasoning as the feed, a card
@@ -108,7 +111,7 @@ export default function NostrProfile({
   const profile = (
     <div
       ref={mobile && settingsMode && vm.isMe ? vm.ownProfileRef : undefined}
-      className={(settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
+      className={publicProfile ? 'profile-view-screen' : (settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
       data-testid="nostr-profile"
     >
       <ProfileHeader
@@ -119,6 +122,8 @@ export default function NostrProfile({
         mobile={mobile}
         settingsMode={settingsMode}
         hideClose={hideClose}
+        publicPage={!!publicProfile}
+        address={publicProfile?.address}
         onClose={onClose}
         onEditProfile={onEditProfile}
         onOpenSettings={onOpenSettings}
@@ -128,7 +133,7 @@ export default function NostrProfile({
 
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
 
-      <ProfileActions
+      {(!publicProfile || vm.follow.signedIn) && <ProfileActions
         pubkey={pubkey}
         isMe={vm.isMe}
         following={vm.follow.following}
@@ -137,7 +142,7 @@ export default function NostrProfile({
         followError={vm.follow.followError}
         onToggleFollow={() => void vm.follow.toggleFollow()}
         onMessage={onMessage}
-      />
+      />}
 
       {/*
         Desktop composes in place; a phone gets the full-screen sheet from
@@ -176,8 +181,9 @@ export default function NostrProfile({
         ) : (
           <FeedList
             state={{ ...vm.state, notes: vm.visibleNotes }}
+            manualPagination={!!publicProfile}
             onOpenProfile={onOpenProfile}
-            onOpenNote={vm.setOpenNoteId}
+            onOpenNote={publicProfile?.openNote ?? vm.setOpenNoteId}
             onReply={vm.startReply}
             onQuote={vm.startQuote}
             onOpenArticle={vm.handleOpenArticle}

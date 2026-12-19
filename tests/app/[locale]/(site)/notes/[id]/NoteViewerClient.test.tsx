@@ -21,7 +21,7 @@ vi.mock('@/components/social/article/ArticleReader', () => ({
   ),
 }));
 
-import NoteViewerClient from '@/app/[locale]/notes/[id]/NoteViewerClient';
+import NoteViewerClient from '@/app/[locale]/(site)/notes/[id]/NoteViewerClient';
 
 const PK = 'a'.repeat(64);
 const note = (over: Partial<NostrEvent> = {}): NostrEvent => ({

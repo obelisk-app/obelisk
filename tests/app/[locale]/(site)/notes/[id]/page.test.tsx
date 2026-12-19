@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@tests/support/intl';
 import { NOSTR_CLIENTS } from '@/services/social/clients';
-import Page, { dynamic } from '@/app/[locale]/notes/[id]/page';
+import Page, { dynamic } from '@/app/[locale]/(site)/notes/[id]/page';
 
 const note = vi.hoisted(() => ({ id: 'a'.repeat(64), pubkey: 'b'.repeat(64), kind: 1, created_at: 1700000000, content: 'Public note', tags: [], sig: '' }));
 vi.mock('@/services/server/viewer/nostr-fetch', () => ({
@@ -16,7 +16,7 @@ vi.mock('@/services/server/viewer/nostr-fetch', () => ({
   displayNameFor: () => 'Author',
 }));
 vi.mock('@/components/common/BridgeRoute', () => ({ default: ({ children }: { children: ReactNode }) => <div data-testid="viewer-bridge">{children}</div> }));
-vi.mock('@/app/[locale]/notes/[id]/NoteViewerClient', () => ({ default: () => <div data-testid="interactive-note" /> }));
+vi.mock('@/app/[locale]/(site)/notes/[id]/NoteViewerClient', () => ({ default: () => <div data-testid="interactive-note" /> }));
 
 describe('note route composition', () => {
   it('owns its dynamic bridge boundary and preserves native client destinations', async () => {

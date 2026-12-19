@@ -30,15 +30,15 @@ export default function Navbar() {
     <>
       <nav className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 ${vm.scrolled ? 'bg-lc-black/95 backdrop-blur-xl' : 'bg-transparent'
         }`}>
-        <Container width="6xl" className="px-6 h-16 flex items-center justify-between">
+        <Container width="6xl" className="px-3 min-[380px]:px-5 sm:px-6 h-16 flex items-center justify-between gap-2">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-3">
-            <ObeliskIcon className="w-12 h-12 text-lc-green" />
-            <span className="font-extrabold text-2xl text-lc-white tracking-tight">Obelisk</span>
+          <Link href="/" aria-label="Obelisk" className="flex items-center gap-1 min-[380px]:gap-2 sm:gap-3">
+            <ObeliskIcon className="size-9 min-[380px]:size-11 sm:size-12 text-lc-green" />
+            <span className={`font-extrabold text-xl min-[380px]:text-2xl text-lc-white tracking-tight ${vm.account ? 'max-[360px]:sr-only' : ''}`}>Obelisk</span>
           </Link>
 
           {/* Nav links */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className={`hidden ${vm.account ? 'lg:flex' : 'md:flex'} items-center gap-1`}>
             {SIMPLE_LINKS.map(({ href, key }) => (
               <Link
                 key={href}
@@ -60,7 +60,7 @@ export default function Navbar() {
           </div>
 
           {/* Right side */}
-          <Row gap="3" align="center">
+          <Row gap="3" align="center" className="max-[380px]:gap-1.5">
             <LanguageToggle />
             {vm.account ? (
               <>
@@ -82,7 +82,7 @@ export default function Navbar() {
                 />
               </>
             ) : (
-              <Button variant="pill" size="sm" onClick={vm.launchApp}>
+              <Button variant="pill" size="sm" className="whitespace-nowrap max-[380px]:px-3!" onClick={vm.launchApp}>
                 {t('marketing.nav.launchApp')}
               </Button>
             )}

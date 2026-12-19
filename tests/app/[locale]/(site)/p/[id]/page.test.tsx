@@ -15,9 +15,9 @@ vi.mock('next-intl/server', async (orig) => {
   const { translator: tr } = await import('@tests/support/intl');
   return { ...(await orig<object>()), getTranslations: async () => tr('en') };
 });
-vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({ ...(await orig<object>()), fetchAuthorForViewer: mocks.author }));
+vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({ ...(await orig<object>()), fetchAuthorForViewer: mocks.author, fetchAuthorNotes: async () => [] }));
 
-import ProfileViewerPage, { generateMetadata } from '@/app/[locale]/p/[id]/page';
+import ProfileViewerPage, { generateMetadata } from '@/app/[locale]/(site)/p/[id]/page';
 
 const params = (id: string) => Promise.resolve({ id });
 
@@ -34,9 +34,12 @@ describe('the public profile page', () => {
     expect(mocks.author).not.toHaveBeenCalled();
   });
 
-  it('looks up the person an npub names', async () => {
+  it('resolves npub, nprofile and raw profile keys to the same person', async () => {
     const pubkey = 'e'.repeat(64);
-    await ProfileViewerPage({ params: params(nip19.npubEncode(pubkey)) });
-    expect(mocks.author).toHaveBeenCalledWith(pubkey);
+    for (const id of [nip19.npubEncode(pubkey), nip19.nprofileEncode({ pubkey, relays: ['wss://nos.lol'] }), pubkey]) {
+      await ProfileViewerPage({ params: params(id) });
+      expect(mocks.author).toHaveBeenLastCalledWith(pubkey);
+    }
+    expect(mocks.author).toHaveBeenCalledTimes(3);
   });
 });

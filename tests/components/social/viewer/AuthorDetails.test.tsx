@@ -61,9 +61,9 @@ describe('the context beside a note', () => {
     expect(links[1]).toHaveTextContent('Zzed');
   });
 
-  it('lists up to six write relays by host, keeping an address that does not parse readable', async () => {
-    await show({ relays: { read: [], write: ['wss://r1.example/', 'not a url///', 'wss://r2', 'wss://r3', 'wss://r4', 'wss://r5', 'wss://r6'] } });
+  it('lists six unique public write hosts, omitting local and invalid addresses', async () => {
+    await show({ relays: { read: [], write: ['wss://r1.example/', 'wss://r1.example/path', 'ws://localhost:4869', 'not a url///', 'wss://r2', 'wss://r3', 'wss://r4', 'wss://r5', 'wss://r6', 'wss://r7'] } });
     const items = within(screen.getByTestId('author-relays')).getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual(['r1.example', 'not a url', 'r2', 'r3', 'r4', 'r5']);
+    expect(items.map((li) => li.textContent)).toEqual(['r1.example', 'r2', 'r3', 'r4', 'r5', 'r6']);
   });
 });

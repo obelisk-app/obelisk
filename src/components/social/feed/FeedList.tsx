@@ -44,6 +44,7 @@ export default function FeedList({
   header,
   /** Scroll container to observe. Defaults to the nearest scrollable ancestor. */
   scrollRef,
+  manualPagination,
 }: {
   state: FeedState;
   onOpenProfile?: (pubkey: string) => void;
@@ -67,6 +68,8 @@ export default function FeedList({
   emptyLabel?: string;
   header?: React.ReactNode;
   scrollRef?: React.RefObject<HTMLElement | null>;
+  /** On public pages the footer must remain reachable. */
+  manualPagination?: boolean;
 }) {
   const t = useTranslations();
   const { notes, loading, loadingMore, exhausted, error, pendingCount, repostersByTarget, loadMore, showPending } = state;
@@ -135,7 +138,7 @@ export default function FeedList({
         ))}
       </div>
 
-      <div ref={sentinelRef} className="flex justify-center p-6" data-testid="feed-sentinel">
+      <div ref={manualPagination ? undefined : sentinelRef} className="flex justify-center p-6" data-testid="feed-sentinel">
         {exhausted ? (
           <span className="text-xs text-lc-muted">{t('social.endOfFeed')}</span>
         ) : loadingMore ? (

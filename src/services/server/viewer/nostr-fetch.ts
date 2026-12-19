@@ -20,6 +20,7 @@ import 'server-only';
  */
 
 import { SimplePool, nip19, type Event as NostrEvent } from 'nostr-tools';
+import { cache } from 'react';
 import { safeRelayHints, type ViewerTarget } from '@/services/social/identifier';
 
 export type { ViewerTarget };
@@ -42,7 +43,6 @@ const VIEWER_RELAYS = [
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.primal.net',
-  'wss://relay.nostr.band',
   'wss://purplepag.es',
 ];
 
@@ -150,10 +150,10 @@ export function parseProfileContent(event: NostrEvent | null, pubkey: string): V
 }
 
 /** Author profile for a note, so the preview can name who wrote it. */
-export async function fetchAuthorForViewer(pubkey: string): Promise<ViewerProfile> {
+export const fetchAuthorForViewer = cache(async (pubkey: string): Promise<ViewerProfile> => {
   const event = await fetchEventForViewer({ kind: 'profile', pubkey, relays: [] });
   return parseProfileContent(event, pubkey);
-}
+});
 
 /** Recent notes by an author, for the "more from" rail on a note page. */
 export async function fetchAuthorNotes(

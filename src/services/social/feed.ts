@@ -8,6 +8,7 @@
 
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
 import { socialRelayKey } from '@/utils/social/relays';
+import { normalizePublicRelayUrl } from '@/utils/relay-url/public-relay';
 import { chunkItems } from '@/utils/common/arrays';
 import { findReplyParentId, findRootEventId, relaysForAuthor } from '@nostr-wot/data';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
@@ -173,7 +174,11 @@ export function authorOutboxRelays(
   if (cached) return cached;
   // `relaysForAuthor` unions the author's kind-10002 *write* relays with the
   // defaults it's given, and falls back to them when there's no relay list.
-  const promise = relaysForAuthor(pubkey, [...fallback]).catch(() => [...fallback]);
+  const promise = relaysForAuthor(pubkey, [...fallback]).then(urls => {
+    // A published relay list can include the author's local development ports.
+    const publicUrls = urls.map(normalizePublicRelayUrl).filter((url): url is string => !!url);
+    return [...new Set([...publicUrls, ...fallback])];
+  }).catch(() => [...fallback]);
   if (authorRelayCache.size >= AUTHOR_RELAY_CACHE_LIMIT) authorRelayCache.delete(authorRelayCache.keys().next().value!);
   authorRelayCache.set(key, promise);
   return promise;

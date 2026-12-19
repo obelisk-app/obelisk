@@ -19,9 +19,8 @@ vi.mock('@/services/server/viewer/nostr-fetch', async (orig) => ({
   fetchProfilesForViewer: mocks.profiles,
 }));
 vi.mock('@/components/social/tags/FollowTagButton', () => ({ default: ({ tag }: { tag: string }) => <span data-testid="follow-tag">{tag}</span> }));
-vi.mock('@/components/social/viewer/ViewerHeader', () => ({ default: () => <header /> }));
 
-import HashtagPage from '@/app/[locale]/t/[tag]/page';
+import HashtagPage from '@/app/[locale]/(site)/t/[tag]/page';
 
 const t = translator('en');
 const A = 'a'.repeat(64);

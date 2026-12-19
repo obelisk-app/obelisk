@@ -21,6 +21,7 @@ import AnchoredMenu from '../../common/AnchoredMenu';
 import { MENU_PANEL_CLASS, MenuDivider, MenuItem, MenuLink } from '@/components/ui/overlays/menu';
 import { BanIcon, BellOffIcon, ExternalIcon, HashIcon, KeyIcon, LinkIcon, MoreIcon, ShareIcon, ZapIcon } from '@/assets/icons';
 import IconButton from '@/components/ui/buttons/IconButton';
+import Button from '@/components/ui/buttons/Button';
 
 export default function ProfileMenu({
   pubkey,
@@ -29,6 +30,8 @@ export default function ProfileMenu({
   size = 'md',
   onZap,
   onBeforeAction,
+  publicPage,
+  address,
 }: {
   pubkey: string;
   displayName: string;
@@ -39,17 +42,22 @@ export default function ProfileMenu({
   onZap?: () => void;
   /** Lets a popover host close itself when the menu navigates away. */
   onBeforeAction?: () => void;
+  publicPage?: boolean;
+  address?: string | null;
 }) {
   const t = useTranslations();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const vm = useProfileMenu({ pubkey, displayName, onZap, onBeforeAction });
+  const vm = useProfileMenu({ pubkey, displayName, onZap, onBeforeAction, address });
 
   return (
     <>
+      {publicPage && <Button variant="pill" size="sm" onClick={vm.share} data-testid="share-public-profile">
+        <ShareIcon size={17} />{t('social.share')}
+      </Button>}
       <IconButton
         ref={triggerRef}
-        shape="square"
-        size={size === 'sm' ? '8' : '10'}
+        shape={publicPage ? 'round' : 'square'}
+        size={publicPage ? '11' : size === 'sm' ? '8' : '10'}
         tone={vm.open ? 'accent' : 'outline'}
         className="active:scale-95"
         onClick={vm.toggle}
@@ -73,7 +81,7 @@ export default function ProfileMenu({
         <>
           <MenuItem icon={<ShareIcon />} label={t('social.profileFeed.shareProfile')} onClick={vm.share} testId="profile-menu-share" />
           <MenuItem icon={<LinkIcon />} label={t('social.profileFeed.copyProfileLink')} onClick={() => vm.copy(vm.url, t('social.profileFeed.linkCopied'))} testId="profile-menu-copy-link" />
-          <MenuLink icon={<ExternalIcon />} label={t('social.profileFeed.openProfilePage')} href={vm.url} testId="profile-menu-open-page" />
+          {!publicPage && <MenuLink icon={<ExternalIcon />} label={t('social.profileFeed.openProfilePage')} href={vm.url} testId="profile-menu-open-page" />}
 
           <MenuDivider />
 

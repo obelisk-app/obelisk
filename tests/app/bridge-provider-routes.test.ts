@@ -86,9 +86,9 @@ describe('BridgeProvider on the routes that use the bridge', () => {
 
   it('the public routes that use the bridge are among them', () => {
     for (const page of [
-      'src/app/[locale]/notes/[id]/page.tsx',
-      'src/app/[locale]/p/[id]/page.tsx',
-      'src/app/[locale]/t/[tag]/page.tsx',
+      'src/app/[locale]/(site)/notes/[id]/page.tsx',
+      'src/app/[locale]/(site)/p/[id]/page.tsx',
+      'src/app/[locale]/(site)/t/[tag]/page.tsx',
       'src/app/[locale]/r/[code]/page.tsx',
       'src/app/[locale]/voice/[channelId]/page.tsx',
     ]) {

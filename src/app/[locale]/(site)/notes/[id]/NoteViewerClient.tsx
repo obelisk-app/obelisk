@@ -62,7 +62,7 @@ export default function NoteViewerClient({
         />
       ) : (
         <div className="border-b border-lc-border">
-          <NoteCard note={note} />
+          <NoteCard note={note} onOpenProfile={openProfile} />
         </div>
       )}
     </div>

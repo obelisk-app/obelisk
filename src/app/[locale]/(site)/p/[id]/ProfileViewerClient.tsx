@@ -16,15 +16,20 @@
  */
 
 import type { JsUserMetadata } from '@/services/nostr-bridge';
+import type { Event as NostrEvent } from 'nostr-tools';
 import NostrProfile from '@/components/chat/profile/NostrProfile';
 import { useProfileViewer } from '@/hooks/social/viewer/useProfileViewer';
 
 export default function ProfileViewerClient({
   pubkey,
   initialMeta,
+  notes = [],
+  address = null,
 }: {
   pubkey: string;
   initialMeta: Partial<JsUserMetadata>;
+  notes?: NostrEvent[];
+  address?: string | null;
 }) {
   const vm = useProfileViewer();
 
@@ -33,6 +38,8 @@ export default function ProfileViewerClient({
       pubkey={pubkey}
       initialMeta={initialMeta}
       mobile={vm.mobile}
+      hideClose
+      publicProfile={{ address, notes, openNote: vm.openNote }}
       onClose={vm.close}
       onOpenProfile={vm.openProfile}
     />

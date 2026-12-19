@@ -117,6 +117,9 @@ export const config = {
   // localized HTML and don't need a per-request CSP. Match everything else.
   matcher: [
     '/sw.js',
+    // NIP-05 profile addresses contain a dot but are HTML, not static files.
+    '/p/:id',
+    '/:locale(en|es|pt)/p/:id',
     '/((?!api|dev|_next/static|_next/image|favicon.ico|.*\\.[^/]+$).*)',
   ],
 };

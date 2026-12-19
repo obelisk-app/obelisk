@@ -176,14 +176,14 @@
     "writesAbout": "Escreve sobre",
     "follows": "Segue",
     "publishesTo": "Publica em",
-    "relaysHelp": "Da lista de relays NIP-65 dessa pessoa. É onde procurar as notas dela."
+    "relaysHelp": "Estes são os servidores onde essa pessoa publica suas notas."
   },
   "note": {
     "openIn": "Abrir em"
   },
   "profileViewer": {
     "notFound": "Perfil não encontrado",
-    "notFoundHelp": "Não foi possível resolver esse identificador nos relays públicos."
+    "notFoundHelp": "Confira o endereço do perfil ou tente novamente em instantes."
   },
   "tagPage": {
     "notFound": "Tag não encontrada",

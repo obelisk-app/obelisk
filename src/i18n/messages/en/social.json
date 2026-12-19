@@ -176,14 +176,14 @@
     "writesAbout": "Writes about",
     "follows": "Follows",
     "publishesTo": "Publishes to",
-    "relaysHelp": "From their NIP-65 relay list. These are where to look for their notes."
+    "relaysHelp": "These are the servers where they publish their posts."
   },
   "note": {
     "openIn": "Open in"
   },
   "profileViewer": {
     "notFound": "Profile not found",
-    "notFoundHelp": "That identifier couldn’t be resolved on the public relays."
+    "notFoundHelp": "Check the profile address or try again in a moment."
   },
   "tagPage": {
     "notFound": "Tag not found",

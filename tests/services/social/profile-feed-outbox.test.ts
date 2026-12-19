@@ -39,6 +39,12 @@ beforeEach(() => {
 });
 
 describe('loadProfileFeed - outbox model', () => {
+  it('does not open a profile author’s local sockets on the visitor’s machine', async () => {
+    mocks.relaysForAuthor.mockResolvedValue(['ws://localhost:4869', 'wss://127.0.0.1', ...THEIRS]);
+    await loadProfileFeed(AUTHOR, { relays: MINE });
+    expect(mocks.querySocial.mock.calls[0][1].relays).toEqual(THEIRS);
+  });
+
   it('resolves again for a changed fallback set and after account invalidation', async () => {
     await loadProfileFeed(AUTHOR, { relays: MINE });
     const other = ['wss://other.example'];

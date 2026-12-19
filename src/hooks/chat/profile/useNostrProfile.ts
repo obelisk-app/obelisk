@@ -19,12 +19,12 @@ import { useProfileFeed } from './useProfileFeed';
  * social relays, and what is open over it (a composer, a thread, an
  * article, a media item).
  */
-export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetadata> | null) {
+export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetadata> | null, initialNotes?: NostrEvent[]) {
   const t = useTranslations();
   const meta = useProfileMeta(pubkey, initialMeta);
   const relays = usePreferences().socialRelays;
   const follow = useProfileFollow(pubkey, relays);
-  const { tab, setTab, state, visibleNotes, media } = useProfileFeed(pubkey, relays);
+  const { tab, setTab, state, visibleNotes, media } = useProfileFeed(pubkey, relays, initialNotes);
 
   const [composer, setComposer] = useState<ComposerMode | null>(null);
   const [expandedMedia, setExpandedMedia] = useState<string | null>(null);

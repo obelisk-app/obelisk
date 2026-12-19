@@ -38,7 +38,7 @@ export default function NavAccountMenu({
         onClick={menu.toggle}
         aria-haspopup="menu"
         aria-expanded={menu.open}
-        className="flex items-center gap-2.5 py-1.5 pl-1.5 pr-4 bg-lc-dark hover:bg-lc-border rounded-full transition-all duration-200 border border-lc-border/50"
+        className="flex items-center gap-2.5 p-1.5 sm:pr-4 bg-lc-dark hover:bg-lc-border rounded-full transition-all duration-200 border border-lc-border/50"
         data-testid="nav-account-menu"
       >
         <UserAvatar
@@ -50,7 +50,7 @@ export default function NavAccountMenu({
           className="ring-1 ring-lc-border"
           initialClassName="text-sm"
         />
-        <span className="text-sm text-lc-white font-medium max-w-[120px] truncate">
+        <span className="max-sm:sr-only text-sm text-lc-white font-medium max-w-[120px] truncate">
           {name}
         </span>
       </Button>

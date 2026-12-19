@@ -55,7 +55,7 @@ async function loadNote(target: ViewerTarget): Promise<NostrEvent | null> {
 }
 
 /**
- * The public note viewer's client island (`src/app/[locale]/notes/[id]/NoteViewerClient.tsx`):
+ * The public note viewer's client island (`src/app/[locale]/(site)/notes/[id]/NoteViewerClient.tsx`):
  * the note the server found, or the one fetched here when the server came
  * up empty (slow relays rather than a missing note), whether it reads as an
  * article, and the author link.

@@ -22,6 +22,7 @@ import FollowButton from './FollowButton';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import { safeNpub } from '@/utils/identity/short-npub';
 import { relayHostLabel } from '@/utils/relay-url/relay-host';
+import { safeRelayHints } from '@/services/social/identifier';
 import AuthorDetailsSection from './AuthorDetailsSection';
 import { plainTextForPreview } from '@/services/server/viewer/note-preview';
 import { noteIdentifier } from '@/services/social/note-links';
@@ -44,13 +45,13 @@ export default async function AuthorDetails({
 }) {
   const { t, locale } = await serverLocale();
   const name = displayNameFor(author);
-  const writeRelays = relays.write.slice(0, 6);
+  const writeRelays = [...new Set(safeRelayHints(relays.write, 12).map(relayHostLabel))].slice(0, 6);
 
   const hasAnything = notes.length || hashtags.length || follows.length || writeRelays.length;
   if (!hasAnything) return null;
 
   return (
-    <div className="min-w-0 space-y-8" data-testid="author-context">
+    <div className="min-w-0 space-y-4" data-testid="author-context">
       {notes.length > 0 && (
         <AuthorDetailsSection title={t('social.viewer.moreFrom', { name })} testId="author-more-notes">
           <List marker="none" spacing="normal">
@@ -58,7 +59,7 @@ export default async function AuthorDetails({
               <li key={note.id}>
                 <Link
                   href={`${NOTE_VIEWER_PATH}/${noteIdentifier(note)}`}
-                  className="block min-w-0 rounded-xl border border-lc-border bg-lc-dark p-3 transition-colors hover:border-lc-green/40"
+                  className="block min-w-0 border-t border-lc-border pt-3 transition-colors hover:border-lc-green/40"
                 >
                   <Text as="p" size="sm" tone="default" className="line-clamp-2 break-words">
                     {plainTextForPreview(note.content) || t('social.viewer.sharedMedia')}
@@ -83,7 +84,7 @@ export default async function AuthorDetails({
               <Link
                 key={tag}
                 href={`/t/${encodeURIComponent(tag)}`}
-                className="max-w-full break-all rounded-full bg-lc-dark px-2.5 py-1 text-[11px] text-lc-muted transition-colors hover:text-lc-green"
+                className="max-w-full break-all rounded-full bg-lc-green/10 px-3 py-2 text-sm font-medium text-lc-green transition-colors hover:bg-lc-green/20"
               >
                 #{tag}
               </Link>
@@ -94,32 +95,31 @@ export default async function AuthorDetails({
 
       {follows.length > 0 && (
         <AuthorDetailsSection title={t('social.author.follows')} testId="author-follows">
-          <List marker="none" spacing="none" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+          <List marker="none" spacing="none" className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
             {follows.map((profile) => (
-              <li key={profile.pubkey}>
+              <li key={profile.pubkey} className="flex min-w-0 items-center gap-2">
                 <Link
                   href={`/p/${safeNpub(profile.pubkey)}`}
-                  className="flex min-w-0 items-center gap-2 rounded-xl border border-lc-border bg-lc-dark p-2 transition-colors hover:border-lc-green/40"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 text-lc-white transition-colors hover:text-lc-green"
                 >
                   {profile.picture ? (
                     <RemoteImage
                       src={profile.picture}
                       alt=""
                       decoding="async"
-                      className="h-7 w-7 shrink-0 rounded-full object-cover"
+                      className="h-10 w-10 shrink-0 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lc-black text-[11px] font-semibold">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lc-black text-sm font-semibold">
                       {displayNameFor(profile).slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <span className="min-w-0 flex-1 truncate text-xs text-lc-white">
-                    {displayNameFor(profile)}
+                  <span className="min-w-0 flex-1 text-sm font-semibold">
+                    <span className="block truncate">{displayNameFor(profile)}</span>
+                    {profile.nip05 && <span className="block truncate text-xs font-normal text-lc-muted">{profile.nip05}</span>}
                   </span>
-                  {/* A client island: the rest of this page is static HTML
-                      a crawler reads, but following needs a signer. */}
-                  <FollowButton pubkey={profile.pubkey} />
                 </Link>
+                <FollowButton pubkey={profile.pubkey} />
               </li>
             ))}
           </List>
@@ -132,13 +132,13 @@ export default async function AuthorDetails({
             {writeRelays.map((relay) => (
               <li
                 key={relay}
-                className="max-w-full break-all rounded-full border border-lc-border px-2.5 py-1 font-mono text-[10px] text-lc-muted"
+                className="max-w-full break-all rounded-full border border-lc-border px-3 py-1.5 text-xs text-lc-white"
               >
-                {relayHostLabel(relay)}
+                {relay}
               </li>
             ))}
           </List>
-          <Text as="p" size="10" tone="muted" className="mt-2">
+          <Text as="p" size="xs" tone="muted" className="mt-3 leading-relaxed">
             {t('social.author.relaysHelp')}
           </Text>
         </AuthorDetailsSection>

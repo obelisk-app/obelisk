@@ -10,10 +10,11 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { MAX_BYTES, FETCH_TIMEOUT_MS, MAX_REDIRECTS, UA } from '@/constants/server/link-preview';
 
-export async function assertPublicHost(hostname: string): Promise<void> {
-  if (net.isIP(hostname)) {
+export async function publicHostAddresses(hostname: string) {
+  const family = net.isIP(hostname);
+  if (family) {
     if (isBlockedAddress(hostname)) throw new Error('blocked address');
-    return;
+    return [{ address: hostname, family }];
   }
   const resolved = await dns.lookup(hostname, { all: true });
   if (resolved.length === 0) throw new Error('unresolvable');
@@ -21,6 +22,11 @@ export async function assertPublicHost(hostname: string): Promise<void> {
   for (const { address } of resolved) {
     if (isBlockedAddress(address)) throw new Error('blocked address');
   }
+  return resolved;
+}
+
+export async function assertPublicHost(hostname: string): Promise<void> {
+  await publicHostAddresses(hostname);
 }
 
 /** Follow redirects by hand so each hop can be validated before it is fetched. */

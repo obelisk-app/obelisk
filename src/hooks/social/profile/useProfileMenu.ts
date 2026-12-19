@@ -18,11 +18,13 @@ export function useProfileMenu({
   displayName,
   onZap,
   onBeforeAction,
+  address,
 }: {
   pubkey: string;
   displayName: string;
   onZap?: () => void;
   onBeforeAction?: () => void;
+  address?: string | null;
 }) {
   const t = useTranslations();
   const relays = usePreferences().socialRelays;
@@ -32,7 +34,8 @@ export function useProfileMenu({
   const toggleMute = useModerationStore((state) => state.toggleMute);
   const toggleBlock = useModerationStore((state) => state.toggleBlock);
 
-  const url = profileUrl(pubkey, relays);
+  // Only use a handle resolved by the server, never one claimed in kind 0.
+  const url = address && typeof window !== 'undefined' ? `${window.location.origin}/p/${address}` : profileUrl(pubkey, relays);
   const close = () => setOpen(false);
 
   const share = async () => {

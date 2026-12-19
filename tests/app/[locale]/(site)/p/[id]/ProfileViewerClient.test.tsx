@@ -14,7 +14,7 @@ vi.mock('@/components/chat/profile/NostrProfile', () => ({
   },
 }));
 
-import ProfileViewerClient from '@/app/[locale]/p/[id]/ProfileViewerClient';
+import ProfileViewerClient from '@/app/[locale]/(site)/p/[id]/ProfileViewerClient';
 
 const PK = 'c'.repeat(64);
 let listeners: Array<() => void>;
@@ -41,6 +41,8 @@ describe('the public profile body', () => {
     const props = mocks.props.at(-1)!;
     expect(props.pubkey).toBe(PK);
     expect(props.initialMeta).toEqual({ name: 'carol' });
+    expect(props.hideClose).toBe(true);
+    expect(props.publicProfile).toMatchObject({ address: null, notes: [] });
   });
 
   it('follows the phone breakpoint at 767px, and stops listening on unmount', () => {

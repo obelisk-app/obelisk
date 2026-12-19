@@ -10,6 +10,7 @@ import { ChevronLeftIcon, CloseIcon, CopyIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
 import { copyWithToast } from '@/services/common/clipboard';
 import IconButton from '@/components/ui/buttons/IconButton';
+import Heading from '@/components/ui/layout/Heading';
 
 type Meta = Partial<JsUserMetadata> | null | undefined;
 
@@ -25,6 +26,8 @@ export function ProfileHeader({
   mobile,
   settingsMode,
   hideClose,
+  publicPage,
+  address,
   onClose,
   onEditProfile,
   onOpenSettings,
@@ -38,6 +41,8 @@ export function ProfileHeader({
   mobile: boolean;
   settingsMode: boolean;
   hideClose: boolean;
+  publicPage?: boolean;
+  address?: string | null;
   onClose: () => void;
   onEditProfile?: () => void;
   onOpenSettings?: () => void;
@@ -45,6 +50,7 @@ export function ProfileHeader({
   onExpandMedia: (url: string) => void;
 }) {
   const t = useTranslations();
+  const handle = address || meta?.nip05;
   return (
     <>
       {!settingsMode && !hideClose && (
@@ -73,7 +79,7 @@ export function ProfileHeader({
           </Button>
         )}
         <div className={'profile-view-topbar absolute inset-x-3 top-3 z-10 flex ' + (settingsMode ? 'justify-end' : 'justify-between')}>
-          {!settingsMode && (
+          {!settingsMode && !publicPage && (
             <IconButton tone="overlay" onClick={onClose} className="back-btn md:hidden" aria-label={t('common.back')}>
               <ChevronLeftIcon size={18} strokeWidth={2} />
             </IconButton>
@@ -117,7 +123,7 @@ export function ProfileHeader({
             the screen. Beside the other profile controls it lines up with
             them and the panel has room.
           */}
-          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} />
+          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} />
           {onOpenSettings && (
             <IconButton
               tone="outline"
@@ -135,15 +141,16 @@ export function ProfileHeader({
       </div>
 
       <div className="profile-view-meta shrink-0 px-5 pb-1 pt-3">
-        <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>
-        {meta?.nip05 && (mobile ? (
+        {publicPage ? <Heading as="h1" className="profile-view-name">{displayName}</Heading>
+          : <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>}
+        {handle && (mobile || publicPage ? (
           <Button variant="bare" className="profile-view-nip05" data-testid="copy-nip05"
-            aria-label={t('common.copy', { label: meta.nip05 })}
-            onClick={() => copyWithToast(meta.nip05!, t('common.copied'), meta.nip05!)}>
-            <span>{meta.nip05}</span><CopyIcon size={15} className="shrink-0" />
+            aria-label={t('common.copy', { label: handle })}
+            onClick={() => copyWithToast(handle, t('common.copied'), handle)}>
+            <span>{handle}</span><CopyIcon size={15} className="shrink-0" />
           </Button>
-        ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{meta.nip05}</div>)}
-        {!mobile && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
+        ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{handle}</div>)}
+        {!mobile && !publicPage && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
           <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
           {settingsMode && (
             <Button

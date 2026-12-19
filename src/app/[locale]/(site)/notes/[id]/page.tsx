@@ -37,7 +37,7 @@ import {
   fetchProfilesForViewer,
 } from '@/services/server/viewer/nostr-fetch';
 import { buildNotePreview } from '@/services/server/viewer/note-preview';
-import ViewerHeader from '@/components/social/viewer/ViewerHeader';
+import Card from '@/components/ui/layout/Card';
 import NoteViewerClient from './NoteViewerClient';
 import AuthorDetails from '@/components/social/viewer/AuthorDetails';
 import Text from '@/components/ui/layout/Text';
@@ -115,8 +115,7 @@ export default async function NoteViewerPage({ params }: Params) {
   return (
     <IntlScope scope="viewer">
       <BridgeRoute>
-        <main className="min-h-screen bg-lc-black text-lc-white">
-          <ViewerHeader maxWidth="max-w-6xl" />
+        <main className="min-h-[70vh] pb-14 pt-16 text-lc-white sm:pt-24">
 
           {/*
             The server-rendered fallback is what a crawler and a no-JS reader see.
@@ -137,35 +136,18 @@ export default async function NoteViewerPage({ params }: Params) {
             rather than being buried a screen below the fold. Below `lg` the grid
             collapses and the rail simply follows the note.
           */}
-          <Container width="6xl" className="grid grid-cols-1 gap-x-10 px-0 lg:grid-cols-[minmax(0,1fr)_21rem] lg:px-5">
-            <div className="min-w-0 lg:border-x lg:border-lc-border">
-              <NoteViewerClient target={target} initialNote={note} />
-            </div>
+          <Container width="6xl" className="grid grid-cols-1 items-start gap-6 sm:px-6 max-lg:max-w-3xl lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <Card surface="black" padding="none" radius="2xl" className="min-w-0 overflow-clip max-sm:rounded-none max-sm:border-x-0">
+              <NoteViewerClient target={target} initialNote={structuredClone(note)} />
+            </Card>
 
             {note && (
               <aside
-                className="min-w-0 border-t border-lc-border px-5 py-8 lg:border-t-0 lg:px-0 lg:py-8"
+                className="min-w-0 px-4 sm:px-0"
                 data-testid="note-sidebar"
               >
-                {/*
-                  Sticky so the context stays reachable while a long article
-                  scrolls past. `max-h`/`overflow-y` keep a long rail from
-                  becoming unreachable when it is taller than the viewport.
-                */}
-                {/*
-                  `min-w-0` plus `overflow-x-hidden`: making this a scroll
-                  container means anything wider than the rail - an npub, a relay
-                  host, a long display name - spills out to the right instead of
-                  being clipped, and the vertical scrollbar eats width the layout
-                  hasn't accounted for. `scrollbar-gutter: stable` reserves that
-                  width up front so the content doesn't shift when it appears,
-                  and the right padding keeps text off the scrollbar.
-                */}
-                <div
-                  className="min-w-0 space-y-8 overflow-x-hidden [overflow-wrap:anywhere] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-2"
-                  style={{ scrollbarGutter: 'stable' }}
-                >
-                  <section className="min-w-0" data-testid="open-in-clients">
+                <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+                  <Card as="section" padding="xl" radius="2xl" data-testid="open-in-clients">
                     <Heading as="h2" variant="label" className="mb-3">
                       {t('social.note.openIn')}
                     </Heading>
@@ -193,7 +175,7 @@ export default async function NoteViewerPage({ params }: Params) {
                         </li>
                       ))}
                     </List>
-                  </section>
+                  </Card>
                   {author && (
                     <AuthorDetails
                       author={author}
