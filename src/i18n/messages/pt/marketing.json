@@ -46,86 +46,91 @@
   },
   "faq": {
     "heading": "Perguntas frequentes",
-    "subtitle": "Respostas curtas sobre o novo Obelisk, agora 100% Nostr.",
+    "subtitle": "Primeiros passos, privacidade e como administrar sua comunidade.",
     "q1": {
       "question": "O que é o Obelisk?",
-      "answer": "O Obelisk é um cliente de chat em grupo estilo Discord, de código aberto, que roda inteiramente sobre Nostr. Não há backend nem banco de dados: cada mensagem é um evento Nostr assinado, publicado direto nos relays que você escolher. Os grupos são grupos NIP-29, os DMs são mensagens diretas criptografadas do Nostr e a sua conta é um par de chaves Nostr."
+      "answer": "O Obelisk é um app de chat em grupo de código aberto no estilo do Discord, feito no Nostr. Cada servidor tem seus canais, membros e regras. Sua chave Nostr funciona em todos."
     },
     "q2": {
-      "question": "Preciso me cadastrar em algum servidor?",
-      "answer": "Não. O Obelisk é um frontend. Não há cadastro, e-mail, senha nem conta do Obelisk. Você entra com uma chave Nostr e o app fala direto com os relays que você configurou: o Obelisk não tem backend de aplicação nem banco de dados. As mensagens vivem nos relays. O Obelisk opera dois relays públicos; todos os outros são controlados pelos seus próprios operadores."
+      "question": "Posso aceitar um convite se nunca usei o Nostr?",
+      "answer": "Sim. Abra o link, crie uma conta e salve o arquivo de backup. O Obelisk mantém o convite enquanto você configura seu perfil."
     },
     "q3": {
-      "question": "Quais relays o Obelisk usa?",
-      "answer": "Os que você indicar. Por enquanto, instalações novas incluem wss://public.obelisk.ar e wss://lacrypta-relay.obelisk.ar, ambos operados pelo Obelisk. Você pode adicionar, remover ou trocar relays pela barra de relays. Todos os outros são independentes e controlados pelos seus próprios operadores."
+      "question": "O que é um relay e como troco de servidor?",
+      "answer": "Um relay é um servidor que armazena e distribui eventos Nostr. No celular, toque no nome do servidor para ver suas comunidades. No computador, use a barra à esquerda. Cada servidor tem seu próprio histórico."
     },
     "q4": {
-      "question": "Preciso de e-mail ou número de telefone?",
-      "answer": "Não. O Obelisk não tem formulário de cadastro. Você entra com uma chave Nostr: por uma extensão do navegador (NIP-07), por um app de assinatura como Amber ou nsec.app via NIP-46 (escaneie um QR code ou cole um link de bunker), ou colando uma nsec. A tela de login também pode gerar uma chave nova para você."
+      "question": "Preciso de e-mail ou telefone?",
+      "answer": "Não. Use uma extensão (NIP-07), conecte um assinador (NIP-46), restaure um backup ou crie uma chave no Obelisk."
     },
     "q5": {
-      "question": "Como os grupos são implementados?",
-      "answer": "O Obelisk usa NIP-29: grupos administrados pelo relay. Canais, membros, admins e expulsões são eventos NIP-29 padrão que o relay aplica. Qualquer relay compatível com NIP-29 serve. Você pode hospedar o seu próprio relay, rodar um privado para a sua comunidade ou usar um público."
+      "question": "Quem administra os canais?",
+      "answer": "O relay NIP-29 aplica as permissões de acesso. O operador pode delegar a moderação. As configurações do canal definem quem entra e vê o histórico."
     },
     "q6": {
-      "question": "As minhas mensagens são criptografadas?",
-      "answer": "As mensagens diretas são criptografadas de ponta a ponta. Por padrão, o Obelisk manda mensagens NIP-17 com gift wrap, então os relays não conseguem ver com quem você fala, e você pode voltar uma conversa para NIP-04 se o cliente da outra pessoa precisar. A proteção pós-quântica vem ligada: sempre que o seu assinador e a outra pessoa tiverem chaves pós-quânticas, a mensagem também é selada com um envelope pós-quântico (dá para desligar nas configurações). As mensagens de grupo são assinadas, mas públicas no relay: qualquer pessoa que o relay deixar entrar pode lê-las, igual a um canal do Discord. Se você precisa de um grupo fechado, rode um relay privado."
+      "question": "As mensagens dos canais são privadas como as diretas?",
+      "answer": "Não. As mensagens diretas têm criptografia de ponta a ponta e usam NIP-17 por padrão. As mensagens do canal são assinadas, mas o relay pode lê-las. Restringir o acesso limita quem mais pode vê-las."
     },
     "q7": {
-      "question": "Posso hospedar o Obelisk por conta própria?",
-      "answer": "Sim. O Obelisk é um app Next.js sem banco de dados para manter e sem serviço de backend próprio: a parte de servidor é pequena e serve as páginas, define os cabeçalhos de segurança, gera as prévias de links e mostra as páginas públicas de posts e perfis. Rode localmente com `npm run dev`, publique em qualquer host Node com `npm run build` e `npm start`, ou exponha por um túnel. Um build estático para GitHub Pages, S3 ou um CDN estático continua no roadmap."
+      "question": "Posso hospedar o Obelisk?",
+      "answer": "Sim. Hospede o cliente Next.js de código aberto em um servidor Node. Para controlar também o acesso e onde as mensagens ficam, conecte seu próprio relay NIP-29."
     },
     "q8": {
-      "question": "Como consigo uma chave Nostr?",
-      "answer": "Você pode gerar uma na tela de login. Se quiser um assinador separado, instale uma extensão NIP-07 como Alby ou nos2x, ou no celular use Amber (Android) ou nsec.app. Guarde bem a sua nsec: ela é a sua conta e ninguém pode recuperá-la por você."
+      "question": "E se eu perder o celular?",
+      "answer": "Restaure o backup em um dispositivo de confiança ou reconecte o assinador. Guarde uma cópia segura: sem sua chave ou outra sessão aberta, o Obelisk não consegue recuperar sua conta."
     },
     "q9": {
-      "question": "E os canais de voz?",
-      "answer": "A voz já chegou. Os canais de voz usam WebRTC com sinalização por eventos Nostr, então não há servidor Socket.io nem servidor do Obelisk no meio. Salas pequenas conectam os navegadores direto (uma malha entre participantes de até quatro pessoas); canais de voz para salas grandes passam por um SFU mediasoup escolhido pelo admin do canal, para muito mais gente. Os dois têm áudio, câmera e compartilhamento de tela."
+      "question": "Como funcionam as salas de voz e vídeo?",
+      "answer": "O WebRTC conecta grupos pequenos diretamente. Um navegador anfitrião também pode encaminhar áudio e vídeo enquanto estiver conectado, usando mais CPU e banda de envio. Salas maiores podem usar um servidor dedicado (SFU)."
     },
     "q10": {
-      "question": "Funciona no celular?",
-      "answer": "Sim. O Obelisk é um app web responsivo que funciona em qualquer navegador móvel moderno, e você pode instalá-lo na tela inicial como PWA pelo menu do navegador, sem loja de apps. No celular, entre com um app de assinatura via NIP-46 (Amber, nsec.app), gere uma chave nova ou cole uma nsec."
+      "question": "Posso instalar o Obelisk no celular?",
+      "answer": "Sim. Abra o site no navegador e escolha Instalar aplicativo ou Adicionar à tela inicial. A PWA abre pelo próprio ícone sem passar pela loja."
     },
     "q11": {
       "question": "O que o Obelisk guarda no meu dispositivo, e como eu apago?",
-      "answer": "Para abrir rápido e lembrar onde você estava, o Obelisk guarda no seu navegador uma cópia de canais, mensagens e perfis, suas posições de leitura, suas preferências, seu login e as mensagens diretas que você abriu (os dois criptografados) e os arquivos do próprio app. Nada disso é enviado a um servidor do Obelisk: não existe servidor de contas, e o que você publica fica nos relays (a única exceção é o Google Analytics, que o site só carrega se você permitir e que você pode desligar quando quiser). Apague o que quiser em Configurações > Dados neste dispositivo, ou tudo de uma vez com Apagar tudo deste dispositivo. Você também pode sair da conta, apagar os dados do site obelisk.ar nas configurações do navegador, ou usar uma janela privada, que não guarda nada depois de fechada. Limpar o dispositivo não apaga o que você publicou: apague uma mensagem pelo menu dela para enviar um pedido de exclusão (NIP-09), que cada relay pode atender ou não. Passo a passo: obelisk.ar/pt/help/local-data."
+      "answer": "O navegador guarda preferências, dados de canais em cache, a sessão criptografada e cópias criptografadas das mensagens diretas abertas. O servidor também pode guardar perfis públicos por pouco tempo. O Google Analytics é carregado só se você permitir. Em Configurações > Dados neste dispositivo, escolha Apagar tudo deste dispositivo. Você também pode limpar os dados do site no navegador ou usar uma janela privada. Isso não apaga as cópias dos relays. Cada relay decide se aceita pedidos de exclusão (NIP-09). Veja obelisk.ar/help/local-data."
+    },
+    "q12": {
+      "question": "Preciso de bitcoin para conversar?",
+      "answer": "Você não precisa de carteira para usar o Obelisk. As gorjetas em bitcoin, chamadas zaps, são opcionais. Cada relay pode cobrar pelo acesso."
     }
   },
   "hero": {
-    "title": "Suas comunidades,",
-    "titleHighlight": "sob o seu controle",
-    "subtitle": "Chat em grupo estilo Discord construído direto sobre relays Nostr.",
-    "trustLine": "Sem contas. Sem backend. Suas chaves, seus relays.",
-    "launchApp": "Entrar",
-    "github": "GitHub"
+    "title": "Sua turma.",
+    "titleHighlight": "Suas regras.",
+    "subtitle": "Conversas em grupo, salas de voz e mensagens privadas criptografadas para sua comunidade. Troque de servidor com a mesma identidade Nostr.",
+    "trustLine": "Grátis. Sem e-mail ou número de telefone.",
+    "launchApp": "Abrir Obelisk",
+    "github": "GitHub",
+    "eyebrow": "Código aberto · Feito no Nostr"
   },
   "features": {
-    "heading": "Por que Obelisk",
-    "subtitle": "Todo o chat. Nenhum servidor. Suas chaves, seus relays, eventos assinados.",
+    "heading": "Muito além do chat",
+    "subtitle": "Organize o encontro em um canal. Acerte os detalhes por voz e envie o endereço em particular.",
     "realtimeChat": {
-      "title": "Grupos em qualquer relay",
-      "desc": "Canais e membros são eventos NIP-29 abertos. Sem lock-in."
+      "title": "Canais da comunidade",
+      "desc": "Separe avisos, conversas e publicações em canais de um relay NIP-29."
     },
     "encryptedDMs": {
       "title": "DMs privados",
       "desc": "Criptografados ponta a ponta. Só você e o destinatário conseguem ler."
     },
     "voice": {
-      "title": "Voz peer-to-peer",
-      "desc": "As chamadas vão direto de navegador para navegador."
+      "title": "Voz e vídeo",
+      "desc": "Entre na sala, ligue a câmera ou compartilhe a tela."
     },
     "selfHosted": {
-      "title": "Sem backend",
-      "desc": "Sem banco de dados nem servidores. Seu navegador fala direto com o relay."
+      "title": "Seu próprio servidor",
+      "desc": "Hospede um relay e decida quem entra, publica e modera."
     },
     "spamResistant": {
       "title": "Hospedagem própria simples",
       "desc": "Hospedar por conta própria é rodar um único app Next.js. Sem banco de dados para operar, sem Docker obrigatório. Rode do seu notebook, atrás de um túnel ou em qualquer host Node."
     },
     "zaps": {
-      "title": "Zaps de Bitcoin",
-      "desc": "Mande sats de qualquer mensagem. Sem custodiante, sem taxa de plataforma."
+      "title": "Zaps de bitcoin",
+      "desc": "Conecte uma carteira Lightning e agradeça com alguns sats."
     },
     "games": {
       "title": "Jogos no chat",
@@ -190,19 +195,19 @@
   },
   "steps": {
     "1": {
-      "title": "Entre com Nostr",
-      "desc": "Use uma extensão NIP-07, um app de assinatura via NIP-46 ou cole uma nsec. Sem formulários, sem e-mail, sem senha."
+      "title": "Escolha sua identidade",
+      "desc": "Crie uma conta e guarde o backup ou conecte um assinador."
     },
     "2": {
-      "title": "Escolha um relay",
-      "desc": "O relay padrão de grupos já vem carregado. Adicione qualquer relay NIP-29 que quiser: cada um vira um 'servidor' na barra de relays."
+      "title": "Encontre seu servidor",
+      "desc": "Abra um convite ou adicione uma comunidade pelo seletor de servidores."
     },
     "3": {
-      "title": "Converse",
-      "desc": "Entre em grupos NIP-29, poste mensagens, reaja, responda, mande DMs. Cada ação é um evento Nostr assinado que vai direto para o relay."
+      "title": "Dê um oi",
+      "desc": "Escolha um canal, responda a uma mensagem ou entre numa sala de voz."
     },
-    "heading": "Três passos",
-    "subtitle": "Sem formulários de cadastro. Sem verificação de e-mail. Só chaves e relays."
+    "heading": "Do convite à primeira mensagem",
+    "subtitle": "Já usa o Nostr? Traga sua chave. Se está começando, crie uma no app."
   },
   "roadmap": {
     "heading": "Roadmap",
@@ -263,8 +268,8 @@
     }
   },
   "cta": {
-    "heading": "Pronto para conversar sem servidor",
-    "subtitle": "Abra o app, entre com as suas chaves Nostr, escolha um relay. É só isso.",
+    "heading": "Quem você vai convidar",
+    "subtitle": "Abra o Obelisk, escolha um servidor e compartilhe um convite com a turma.",
     "button": "Abrir o Obelisk"
   },
   "social": {
@@ -299,29 +304,29 @@
   },
   "landing": {
     "video": {
-      "heading": "Veja o passo a passo",
-      "subtitle": "Explore o Obelisk e seu ecossistema: comunidades, voz, zaps e uma ilha compartilhada.",
+      "heading": "Veja como funciona",
+      "subtitle": "Veja como trocar de comunidade, fazer uma videochamada ou explorar o Obelisk Sky.",
       "title": "Vídeo de demonstração do Obelisk",
       "skyTitle": "Obelisk Sky: sua comunidade em uma ilha",
-      "relayTitle": "Escolha seu relay",
+      "relayTitle": "Troque de comunidade no celular",
       "voiceTitle": "Mate e Alfajor em uma videochamada",
       "accessTitle": "Como funciona o acesso ao relay"
     },
     "preview": {
-      "heading": "Veja funcionando",
-      "subtitle": "O mesmo cliente 100% Nostr, pensado para o seu notebook e para o seu celular. Faça o tour no aparelho que você realmente usa.",
+      "heading": "Uma identidade, duas telas",
+      "subtitle": "Explore a versão para computador ou leve o chat no bolso.",
       "desktop": {
         "badge": "Computador",
-        "title": "Chat estilo Discord, na stack aberta do Nostr",
+        "title": "O canal inteiro à vista",
         "desc": "Barra de servidores, canais por categoria, publicações, lista de membros, voz com SFU. O workspace completo no seu navegador.",
-        "alt": "Captura do Obelisk no computador: um canal com a barra de servidores, a lista de canais, uma conversa entre dois membros com uma reação, e a lista de membros.",
+        "alt": "Obelisk no computador: conversa na Plaza com canais e cinco membros.",
         "cta": "Fazer o tour no computador"
       },
       "mobile": {
         "badge": "Celular",
-        "title": "Lista de servidores e canais pensada para o celular",
+        "title": "Leve o chat com você",
         "desc": "Navegue por servidores, categorias, voz e publicações com o polegar. Instale como PWA, sem loja de aplicativos.",
-        "alt": "Captura do Obelisk no celular: a conversa de um canal entre dois membros, com a caixa de mensagem e a navegação inferior.",
+        "alt": "Obelisk no celular: conversa na Plaza.",
         "cta": "Fazer o tour no celular"
       }
     },
@@ -341,8 +346,12 @@
       "cta": "Ver a palestra"
     },
     "hero": {
-      "desktopVideoAlt": "Videochamada real do Obelisk com Capitán Mate e Milo Alfajor, dois personagens animados e coloridos.",
-      "mobileVideoAlt": "Seletor de relays do Obelisk no celular: cartões giratórios com banners reais, descrições e controles para navegar ou adicionar um relay."
+      "desktopVideoAlt": "Cinco amigos organizam um programa de rádio no canal Plaza do Obelisk para computador.",
+      "mobileVideoAlt": "Seletor de servidores do Obelisk no celular com quatro comunidades de exemplo.",
+      "dj": "Sol",
+      "builder": "Pico",
+      "live": "Teste de som às 8?",
+      "reply": "Levo as caixas de som!"
     }
   },
   "pqc": {

@@ -22,8 +22,8 @@ export default function FaqSection() {
     <PageSection reveal id="faq">
       {/* The same strings the accordion renders, so the markup matches the page. */}
       <JsonLd data={faqJsonLd(faqItems)} />
-      <Container width="3xl">
-        <div className="text-center mb-12">
+      <Container width="6xl" className="grid items-start gap-8 lg:grid-cols-[1fr_1.65fr] lg:gap-20">
+        <div className="lg:sticky lg:top-28">
           <Heading as="h2" variant="section" className="mb-4">
             {t('marketing.faq.heading')}
           </Heading>
@@ -31,7 +31,7 @@ export default function FaqSection() {
             {t('marketing.faq.subtitle')}
           </Text>
         </div>
-        <div className="space-y-3">
+        <div className="min-w-0 divide-y divide-white/15 border-y border-white/15">
           {faqItems.map((item) => (
             <FaqItem
               key={item.id}

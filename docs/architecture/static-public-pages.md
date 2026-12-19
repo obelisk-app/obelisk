@@ -4,6 +4,19 @@ Public site content is generated per locale during `npm run build`. The build mu
 
 The shared locale root reads its language from `next/root-params`, not request headers. Public pages must not introduce request-specific cookies, headers, search parameters or nonce values into their render tree. The app, voice, public relay-backed viewers, relay-share routes and catch-all error route explicitly remain dynamic. Single-page viewers and relay-share routes declare this on the page itself, alongside their scope and bridge provider.
 
+## Landing page captures
+
+The home page renders one H1, the locale's WebApplication and the FAQPage
+from the same entries as the accordion. Keep section IDs, guide and tour links,
+localized metadata and explicit app navigation intact when changing the layout.
+The mobile server switcher and desktop Plaza chat use real client recordings
+with fictional communities and signed demo identities. The editing recipe and
+captures live in `obelisk-media` under `recording/STUDIO.md` and
+`videos/_captures/landing-studio`. Ship only the web encodes, first frames,
+tour stills and two decorative portraits. English uses `/landing/`, with
+`es/` and `pt/` for localized captures. Reduced-motion visitors get posters;
+the walkthrough only embeds a YouTube player after an explicit click.
+
 ## CSP follows the document
 
 The final build step, `scripts/security/generate-static-csp.ts`, parses prerendered HTML and hashes each inline script's exact browser text. It writes `.next/server/static-csp.json`, bound to `.next/BUILD_ID`. It rejects missing public routes, locale gaps and routes with timed regeneration. Generated error documents contribute fallback hashes.

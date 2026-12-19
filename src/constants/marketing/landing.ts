@@ -50,24 +50,24 @@ export const TECH_STACK: { name: string; descKey: MessageKey; color: string; ico
 
 /**
  * The hero's two looping product clips (muted, no captions), recorded from the
- * live app with the throwaway "Capitán Mate" account by obelisk-media's
- * recording kit. The poster is the clip's first frame, so the picture paints
+ * staging app with signed demo identities by obelisk-media/recording/studio.py.
+ * The poster is the clip's first frame, so the picture paints
  * first and the video fades in over it without a jump.
  */
 export const HERO_CLIPS = {
   desktop: {
-    webm: '/landing/character-call.webm',
-    mp4: '/landing/character-call.mp4',
-    poster: '/landing/character-call.webp',
-    width: 1280,
-    height: 800,
+    webm: '/landing/plaza.webm',
+    mp4: '/landing/plaza.mp4',
+    poster: '/landing/plaza.webp',
+    width: 1360,
+    height: 850,
   },
   mobile: {
-    webm: '/landing/hero-mobile.webm',
-    mp4: '/landing/hero-mobile.mp4',
-    poster: '/landing/hero-mobile.webp',
+    webm: '/landing/relay-switcher.webm',
+    mp4: '/landing/relay-switcher.mp4',
+    poster: '/landing/relay-switcher.webp',
     width: 412,
-    height: 915,
+    height: 916,
   },
 } as const;
 
@@ -82,4 +82,4 @@ export const LEARN_GUIDES = [
 ] as const;
 
 /** FAQ entries, in order; copy lives under `faq.<id>.question` / `.answer`. */
-export const FAQ_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'] as const;
+export const FAQ_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q12', 'q11'] as const;

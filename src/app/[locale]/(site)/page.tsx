@@ -19,6 +19,7 @@ import StackSection from '@/components/marketing/landing/StackSection';
 import StepsSection from '@/components/marketing/landing/StepsSection';
 import JsonLd from '@/components/seo/JsonLd';
 import { cachedGuideList } from '@/services/guides/cached-guides';
+import './home.css';
 
 // Sister project (server-backed variant): https://classic.obelisk.ar
 // The roadmap (RoadmapSection) is hidden from the landing and the navbar for now; the section is kept.
@@ -35,24 +36,23 @@ export default async function Page() {
   return (
     <>
       <JsonLd data={webApplicationNode(locale, t('seo.site.jsonLd.appDescription'))} />
-      <main className="min-h-screen relative">
+      <main className="obelisk-home min-h-screen relative">
         <ShootingStars />
         <div className="relative z-10">
           <LandingHero />
           <ProductStage />
-          <DemoVideoSection />
-          <SocialSection />
-          <RelayPulse />
-          <PreviewSection />
           <FeaturesSection />
+          <RelayPulse />
           <StepsSection />
+          <DemoVideoSection />
+          <PreviewSection />
           <LearnSection guides={guides} />
-          <StackSection />
-          <CtaSection />
-          <FeaturedSection />
-          <FaqSection />
-
           <PostQuantumSection />
+          <StackSection />
+          <FeaturedSection />
+          <SocialSection />
+          <FaqSection />
+          <CtaSection />
         </div>
       </main>
     </>

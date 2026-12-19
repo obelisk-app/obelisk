@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import { useLocale } from 'next-intl';
+import { landingMedia } from '@/utils/marketing/landing-media';
 import { useHeroClip } from '@/hooks/marketing/useHeroClip';
 
 type HeroClipProps = {
@@ -17,9 +19,10 @@ type HeroClipProps = {
 /** A product loop over its poster frame: the picture paints first, the video fades in once it plays. */
 export default function HeroClip({ webm, mp4, poster, width, height, alt, sizes, priority }: HeroClipProps) {
   const { ref, playing } = useHeroClip();
+  const locale = useLocale();
   return (
     <div className="relative">
-      <Image src={poster} alt={alt} width={width} height={height} priority={priority} sizes={sizes} className="block h-auto w-full" />
+      <Image src={landingMedia(poster, locale)} alt={alt} width={width} height={height} priority={priority} sizes={sizes} className="block h-auto w-full" />
       <video
         ref={ref}
         aria-hidden="true"
@@ -32,8 +35,8 @@ export default function HeroClip({ webm, mp4, poster, width, height, alt, sizes,
         preload="none"
         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${playing ? 'opacity-100' : 'opacity-0'}`}
       >
-        <source src={webm} type="video/webm" />
-        <source src={mp4} type="video/mp4" />
+        <source src={landingMedia(webm, locale)} type="video/webm" />
+        <source src={landingMedia(mp4, locale)} type="video/mp4" />
       </video>
     </div>
   );

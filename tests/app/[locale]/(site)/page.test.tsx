@@ -67,15 +67,15 @@ describe('landing route', async () => {
 
     const hero = screen.getByTestId('landing-hero');
     const heading = within(hero).getByRole('heading', { level: 1 });
-    expect(heading).toHaveTextContent('Your communities, under your control');
-    expect(heading.querySelector('.lc-shine-text')).toHaveTextContent('under your control');
-    expect(within(hero).getByText('Discord-style group chat built directly on Nostr relays.')).toBeInTheDocument();
-    expect(within(hero).getByText('No accounts. No backend. Your keys, your relays.')).toBeInTheDocument();
+    expect(heading).toHaveTextContent('Your people. Your rules.');
+    expect(heading.querySelector('.lc-shine-text')).toHaveTextContent('Your rules.');
+    expect(within(hero).getByText(/Group chat, voice rooms and encrypted DMs/)).toBeInTheDocument();
+    expect(within(hero).getByText(/No email or phone number required/)).toBeInTheDocument();
 
     const heroPreview = within(hero).getByTestId('hero-product-preview');
-    expect(within(heroPreview).getByAltText(/Obelisk mobile relay switcher/i)).toHaveAttribute('src', '/landing/hero-mobile.webp');
+    expect(within(heroPreview).getByAltText(/Obelisk mobile relay switcher/i)).toHaveAttribute('src', '/landing/relay-switcher.webp');
     expect([...heroPreview.querySelectorAll('source')].map((s) => s.getAttribute('src'))).toEqual([
-      '/landing/hero-mobile.webm', '/landing/hero-mobile.mp4',
+      '/landing/relay-switcher.webm', '/landing/relay-switcher.mp4',
     ]);
   });
 
@@ -89,9 +89,9 @@ describe('landing route', async () => {
     const hero = screen.getByTestId('landing-hero');
     const stage = screen.getByTestId('landing-stage');
     expect(hero.nextElementSibling).toBe(stage);
-    expect(within(stage).getByAltText(/Real Obelisk video call/i)).toHaveAttribute('src', '/landing/character-call.webp');
+    expect(within(stage).getByAltText(/Plaza channel/i)).toHaveAttribute('src', '/landing/plaza.webp');
     expect([...stage.querySelectorAll('source')].map((s) => s.getAttribute('src'))).toEqual([
-      '/landing/character-call.webm', '/landing/character-call.mp4',
+      '/landing/plaza.webm', '/landing/plaza.mp4',
     ]);
   });
 
@@ -123,11 +123,11 @@ describe('landing route', async () => {
     const mobilePreview = screen.getByTestId('landing-preview-mobile');
     expect(within(desktopPreview).getByAltText(/Obelisk desktop screenshot/i)).toHaveAttribute(
       'src',
-      '/pictures-for-posts/desktop-channel-chat.png',
+      '/landing/desktop-end.png',
     );
     expect(within(mobilePreview).getByAltText(/Obelisk mobile screenshot: a channel conversation/i)).toHaveAttribute(
       'src',
-      '/pictures-for-posts/mobile-channel-chat.png',
+      '/landing/mobile-chat.png',
     );
   });
 
@@ -193,7 +193,9 @@ describe('landing route', async () => {
 
     const hero = screen.getByTestId('landing-hero');
     const heading = within(hero).getByRole('heading', { level: 1 });
-    expect(heading).toHaveTextContent('Tus comunidades, bajo tu control');
+    expect(heading).toHaveTextContent('Tu gente. Tus reglas.');
+    expect(hero.querySelector('source')).toHaveAttribute('src', '/landing/es/relay-switcher.webm');
+    expect(screen.getByTestId('landing-stage').querySelector('source')).toHaveAttribute('src', '/landing/es/plaza.webm');
     expect(heading.className).not.toContain('whitespace-nowrap');
   });
 
