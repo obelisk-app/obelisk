@@ -124,13 +124,16 @@ export abstract class BridgeReads {
     return this.groupMetadataEose.subscribe(cb);
   }
 
-  subscribeMessages(groupId: string, cb: (msgs: ReadonlyArray<JsMessage>) => void): Unsubscribe {
+  subscribeMessages(groupId: string, cb: (msgs: ReadonlyArray<JsMessage>) => void, preview = false): Unsubscribe {
     // Belt-and-braces: messages start streaming as soon as group metadata
     // arrives (see ingestGroupMetadata). This call is idempotent and only
     // matters for groups the user opens via deep link before metadata lands.
     this.m.messages.stream.subscribe(groupId);
     const adapter: Listener<Record<string, JsMessage[]>> = (byGroup) => cb(byGroup[groupId] ?? []);
-    return this.messagesByGroup.subscribe(adapter);
+    const unsubscribe = this.messagesByGroup.subscribe(adapter);
+    if (!preview) return unsubscribe;
+    const cancel = this.m.messages.retry.watchPreview(groupId);
+    return () => { cancel(); unsubscribe(); };
   }
 
   subscribeMessagesByGroup(

@@ -17,7 +17,7 @@ import { resolveTopics } from '@/utils/chat/forum/forum-threads';
  * the first message lands.
  */
 export function useThreadCardData(thread: JsGroup, forumTags: ReadonlyArray<JsForumTag>) {
-  const messages = useMessages(thread.id);
+  const messages = useMessages(thread.id, true);
   const messagesStatus = useMessagesStatus(thread.id);
   const op = messages[0] ?? null;
   const lastMsg = messages[messages.length - 1] ?? null;

@@ -16,7 +16,7 @@ import { resolveTopics } from '@/utils/chat/forum/forum-threads';
  * bridge owns the retry ladder behind `messagesStatus`.
  */
 export function useMobileForumCard(group: JsGroup, forumTags: ReadonlyArray<JsForumTag>) {
-  const messages = useMessages(group.id);
+  const messages = useMessages(group.id, true);
   const messagesStatus = useMessagesStatus(group.id);
   const op = messages[0] ?? null;
   const lastMsg = messages[messages.length - 1] ?? null;

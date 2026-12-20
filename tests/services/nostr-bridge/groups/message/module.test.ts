@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { MessagesModule, type MessagesContext } from '@/services/nostr-bridge/groups/message/module';
 import { MessagesState } from '@/services/nostr-bridge/groups/message/state';
+import { groupFixture } from '@tests/support/mocks/nostr-bridge';
 import { MAX_BACKGROUND_MESSAGE_STREAMS } from '@/constants/nostr-bridge/groups';
 import { StateStore } from '@/services/nostr-bridge/common/state-store';
 import type { TrackedSub } from '@/services/nostr-bridge/facade/context';
@@ -60,6 +61,37 @@ const msg = (id: string, createdAt = 10, content = id): NostrEvent => ({ id, pub
 describe('groups/messages', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('recovers stalled publication previews early, ignoring unrelated history and warm cards', async () => {
+    const { m, ctx, state } = setup();
+    ctx.groups.set([groupFixture({ id: 'publication' })]);
+    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ complete: true, events: [
+      msg('wrong'), { ...msg('opening'), tags: [['h', 'publication']] },
+    ] });
+    m.retry.watchPreview('publication');
+    await vi.advanceTimersByTimeAsync(650);
+    expect(state.messagesByGroup.get().publication.map(v => v.id)).toEqual(['opening']);
+    m.retry.watchPreview('publication');
+    await vi.advanceTimersByTimeAsync(650);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds simultaneous reads and drops pending and in-flight previews on a relay switch', async () => {
+    const { m, ctx, state } = setup();
+    ctx.groups.set(['g','b','c','d'].map(id => groupFixture({ id })));
+    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence').mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return { complete: true, events: [msg('stale')] };
+    });
+    m.retry.watchPreview('d')();
+    for (const id of ['g','b','c']) m.retry.watchPreview(id);
+    await vi.advanceTimersByTimeAsync(650);
+    expect(query).toHaveBeenCalledTimes(2);
+    ctx.currentRelayUrl.set('wss://other.example');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(state.messagesByGroup.get()).toEqual({});
+  });
 
   it('opens one REQ per channel and promotes an empty channel only after three restarts and a last query', async () => {
     const { m, state, reqs, queries } = setup();
