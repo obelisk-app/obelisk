@@ -3555,6 +3555,22 @@
   z-index: 10;
   pointer-events: auto;
 }
+.obelisk-mobile .sheet-host[data-screen='channel-settings'] { z-index: 60; }
+.obelisk-mobile [data-screen='channel-settings'] > .sheet {
+  background: linear-gradient(var(--chrome-surface), var(--app-surface-2) 180px);
+  gap: 18px;
+  overflow-x: hidden;
+}
+.obelisk-mobile [data-screen='channel-settings'] .sheet-title-row { justify-content: space-between; gap: 8px; }
+.obelisk-mobile [data-screen='channel-settings'] .zap-title { font-size: 17px; text-align: left; overflow-wrap: anywhere; }
+.obelisk-mobile [data-screen='channel-settings'] .setup-textarea { width: 100%; min-width: 0; font-size: 16px; }
+.obelisk-mobile .channel-access-options { display: grid; gap: 6px; }
+.obelisk-mobile .channel-access-options button {
+  display: grid; grid-template-columns: 28px 1fr; text-align: left !important;
+  align-items: center; column-gap: 6px; min-height: 58px;
+}
+.obelisk-mobile .channel-access-options button svg { grid-row: span 2; }
+.obelisk-mobile .channel-access-options button div:last-child { font-size: 12px !important; opacity: .92 !important; }
 .obelisk-mobile .sheet-backdrop {
   position: absolute;
   inset: 0;
