@@ -2,7 +2,7 @@
 
 import type { GenerateMethodProps } from '@nostr-wot/ui';
 import { useTranslations } from 'next-intl';
-import { CheckIcon, DiceIcon, DownloadIcon, ShieldCheckIcon } from '@/assets/icons';
+import { DiceIcon, DownloadIcon, ShieldCheckIcon } from '@/assets/icons';
 import Button from '@/components/ui/buttons/Button';
 import Input from '@/components/ui/forms/Input';
 import Form from '@/components/ui/forms/Form';
@@ -25,13 +25,13 @@ export default function AccountSetup({ controls: c, onDraftChange }: {
     <LoginStepHeader step={1} title={t('sdk.generated.title')} detail={t('backupHelp')} onBack={c.back} />
     <div className="login-backup">
       <ShieldCheckIcon size={32} />
-      <Text as="p">{t('sdk.generated.downloadHint')}</Text>
+      <Text as="p" role="status">{c.downloaded ? t('backupCheck') : t('sdk.generated.downloadHint')}</Text>
       <Button variant="bare" className="nui-login-button nui-key-download" data-done={c.downloaded} onClick={c.download}>
-        {c.downloaded ? <CheckIcon /> : <DownloadIcon />}
+        <DownloadIcon />
         {c.downloaded ? t('sdk.generated.downloadedFile') : t('sdk.generated.downloadFile')}
       </Button>
     </div>
-    <Checkbox label={t('sdk.generated.acknowledge')} className="login-ack" checked={c.acknowledged} onChange={e => c.acknowledge(e.target.checked)} />
+    <Checkbox label={t('sdk.generated.acknowledge')} className="login-ack" disabled={!c.downloaded} checked={c.acknowledged} onChange={e => c.acknowledge(e.target.checked)} />
     <Button variant="bare" className="nui-login-button" disabled={!c.downloaded || !c.acknowledged} onClick={() => vm.setProfile(true)}>
       {t('sdk.generated.continue')}
     </Button>

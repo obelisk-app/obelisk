@@ -35,8 +35,9 @@ async function gotoProfileStep() {
   fireEvent.click(generate);
 
   const ack = await screen.findByRole('checkbox', { name: /saved my file/i }, { timeout: 3000 });
-  fireEvent.click(ack);
+  expect(ack).toBeDisabled();
   await saveNewKeyFile();
+  fireEvent.click(ack);
   fireEvent.click(await screen.findByRole('button', { name: /^continue$/i }));
 
   return await screen.findByPlaceholderText('Builder, chef, occasional cyclist.');

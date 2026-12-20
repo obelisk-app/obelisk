@@ -107,8 +107,9 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
     expect(document.body.textContent).toMatch(/nsec1/);
     fireEvent.click(screen.getByRole('button', { name: 'Hide private key' }));
     expect(document.body.textContent).not.toMatch(/nsec1/);
-    fireEvent.click(ack);
+    expect(ack).toBeDisabled();
     await saveNewKeyFile();
+    fireEvent.click(ack);
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
     await screen.findByPlaceholderText('Builder, chef, occasional cyclist.');
     expect(localStorage.getItem('@nostr-wot/ui:nsec')).toBeNull();

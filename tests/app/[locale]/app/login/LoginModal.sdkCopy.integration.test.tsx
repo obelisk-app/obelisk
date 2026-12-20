@@ -68,15 +68,21 @@ describe('the SDK login widget in Spanish (real SDK)', () => {
     expect(screen.getByText('Mostrar clave privada')).toBeInTheDocument();
     expect(screen.queryByText(/nsec1/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Descargar .txt' })).toBeNull();
-    expect(screen.getByText('Guardá el archivo .txt en un lugar seguro. No lo compartas con nadie, ni con soporte.')).toBeInTheDocument();
+    expect(screen.getByText(/Para continuar, tenés que descargar/)).toBeInTheDocument();
+    expect(screen.getByText(/El archivo .txt contiene tu clave privada/)).toBeInTheDocument();
     expect(dialogText()).not.toContain('\u2014');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Guardé el archivo/ }));
+    const ack = screen.getByRole('checkbox', { name: /Guardé el archivo/ });
+    expect(ack).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
     const file = await saveNewKeyFile();
     expect(file).toMatch(/nsec1[02-9ac-hj-np-z]{58}/);
     expect(lastKeyFileName).toMatch(/^obelisk-npub1[02-9ac-hj-np-z]{58}\.txt$/);
     expect(await screen.findByRole('button', { name: 'Volver a descargar' })).toBeInTheDocument();
+    expect(screen.getByText(/Buscá obelisk-npub/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    fireEvent.click(ack);
+    expect(ack).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(await screen.findByText('Armá tu perfil')).toBeInTheDocument();

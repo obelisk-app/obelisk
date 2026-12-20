@@ -86,8 +86,26 @@
 .login-backup { display: grid; justify-items: center; gap: 14px; border-radius: 20px; background: var(--panel); padding: 20px; text-align: center; }
 .login-backup > svg { color: var(--action); }
 .login-backup p, .login-secret p { font-size: 14px; line-height: 1.5; text-wrap: pretty; }
-.login-ack { min-height: 44px; gap: 12px; padding: 0 4px; }
-.login-ack input { width: 22px; height: 22px; flex: none; }
+.obelisk-login-modal .login-ack {
+  width: 100%; min-height: 56px; gap: 12px; padding: 13px 16px;
+  border: 1px solid #ffffff30; border-radius: 18px; background: #ffffff08;
+  font-size: 15px; line-height: 1.4; font-weight: 550; text-align: left;
+}
+.obelisk-login-modal .login-ack:has(:disabled) { opacity: 1; color: #aaa; border-color: var(--line); }
+.obelisk-login-modal .login-ack:has(:enabled) { border-color: #bafa4d80; background: #bafa4d09; }
+.obelisk-login-modal .login-ack:has(:checked) { color: var(--action); background: #bafa4d16; border-color: var(--action); }
+.obelisk-login-modal .login-ack:has(:focus-visible) { outline: 2px solid var(--action); outline-offset: 3px; }
+.obelisk-login-modal .login-ack input {
+  appearance: none; display: grid; place-items: center; width: 23px; height: 23px; margin: 0;
+  flex: none; border: 2px solid currentColor; border-radius: 8px; color: var(--action); cursor: inherit;
+}
+.obelisk-login-modal .login-ack input:disabled { color: #757575; }
+.obelisk-login-modal .login-ack input:checked { background: var(--action); }
+.obelisk-login-modal .login-ack input:checked::after {
+  content: ''; width: 7px; height: 12px; border: solid #101309; border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (forced-colors: active) { .obelisk-login-modal .login-ack input { appearance: auto; } }
 .login-secret { display: grid; gap: 10px; text-align: center; }
 .login-secret .login-secondary:first-child { border: none; background: transparent; color: var(--quiet); }
 .obelisk-login-modal .nui-key-display { background: #090909; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 13px; overflow-wrap: anywhere; user-select: all; }

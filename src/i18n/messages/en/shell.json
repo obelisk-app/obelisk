@@ -527,7 +527,7 @@
         "continue": "Continue",
         "downloadFile": "Download backup",
         "downloadedFile": "Download again",
-        "downloadHint": "Keep the .txt file somewhere safe. Never share it, even with support."
+        "downloadHint": "The .txt file contains your private key. Keep it safe. Never share it, even with support."
       },
       "profile": {
         "title": "Set up your profile",
@@ -551,7 +551,8 @@
     },
     "existingAccount": "I already have an account",
     "step": "Step {step} of 3",
-    "backupHelp": "This file is your way back in. If you lose your key, Obelisk can’t reset it for you.",
+    "backupHelp": "To continue, download your backup and confirm you saved it. If you lose your key, Obelisk can’t recover it.",
+    "backupCheck": "Look for obelisk-npub…txt in Downloads or the folder you chose. If it’s missing, download it again. Never share it.",
     "showKey": "Show private key",
     "hideKey": "Hide private key",
     "copyFailed": "Couldn’t copy. Select the text to copy it manually.",

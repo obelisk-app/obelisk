@@ -527,7 +527,7 @@
         "continue": "Continuar",
         "downloadFile": "Descargar mi copia",
         "downloadedFile": "Volver a descargar",
-        "downloadHint": "Guardá el archivo .txt en un lugar seguro. No lo compartas con nadie, ni con soporte."
+        "downloadHint": "El archivo .txt contiene tu clave privada. Guardalo en un lugar seguro. No lo compartas con nadie, ni con soporte."
       },
       "profile": {
         "title": "Armá tu perfil",
@@ -551,7 +551,8 @@
     },
     "existingAccount": "Ya tengo una cuenta",
     "step": "Paso {step} de 3",
-    "backupHelp": "Con este archivo podés volver a entrar. Si perdés tu clave, Obelisk no puede recuperarla.",
+    "backupHelp": "Para continuar, tenés que descargar tu copia y confirmar que la guardaste. Si perdés tu clave, Obelisk no puede recuperarla.",
+    "backupCheck": "Buscá obelisk-npub…txt en Descargas o donde lo guardaste. Si no aparece, volvé a descargarlo. No lo compartas.",
     "showKey": "Mostrar clave privada",
     "hideKey": "Ocultar clave privada",
     "copyFailed": "No se pudo copiar. Seleccioná el texto para copiarlo a mano.",
