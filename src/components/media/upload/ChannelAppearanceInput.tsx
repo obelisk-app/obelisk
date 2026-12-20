@@ -28,7 +28,7 @@ export default function ChannelAppearanceInput({
   return (
     <div>
       <div
-        className="relative mb-14 aspect-[4/1] min-h-24 overflow-visible rounded-xl border border-lc-border bg-gradient-to-br from-lc-green/20 via-lc-card to-lc-black"
+        className="relative mb-14 aspect-[4/1] w-full min-w-0 max-w-full overflow-visible rounded-xl border border-lc-border bg-gradient-to-br from-lc-green/20 via-lc-card to-lc-black"
         data-testid="channel-appearance-preview"
       >
         {banner && (

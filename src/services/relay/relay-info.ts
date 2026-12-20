@@ -23,6 +23,7 @@ export type RelayInfo = {
   contact?: string;
   /** Presence, even when empty, advertises channel moderation v1. */
   publicEditors?: string[];
+  signedLayouts?: boolean;
   /** NIP-11 `supported_nips`. Search needs it to tell a relay that honours
    *  the NIP-50 `search` field from one that silently ignores it and hands
    *  back unfiltered recent events. */
@@ -137,7 +138,7 @@ export async function fetchRelayInfo(wsUrl: string, maxAge = TTL_MS): Promise<Re
         signal: controller.signal,
       });
       if (owner !== generation || controller.signal.aborted || !res.ok) return null;
-      const json = (await res.json()) as { name?: string; description?: string; icon?: string; pubkey?: string; contact?: string; supported_nips?: unknown; channel_moderation?: { version?: number; public_editors?: unknown } };
+      const json = (await res.json()) as { name?: string; description?: string; icon?: string; pubkey?: string; contact?: string; supported_nips?: unknown; channel_moderation?: { version?: number; public_editors?: unknown; signed_layouts?: boolean } };
       const moderation = json.channel_moderation;
       if (owner !== generation || controller.signal.aborted) return null;
       const info: RelayInfo = {
@@ -148,6 +149,7 @@ export async function fetchRelayInfo(wsUrl: string, maxAge = TTL_MS): Promise<Re
         contact: typeof json.contact === 'string' ? json.contact : undefined,
         publicEditors: moderation?.version === 1 && Array.isArray(moderation.public_editors)
           ? moderation.public_editors.filter((v): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) : undefined,
+        signedLayouts: moderation?.version === 1 && moderation.signed_layouts === true,
         // Some relays list NIPs as strings ("50") or as extension names
         // ("nip50"); keep only the plain numbers rather than guessing.
         supportedNips: Array.isArray(json.supported_nips)

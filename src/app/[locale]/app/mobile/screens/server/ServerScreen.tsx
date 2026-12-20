@@ -61,12 +61,14 @@ export function ServerScreen({
       )}
       {vm.relayMenuFor && (
         <RelayMenuSheet
+          key={vm.relayMenuFor.url}
           close={vm.closeRelayMenu}
           onAdd={vm.openAddRelay}
           relayUrl={vm.relayMenuFor.url}
           label={vm.relayMenuFor.label}
           iconUrl={vm.relayMenuFor.iconUrl}
-          isAdmin={vm.operator.isRelayOperator}
+          isAdmin={vm.relayMenuFor.url === vm.relay && vm.operator.isRelayOperator}
+          canManageLayout={vm.relayMenuFor.url === vm.relay && vm.operator.canManageLayout}
           branding={vm.operator.branding}
           emojiSet={vm.operator.emojiSet}
           roles={vm.operator.relayRoles}

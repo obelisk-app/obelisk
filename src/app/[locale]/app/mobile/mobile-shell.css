@@ -3556,6 +3556,8 @@
   pointer-events: auto;
 }
 .obelisk-mobile .sheet-host[data-screen='channel-settings'] { z-index: 60; }
+.obelisk-mobile:has(.sheet-host[data-screen='channel-settings']) .bottom-nav { display: none; }
+.obelisk-mobile [data-screen='channel-settings'] [data-testid='channel-appearance-preview'] { aspect-ratio: 3.5; }
 .obelisk-mobile [data-screen='channel-settings'] > .sheet {
   background: linear-gradient(var(--chrome-surface), var(--app-surface-2) 180px);
   gap: 18px;

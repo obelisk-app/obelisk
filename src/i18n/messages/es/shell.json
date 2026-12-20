@@ -243,7 +243,7 @@
       "subtitle": "Lo ven todos en {host} · NIP-78 kind 30078"
     },
     "layout": {
-      "subtitle": "Diseño compartido para {host} · solo el operador puede editarlo · NIP-78 kind 30078",
+      "subtitle": "Los cambios en las categorías y el orden de los canales se aplican a todos en {host}.",
       "dragCategory": "Arrastrar categoría",
       "categoryName": "Nombre de la categoría",
       "channelCategory": "Categoría de {channel}",

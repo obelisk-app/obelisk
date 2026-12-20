@@ -15,7 +15,7 @@ import RemoteImage from '@/components/ui/media/RemoteImage';
 import { RelayMenuRow } from './RelayMenuRow';
 import { RelayMenuAdminRows } from './RelayMenuAdminRows';
 import { RelayMenuPanels } from './RelayMenuPanels';
-import { CompassIcon, CopyIcon, LogOutIcon, ShareIcon, UserPlusIcon } from '@/assets/icons';
+import { CompassIcon, CopyIcon, HashIcon, LogOutIcon, ShareIcon, UserPlusIcon } from '@/assets/icons';
 
 /**
  * The phone relay menu: invite, share, copy the URL and leave, plus the
@@ -29,6 +29,7 @@ export function RelayMenuSheet({
   label,
   iconUrl,
   isAdmin = false,
+  canManageLayout = isAdmin,
   branding,
   emojiSet,
   roles,
@@ -41,6 +42,7 @@ export function RelayMenuSheet({
   label: string;
   iconUrl?: string | null;
   isAdmin?: boolean;
+  canManageLayout?: boolean;
   branding?: RelayBranding;
   emojiSet?: RelayEmojiSet;
   roles?: RelayRoles;
@@ -53,7 +55,7 @@ export function RelayMenuSheet({
   return (
     <Sheet onClose={close} screen="relay-menu" label={label} maxHeight="88%" stacked={(
       <RelayMenuPanels
-        panel={vm.adminPanel}
+        panel={(vm.adminPanel === 'categories' ? canManageLayout : isAdmin) ? vm.adminPanel : null}
         close={vm.closePanel}
         relayUrl={relayUrl}
         relays={vm.relays}
@@ -97,7 +99,8 @@ export function RelayMenuSheet({
           onClick={vm.copyUrl}
         />
         </div>
-        {isAdmin && <RelayMenuAdminRows onOpen={vm.openPanel} />}
+        {isAdmin && <RelayMenuAdminRows onOpen={vm.openPanel} canManageLayout={canManageLayout} />}
+        {!isAdmin && canManageLayout && <RelayMenuRow icon={<HashIcon size={20} />} rowLabel={t('mobile.layout.title')} hint={t('mobile.space.layoutHint')} onClick={() => vm.openPanel('categories')} />}
         <RelayMenuRow
           icon={<LogOutIcon size={20} strokeWidth={1.5} />}
           rowLabel={t('mobile.space.leave')}

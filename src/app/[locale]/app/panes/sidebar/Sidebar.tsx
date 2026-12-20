@@ -34,7 +34,7 @@ export function Sidebar({
         relay={relay}
         conn={conn}
         branding={vm.operator.branding}
-        isRelayOperator={vm.operator.isRelayOperator}
+        isRelayOperator={vm.operator.isRelayOperator || vm.operator.canManageLayout}
         onOpenSettings={vm.openSettings}
       />
 
@@ -85,6 +85,8 @@ export function Sidebar({
         />
       </div>
       <RelayAdminModals
+        key={relay}
+        canManageLayout={vm.operator.canManageLayout}
         relay={relay}
         isRelayOperator={vm.operator.isRelayOperator}
         settingsOpen={vm.settingsOpen}

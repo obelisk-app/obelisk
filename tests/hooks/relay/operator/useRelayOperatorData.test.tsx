@@ -7,6 +7,11 @@ vi.mock('@/hooks/session/useSession', async () => {
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatStore } from '@/store/chat';
+import { createHash } from 'node:crypto';
+import type { RelayInfo } from '@/services/relay/relay-info';
+
+const policy = vi.hoisted(() => ({ info: null as RelayInfo | null }));
+vi.mock('@/hooks/relay/info/useRelayInfo', () => ({ useRelayInfo: () => policy }));
 
 const who = vi.hoisted(() => ({ me: 'op' as string | null, operator: 'op' as string | null }));
 const authorsSeen = vi.hoisted(() => [] as string[][]);
@@ -31,8 +36,27 @@ import { useRelayOperatorData } from '@/hooks/relay/operator/useRelayOperatorDat
 
 describe('useRelayOperatorData (shared by both shells)', () => {
   beforeEach(() => {
+    policy.info = null;
     authorsSeen.length = 0;
     useChatStore.setState({ rolesByPubkey: {}, serverEmojis: {} });
+  });
+
+  it('allows certified layout edits without conferring operator powers or trusting the editor as a signer', () => {
+    const pubkey = 'a'.repeat(64);
+    who.me = 'b'.repeat(64);
+    who.operator = 'op';
+    policy.info = { pubkey, fetchedAt: Date.now(), publicEditors: [createHash('sha256').update(`${pubkey}:${who.me}`).digest('hex')] } as RelayInfo;
+    const { result, rerender } = renderHook(() => useRelayOperatorData('wss://r'));
+    expect(result.current.canManageLayout).toBe(false);
+    policy.info = { ...policy.info, signedLayouts: true };
+    rerender();
+    expect(result.current.canManageLayout).toBe(true);
+    expect(result.current.isRelayOperator).toBe(false);
+    expect(authorsSeen.at(-1)).toEqual(['op', pubkey]);
+    policy.info = { ...policy.info, publicEditors: [] };
+    rerender();
+    expect(result.current.canManageLayout).toBe(false);
+    who.me = 'op';
   });
 
   it('clears previous relay assignments when switching to a relay with no roles', () => {

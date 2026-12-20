@@ -17,6 +17,7 @@ type Props = {
   relay: string;
   /** Operator-only: nothing here renders for anyone else. */
   isRelayOperator: boolean;
+  canManageLayout?: boolean;
   settingsOpen: boolean;
   onCloseSettings: () => void;
   layout: ChannelLayout;
@@ -28,7 +29,7 @@ type Props = {
 
 /** The server-settings menu, community invitation entry and operator editors. */
 export function RelayAdminModals({
-  relay, isRelayOperator, settingsOpen, onCloseSettings, layout, channels, branding, emojiSet, relayRoles,
+  relay, isRelayOperator, canManageLayout = isRelayOperator, settingsOpen, onCloseSettings, layout, channels, branding, emojiSet, relayRoles,
 }: Props) {
   const vm = useRelayAdminModals();
   return (
@@ -38,18 +39,18 @@ export function RelayAdminModals({
           onClose={onCloseSettings}
           onBranding={() => vm.open('branding')}
           onEmojis={() => vm.open('emojis')}
-          onLayout={() => vm.open('layout')}
+          onLayout={canManageLayout ? () => vm.open('layout') : undefined}
           onMembers={() => vm.open('members')}
           onRoles={() => vm.open('roles')}
           onInvite={relay ? () => vm.invite(relay) : undefined}
         />
       )}
-      {vm.opened.layout && relay && isRelayOperator && (
+      {(isRelayOperator ? vm.opened.layout : settingsOpen) && relay && canManageLayout && (
         <ManageLayoutModal
           relayUrl={relay}
           layout={layout}
           channels={channels}
-          onClose={() => vm.close('layout')}
+          onClose={isRelayOperator ? () => vm.close('layout') : onCloseSettings}
         />
       )}
       {vm.opened.branding && relay && isRelayOperator && (

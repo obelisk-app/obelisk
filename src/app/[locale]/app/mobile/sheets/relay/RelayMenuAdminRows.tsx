@@ -6,7 +6,7 @@ import { RelayMenuRow } from './RelayMenuRow';
 import { HashIcon, ImageIcon, SmileIcon, StarIcon, UsersIcon } from '@/assets/icons';
 
 /** The relay operator's part of the relay menu: one row per admin panel. */
-export function RelayMenuAdminRows({ onOpen }: { onOpen: (panel: RelayMenuPanel) => void }) {
+export function RelayMenuAdminRows({ onOpen, canManageLayout = true }: { onOpen: (panel: RelayMenuPanel) => void; canManageLayout?: boolean }) {
   const t = useTranslations();
   return (
     <section>
@@ -26,12 +26,12 @@ export function RelayMenuAdminRows({ onOpen }: { onOpen: (panel: RelayMenuPanel)
         hint="NIP-51"
         onClick={() => onOpen('emojis')}
       />
-      <RelayMenuRow
+      {canManageLayout && <RelayMenuRow
         icon={<HashIcon size={20} strokeWidth={1.5} />}
         rowLabel={t('mobile.layout.title')}
         hint={t('mobile.space.layoutHint')}
         onClick={() => onOpen('categories')}
-      />
+      />}
       <RelayMenuRow
         icon={<StarIcon size={20} strokeWidth={1.5} />}
         rowLabel={t('mobile.space.roles')}
