@@ -22,6 +22,7 @@ describe('SocialSection', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link.getAttribute('rel')).toContain('noopener');
       expect(link).toHaveTextContent(account.handle);
+      expect(link).toContainElement(screen.getByRole('heading', { level: 3, name: account.network }));
       expect(link).toHaveTextContent('Follow');
     }
   });

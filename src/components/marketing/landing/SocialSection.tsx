@@ -24,7 +24,7 @@ export default function SocialSection() {
   return (
     <PageSection reveal id="social">
       <Container width="5xl">
-        <div className="text-center mb-12">
+        <div className="text-center mb-8">
           <Heading as="h2" variant="section" className="mb-4">
             {t('marketing.social.heading')}
           </Heading>
@@ -32,9 +32,9 @@ export default function SocialSection() {
             {t('marketing.social.subtitle')}
           </Text>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Container width="lg" className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:max-w-none">
           {SOCIAL_ACCOUNTS.map((account) => (
-            <Card variant="interactive" glow padding="xl" key={account.id} asChild>
+            <Card variant="interactive" padding="md" key={account.id} asChild>
               <Link
                 href={account.href}
                 target="_blank"
@@ -43,21 +43,21 @@ export default function SocialSection() {
                 className="group"
                 data-testid={`landing-social-${account.id}`}
               >
-                <div className="w-12 h-12 rounded-xl bg-lc-olive/30 border border-lc-green/30 flex items-center justify-center text-lc-green mb-5 group-hover:scale-105 transition-transform">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-lc-green/10 text-lc-green" aria-hidden="true">
                   {ICONS[account.id]}
+                </span>
+                <div>
+                  <Heading as="h3" className="text-lg font-bold text-lc-white tracking-tight">{account.network}</Heading>
+                  <Text as="p" className="text-sm text-lc-muted">{account.handle}</Text>
                 </div>
-                <Text as="p" variant="caption" className="mb-1">{account.network}</Text>
-                <Heading as="h3" className="text-xl font-bold text-lc-green mb-4 break-all">
-                  {account.handle}
-                </Heading>
-                <Text as="p" variant="caption" className="inline-flex items-center gap-1.5 text-lc-white group-hover:text-lc-green transition-colors">
+                <span className="home-social-action">
                   {t('marketing.social.follow')}
                   <ExternalIcon size={14} />
-                </Text>
+                </span>
               </Link>
             </Card>
           ))}
-        </div>
+        </Container>
       </Container>
     </PageSection>
   );
