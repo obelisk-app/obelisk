@@ -12,10 +12,12 @@ it('identifies the guest and requires confirmation for both host actions', () =>
   const remove = vi.fn();
   const leave = vi.fn();
   renderWithBridge(<CallManagement guests={[pk]} remove={remove} leave={leave} />, fakeBridge({
-    userMetadata: { [pk]: userMetadataFixture({ pubkey: pk, displayName: 'Alicia' }) },
+    userMetadata: { [pk]: userMetadataFixture({ pubkey: pk, displayName: 'Alicia', picture: 'https://example.org/avatar.jpg' }) },
   }));
   fireEvent.click(screen.getByRole('button', { name: 'Manage call' }));
   expect(screen.getByText('Alicia')).toBeInTheDocument();
+  fireEvent.error(screen.getByAltText('Alicia'));
+  expect(screen.getByText('A')).toBeInTheDocument();
   fireEvent.click(screen.getByTestId(`remove-guest-${pk}`));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Remove Alicia from this call'));
