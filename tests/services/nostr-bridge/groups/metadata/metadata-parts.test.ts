@@ -19,8 +19,9 @@ describe('groups/metadata-tags', () => {
     ]);
   });
 
-  it('omits the marker for a text channel, which reverts a voice or forum channel', () => {
-    expect(editMetadataTags({ groupId: 'g', kind: 'text' })).toEqual([['h', 'g']]);
+  it('replaces a retained voice marker with text while leaving limited patches alone', () => {
+    expect(editMetadataTags({ groupId: 'g', kind: 'text' })).toEqual([['h', 'g'], ['t', 'text']]);
+    expect(editMetadataTags({ groupId: 'g', name: 'New' })).toEqual([['h', 'g'], ['name', 'New']]);
   });
 });
 

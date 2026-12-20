@@ -4,13 +4,13 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import { useTranslations } from 'next-intl';
 import { useToastStore } from '@/store/feedback/toast';
 import { useRouter } from '@/i18n/navigation';
-import { useBridge } from '@/services/nostr-bridge';
+import { useBridge, useGroupById } from '@/services/nostr-bridge';
 import { useRelayDeepLink } from '@/hooks/relay/deep-link/useRelayDeepLink';
 import { initialNav } from '@/constants/shell/mobile';
 import { normalizeDeepLinkRelay } from '@/utils/relay/deep-link';
 import { useChatStore } from '@/store/chat';
 import { useDMStore } from '@/store/chat/dm';
-import { type NavState, urlFor, parseUrl, restoredNav } from '@/utils/shell/mobile/url-state';
+import { type NavState, urlFor, parseUrl, restoredNav, reconcileChannelScreen } from '@/utils/shell/mobile/url-state';
 import { buildSeedHistory } from '@/utils/shell/mobile/swipe-nav';
 import type { SlideDir } from '../carousel/useScreenCarousel';
 
@@ -43,6 +43,15 @@ export function useMobileHistorySync({
   const didInitRef = useRef(false);
   const exitArmedRef = useRef<number>(0);
   const historyReplay = useRef(0);
+  const kind = useGroupById(nav.groupId)?.kind;
+  useEffect(() => {
+    if (!isLoggedIn || !initReadyRef.current || navRef.current !== nav || !currentRelayUrl || relayRef.current !== currentRelayUrl) return;
+    const next = reconcileChannelScreen(nav, kind);
+    if (next === nav || useChatStore.getState().pendingJump?.groupId === nav.groupId) return;
+    navRef.current = next;
+    setNav(next);
+    window.history.replaceState({ ...window.history.state, nav: next }, '', urlFor(next, currentRelayUrl));
+  }, [isLoggedIn, kind, nav, navRef, relayRef, currentRelayUrl, setNav]);
   useEffect(() => () => { historyReplay.current++; }, []);
   const exitToastId = useRef<string | null>(null);
   const t = useTranslations();

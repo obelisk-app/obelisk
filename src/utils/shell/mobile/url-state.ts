@@ -91,6 +91,16 @@ export function urlFor(nav: NavState, relay: string | null, pathname = currentAp
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
+/** Repair stale channel links in place. A voice room's own text drawer stays reachable. */
+export function reconcileChannelScreen(nav: NavState, kind: 'text' | 'voice' | 'voice-sfu' | 'forum' | undefined): NavState {
+  if (!nav.groupId || !kind || (nav.screen !== 'channel' && nav.screen !== 'voice-room')) return nav;
+  if (kind === 'text' && nav.screen === 'voice-room') return { ...nav, screen: 'channel', parentScreen: 'server' };
+  if ((kind === 'voice' || kind === 'voice-sfu') && nav.screen === 'channel' && nav.parentScreen !== 'voice-room' && !nav.forumGroupId) {
+    return { ...nav, screen: 'voice-room', parentScreen: 'server' };
+  }
+  return nav;
+}
+
 export function parseUrl(search: string): { nav: NavState; relay: string | null } {
   const params = new URLSearchParams(search.replace(/^\?/, '').replace(/;/g, '&'));
   const sParam = params.get('s');

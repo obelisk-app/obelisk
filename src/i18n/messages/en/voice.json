@@ -1,5 +1,7 @@
 {
   "manageCall": "Manage call",
+  "noGuests": "No one else has joined yet.",
+  "confirmEnd": "Confirm end for everyone",
   "removeGuest": "Remove {name} from this call",
   "endHosted": "End call for everyone",
   "meshOrHost": "Voice: P2P or browser host",

@@ -36,13 +36,9 @@ export function editMetadataTags(opts: EditGroupMetadataOptions): string[][] {
   if (opts.isRestricted) tags.push(['restricted']);
   if (opts.isOpen !== undefined) tags.push([opts.isOpen ? 'open' : 'closed']);
   if (opts.parent !== undefined && opts.parent) tags.push(['parent', opts.parent]);
-  // The variant marker is "just another tag" on kind 9002; the relay
-  // reflects it on kind 39000 like name/about. Omitting the tag
-  // (kind: 'text') makes a previously-voice/forum channel revert to a
-  // regular text channel.
-  if (opts.kind === 'voice') tags.push(['t', 'voice']);
-  else if (opts.kind === 'voice-sfu') tags.push(['t', 'voice-sfu']);
-  else if (opts.kind === 'forum') tags.push(['t', 'forum']);
+  // Relays can retain a previous marker when a patch omits it. A deliberate
+  // switch back to text must replace it. Limited name/about edits omit kind.
+  if (opts.kind !== undefined) tags.push(['t', opts.kind]);
   // Curated forum tags (admin) + thread topic references. Kind 9002 is a
   // full replacement, so callers MUST pass the full intended set on every
   // edit. The new ForumView chrome and ChannelSettingsModal both load the

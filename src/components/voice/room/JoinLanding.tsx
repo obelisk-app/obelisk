@@ -12,7 +12,7 @@ import Button from '@/components/ui/buttons/Button';
 import PassiveCallRoster from './PassiveCallRoster';
 import StageBackdrop from './StageBackdrop';
 import RoomHeader from './RoomHeader';
-import { MicIcon } from '@/assets/icons';
+import { MicIcon, PhoneIcon, ScreenShareIcon, ShieldIcon } from '@/assets/icons';
 
 export function JoinLanding({
   displayName, activeCall, passiveCount, passiveParticipantPubkeys, browsingWhileConnected,
@@ -36,13 +36,13 @@ export function JoinLanding({
       <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl border border-lc-border bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-800 shadow-2xl">
         <StageBackdrop />
         <RoomHeader name={displayName} count={passiveCount} />
-        <div className="relative z-10 flex-1 flex min-h-0 overflow-y-auto items-center-safe justify-center p-6">
-          <div className="text-center max-w-md">
+        <div className="relative z-10 flex-1 flex min-h-0 overflow-y-auto items-center-safe justify-center px-3 py-5 sm:p-6">
+          <div className="text-center w-full min-w-0 max-w-sm [overflow-wrap:anywhere]">
             <div className="mx-auto mb-5 w-16 h-16 rounded-2xl bg-lc-green/10 ring-1 ring-lc-green/30 flex items-center justify-center text-lc-green">
               <MicIcon size={30} strokeWidth={2} />
             </div>
             <div className="text-xl font-semibold text-lc-white mb-1">{displayName}</div>
-            <div className="text-sm text-lc-muted mb-5">
+            <div className="text-sm text-white/80 mb-5">
               {passiveCount > 0
                 ? t('voice.landing.inCall', { count: passiveCount })
                 : t(activeCall ? 'voice.landing.live' : 'voice.landing.empty')}
@@ -56,22 +56,26 @@ export function JoinLanding({
               mode={activeCall?.mode}
             />
             {hosting?.hosts.length ? hosting.hosts.map(host => (
-              <Button key={host.pk} variant="pill" size="sm" className="mt-4 w-full" onClick={() => hosting.join(host.pk)}>
-                {t('voice.hostJoin', { name: host.label })}
+              <Button key={host.pk} variant="pill" size="sm" className="mt-3 min-h-12 w-full gap-2 whitespace-normal" onClick={() => hosting.join(host.pk)}>
+                <PhoneIcon size={18} /><span className="min-w-0 truncate">{t('voice.hostJoin', { name: host.label })}</span>
               </Button>
             )) : <Button
               variant="pill"
               size="sm"
               onClick={onJoin}
-              className="mt-6 shadow-lg shadow-lc-green/20"
+              className="mt-3 w-full min-h-12 gap-2 shadow-lg shadow-lc-green/15"
               data-testid="join-voice-btn"
               data-tour="voice-join"
             >
-              {hosting ? t('voice.meshJoin') : t('voice.join')}
+              <PhoneIcon size={18} />{hosting ? t('voice.meshJoin') : t('voice.join')}
             </Button>}
-            {hosting && <div className="mt-4 space-y-3 rounded-xl bg-black/25 p-4 ring-1 ring-white/20">
-              {!hosting.hosts.length && <Button variant="pill" size="sm" className="w-full" onClick={hosting.start}>{t('voice.hostStart')}</Button>}
-              <div className="text-sm text-lc-white">{t('voice.hostNotice')}</div>
+            {hosting && <div className="mt-3 space-y-4">
+              {!hosting.hosts.length && <Button variant="bare" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-violet-200/50 bg-indigo-950/70 px-4 py-2 text-sm font-semibold text-violet-100 transition hover:bg-violet-800 focus-visible:ring-2 focus-visible:ring-violet-200" onClick={hosting.start} data-testid="host-voice-btn">
+                <ScreenShareIcon size={18} className="shrink-0" />{t('voice.hostStart')}
+              </Button>}
+              <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-black/20 p-3.5 text-left text-xs leading-relaxed text-white/85">
+                <ShieldIcon size={17} className="mt-0.5 shrink-0 text-violet-200" />{t('voice.hostNotice')}
+              </div>
             </div>}
             {error && <div className="mt-4 text-xs text-red-300">{t(`voice.error.${error}`)}</div>}
           </div>

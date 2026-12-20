@@ -1,5 +1,7 @@
 {
   "manageCall": "Administrar llamada",
+  "noGuests": "Todavía no se sumó nadie más.",
+  "confirmEnd": "Confirmar y finalizar para todos",
   "removeGuest": "Expulsar a {name} de la llamada",
   "endHosted": "Finalizar para todos",
   "meshOrHost": "Voz: P2P o con anfitrión",

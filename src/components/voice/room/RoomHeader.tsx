@@ -14,7 +14,8 @@ import MeshSyncStatusPill from './MeshSyncStatusPill';
 import { UsersIcon } from '@/assets/icons';
 import PingDot from '@/components/ui/animations/PingDot';
 
-export default function RoomHeader({ name, count, sfuStatus, meshSyncingCount = 0 }: {
+export default function RoomHeader({ name, count, sfuStatus, meshSyncingCount = 0, action }: {
+  action?: React.ReactNode;
   name: string;
   count: number;
   sfuStatus?: SfuStatus;
@@ -22,7 +23,7 @@ export default function RoomHeader({ name, count, sfuStatus, meshSyncingCount = 
 }) {
   const t = useTranslations();
   return (
-    <div className="relative z-10 px-3 sm:px-5 py-3 flex items-center gap-3 border-b border-white/5" data-testid="voice-room-header">
+    <div className="relative z-10 px-3 sm:px-5 py-3 flex flex-wrap items-center gap-2 border-b border-white/5" data-testid="voice-room-header">
       <div className="min-w-0 flex items-center gap-2.5 flex-1 min-w-0">
         <PingDot color="bg-lc-green" size="sm" halo={50} className="shrink-0" />
         <div className="min-w-0">
@@ -43,6 +44,7 @@ export default function RoomHeader({ name, count, sfuStatus, meshSyncingCount = 
         <UsersIcon size={12} strokeWidth={2.5} />
         <span className="tabular-nums">{count}</span>
       </div>
+      {action}
     </div>
   );
 }

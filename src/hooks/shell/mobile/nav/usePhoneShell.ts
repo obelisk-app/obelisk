@@ -92,7 +92,7 @@ export function usePhoneShell() {
   // flip the hook count and trip React error #310).
   const kbInset = useKeyboardInset();
 
-  const openVoiceChat = useCallback(() => { pushNav((n) => ({ ...n, screen: 'channel' })); }, [pushNav]);
+  const openVoiceChat = useCallback(() => { pushNav((n) => ({ ...n, screen: 'channel', parentScreen: 'voice-room' })); }, [pushNav]);
   const { dmBadge, serverBadge, backgroundPings } = useMobileBadges(currentRelayUrl, myPubkey);
   const screenProps: MobileScreenProps = {
     t, dmOptInEnabled, myFollows, openVoiceChat, backgroundPings,
