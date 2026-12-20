@@ -12,6 +12,15 @@ const ruleBody = (selector: string) => {
 };
 
 describe('mobile shell CSS', () => {
+  it('keeps the DM title as tall as the enabled action row', () => {
+    const title = ruleBody(".obelisk-mobile [data-screen='dms-list'] .app-header h2");
+    expect(title).toContain('min-height: 44px');
+    expect(title).toContain('align-items: center');
+  });
+  it('keeps inline mentions compact without shrinking ordinary controls', () => {
+    expect(ruleBody('.obelisk-mobile button.message-mention')).toContain('min-height: 24px');
+    expect(ruleBody(".obelisk-mobile [role='button']")).toContain('min-height: 44px');
+  });
   it('aligns banner and header actions with the channel content inset', () => {
     expect(ruleBody('.obelisk-mobile .server-banner-actions')).toContain('right: 18px');
     const meta = ruleBody('.obelisk-mobile .server-banner-meta');

@@ -158,6 +158,11 @@
   min-height: 44px;
 }
 
+/* Inline mentions follow the text instead of stretching the message row. */
+.obelisk-mobile button.message-mention {
+  min-height: 24px;
+}
+
 /* Button reset for the mobile shell. Wrapped in `@layer base` so Tailwind v4's
  * `@layer utilities` (where `bg-lc-green`, `text-red-400`, `bg-red-600/20`,
  * etc. live) wins on embedded desktop components like <VoiceRoom> and
@@ -4939,5 +4944,11 @@
 .obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header h2 {
   font-size: clamp(17px, 5.2vw, 22px);
   line-height: 1.15;
+}
+.obelisk-mobile [data-screen='dms-list'] .app-header h2 {
+  /* Match the action row even before DMs are enabled. */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .obelisk-mobile [data-screen='dms-list'] .app-header > div { flex-shrink: 0; }

@@ -212,6 +212,7 @@ export function useRelaySearch({ activeGroupId = null }: RelaySearchOptions = {}
     setRaw,
     parsed,
     entityQuery,
+    people,
     hasStructuredTokens,
     groups,
     groupById,

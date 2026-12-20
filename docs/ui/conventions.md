@@ -4,6 +4,10 @@ Where a piece of code goes, and what a component file may hold. The folder table
 
 ## App interaction guarantees
 
+Mobile search suggests people known on the active relay for `from:` and `mentions:`. Selecting a row inserts its exact npub and preserves preceding terms. The mobile DM header reserves the action row height even when DMs are disabled.
+
+Inline @mentions in mobile messages use a 24px minimum height so the highlight follows the text. Keep the 44px minimum for standalone controls.
+
 Phone channel and DM composers use the same circular surface for attachments, the sticker picker and voice notes. Keep each action inside a 44×44 CSS pixel target with a centered 20px icon. Check the empty draft and the transition to multiline text at 320px: the picker must stay aligned with the plus and mic, and typing should replace the mic with Send without moving the other actions. Scope these styles to `.obelisk-mobile`.
 
 The viewport gate paints a shared loading state while resolving the responsive shell and downloading it. Only the active desktop or phone shell mounts. Page magnification remains available; custom media gestures must not disable zoom throughout the app.

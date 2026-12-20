@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
+import RemoteImage from '@/components/ui/media/RemoteImage';
 import { shortHost } from '@/utils/relay-url/url-host';
 import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -30,7 +31,7 @@ export function SearchScreen({
   const t = useTranslations();
   const relay = useCurrentRelayUrl();
   const myPubkey = useMyPubkey();
-  const { search, inputRef, empty, showChannels, nothingAtAll, addToken, openHit, onKeyDown } = useSearchScreen({ back, selectGroup });
+  const { search, inputRef, empty, showChannels, nothingAtAll, addToken, openHit, onKeyDown, suggestions, pickPerson, picking } = useSearchScreen({ back, selectGroup });
 
   return (
     <div className="screen search-screen active" data-screen="search">
@@ -70,7 +71,16 @@ export function SearchScreen({
       </div>
 
       <div className="search-body">
-        {search.parsed.unresolved.length > 0 && (
+        {picking && <div className="search-section-label">{t('shell.search.users')}</div>}
+        {suggestions.map(person => (
+          <Button key={person.pubkey} variant="bare" className="ch-row" data-testid="mobile-search-person" onClick={() => pickPerson(person.pubkey)}>
+            {person.picture ? <RemoteImage src={person.picture} alt="" className="size-8 shrink-0 rounded-full object-cover" /> : <UserIcon size={20} />}
+            <span className="ch-name truncate">{person.displayName}</span>
+            <span className="shrink-0 text-xs text-lc-muted">{person.label}</span>
+          </Button>
+        ))}
+        {picking && !suggestions.length && !search.parsed.unresolved.length && <div className="search-empty">{t('shell.search.noMatches')}</div>}
+        {!suggestions.length && search.parsed.unresolved.length > 0 && (
           <div className="search-empty" data-testid="mobile-search-unresolved">
             {search.parsed.unresolved.map((u) => (
               <div key={`${u.key}:${u.value}`}>
@@ -84,7 +94,7 @@ export function SearchScreen({
         )}
 
         {showChannels && <div className="search-section-label">{t('shell.search.channels')}</div>}
-        {search.channelMatches.map((g) => (
+        {showChannels && search.channelMatches.map((g) => (
           <Button variant="bare" key={g.id} className="ch-row" onClick={() => selectGroup(g.id, g.kind)}>
             <span className="ch-icon"><HashIcon /></span>
             <span className="ch-name">{g.name ?? g.id.slice(0, 8)}</span>

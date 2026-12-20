@@ -23,7 +23,7 @@ export function MentionChip({ pubkey, displayName }: { pubkey: string; displayNa
       // mention is one token, and the note body's inherited
       // `overflow-wrap: anywhere` would otherwise split a display name down
       // the middle.
-      className="bg-lc-green/20 text-lc-green rounded px-1 py-0.5 text-sm font-medium hover:bg-lc-green/30 transition-colors cursor-pointer [overflow-wrap:normal] [word-break:normal]"
+      className="message-mention bg-lc-green/20 text-lc-green rounded px-1 py-0.5 text-sm font-medium hover:bg-lc-green/30 transition-colors cursor-pointer [overflow-wrap:normal] [word-break:normal]"
       title={pubkey}
       data-testid="mention-highlight"
     >
