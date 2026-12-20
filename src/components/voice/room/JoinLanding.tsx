@@ -13,6 +13,7 @@ import PassiveCallRoster from './PassiveCallRoster';
 import StageBackdrop from './StageBackdrop';
 import RoomHeader from './RoomHeader';
 import { MicIcon, PhoneIcon, ScreenShareIcon, ShieldIcon } from '@/assets/icons';
+import HostJoin from './HostJoin';
 
 export function JoinLanding({
   displayName, activeCall, passiveCount, passiveParticipantPubkeys, browsingWhileConnected,
@@ -56,9 +57,7 @@ export function JoinLanding({
               mode={activeCall?.mode}
             />
             {hosting?.hosts.length ? hosting.hosts.map(host => (
-              <Button key={host.pk} variant="pill" size="sm" className="mt-3 min-h-12 w-full gap-2 whitespace-normal" onClick={() => hosting.join(host.pk)}>
-                <PhoneIcon size={18} /><span className="min-w-0 truncate">{t('voice.hostJoin', { name: host.label })}</span>
-              </Button>
+              <HostJoin key={host.pk} pubkey={host.pk} join={hosting.join} />
             )) : <Button
               variant="pill"
               size="sm"

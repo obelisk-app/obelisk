@@ -2080,8 +2080,16 @@
 }
 /* Hide the desktop RoomHeader - the mobile shell's voice-room-topbar already
  * shows channel name + status. */
-.obelisk-mobile [data-testid='voice-room-header'] {
+.obelisk-mobile [data-testid='voice-room-header']:not([data-host-controls]),
+.obelisk-mobile [data-testid='voice-room-header'][data-host-controls] > div:first-child {
   display: none !important;
+}
+.obelisk-mobile [data-testid='voice-room-header'][data-host-controls] {
+  padding-block: 4px;
+  justify-content: flex-end;
+}
+.obelisk-mobile [data-host-controls] button[aria-haspopup='dialog'] > span {
+  display: inline;
 }
 /* Bottom controls bar: ensure it sits above safe-area on phones with home
  * indicators, and the buttons get a hair more spacing for thumb tapping. */
