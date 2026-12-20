@@ -1,5 +1,6 @@
 {
   "profileFeed": {
+    "backToTop": "Voltar ao início do seu perfil",
     "posts": "Posts",
     "replies": "Respostas",
     "media": "Mídia",
@@ -40,6 +41,15 @@
   },
   "feed": "Feed",
   "following": "Seguindo",
+  "followers": "Seguidores",
+  "followerEstimate": "Estimativa baseada em relays públicos",
+  "followerCoverage": "Cada relay público pode mostrar seguidores diferentes. A lista pode não coincidir com o total estimado.",
+  "connectionsUnavailable": "Não foi possível carregar a lista. Tente novamente.",
+  "connectionsEmpty": "Nenhuma conta encontrada nos relays públicos.",
+  "refreshFailed": "Não foi possível atualizar. Mostrando posts salvos.",
+  "refreshing": "Buscando posts…",
+  "retryOlder": "Tentar carregar posts anteriores novamente",
+  "windowLimit": "Você chegou ao limite desta visualização.",
   "global": "Global",
   "refresh": "Atualizar",
   "relaySettings": "Relays do feed",
@@ -157,8 +167,8 @@
     "error": "Erro ao falar com o relay"
   },
   "packsTitle": "Encontre quem seguir",
-  "packsSubtitle": "Pacotes curados dos relays que você lê. Siga um e o seu feed se enche.",
-  "packsEmpty": "Ainda não há pacotes iniciais nos seus relays. A aba Global é o outro caminho.",
+  "packsSubtitle": "Escolha um pacote para seguir seus integrantes e preencher seu feed.",
+  "featuredPack": "Destaque · O Obelisk adicionou {account}",
   "packAllFollowed": "Você segue todos",
   "packFollowed": "Você seguiu o pacote",
   "highlights": "Destaques",
@@ -175,14 +185,14 @@
     "writesAbout": "Escreve sobre",
     "follows": "Segue",
     "publishesTo": "Publica em",
-    "relaysHelp": "Da lista de relays NIP-65 dessa pessoa. É onde procurar as notas dela."
+    "relaysHelp": "Estes são os servidores onde essa pessoa publica suas notas."
   },
   "note": {
     "openIn": "Abrir em"
   },
   "profileViewer": {
     "notFound": "Perfil não encontrado",
-    "notFoundHelp": "Não foi possível resolver esse identificador nos relays públicos."
+    "notFoundHelp": "Confira o endereço do perfil ou tente novamente em instantes."
   },
   "tagPage": {
     "notFound": "Tag não encontrada",

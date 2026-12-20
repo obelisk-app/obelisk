@@ -13,11 +13,12 @@ import { useSyncExternalStore } from 'react';
  */
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const subscribeReducedMotion = (notify: () => void) => {
+  if (!window.matchMedia) return () => {};
   const mq = window.matchMedia(REDUCED_MOTION);
   mq.addEventListener('change', notify);
   return () => mq.removeEventListener('change', notify);
 };
-const readReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
+const readReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false;
 const readReducedMotionOnServer = () => false;
 
 export function usePrefersReducedMotion(): boolean {

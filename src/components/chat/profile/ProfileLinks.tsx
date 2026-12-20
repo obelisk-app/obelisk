@@ -47,7 +47,7 @@ export default function ProfileLinks({
       )}
 
       {(site || lud16) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <div className="profile-contact-links mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           {site && (
             <Link native variant="text"
               href={site}
@@ -57,7 +57,7 @@ export default function ProfileLinks({
               data-testid="profile-website"
             >
               <GlobeIcon size={13} strokeWidth={2} />
-              {prettyUrl(site)}
+              <span>{prettyUrl(site)}</span>
             </Link>
           )}
           {lud16 && (
@@ -67,7 +67,7 @@ export default function ProfileLinks({
               title={lud16}
             >
               <ZapIcon size={13} strokeWidth={2} />
-              {lud16}
+              <span>{lud16}</span>
             </TextButton>
           )}
         </div>

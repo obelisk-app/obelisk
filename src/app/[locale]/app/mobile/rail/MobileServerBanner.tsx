@@ -7,8 +7,13 @@ import MobileRelayStatus from '@/components/relay/MobileRelayStatus';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import { useMobileServerBanner } from '@/hooks/shell/mobile/rail/useMobileServerBanner';
 import { avatarStyle } from '@/utils/shell/mobile/avatar-style';
-import { MoreIcon, PlusIcon, SearchIcon } from '@/assets/icons';
+import { BellIcon, MenuIcon, PlusIcon, SearchIcon } from '@/assets/icons';
+import HintDot from '@/components/hints/HintDot';
+import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
 import Heading from '@/components/ui/layout/Heading';
+import { RelayHorizon } from '@/assets/illustrations/relay/RelayHorizon';
+import { colorFor } from '@/utils/relay-url/relay-tile-style';
+import { shortHost } from '@/utils/relay-url/url-host';
 
 /**
  * The active relay's banner above the phone's channel list: its banner
@@ -24,6 +29,8 @@ export function MobileServerBanner({
   iconUrl,
   bannerUrl,
   onSearch,
+  onInbox,
+  backgroundPings,
   onCreateChannel,
   onOpenMenu,
 }: {
@@ -35,23 +42,32 @@ export function MobileServerBanner({
   iconUrl?: string | null;
   bannerUrl?: string | null;
   onSearch: () => void;
+  onInbox?: () => void;
+  backgroundPings?: number;
   onCreateChannel: () => void;
   onOpenMenu: () => void;
 }) {
   const t = useTranslations();
   const vm = useMobileServerBanner(relayUrl);
+  const mentions = useUnreadMentionCount(relayUrl);
   return (
     <header className="server-banner" data-testid="mobile-server-banner">
-      {bannerUrl ? (
+      <RelayHorizon accent={colorFor(relayUrl ? shortHost(relayUrl) : label)} />
+      {bannerUrl && (
         <RemoteImage className="server-banner-img" src={bannerUrl} alt="" aria-hidden="true" />
-      ) : (
-        <div className="server-banner-fallback" aria-hidden="true" />
       )}
       <div className="server-banner-shade" aria-hidden="true" />
       <div className="server-banner-actions">
         <MobileRelayStatus relays={vm.socialRelays} activeRelay={relayUrl} onOpenSettings={vm.openRelaySettings} />
+        {onInbox && (
+          <Button variant="mobileIcon" className="action-inbox" aria-label={t('shell.inbox.title')}
+            aria-description={mentions ? t('shell.desktop.channels.mentions', { count: mentions }) : undefined} onClick={onInbox}>
+            <BellIcon size={20} />
+            {mentions ? <span className="activity-dot" aria-hidden="true" /> : <HintDot hintId="inbox" />}
+          </Button>
+        )}
         <Button variant="mobileIcon" className="action-search" aria-label={t('mobile.header.search')} onClick={onSearch}>
-          <SearchIcon size={20} strokeWidth={1.5} />
+          <SearchIcon size={20} strokeWidth={2} />
         </Button>
         <Button
           variant="mobileIcon"
@@ -63,7 +79,7 @@ export function MobileServerBanner({
           <PlusIcon size={20} />
         </Button>
         <Button variant="mobileIcon" className="action-menu" aria-label={t('mobile.header.spaceMenu')} onClick={onOpenMenu}>
-          <MoreIcon size={20} strokeWidth={1.5} />
+          <MenuIcon size={20} strokeWidth={2} />
         </Button>
       </div>
       <div className="server-banner-meta">
@@ -76,7 +92,7 @@ export function MobileServerBanner({
         </div>
         <div className="server-banner-copy">
           <Heading as="h2">
-            <RelayDeckPicker relays={relays} activeRelay={relayUrl} onSelect={(url) => onSelectRelay?.(url)} onAdd={onAddRelay}>
+            <RelayDeckPicker relays={relays} activeRelay={relayUrl} backgroundPings={backgroundPings} onSelect={(url) => onSelectRelay?.(url)} onAdd={onAddRelay}>
               {label}
             </RelayDeckPicker>
           </Heading>

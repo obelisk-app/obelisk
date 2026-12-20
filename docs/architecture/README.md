@@ -8,7 +8,7 @@ This section describes current runtime ownership. Start with [AGENTS.md](../../A
 |---|---|---|
 | Public site | `src/app/[locale]/(site)/layout.tsx` owns Navbar, Footer, the shared background and `IntlScope scope="public"`; pages own their content | Immutable per-build HTML and script hashes; no bridge provider |
 | Chat application | `/app` owns `AppProviders`; `AppGate` selects one desktop or phone shell | Dynamic document with a fresh nonce; shared session, read state, channel voice and DM call lifetimes survive shell changes |
-| Notes and profiles | `/notes/[id]/page.tsx` and `/p/[id]/page.tsx` own `IntlScope scope="viewer"` and `BridgeRoute` | Dynamic documents; server relay lookups supply content and client islands provide signed-in interactions |
+| Notes and profiles | `(site)/notes/[id]/page.tsx` and `(site)/p/[id]/page.tsx` own `IntlScope scope="viewer"` and `BridgeRoute` | Dynamic documents under the site navbar and footer. `/p/` accepts npub, nprofile, hex and `name@domain`. The server resolves the exact NIP-05 name over HTTPS with checked public DNS, no redirects, a timeout and a size limit. Page and metadata share one request-scoped binding. Profile previews use its npub. |
 | Hashtags and relay shares | `/t/[tag]/page.tsx` and `/r/[code]/page.tsx` own their `hashtag` and `relayShare` scopes plus `BridgeRoute` | Dynamic documents; each page carries its own boundary instead of a forwarding layout |
 | Standalone voice | Voice layout shares viewport policy; individual pages select form or room messages | Dynamic document; voice runtime remains lazy-loaded |
 

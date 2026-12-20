@@ -15,6 +15,9 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import { useTranslations } from 'next-intl';
 import FeedList from '@/components/social/feed/FeedList';
+import ComposeFab from '@/components/social/feed/ComposeFab';
+import IconButton from '@/components/ui/buttons/IconButton';
+import { ArrowUpIcon } from '@/assets/icons';
 import { ComposeButton } from '@/components/social/feed/FeedControls';
 import NoteComposer from '@/components/social/composer/NoteComposer';
 import MobileComposer from '@/components/social/composer/MobileComposer';
@@ -24,6 +27,7 @@ import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import InlineReader from '@/components/social/article/InlineReader';
 import ProfileLinks from './ProfileLinks';
+import ProfileCounts from './ProfileCounts';
 import MediaGrid from '../gallery/MediaGrid';
 import { ProfileHeader } from './ProfileHeader';
 import { ProfileActions } from './ProfileActions';
@@ -42,6 +46,8 @@ type NostrProfileProps = {
   onOpenSettings?: () => void;
   /** Phone presentation: full-screen composer instead of the inline card. */
   mobile?: boolean;
+  /** Only a primary in-app screen or expanded reader may load social counts. */
+  mainView?: boolean;
   /**
    * Server-fetched kind 0, for the public `/p` page.
    *
@@ -51,6 +57,8 @@ type NostrProfileProps = {
    * than what the static page showed before.
    */
   initialMeta?: Partial<JsUserMetadata> | null;
+  /** A public document scrolls with the site and has a reachable footer. */
+  publicProfile?: { address: string | null; notes: NostrEvent[]; openNote: (id: string) => void };
   /**
    * The host draws the close control. Desktop panes have a header with
    * back/expand now, and a second floating ✕ on top of the banner was one
@@ -68,18 +76,19 @@ export default function NostrProfile({
   onOpenProfile,
   onOpenSettings,
   mobile = false,
+  mainView = false,
   initialMeta = null,
+  publicProfile,
   hideClose = false,
 }: NostrProfileProps) {
   const t = useTranslations();
-  const vm = useNostrProfile(pubkey, initialMeta);
+  const vm = useNostrProfile(pubkey, initialMeta, publicProfile?.notes);
 
   // A thread or an article takes over the profile surface rather than
   // opening in a modal on top of it: same reasoning as the feed, a card
   // with a dimmed backdrop gives an article less room than the list it came
   // from.
-  if (vm.openArticle) {
-    return (
+  const reader = vm.openArticle ? (
       <InlineReader
         title={t('social.article')}
         onBack={vm.closeArticle}
@@ -87,11 +96,7 @@ export default function NostrProfile({
       >
         <ArticleReader note={vm.openArticle} onOpenProfile={onOpenProfile} />
       </InlineReader>
-    );
-  }
-
-  if (vm.openNoteId) {
-    return (
+    ) : vm.openNoteId ? (
       <InlineReader
         title={t('social.thread')}
         onBack={vm.closeNote}
@@ -99,12 +104,15 @@ export default function NostrProfile({
       >
         <NoteThread noteId={vm.openNoteId} onOpenProfile={onOpenProfile} onOpenNote={vm.setOpenNoteId} />
       </InlineReader>
-    );
-  }
+    ) : null;
 
-  return (
+  const profile = (
+    <>
+    {reader}
     <div
-      className={(settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
+      style={reader ? { display: 'none' } : undefined}
+      ref={mobile && settingsMode && vm.isMe ? vm.ownProfileRef : undefined}
+      className={publicProfile ? 'profile-view-screen' : (settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
       data-testid="nostr-profile"
     >
       <ProfileHeader
@@ -115,17 +123,19 @@ export default function NostrProfile({
         mobile={mobile}
         settingsMode={settingsMode}
         hideClose={hideClose}
+        publicPage={!!publicProfile}
+        address={publicProfile?.address}
         onClose={onClose}
         onEditProfile={onEditProfile}
         onOpenSettings={onOpenSettings}
-        onCreatePost={vm.composeNote}
         onCopyNpub={vm.copyNpub}
         onExpandMedia={vm.setExpandedMedia}
       />
 
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
+      {(publicProfile || mainView) && <ProfileCounts key={pubkey} pubkey={pubkey} onOpenProfile={onOpenProfile} />}
 
-      <ProfileActions
+      {(!publicProfile || vm.follow.signedIn) && <ProfileActions
         pubkey={pubkey}
         isMe={vm.isMe}
         following={vm.follow.following}
@@ -134,11 +144,11 @@ export default function NostrProfile({
         followError={vm.follow.followError}
         onToggleFollow={() => void vm.follow.toggleFollow()}
         onMessage={onMessage}
-      />
+      />}
 
       {/*
         Desktop composes in place; a phone gets the full-screen sheet from
-        the ✎ button in the header instead, because an inline row plus a
+        the floating pencil instead, because an inline row plus a
         keyboard leaves about two lines to write in.
       */}
       {vm.isMe && !mobile && (vm.composer?.kind === 'note' ? (
@@ -159,36 +169,20 @@ export default function NostrProfile({
         />
       ))}
 
-      <ProfileFeedTabs tab={vm.tab} onTab={vm.setTab} />
+      <ProfileFeedTabs mobile={mobile} tab={vm.tab} onTab={vm.setTab} />
 
       <div className="profile-feed-content min-h-40 flex-1" aria-live="polite" role="tabpanel">
-        {vm.tab === 'media' ? (
-          vm.media.length > 0 ? (
-            <MediaGrid items={vm.media} onOpen={vm.setExpandedMedia} />
-          ) : (
-            <div className="flex min-h-40 items-center justify-center px-6 text-center text-sm text-lc-muted" data-testid="profile-feed-empty">
-              {t(vm.state.error ? 'social.profileFeed.loadFailed' : 'social.profileFeed.empty')}
-            </div>
-          )
-        ) : (
           <FeedList
             state={{ ...vm.state, notes: vm.visibleNotes }}
+            grid={vm.tab === 'media' ? <MediaGrid items={vm.media} onOpen={vm.setExpandedMedia} /> : undefined}
+            manualPagination={!!publicProfile}
             onOpenProfile={onOpenProfile}
-            onOpenNote={vm.setOpenNoteId}
+            onOpenNote={publicProfile?.openNote ?? vm.setOpenNoteId}
             onReply={vm.startReply}
             onQuote={vm.startQuote}
             onOpenArticle={vm.handleOpenArticle}
           />
-        )}
       </div>
-
-      {mobile && vm.composer && (
-        <MobileComposer
-          mode={vm.composer}
-          onPublished={vm.notePublished}
-          onClose={vm.closeComposer}
-        />
-      )}
 
       {!mobile && vm.composer && vm.composer.kind !== 'note' && (
         <Modal onClose={vm.closeComposer} testId="profile-composer-modal" panelClassName="w-full max-w-lg mx-4 flex max-h-[85vh] flex-col overflow-hidden rounded-xl border border-lc-border bg-lc-dark shadow-xl">
@@ -209,6 +203,25 @@ export default function NostrProfile({
 
       {vm.expandedMedia && (
         <ProfileMediaLightbox url={vm.expandedMedia} onClose={vm.closeMedia} />
+      )}
+    </div>
+    </>
+  );
+  if (!mobile) return profile;
+  return (
+    <div className="relative h-full min-h-0 flex-1">
+      {profile}
+      {!reader && settingsMode && vm.isMe && vm.backToTop && !vm.composer && !vm.expandedMedia && (
+        <IconButton tone="overlay" size="11" aria-label={t('social.profileFeed.backToTop')} onClick={vm.backToTop}
+          data-testid="profile-back-to-top" className="absolute right-4 top-[calc(env(safe-area-inset-top)+78px)] z-20 border border-white/15 shadow-lg">
+          <ArrowUpIcon size={21} />
+        </IconButton>
+      )}
+      {!reader && vm.isMe && !vm.composer && !vm.expandedMedia && (
+        <ComposeFab mobile onCompose={vm.composeNote} testId="profile-create-post" />
+      )}
+      {vm.composer && (
+        <MobileComposer mode={vm.composer} onPublished={vm.notePublished} onClose={vm.closeComposer} />
       )}
     </div>
   );

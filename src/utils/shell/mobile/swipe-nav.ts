@@ -2,7 +2,9 @@ import { urlFor, type NavState, type ScreenName } from './url-state';
 import { initialNav, NAV_ORDER, SUB_TO_NAV } from '@/constants/shell/mobile';
 
 export function isAdjacentTabSwitch(from: ScreenName, to: ScreenName): boolean {
-  return Math.abs(NAV_ORDER.indexOf(from) - NAV_ORDER.indexOf(to)) === 1;
+  const a = NAV_ORDER.indexOf(from);
+  const b = NAV_ORDER.indexOf(to);
+  return a >= 0 && b >= 0 && Math.abs(a - b) === 1;
 }
 
 export type SwipeNavAction =
@@ -87,7 +89,7 @@ export function neighborsFor(arg: NavState | ScreenName): { left: ScreenName | n
 
 // Decide what a horizontal swipe means for the current screen.
 //
-// On a top-level tab (server / dms-list / inbox / settings-profile) swipe
+// On a top-level tab (server / dms-list / feed / settings-profile) swipe
 // cycles through NAV_ORDER. On a sub-screen we anchor at the parent's index
 // in NAV_ORDER and step past it: swipe-left → parentIdx + 1, swipe-right →
 // parentIdx - 1, no-op at the ends. So a horizontal gesture is always a

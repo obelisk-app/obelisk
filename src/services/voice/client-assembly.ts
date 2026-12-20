@@ -24,6 +24,7 @@ export interface VoiceRoomHooks {
   expectSfu(): boolean;
   /** The remote said the room is full; the client leaves. */
   onRoomFull(): void;
+  onHostLeft?(): void;
   /** A roster or signal REQ was rate-limit CLOSEd and is backing off (or recovered). */
   onSubscriptionDegraded(which: 'roster' | 'signals', degraded: boolean): void;
 }
@@ -47,15 +48,17 @@ export function assembleVoiceRoom(
 ): VoiceRoomParts {
   const signer = options.signer ?? 'nsec';
   const transport = createVoiceTransport({
+    browserHost: options.browserHost,
     relayUrl: options.originRelayUrl ?? null,
     onSubscriptionDegraded: hooks.onSubscriptionDegraded,
   });
-  const room = new RoomState(selfPubkey, ui, options.events ?? {});
+  const room = new RoomState(selfPubkey, ui, options.events ?? {}, options.browserHost);
   // `sfu` and `mesh` are declared below; the closures resolve them at call
   // time, which is after construction.
   const localMedia: LocalMedia = new LocalMedia({
     room,
-    sfu: () => sfu.client,
+    // Bootstrap publishes the current capture snapshot once both transports exist.
+    sfu: () => sfu.client?.readyToPublish ? sfu.client : null,
     roster: () => mesh.roster(),
     // Republish the beacon soon so other peers see the claim (or its
     // release) before they race past us for the slot.
@@ -65,7 +68,7 @@ export function assembleVoiceRoom(
     onEntry: (entry) => {
       // The entry only feeds discovery while on mesh; the SFU's own
       // participant list is authoritative otherwise.
-      if (sfu.active) return;
+      if (sfu.active || options.browserHost) return;
       if (entry?.mode === 'mesh') mesh.setPassiveParticipantHints(entry.participantPubkeys ?? []);
       else mesh.setPassiveParticipantHints([]);
     },
@@ -100,6 +103,7 @@ export function assembleVoiceRoom(
     sfuPubkey: () => sfu.pubkey,
     sfuActive: () => sfu.active,
     onRoomFull: hooks.onRoomFull,
+    onHostLeft: hooks.onHostLeft,
   });
   return { transport, room, localMedia, watcher, sfu, mesh };
 }

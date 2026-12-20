@@ -45,7 +45,10 @@ export function staticCardFile(locale: Locale, ref: StaticCardRef): string {
 
 /** The card's path on the site: the static file with its version, or the live route in the page's language. */
 export function ogCardPath(locale: Locale, ref: OgCardRef): string {
-  if ('live' in ref) return localizedPath(locale, `${OG_LIVE_ROUTE}/${ref.live}/${encodeURIComponent(ref.id)}`);
+  if ('live' in ref) {
+    const route = localizedPath(locale, `${OG_LIVE_ROUTE}/${ref.live}/${encodeURIComponent(ref.id)}`);
+    return ref.live === 'profile' ? `${route}?v=3` : route;
+  }
   const file = staticCardFile(locale, ref);
   const version = OG_CARD_VERSIONS[file];
   return version ? `${file}?v=${version}` : file;
@@ -64,7 +67,7 @@ export function ogImage(t: Translate, locale: Locale, ref: OgCardRef, title: str
 export function excerpt(text: string, max: number): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max - 1);
+  const cut = clean.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
   const space = cut.lastIndexOf(' ');
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
 }

@@ -191,6 +191,19 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
   }
 
   private onRosterSnapshot(roster: VoicePresence[]): void {
+    const host = this.room.browserHost;
+    if (host && host !== this.selfPubkey) {
+      const presence = roster.find(p => p.pubkey === host);
+      if (presence) {
+        this.room.hostedGuests = presence.connectedTo.filter(pk => pk !== this.selfPubkey && pk !== host).slice(0, 32);
+        this.room.setRoster([...this.room.connectedPubkeys]);
+      } else if (this.known.roster().some(p => p.pubkey === host)) {
+        // A delayed signer or relay reconnect must not kill healthy WebRTC media.
+        if (!this.room.connectedPubkeys.has(host)) this.deps.onHostLeft?.();
+        return;
+      }
+    }
+    if (host) roster = roster.map(p => ({ ...p, isSfu: false, isMeshTestPeer: false }));
     const { newMeshTestPeers } = this.known.ingest(roster);
     for (const presence of roster) if (presence.interactiveSigner) this.room.peers.get(presence.pubkey)?.allowInteractiveApproval();
     for (const pk of newMeshTestPeers) {

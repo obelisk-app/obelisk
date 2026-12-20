@@ -8,6 +8,7 @@ import type { VoiceSigner } from '@/constants/voice/client';
 import type { VoiceUiSink } from './ui-sink';
 
 export interface VoiceClientOptions {
+  browserHost?: string;
   /**
    * Authoritative member list for this channel (NIP-29 kind 39002 pubkeys).
    * Non-members' presence beacons and signaling events are dropped, and the

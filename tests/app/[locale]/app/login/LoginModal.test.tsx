@@ -41,7 +41,7 @@ vi.mock('@/utils/identity/display-name', async (importOriginal) => ({
   randomProfileName: () => 'Brave Badger',
 }));
 
-vi.mock('@/app/[locale]/app/login/GeneratedProfileEnhancements', () => ({
+vi.mock('@/app/[locale]/app/login/AccountSetup', () => ({
   default: ({ onDraftChange }: { onDraftChange: (patch: Record<string, string>) => void }) => {
     updateDraft = onDraftChange;
     return null;
@@ -55,6 +55,7 @@ vi.mock('@nostr-wot/ui', async () => {
       sdkProps = props;
       return React.createElement('div', { className: 'nui-modal-overlay' },
         React.createElement('div', { className: 'nui-modal obelisk-login-modal', 'data-testid': 'sdk-login' },
+          (props.guide as { setup: (controls: object) => React.ReactNode }).setup({}),
           React.createElement('button', { 'aria-label': 'Close', onClick: props.onClose }),
           React.createElement('div', { className: 'nui-qr-wrap' },
             React.createElement('div', { className: 'nui-qr', 'data-testid': 'sdk-qr' }),
@@ -97,8 +98,7 @@ describe('LoginModal generated identity flow', () => {
   it('publishes the complete profile before the npub step and enters without another write', async () => {
     renderLocalized(<LoginModal />);
 
-    expect(sdkProps.profileSetup).toBe(true);
-    expect(sdkProps.profileRelays).toEqual([]);
+    expect(sdkProps.profileSetup).toBeUndefined();
     expect(sdkProps.closeOnSuccess).toBe(false);
     expect(sdkProps.showRememberToggle).toBe(false);
     expect(sdkProps.nip46Metadata).toEqual({
@@ -245,11 +245,11 @@ describe('LoginModal generated identity flow', () => {
       copyUri: (uri: string) => Promise<boolean>;
     };
     expect(options.labels.openSigner).toBe('Open in signer app');
-    expect(options.labels.copyUri).toBe('Copy connection URI');
-    expect(options.labels.pasteUri).toBe('Use bunker URI');
+    expect(options.labels.copyUri).toBe('Copy connection link');
+    expect(options.labels.pasteUri).toBe('Paste link');
     expect(options.labels.regenerate).toBe('Regenerate connection code');
     expect(options.labels.qrCopy).toBe('Copy connection URI from QR code');
-    expect(options.labels.signerHint).toBe('Scan with Nostr WoT, Amber, or another NIP-46 signer.');
+    expect(options.labels.signerHint).toContain('Scan this code');
     expect(options.copyOnOpen).toBe(true);
     expect(options.signerHref('nostrconnect://pairing', 'Android')).toContain('intent://pairing');
     expect(options.copyUri).toBeTypeOf('function');
@@ -299,7 +299,8 @@ describe('LoginModal generated identity flow', () => {
       expect(sdkProps.styles).toEqual({ error: { display: 'none' } });
       expect(screen.getByTestId('sdk-login')).toBe(oldQr);
       await act(async () => { await vi.advanceTimersByTimeAsync(250); });
-      expect(screen.getByTestId('sdk-login')).not.toBe(oldQr);
+      expect(screen.getByTestId('sdk-login')).toBe(oldQr);
+      expect(sdkProps.guide).toMatchObject({ retryQr: 1 });
     } finally {
       vi.useRealTimers();
     }

@@ -73,7 +73,8 @@ export class MetadataEoseLadder {
       // later rung a no-op.
       const result = await this.ctx.queryRelaysWithConfidence(relays, { kinds: [KIND_GROUP_METADATA] }, 6000, { cache: 'bypass' });
       events = result.events;
-      if (events.length === 0 && !result.complete) return;
+      // A partial empty reply isn't confirmation, but this timer was already
+      // consumed. Continue the bounded ladder below, after the epoch guard.
     } catch {
       if (epoch !== this.epoch || !this.ctx.session() || this.ctx.currentRelayUrl.get() !== relay) return;
       this.handleEose();

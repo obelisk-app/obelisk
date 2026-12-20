@@ -1,4 +1,4 @@
-# Relay layout & branding (operator-controlled, shared)
+# Relay layout and branding
 
 Two NIP-78 (kind 30078) replaceable parameterized events let admins control
 what every user sees for a given relay:
@@ -7,7 +7,7 @@ what every user sees for a given relay:
 - **Branding**: relay icon, banner, display name, description.
   `src/services/relay/relay-branding.ts`
 
-Both accept one authoritative author: the validated NIP-11 operator identity.
+Branding accepts the NIP-11 operator identity. Layout also supports a relay-signed snapshot when the server advertises delegated editing.
 
 Server media favorites use the same operator-author model, but they are stored as
 NIP-51 `kind:30030` emoji-set events instead of NIP-78. See
@@ -51,13 +51,17 @@ Branding tags: `["icon", url]`, `["banner", url]`, `["name", text]`,
 
 ## Who can edit (the "authors" set)
 
-The only pubkey accepted as authoritative for relay-wide settings is the
-validated NIP-11 `contact` npub when present, falling back to the relay's
-NIP-11 `pubkey`.
+The operator is the validated NIP-11 `contact` npub, falling back to `pubkey`.
+On older relays this identity controls the layout. With NIP-11 `channel_moderation`
+version 1 and `signed_layouts: true`, the relay checks the authenticated signer
+against its current administrators and configured moderators. Public editor
+fingerprints let the PWA show the category editor directly from the desktop gear
+or the phone server menu. Channel grants and badges confer no server permissions.
 
-The sidebar gear is rendered only when the active identity matches that
-operator key. Layout, branding, and server-media subscriptions use the same key, so
-events from channel admins or unrelated pubkeys are ignored client-side.
+The relay signs the accepted layout. Clients read that service signature and
+legacy operator layouts, never arbitrary moderator events. Latest timestamp wins,
+then lowest event ID. Editors should reload before overwriting concurrent changes.
+Branding, roles and media stay operator-only. The new protocol is pending relay QA.
 
 ## Security boundary
 

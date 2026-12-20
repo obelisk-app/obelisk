@@ -33,14 +33,12 @@ export const MORE_REACTIONS = '+';
 export const NAV_HINT_ANCHOR: Partial<Record<ScreenName, string>> = {
   feed: 'nav-feed',
   'dms-list': 'dm-list',
-  inbox: 'inbox-tabs',
   'settings-profile': 'profile-button',
 };
 
 export const NAV_HINT_ID: Partial<Record<ScreenName, string>> = {
   feed: 'feed-source',
   'dms-list': 'dms',
-  inbox: 'inbox',
   'settings-profile': 'identity',
 };
 
@@ -55,7 +53,7 @@ export const EMPTY_REACTIONS: never[] = [];
 
 // Top-level bottom-nav screens, left-to-right. Swipe-left advances; swipe-right
 // retreats.
-export const NAV_ORDER: ScreenName[] = ['server', 'feed', 'dms-list', 'inbox', 'settings-profile'];
+export const NAV_ORDER: ScreenName[] = ['server', 'dms-list', 'feed', 'settings-profile'];
 
 // Sub-screens map back to the top-level tab they belong to. This lets us treat
 // a horizontal swipe on a sub-screen as if the user were on its parent - both
@@ -64,6 +62,7 @@ export const NAV_ORDER: ScreenName[] = ['server', 'feed', 'dms-list', 'inbox', '
 // switch and never a within-tab pop. To go back inside a tab the user uses the
 // header back-button or re-taps the active bottom-nav item.
 export const SUB_TO_NAV: Partial<Record<ScreenName, ScreenName>> = {
+  inbox: 'server',
   channel: 'server',
   'voice-room': 'server',
   forum: 'server',

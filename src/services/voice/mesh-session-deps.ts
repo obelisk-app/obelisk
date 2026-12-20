@@ -31,4 +31,5 @@ export interface MeshSessionDeps {
   sfuActive(): boolean;
   /** The remote said the room is full; the owner leaves. */
   onRoomFull(): void;
+  onHostLeft?(): void;
 }

@@ -7,7 +7,6 @@
  * this account's allowance is left, then: make a link, and the links already
  * made with who joined on each. Flow: docs/features/relay-invites.md.
  */
-import Section from '@/components/ui/layout/Section';
 import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/buttons/Button';
 import Text from '@/components/ui/layout/Text';
@@ -28,17 +27,16 @@ export default function RelayInviteSettings({ mobile = false }: { mobile?: boole
   const me = vm.me;
 
   return (
-    <Section
-      variant={mobile ? 'mobile' : 'settings'}
-      headingAs="h3"
-      title={t('settings.invites.title')}
-      className={mobile ? undefined : 'space-y-4'}
-      contentClassName={mobile ? 'settings-row !block space-y-4' : undefined}
+    <section
+      aria-label={t('settings.invites.title')}
+      className={mobile ? 'settings-row !block space-y-4' : 'space-y-4'}
       data-testid="relay-invite-settings"
     >
       <RelayInviteRelayPicker choices={vm.choices} value={vm.relay} onPick={vm.pick} mobile={mobile} />
 
-      {vm.loading ? (
+      {vm.idle ? (
+        <Button disabled={!vm.ready} onClick={vm.retry} data-testid="manage-invites">{t('settings.invites.manage')}</Button>
+      ) : vm.loading ? (
         <Skeleton variant="pulse" className="h-16 rounded-lg bg-lc-border/40" data-testid="relay-invites-loading" />
       ) : vm.failed ? (
         <div className="space-y-2" data-testid="relay-invites-failed">
@@ -49,7 +47,7 @@ export default function RelayInviteSettings({ mobile = false }: { mobile?: boole
         <Text as="p" size="xs" tone="default" data-testid="relay-invites-no-api">{t('settings.invites.noApi', { relay: vm.relayName })}</Text>
       ) : (
         <>
-          {me.invited_by && <RelayInviteInvitedBy pubkey={me.invited_by.pubkey} at={me.invited_by.at} />}
+          {me.invited_by && me.invited_by.pubkey !== me.pubkey && <RelayInviteInvitedBy pubkey={me.invited_by.pubkey} at={me.invited_by.at} />}
           <RelayInviteAllowance explanation={vm.explanation ?? ''} allowance={vm.allowance} spent={vm.spent} relayName={vm.relayName} />
           {vm.created && <RelayInviteNewLink link={vm.created} relayName={vm.relayName} />}
           {vm.canCreate && vm.limits && (
@@ -78,6 +76,6 @@ export default function RelayInviteSettings({ mobile = false }: { mobile?: boole
           )}
         </>
       )}
-    </Section>
+    </section>
   );
 }

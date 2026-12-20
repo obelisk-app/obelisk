@@ -69,24 +69,22 @@ remembered, so the next look asks again. With an extension or a bunker each
 signature can be a prompt, which is why answers are shared.
 
 - **The settings entry** (`useCanInvite`, `hooks/settings/invite/`): shown
-  when, on the relay in view or another relay in the person's list, the
-  account has a `basis` or has made links (a spent allowance still leaves the
-  links and who joined). The relay in view is always asked; the others only
-  when signing is silent (`loginMethod === 'nsec'`), otherwise they count
-  once the panel's picker has asked them. Desktop: the User group of the
+  to signed-in accounts with a current relay, without asking for a signature.
+  Desktop: the User group of the
   settings nav (`UserSettingsModal`); phone: the first section of the
   preferences screen.
 - **The panel** (`components/settings/invite/RelayInviteSettings.tsx`,
   `useRelayInviteSettings`). Settings are global, so it starts with a relay
   picker (`RelayInviteRelayPicker`: the relay in view first, then the rest of
-  the person's list, by NIP-11 name and host). Picking one loads that relay's
-  `/me` and codes; it never changes the relay in view. A failed load shows
+  the person's list, by NIP-11 name and host). Picking one reads only cached
+  status. “Sign to manage invites” requests `/me` and codes for the selected
+  relay without changing the relay in view. A failed load shows
   Retry. Then: "Invited by" when the account came in on someone's link
   (`invited_by`); who can invite here and why, with the allowance as a meter
   ("7 of 10 left", `RelayInviteAllowance`); the create form
   (`RelayInviteCreateForm`, spec `services/relay/relay-invite-form.ts`:
   optional label only the creator sees, how many people, 1 to what is left,
-  all of it by default, and days, 7 by default, up to the grant's
+  one by default, and days, 7 by default, up to the grant's
   `max_ttl_secs` or 30); the new link shown on its own with Copy and Share
   (`navigator.share` where there is one; both only answer a click); active
   links, then "Past links" (expired, used up, turned off) folded. Each card
@@ -96,8 +94,8 @@ signature can be a prompt, which is why answers are shared.
   behind an inline confirmation. Turning a link off stops new joins; only the
   relay operator can remove people who already joined.
 - **The phone relay menu** (`useRelayMenuSheet`): where this account may
-  create links on that relay (`useCanMintOn`, asked only when signing is
-  silent, else a remembered answer), "Invite people…" opens the panel on that
+  create links on that relay (`useCanMintOn`, cached answers only),
+  "Invite people…" opens the panel on that
   relay (`openSettings('invites', { relay })`). Elsewhere the row reads
   "Share relay link" and copies the bare relay link, as before.
 

@@ -15,9 +15,9 @@
 import { useHintsStore } from '@/store/hints';
 
 export default function HintDot({ hintId }: { hintId: string }) {
-  const seen = useHintsStore((state) => state.seen.includes(hintId));
-  const muted = useHintsStore((state) => state.muted);
-  if (seen || muted) return null;
+  const mode = useHintsStore((state) => state.mode);
+  const seen = useHintsStore((state) => state.isSeen(hintId));
+  if (mode !== 'on' || seen) return null;
 
   return (
     <span

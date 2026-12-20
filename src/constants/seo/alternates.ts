@@ -28,4 +28,5 @@ export const OG_LOCALE: Record<Locale, string> = {
   pt: 'pt_BR',
 };
 
-export const SITE_URL = process.env.CORS_ORIGIN || 'https://obelisk.ar';
+export const SITE_URL = process.env.CORS_ORIGIN || (process.env.NEXT_PUBLIC_OBELISK_STAGING === '1'
+  ? 'https://test.obelisk.ar' : 'https://obelisk.ar');

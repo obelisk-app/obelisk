@@ -4,8 +4,8 @@ import Button from '@/components/ui/buttons/Button';
 import type { RefObject } from 'react';
 import { useFeedFloatingControls } from '@/hooks/social/feed/useFeedFloatingControls';
 import { useTranslations } from 'next-intl';
-import IconButton from '@/components/ui/buttons/IconButton';
-import { ArrowUpIcon, PlusIcon } from '@/assets/icons';
+import ComposeFab from './ComposeFab';
+import { ArrowUpIcon } from '@/assets/icons';
 
 /**
  * Back-to-top and the compose button, floating over the feed scroller.
@@ -60,17 +60,7 @@ export default function FeedFloatingControls({
       )}
 
       {showCompose && (
-        <IconButton
-          tone="primary"
-          size="14"
-          onClick={onCompose}
-          aria-label={t('social.profileFeed.createPost')}
-          title={t('social.profileFeed.createPost')}
-          className={`absolute right-5 z-20 shadow-2xl shadow-black/50 active:scale-95 ${mobile ? 'bottom-6' : 'bottom-5'}`}
-          data-testid="feed-compose-fab"
-        >
-          <PlusIcon size={24} strokeWidth={2.5} />
-        </IconButton>
+        <ComposeFab mobile={mobile} onCompose={onCompose} testId="feed-compose-fab" />
       )}
     </>
   );

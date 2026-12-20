@@ -8,23 +8,25 @@ import SearchBar from '../../search/SearchBar';
 import { CopyInviteLinkButton } from './CopyInviteLinkButton';
 import IconButton from '@/components/ui/buttons/IconButton';
 import { GearIcon, UsersIcon } from '@/assets/icons';
+import { ChannelKindGlyph } from '@/components/chat/channel/ChannelKindGlyph';
 
 type Props = {
   groupId: string;
   group: JsGroup | null | undefined;
   isAdmin: boolean;
+  canEdit?: boolean;
   showMembers: boolean;
   onToggleMembers: () => void;
   onOpenSettings: () => void;
 };
 
 /** The channel's title bar: name, admin badge, settings, members toggle, invite link, search. */
-export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMembers, onOpenSettings }: Props) {
+export function ChannelHeader({ groupId, group, isAdmin, canEdit, showMembers, onToggleMembers, onOpenSettings }: Props) {
   const t = useTranslations();
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-lc-border bg-lc-dark px-5 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="text-xl text-lc-muted">#</span>
+        <span className="shrink-0 text-xl text-lc-muted"><ChannelKindGlyph kind={group?.kind} size={20} /></span>
         <div className="min-w-0">
           <Row gap="2" align="center">
             <span className="truncate text-base font-bold text-lc-white">
@@ -40,7 +42,7 @@ export function ChannelHeader({ groupId, group, isAdmin, showMembers, onToggleMe
         </div>
       </div>
       <Row gap="2" align="center">
-        {isAdmin && (
+        {(isAdmin || canEdit) && (
           <IconButton
             size="9"
             shape="square"

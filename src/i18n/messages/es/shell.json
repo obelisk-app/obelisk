@@ -30,6 +30,7 @@
     "unreadTitle": "Menciones o respuestas sin leer",
     "unreadAria": "Menciones o respuestas sin leer en este relay",
     "switchTo": "Cambiar a esta comunidad",
+    "currentServer": "Servidor actual",
     "copyShareLink": "Copiar link para compartir",
     "copyPrompt": "Copiá este link",
     "remove": "Quitar",
@@ -114,8 +115,8 @@
       "readOnlyHint": "Todos leen; escriben los miembros",
       "privateHint": "Oculto; solo miembros",
       "textHint": "Mensajes, respuestas, reacciones",
-      "voiceHint": "Malla P2P, hasta 4 personas",
-      "sfuHint": "Enrutado por SFU, hasta 50 personas",
+      "voiceHint": "Conexión directa para grupos chicos o una computadora retransmite el audio y video. Para alojar necesitás buena subida y un procesador potente.",
+      "sfuHint": "Un servidor dedicado retransmite el audio y video. Podés cambiarlo en los ajustes del canal.",
       "forumHint": "Un feed de publicaciones, cada una con su propio chat",
       "voiceHelp": "Agrega una etiqueta <tag></tag>. Los miembros abren <url></url> para entrar.",
       "sfuHelp": "Agrega una etiqueta <tag></tag>. Se entra igual que a voz, pero el canal le avisa a los operadores “esperá una sala grande”. Un SFU autorizado se suma y reenvía el audio y video de todos, así la sala supera el techo de 4 pares de la malla.",
@@ -242,7 +243,7 @@
       "subtitle": "Lo ven todos en {host} · NIP-78 kind 30078"
     },
     "layout": {
-      "subtitle": "Diseño compartido para {host} · solo el operador puede editarlo · NIP-78 kind 30078",
+      "subtitle": "Los cambios en las categorías y el orden de los canales se aplican a todos en {host}.",
       "dragCategory": "Arrastrar categoría",
       "categoryName": "Nombre de la categoría",
       "channelCategory": "Categoría de {channel}",
@@ -362,6 +363,9 @@
     "failed": "La búsqueda falló. Probá de nuevo."
   },
   "hints": {
+    "offer": "¿Querés tips para usar Obelisk?",
+    "start": "Ver tips",
+    "skip": "Omitir",
     "gotIt": "Entendido",
     "dismissAll": "No mostrar tips",
     "replay": "Ver los tips de nuevo",
@@ -431,10 +435,10 @@
     "profileReady": "Tu perfil está listo",
     "copyNpub": "Copiar mi npub",
     "pastedKey": {
-      "title": "Pegaste tu clave privada",
-      "body": "Es la forma menos segura de entrar. Una extensión firmadora o un bunker mantienen tu clave fuera de esta página.",
+      "title": "¿Confiás en este dispositivo?",
+      "body": "Este navegador va a usar tu clave privada para entrar y publicar en tu nombre. Si compartís el dispositivo, usá una app de firma o una extensión.",
       "continue": "Seguir con esta clave",
-      "useSigner": "Usar una extensión o un bunker"
+      "useSigner": "Elegir otro método"
     },
     "notice": {
       "extensionUnverified": {
@@ -448,11 +452,11 @@
       "vaultUnavailable": "Este navegador no puede guardar tu clave de forma segura entre visitas, así que se cerró tu sesión. Una extensión firmadora o un bunker te mantienen conectado sin guardar una clave acá.",
       "unlockFailed": "No pudimos abrir tu clave guardada, así que se cerró tu sesión. Entrá de nuevo."
     },
-    "title": "Conectate a Nostr",
-    "subtitle": "Elegí cómo entrar",
-    "npubHelp": "Tu npub es la dirección pública de tu perfil. Compartila para que la gente te encuentre y te siga. Es seguro compartirla: tu nsec es la clave que queda privada.",
+    "title": "Entrá a Obelisk",
+    "subtitle": "Creá una cuenta o usá la que ya tenés en Nostr.",
+    "npubHelp": "Esta es tu dirección pública. Compartila si querés que te encuentren en Nostr.",
     "linkCopied": "Link copiado",
-    "shareMyProfile": "Compartir mi perfil",
+    "shareMyProfile": "Compartir",
     "connecting": "Conectando…",
     "enter": "Entrar a Obelisk",
     "shareTitle": "Mi perfil de Nostr",
@@ -466,18 +470,21 @@
       "changeBanner": "Cambiar banner",
       "uploadFailed": "No se pudo subir",
       "retry": "Reintentar",
-      "retryBanner": "Reintentar el banner"
+      "retryBanner": "Reintentar el banner",
+      "addPicture": "Agregar foto de perfil",
+      "help": "Tu nombre, tus fotos y tu descripción van a ser públicos en Nostr. Podés editarlos después."
     },
     "signer": {
-      "useBunkerUri": "Usar URI de bunker",
+      "useBunkerUri": "Pegar enlace",
       "openApp": "Abrir en la app firmadora",
-      "copyUri": "Copiar URI de conexión",
+      "copyUri": "Copiar enlace de conexión",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar. Intentá de nuevo o abrí tu app de firma.",
-      "fallbackHint": "Copiá el código y pegalo en tu firmante NIP-46.",
+      "fallbackHint": "Si la app no se abre, pegá el enlace en ella.",
       "regenerate": "Regenerar código de conexión",
       "qrCopy": "Copiar URI de conexión del código QR",
-      "connectionMethod": "Método de conexión del firmante remoto"
+      "connectionMethod": "Método de conexión del firmante remoto",
+      "help": "Aprobá la conexión en la app donde guardás tu clave."
     },
     "keyLoginFailed": "No se pudo iniciar sesión con esa clave.",
     "finishFailed": "No se pudo terminar de configurar tu cuenta. Probá de nuevo.",
@@ -485,48 +492,42 @@
       "back": "← Volver",
       "signingIn": "Entrando…",
       "methods": {
-        "extension": "Extensión del navegador",
-        "extensionHint": "NIP-07: Nostr WoT, Alby, nos2x",
-        "bunker": "Firmador remoto (bunker)",
-        "bunkerHint": "NIP-46: Nostr WoT, Amber u otro firmante NIP-46",
+        "extension": "Usar la extensión",
+        "extensionHint": "Confirmá en tu extensión de Nostr.",
+        "bunker": "Usar una app de firma",
+        "bunkerHint": "Amber, Nostr WoT o código QR.",
         "generate": "Crear una cuenta nueva",
-        "generateHint": "Genera un par de claves nuevo en este dispositivo",
+        "generateHint": "Sin correo ni teléfono.",
         "import": "Pegar clave privada",
-        "importHint": "nsec o hex de 64 caracteres, riesgoso en un navegador",
-        "importOrFile": "Clave privada o archivo de clave",
-        "importOrFileHint": "Pegá tu nsec o subí el archivo de clave que guardaste"
+        "importOrFile": "Usar mi copia o clave privada",
+        "importOrFileHint": "Elegí tu archivo o pegá tu clave."
       },
       "noExtension": {
         "title": "Instalá la extensión Nostr WoT",
-        "hint": "Extensión del navegador con firmador NIP-07 y filtro de spam por Web of Trust ↗",
         "error": "No encontramos una extensión NIP-07. Instalá la extensión Nostr WoT (nostr-wot.com/download), Alby, nos2x u otra firmadora de Nostr y recargá la página."
       },
       "import": {
-        "warning": "⚠️ Pegar tu clave privada en una página web es riesgoso. Si podés, usá una extensión del navegador (NIP-07) o un firmador remoto (NIP-46).",
+        "warning": "Hacelo solo en un dispositivo propio. Quien tenga tu clave puede entrar a tu cuenta.",
         "placeholder": "nsec1… o hex de 64 caracteres",
         "signIn": "Entrar",
-        "invalidKey": "Pegá una clave privada nsec1… o en hex de 64 caracteres.",
+        "invalidKey": "Revisá tu clave. Debe empezar con nsec1 o tener 64 caracteres hexadecimales.",
         "invalidNsec": "nsec inválida",
-        "or": "o",
-        "uploadFile": "Subir archivo de clave",
+        "or": "o pegá tu clave privada",
+        "uploadFile": "Elegir archivo de respaldo",
         "uploadFileHint": "El .txt que guardaste al crear la cuenta",
         "fileNoKey": "No encontramos una clave privada (nsec) en ese archivo.",
         "fileTooBig": "Ese archivo es demasiado grande para ser un archivo de clave.",
         "fileUnreadable": "No pudimos leer ese archivo."
       },
       "generated": {
-        "title": "Tu clave nueva",
-        "backupLead": "Guardá una copia",
-        "backupWhen": "antes",
-        "backupTail": "de continuar. Si la perdés, perdés tu identidad y no hay forma de recuperarla.",
+        "title": "Guardá tu copia",
         "nsecLabel": "Clave privada (nsec): guardala en secreto",
-        "copyNsec": "Copiar nsec",
-        "download": "Descargar .txt",
-        "acknowledge": "Ya guardé una copia de mi nsec. Entiendo que si la pierdo, pierdo el acceso a esta cuenta para siempre.",
+        "copyNsec": "Copiar clave privada",
+        "acknowledge": "Guardé el archivo y sé dónde encontrarlo.",
         "continue": "Continuar",
-        "downloadFile": "⬇ Descargá tu archivo de clave",
-        "downloadedFile": "✓ Archivo de clave guardado (descargar de nuevo)",
-        "downloadHint": "Guardalo en un lugar seguro. Para volver a entrar, subilo o pegá la nsec que tiene adentro."
+        "downloadFile": "Descargar mi copia",
+        "downloadedFile": "Volver a descargar",
+        "downloadHint": "El archivo .txt contiene tu clave privada. Guardalo en un lugar seguro. No lo compartas con nadie, ni con soporte."
       },
       "profile": {
         "title": "Armá tu perfil",
@@ -536,19 +537,27 @@
         "publishing": "Publicando…"
       },
       "bunker": {
-        "scanQr": "Escanear QR",
+        "scanQr": "App o QR",
         "authTitle": "Acción requerida",
         "authBody": "Aprobá el pedido en tu app firmadora y esto sigue solo. Tocá para abrirla ↗",
         "qrLabel": "Código QR de Nostr Connect",
-        "qrHint": "Escaneá con Nostr WoT, Amber u otro firmante NIP-46.",
+        "qrHint": "¿Usás otro dispositivo? Escaneá este código con tu app de firma.",
         "slowHint": "¿Sigue esperando? Algunas apps firmadoras escanean una sola vez por defecto: probá abrir el escáner de nuevo.",
         "restart": "Reiniciar",
         "generatingQr": "Generando QR…",
-        "pasteLabel": "Pegá una URI bunker:// de tu firmador remoto",
+        "pasteLabel": "Pegá el enlace bunker:// de tu app de firma",
         "connect": "Conectar"
       }
     },
-    "existingAccount": "Ya tengo una cuenta"
+    "existingAccount": "Ya tengo una cuenta",
+    "step": "Paso {step} de 3",
+    "backupHelp": "Para continuar, tenés que descargar tu copia y confirmar que la guardaste. Si perdés tu clave, Obelisk no puede recuperarla.",
+    "backupCheck": "Buscá obelisk-npub…txt en Descargas o donde lo guardaste. Si no aparece, volvé a descargarlo. No lo compartas.",
+    "showKey": "Mostrar clave privada",
+    "hideKey": "Ocultar clave privada",
+    "copyFailed": "No se pudo copiar. Seleccioná el texto para copiarlo a mano.",
+    "loginFailed": "No pudimos conectarnos. Probá de nuevo o elegí otra forma de entrar.",
+    "importTitle": "Recuperá tu cuenta"
   },
   "channel": {
     "create": {

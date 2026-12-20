@@ -367,7 +367,7 @@ describe('nostr-bridge', () => {
     const kinds = fake.state.published.map((e) => e.kind).sort();
     expect(kinds).toContain(9000);
     expect(kinds).toContain(9001);
-    expect(kinds).toContain(9003);
+    expect(kinds).toContain(9006);
     expect(kinds).toContain(9005);
 
     const put = fake.state.published.find((e) => e.kind === 9000);
@@ -377,11 +377,11 @@ describe('nostr-bridge', () => {
     expect(pTag?.[1]).toBe(target.pkHex);
     expect(pTag?.[2]).toBe('admin');
 
-    const remPerm = fake.state.published.find((e) => e.kind === 9003);
+    const remPerm = fake.state.published.find((e) => e.kind === 9006);
     expect(remPerm?.tags).toContainEqual(['h', 'grpA']);
     const permTag = remPerm?.tags.find((t) => t[0] === 'p');
     expect(permTag?.[1]).toBe(target.pkHex);
-    expect(permTag?.[2]).toBe('admin');
+    expect(permTag?.[2]).toBe('member');
 
     const del = fake.state.published.find((e) => e.kind === 9005);
     expect(del?.tags).toContainEqual(['e', 'evt-deadbeef']);

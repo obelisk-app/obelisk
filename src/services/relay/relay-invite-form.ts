@@ -12,7 +12,7 @@ const PROBLEM_KEY = {
 /**
  * Settings > Invite people, "Create link": an optional label only the
  * creator sees, how many people may use it (1 up to what is left of the
- * allowance, all of it by default) and how many days it lasts (7 by default,
+ * allowance, one by default) and how many days it lasts (7 by default,
  * up to the allowance's longest). The relay clamps again on its side.
  */
 export function relayInviteCreateForm(
@@ -21,7 +21,7 @@ export function relayInviteCreateForm(
   onCreated: (invite: RelayInviteCode) => void,
 ): FormSpec<InviteFormValues, RelayInviteCode> {
   return {
-    initial: { label: '', people: String(limits.maxPeople), days: String(limits.defaultDays) },
+    initial: { label: '', people: '1', days: String(limits.defaultDays) },
     validate: (values) => {
       const request = inviteCreateRequest(values, limits);
       return request.ok ? null : PROBLEM_KEY[request.problem];

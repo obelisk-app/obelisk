@@ -80,17 +80,18 @@ export function useCachedChannelHighlights(
  * the active relay. Inactive relays don't get a badge until cross-relay
  * mention-watch ships in a follow-up PR.
  */
-export function useHasAnyHighlights(ownPubkey: string | null): boolean {
+export function useHasAnyHighlights(ownPubkey: string | null, visible?: ReadonlySet<string>): boolean {
   const relay = useCurrentRelayUrl();
   const byGroup = useMessagesByGroup();
   const cursors = useReadStateStore((s) => s.groupCursors);
   return useMemo(() => {
     for (const groupId of Object.keys(byGroup)) {
+      if (visible && !visible.has(groupId)) continue;
       const list = byGroup[groupId];
       if (!list || list.length === 0) continue;
       const h = computeChannelHighlights(list, effectiveCursor(relay ? cursors[relayChannelKey(relay, groupId)] : undefined), ownPubkey);
       if (h.mentions > 0 || h.replies > 0) return true;
     }
     return false;
-  }, [byGroup, cursors, ownPubkey, relay]);
+  }, [byGroup, cursors, ownPubkey, relay, visible]);
 }

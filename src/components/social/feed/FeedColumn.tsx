@@ -3,7 +3,6 @@
 import type { RefObject } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useUserMetadata } from '@/services/nostr-bridge';
-import { useTranslations } from 'next-intl';
 import type { FeedState } from '@/hooks/social/feed/useFeed';
 import type { ContentFilter } from '@/services/social/kinds';
 import MediaGrid from '@/components/chat/gallery/MediaGrid';
@@ -13,8 +12,6 @@ import NoteComposer from '../composer/NoteComposer';
 import type { ComposerMode } from '@/hooks/social/composer/useNoteDraft';
 import { ComposeButton } from './FeedControls';
 import StarterPacks from './StarterPacks';
-import InfiniteSentinel from './InfiniteSentinel';
-import Text from '@/components/ui/layout/Text';
 
 /** The reading column: the inline compose row, then starter packs, the media grid, or the note list. */
 export default function FeedColumn({
@@ -62,7 +59,6 @@ export default function FeedColumn({
   onOpenTag: (tag: string) => void;
   onAtTopChange: (atTop: boolean) => void;
 }) {
-  const t = useTranslations();
   const meta = useUserMetadata(myPubkey ?? '');
   return (
     <>
@@ -95,31 +91,10 @@ export default function FeedColumn({
 
       {noFollows ? (
         <StarterPacks onOpenProfile={onOpenProfile} />
-      ) : filter === 'media' ? (
-        /*
-          A media filter that renders note rows is a text feed that happens
-          to contain pictures. Grid it, like every explore surface: the
-          point of picking Media is to look, and tapping a tile opens the
-          note it came from.
-        */
-        <>
-          <MediaGrid items={mediaItems} onOpen={onOpenMediaNote} />
-          {/*
-            The grid bypasses FeedList, and with it the sentinel that pages
-            the feed: scrolling a wall of images just stopped at the first
-            page.
-          */}
-          <InfiniteSentinel
-            onReach={state.loadMore}
-            disabled={state.exhausted || state.loadingMore}
-          />
-          {state.loadingMore && (
-            <Text as="p" variant="caption" className="py-6 text-center">{t('social.loadingMore')}</Text>
-          )}
-        </>
       ) : (
         <FeedList
           state={state}
+          grid={filter === 'media' ? <MediaGrid items={mediaItems} onOpen={onOpenMediaNote} /> : undefined}
           scrollRef={scrollRef}
           emptyLabel={emptyLabel}
           onOpenProfile={onOpenProfile}

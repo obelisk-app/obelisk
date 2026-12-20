@@ -39,7 +39,7 @@ export default async function Page() {
     <div className="min-h-screen">
 
       <Container width="3xl" as="main" className="px-6 pb-24 pt-28" data-testid="local-data-help">
-        <Link href="/help" variant="text" className="text-sm font-medium">
+        <Link href="/help" variant="button" buttonVariant="pillSecondary" size="sm" className="border border-white/20">
           {t('help.localData.back')}
         </Link>
         <Heading as="h1" variant="page" className="mt-5">

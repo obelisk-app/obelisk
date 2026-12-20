@@ -1,5 +1,5 @@
 import Container from '@/components/ui/layout/Container';
-import Link from '@/components/ui/navigation/Link';
+import GuideReturn from './GuideReturn';
 import type { ReactNode } from 'react';
 import type { Locale } from '@/i18n';
 import type { GuideFrontmatter } from '@/services/guides/guides';
@@ -8,6 +8,8 @@ import { useTranslations } from 'next-intl';
 import { HERO_REGISTRY } from '@/assets/illustrations/guides';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
+import { featureOrigin } from '@/utils/marketing/feature-origin';
+import { guidePath } from '@/utils/guides/guide-urls';
 
 interface Props {
   frontmatter: GuideFrontmatter;
@@ -24,6 +26,7 @@ interface Props {
 export default function ArticleShell({
   frontmatter,
   locale,
+  slug,
   readMinutes,
   backHref,
   backLabel,
@@ -35,15 +38,15 @@ export default function ArticleShell({
   const Hero = HERO_REGISTRY[frontmatter.heroComponent];
   const published = new Date(frontmatter.publishedAt);
   const updated = new Date(frontmatter.updatedAt || frontmatter.publishedAt);
+  const origin = featureOrigin(`${guidePath(slug)}#from-features`);
 
   return (
     <Container width="3xl" as="article" className="px-6 pt-28 pb-24" data-testid="article-shell">
-      <Link
-        href={backHref}
-        variant="text" className="inline-flex items-center gap-2 text-sm font-medium mb-6"
-      >
-        <span aria-hidden="true">←</span> {backLabel}
-      </Link>
+      <div id="from-features" className="scroll-mt-28">
+        <div id="from-learn" className="scroll-mt-28">
+          <GuideReturn slug={slug} featureId={origin} backHref={backHref} backLabel={backLabel} homeLabel={t('guides.index.backHome')} />
+        </div>
+      </div>
 
       <header className="mb-8">
         <div className="flex items-center gap-2 flex-wrap mb-4">

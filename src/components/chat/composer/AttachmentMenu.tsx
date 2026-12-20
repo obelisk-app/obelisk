@@ -24,11 +24,12 @@ export function AttachmentMenu({
   } = useAttachmentMenu(onContact, onNewSticker);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="composer-attachments relative">
       <AttachmentPickerInput inputRef={mediaRef} label={t('chat.composer.photos')} accept="image/*,video/*" onFiles={onFiles} />
       <AttachmentPickerInput inputRef={documentRef} label={t('chat.composer.document')} onFiles={onFiles} />
       <AttachmentPickerInput inputRef={cameraRef} label={t('chat.composer.camera')} accept="image/*" capture="environment" onFiles={onFiles} />
       <IconButton
+        className="composer-attach"
         disabled={disabled}
         onClick={toggle}
         aria-label={t('chat.composer.addAttachment')}

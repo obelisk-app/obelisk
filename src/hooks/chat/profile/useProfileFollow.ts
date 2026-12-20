@@ -39,5 +39,5 @@ export function useProfileFollow(pubkey: string, relays: readonly string[]) {
     }
   };
 
-  return { isMe, following, contactsReady, followBusy, followError, toggleFollow };
+  return { isMe, signedIn: !!myPubkey, following, contactsReady, followBusy, followError, toggleFollow };
 }

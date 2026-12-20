@@ -15,7 +15,7 @@ export function MobileDmOptInScreen({
   const t = useTranslations();
   return (
     <div className="screen active" data-screen="dms-list">
-      <div className="app-header">
+      <div className="app-header lc-header-surface">
         <Heading as="h2">{t('dm.title')}</Heading>
       </div>
       <DmOptInGate

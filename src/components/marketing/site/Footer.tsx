@@ -7,8 +7,6 @@ import Link from '@/components/ui/navigation/Link';
 import { useTranslations } from 'next-intl';
 import { guidePath } from '@/utils/guides/guide-urls';
 import ObeliskIcon from '@/assets/brand/ObeliskIcon';
-import TextButton from '@/components/ui/buttons/TextButton';
-import { reviewAnalyticsConsent } from '@/services/analytics/consent';
 import Text from '@/components/ui/layout/Text';
 import Heading from '@/components/ui/layout/Heading';
 import Row from '@/components/ui/layout/Row';
@@ -216,17 +214,6 @@ export default function Footer() {
                 >
                   {t('marketing.footer.security')}
                 </Link>
-              </li>
-              <li>
-                {/* Reopens the Analytics question so the answer can be changed. */}
-                <TextButton
-                  tone="plain"
-                  className="text-left text-sm text-lc-muted transition-colors hover:text-lc-green hover:no-underline"
-                  onClick={reviewAnalyticsConsent}
-                  data-testid="footer-analytics-choice"
-                >
-                  {t('marketing.footer.analytics')}
-                </TextButton>
               </li>
             </List>
           </nav>

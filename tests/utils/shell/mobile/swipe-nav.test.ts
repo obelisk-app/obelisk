@@ -11,10 +11,10 @@ const navOf = (screen: ScreenName, parentScreen: ScreenName | null = null): NavS
 
 describe('mobile swipe-nav', () => {
   describe('top-level screens cycle through NAV_ORDER', () => {
-    it('swipe-left from server goes to feed', () => {
+    it('swipe-left from server goes to DMs', () => {
       expect(decideSwipeNav('server', false)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
@@ -23,16 +23,16 @@ describe('mobile swipe-nav', () => {
       expect(decideSwipeNav('server', true)).toEqual({ kind: 'noop' });
     });
 
-    it('swipe-right from dms-list goes back to feed', () => {
+    it('swipe-right from dms-list goes back to server', () => {
       expect(decideSwipeNav('dms-list', true)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'server',
         dir: 'back',
       });
     });
 
-    it('swipe-left from inbox goes to settings-profile', () => {
-      expect(decideSwipeNav('inbox', false)).toEqual({
+    it('swipe-left from feed goes to settings-profile', () => {
+      expect(decideSwipeNav('feed', false)).toEqual({
         kind: 'top-level',
         target: 'settings-profile',
         dir: 'forward',
@@ -49,18 +49,18 @@ describe('mobile swipe-nav', () => {
       expect(decideSwipeNav('channel', true)).toEqual({ kind: 'noop' });
     });
 
-    it('swipe-left from channel jumps to feed (past server parent)', () => {
+    it('swipe-left from channel jumps to DMs (past server parent)', () => {
       expect(decideSwipeNav('channel', false)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
 
-    it('swipe-left from voice-room jumps to feed', () => {
+    it('swipe-left from voice-room jumps to DMs', () => {
       expect(decideSwipeNav('voice-room', false)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
@@ -69,10 +69,10 @@ describe('mobile swipe-nav', () => {
       expect(decideSwipeNav('voice-room', true)).toEqual({ kind: 'noop' });
     });
 
-    it('swipe-left from forum jumps to feed', () => {
+    it('swipe-left from forum jumps to DMs', () => {
       expect(decideSwipeNav('forum', false)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
@@ -81,10 +81,10 @@ describe('mobile swipe-nav', () => {
       expect(decideSwipeNav('forum', true)).toEqual({ kind: 'noop' });
     });
 
-    it('swipe-left from member-list jumps to feed', () => {
+    it('swipe-left from member-list jumps to DMs', () => {
       expect(decideSwipeNav('member-list', false)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
@@ -95,44 +95,44 @@ describe('mobile swipe-nav', () => {
   });
 
   describe('sub-screens of dms-list', () => {
-    it('swipe-right from dm-thread jumps to feed (before dms-list parent)', () => {
+    it('swipe-right from dm-thread jumps to server (before dms-list parent)', () => {
       expect(decideSwipeNav('dm-thread', true)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'server',
         dir: 'back',
       });
     });
 
-    it('swipe-left from dm-thread jumps to inbox (past dms-list parent)', () => {
+    it('swipe-left from dm-thread jumps to feed (past dms-list parent)', () => {
       expect(decideSwipeNav('dm-thread', false)).toEqual({
         kind: 'top-level',
-        target: 'inbox',
+        target: 'feed',
         dir: 'forward',
       });
     });
 
-    it('swipe-right from compose-dm jumps to feed', () => {
+    it('swipe-right from compose-dm jumps to server', () => {
       expect(decideSwipeNav('compose-dm', true)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'server',
         dir: 'back',
       });
     });
 
-    it('swipe-left from compose-dm jumps to inbox', () => {
+    it('swipe-left from compose-dm jumps to feed', () => {
       expect(decideSwipeNav('compose-dm', false)).toEqual({
         kind: 'top-level',
-        target: 'inbox',
+        target: 'feed',
         dir: 'forward',
       });
     });
   });
 
   describe('settings-prefs is a sub of settings-profile (last tab)', () => {
-    it('swipe-right jumps to inbox (before settings-profile parent)', () => {
+    it('swipe-right jumps to feed (before settings-profile parent)', () => {
       expect(decideSwipeNav('settings-prefs', true)).toEqual({
         kind: 'top-level',
-        target: 'inbox',
+        target: 'feed',
         dir: 'back',
       });
     });
@@ -143,10 +143,10 @@ describe('mobile swipe-nav', () => {
   });
 
   describe('profile-edit is a sub of settings-profile', () => {
-    it('swipe-right jumps to inbox', () => {
+    it('swipe-right jumps to feed', () => {
       expect(decideSwipeNav('profile-edit', true)).toEqual({
         kind: 'top-level',
-        target: 'inbox',
+        target: 'feed',
         dir: 'back',
       });
     });
@@ -155,8 +155,8 @@ describe('mobile swipe-nav', () => {
       expect(decideSwipeNav('profile-edit', false)).toEqual({ kind: 'noop' });
     });
 
-    it('neighbors: left = inbox, right = null', () => {
-      expect(neighborsFor('profile-edit')).toEqual({ left: 'inbox', right: null });
+    it('neighbors: left = feed, right = null', () => {
+      expect(neighborsFor('profile-edit')).toEqual({ left: 'feed', right: null });
     });
   });
 
@@ -167,47 +167,45 @@ describe('mobile swipe-nav', () => {
     });
   });
 
-  it('NAV_ORDER has exactly the 5 expected top-level tabs', () => {
-    expect(NAV_ORDER).toEqual(['server', 'feed', 'dms-list', 'inbox', 'settings-profile']);
+  it('keeps both conversation destinations first', () => {
+    expect(NAV_ORDER).toEqual(['server', 'dms-list', 'feed', 'settings-profile']);
   });
 
   it('only slides between adjacent bottom-nav tabs', () => {
-    expect(isAdjacentTabSwitch('server', 'feed')).toBe(true);
+    expect(isAdjacentTabSwitch('server', 'feed')).toBe(false);
     expect(isAdjacentTabSwitch('feed', 'dms-list')).toBe(true);
-    expect(isAdjacentTabSwitch('server', 'dms-list')).toBe(false);
+    expect(isAdjacentTabSwitch('server', 'dms-list')).toBe(true);
     expect(isAdjacentTabSwitch('server', 'inbox')).toBe(false);
     expect(isAdjacentTabSwitch('server', 'settings-profile')).toBe(false);
   });
 
   describe('neighborsFor: drag-carousel reveal', () => {
     it('first top-level tab has no left neighbor', () => {
-      expect(neighborsFor('server')).toEqual({ left: null, right: 'feed' });
+      expect(neighborsFor('server')).toEqual({ left: null, right: 'dms-list' });
     });
 
     it('middle top-level tabs have both neighbors', () => {
-      expect(neighborsFor('feed')).toEqual({ left: 'server', right: 'dms-list' });
-      expect(neighborsFor('dms-list')).toEqual({ left: 'feed', right: 'inbox' });
-      expect(neighborsFor('inbox')).toEqual({ left: 'dms-list', right: 'settings-profile' });
+      expect(neighborsFor('dms-list')).toEqual({ left: 'server', right: 'feed' });
+      expect(neighborsFor('feed')).toEqual({ left: 'dms-list', right: 'settings-profile' });
     });
 
     it('last top-level tab has no right neighbor', () => {
-      expect(neighborsFor('settings-profile')).toEqual({ left: 'inbox', right: null });
+      expect(neighborsFor('settings-profile')).toEqual({ left: 'feed', right: null });
     });
 
     it('sub-screen of server: no left (parent is first tab), right = next top-level', () => {
-      expect(neighborsFor('channel')).toEqual({ left: null, right: 'feed' });
-      expect(neighborsFor('voice-room')).toEqual({ left: null, right: 'feed' });
-      expect(neighborsFor('member-list')).toEqual({ left: null, right: 'feed' });
-      expect(neighborsFor('forum')).toEqual({ left: null, right: 'feed' });
+      for (const screen of ['channel', 'voice-room', 'member-list', 'forum', 'inbox'] as const) {
+        expect(neighborsFor(screen)).toEqual({ left: null, right: 'dms-list' });
+      }
     });
 
-    it('sub-screen of dms-list: left = feed, right = inbox', () => {
-      expect(neighborsFor('dm-thread')).toEqual({ left: 'feed', right: 'inbox' });
-      expect(neighborsFor('compose-dm')).toEqual({ left: 'feed', right: 'inbox' });
+    it('sub-screen of dms-list: left = server, right = feed', () => {
+      expect(neighborsFor('dm-thread')).toEqual({ left: 'server', right: 'feed' });
+      expect(neighborsFor('compose-dm')).toEqual({ left: 'server', right: 'feed' });
     });
 
-    it('settings-prefs: left = inbox, right = null (last tab)', () => {
-      expect(neighborsFor('settings-prefs')).toEqual({ left: 'inbox', right: null });
+    it('settings-prefs: left = feed, right = null (last tab)', () => {
+      expect(neighborsFor('settings-prefs')).toEqual({ left: 'feed', right: null });
     });
 
     it('untyped screens have no neighbors', () => {
@@ -225,12 +223,13 @@ describe('mobile swipe-nav', () => {
       expect(entries[1]).toEqual({ state: { nav: parsed }, url: '/app' });
     });
 
-    it('top-level inbox: guard sits behind, no parent in between', () => {
+    it('deep-linked inbox returns to Servers before the exit guard', () => {
       const parsed: NavState = { ...initialNav, screen: 'inbox' };
       const entries = buildSeedHistory(parsed, null);
-      expect(entries).toHaveLength(2);
-      expect(entries[0]).toEqual({ state: { guard: true }, url: '/app?s=inbox' });
-      expect(entries[1].state.nav?.screen).toBe('inbox');
+      expect(entries).toHaveLength(3);
+      expect(entries[0]).toEqual({ state: { guard: true }, url: '/app' });
+      expect(entries[1].state.nav?.screen).toBe('server');
+      expect(entries[2]).toEqual({ state: { nav: parsed }, url: '/app?s=inbox' });
     });
 
     it('deep-linked channel seeds [guard, server, channel] so back climbs to the channel list', () => {
@@ -277,7 +276,7 @@ describe('mobile swipe-nav', () => {
     it('top-level tabs have no parent', () => {
       expect(resolveParent(navOf('server'))).toBe(null);
       expect(resolveParent(navOf('dms-list'))).toBe(null);
-      expect(resolveParent(navOf('inbox'))).toBe(null);
+      expect(resolveParent(navOf('feed'))).toBe(null);
       expect(resolveParent(navOf('settings-profile'))).toBe(null);
     });
 
@@ -288,7 +287,7 @@ describe('mobile swipe-nav', () => {
     });
 
     it('dynamic parentScreen overrides the static map', () => {
-      expect(resolveParent(navOf('profile-view', 'inbox'))).toBe('inbox');
+      expect(resolveParent(navOf('profile-view', 'inbox'))).toBe('server');
       expect(resolveParent(navOf('profile-view', 'dms-list'))).toBe('dms-list');
       expect(resolveParent(navOf('profile-view', 'server'))).toBe('server');
       expect(resolveParent(navOf('member-list', 'channel'))).toBe('server');
@@ -302,39 +301,33 @@ describe('mobile swipe-nav', () => {
     });
 
     it('decideSwipeNav respects dynamic parent for profile-view from inbox', () => {
-      // From a profile reached via an inbox mention, swipe-right should go
-      // toward Servers (Inbox's left neighbor), not whatever SUB_TO_NAV said.
-      expect(decideSwipeNav(navOf('profile-view', 'inbox'), true)).toEqual({
-        kind: 'top-level',
-        target: 'dms-list',
-        dir: 'back',
-      });
+      expect(decideSwipeNav(navOf('profile-view', 'inbox'), true)).toEqual({ kind: 'noop' });
       expect(decideSwipeNav(navOf('profile-view', 'inbox'), false)).toEqual({
         kind: 'top-level',
-        target: 'settings-profile',
+        target: 'dms-list',
         dir: 'forward',
       });
     });
 
     it('decideSwipeNav with dynamic parent dm-thread', () => {
       // From a profile reached via a DM peer info tap, neighbors should be
-      // Feed (left of DMs) and Inbox (right of DMs).
+      // Servers (left of DMs) and Feed (right of DMs).
       expect(decideSwipeNav(navOf('profile-view', 'dms-list'), true)).toEqual({
         kind: 'top-level',
-        target: 'feed',
+        target: 'server',
         dir: 'back',
       });
       expect(decideSwipeNav(navOf('profile-view', 'dms-list'), false)).toEqual({
         kind: 'top-level',
-        target: 'inbox',
+        target: 'feed',
         dir: 'forward',
       });
     });
 
     it('neighborsFor with dynamic parent profile-view from inbox', () => {
       expect(neighborsFor(navOf('profile-view', 'inbox'))).toEqual({
-        left: 'dms-list',
-        right: 'settings-profile',
+        left: null,
+        right: 'dms-list',
       });
     });
   });
@@ -343,7 +336,7 @@ describe('mobile swipe-nav', () => {
     it('noop: tapping the same exact screen', () => {
       expect(decideTabPress(navOf('server'), 'server')).toEqual({ kind: 'noop' });
       expect(decideTabPress(navOf('dms-list'), 'dms-list')).toEqual({ kind: 'noop' });
-      expect(decideTabPress(navOf('inbox'), 'inbox')).toEqual({ kind: 'noop' });
+      expect(decideTabPress(navOf('feed'), 'feed')).toEqual({ kind: 'noop' });
       expect(decideTabPress(navOf('settings-profile'), 'settings-profile')).toEqual({ kind: 'noop' });
     });
 
@@ -357,14 +350,11 @@ describe('mobile swipe-nav', () => {
     });
 
     it('pop: tap parent tab while on its sub-screen (dynamic parent)', () => {
-      // profile-view from inbox → Inbox is the resolved parent, so tap Inbox = pop.
-      expect(decideTabPress(navOf('profile-view', 'inbox'), 'inbox')).toEqual({
-        kind: 'pop',
-        target: 'inbox',
-      });
-      // profile-view from inbox → tap Servers = switch (not pop) because
-      // resolved parent is Inbox, not Servers.
       expect(decideTabPress(navOf('profile-view', 'inbox'), 'server')).toEqual({
+        kind: 'pop',
+        target: 'server',
+      });
+      expect(decideTabPress(navOf('profile-view', 'feed'), 'server')).toEqual({
         kind: 'switch',
         target: 'server',
         dir: 'back',
@@ -373,12 +363,12 @@ describe('mobile swipe-nav', () => {
 
     it('switch forward: target tab is to the right in NAV_ORDER', () => {
       expect(decideTabPress(navOf('server'), 'dms-list')).toEqual({ kind: 'switch', target: 'dms-list', dir: 'forward' });
-      expect(decideTabPress(navOf('server'), 'inbox')).toEqual({ kind: 'switch', target: 'inbox', dir: 'forward' });
+      expect(decideTabPress(navOf('server'), 'inbox')).toEqual({ kind: 'noop' });
       expect(decideTabPress(navOf('dms-list'), 'settings-profile')).toEqual({ kind: 'switch', target: 'settings-profile', dir: 'forward' });
     });
 
     it('switch back: target tab is to the left in NAV_ORDER', () => {
-      expect(decideTabPress(navOf('inbox'), 'server')).toEqual({ kind: 'switch', target: 'server', dir: 'back' });
+      expect(decideTabPress(navOf('inbox'), 'server')).toEqual({ kind: 'pop', target: 'server' });
       expect(decideTabPress(navOf('settings-profile'), 'dms-list')).toEqual({ kind: 'switch', target: 'dms-list', dir: 'back' });
       expect(decideTabPress(navOf('dms-list'), 'server')).toEqual({ kind: 'switch', target: 'server', dir: 'back' });
     });
@@ -388,8 +378,7 @@ describe('mobile swipe-nav', () => {
       expect(decideTabPress(navOf('channel'), 'dms-list')).toEqual({ kind: 'switch', target: 'dms-list', dir: 'forward' });
       // From a dm-thread under DMs, tap Servers → back (dms idx 1 → server idx 0).
       expect(decideTabPress(navOf('dm-thread'), 'server')).toEqual({ kind: 'switch', target: 'server', dir: 'back' });
-      // From a profile-view reached from Inbox, tap Servers → back (inbox idx 2 → server idx 0).
-      expect(decideTabPress(navOf('profile-view', 'inbox'), 'server')).toEqual({ kind: 'switch', target: 'server', dir: 'back' });
+      expect(decideTabPress(navOf('profile-view', 'feed'), 'server')).toEqual({ kind: 'switch', target: 'server', dir: 'back' });
       // From a profile-view reached from Inbox, tap You → forward.
       expect(decideTabPress(navOf('profile-view', 'inbox'), 'settings-profile')).toEqual({ kind: 'switch', target: 'settings-profile', dir: 'forward' });
     });

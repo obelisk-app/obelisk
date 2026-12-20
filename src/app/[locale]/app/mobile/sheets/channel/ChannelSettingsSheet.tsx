@@ -9,6 +9,8 @@ import ForumTagsEditor from '@/components/chat/forum/ForumTagsEditor';
 import ChannelAppearanceInput from '@/components/media/upload/ChannelAppearanceInput';
 import { useTranslations } from 'next-intl';
 import { ManageMemberRowMobile } from './ManageMemberRowMobile';
+import { ChannelRoles } from '@/components/chat/members/ChannelRoles';
+import type { ChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import Sheet from '@/components/ui/overlays/Sheet';
 import Input from '@/components/ui/forms/Input';
 import Form from '@/components/ui/forms/Form';
@@ -19,12 +21,12 @@ import Checkbox from '@/components/ui/forms/Checkbox';
 import SheetActions from '@/components/ui/overlays/SheetActions';
 import SheetHeader from '@/components/ui/overlays/SheetHeader';
 import { accessPillStyle, kindPillStyle } from '@/utils/shell/mobile/pill-styles';
-import { GearIcon } from '@/assets/icons';
+import { GearIcon, GlobeIcon, EyeIcon, LockIcon, MicIcon, HashIcon, HeadphonesIcon, ListIcon } from '@/assets/icons';
 import Label from '@/components/ui/forms/Label';
 import Text from '@/components/ui/layout/Text';
 
 // Bottom-sheet for per-channel admin settings (kind 9002 metadata edits +
-// kind 9000/9001/9003 member management). Mirrors the desktop
+// kind 9000/9001/9006 member management). Mirrors the desktop
 // ChannelSettingsModal but trimmed to fit a phone - SFU pin + advanced fields
 // stay desktop-only for now; admins can still toggle the channel kind to
 // voice-sfu which falls through to the env-var defaults.
@@ -40,28 +42,35 @@ const KIND_LABEL = {
 export function ChannelSettingsSheet({
   group,
   close,
+  limited = false,
+  rights,
 }: {
   group: JsGroup;
   close: () => void;
+  limited?: boolean;
+  rights?: ChannelRights;
 }) {
   const t = useTranslations();
   const nameId = useId();
   const aboutId = useId();
   const sfuUrlId = useId();
   const newMemberId = useId();
-  const { meta, publicationsDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close);
+  const { meta, publicationsDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close, limited);
   const { access, kind: channelKind } = meta.values;
 
   return (
     <Sheet onClose={close} screen="channel-settings" label={t('mobile.channel.settingsTitle', { name: group.name ?? group.id.slice(0, 8) })} maxHeight="94%">
       <SheetHeader
+        onClose={close}
         icon={<GearIcon size={null} />}
         title={t('mobile.channel.settingsTitle', { name: group.name ?? group.id.slice(0, 8) })}
       />
 
       {/* Appearance */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {limited && <Text as="p" size="xs" tone="muted">{t('errors.codes.channel-fields')}</Text>}
         <ChannelAppearanceInput
+          pictureOnly={limited}
           picture={meta.values.picture}
           banner={meta.values.banner}
           onPictureChange={(value) => meta.set('picture', value)}
@@ -81,34 +90,34 @@ export function ChannelSettingsSheet({
           />
         </div>
         <Label variant="sheet" htmlFor={aboutId}>{t('mobile.field.description')}</Label>
-        <div className="setup-input-wrap">
           <TextArea
             variant="mobile"
             id={aboutId}
+            className="w-full min-w-0"
             {...meta.field('about')}
-            rows={2}
+            rows={3}
             placeholder={t('mobile.channel.descriptionPlaceholder')}
           />
-        </div>
       </section>
 
 
       {/* Access */}
+      {!limited && <>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Label variant="sheet">{t('mobile.channel.access')}</Label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button variant="bare" type="button" data-testid="mobile-channel-access-public" style={accessPillStyle(access === 'public')} onClick={() => meta.set('access', 'public')}>
-            <div style={{ fontSize: 16 }}>🌐</div>
+        <div className="channel-access-options">
+          <Button variant="bare" type="button" aria-pressed={access === 'public'} data-testid="mobile-channel-access-public" style={accessPillStyle(access === 'public')} onClick={() => meta.set('access', 'public')}>
+            <GlobeIcon size={19} />
             <div>{t('mobile.channel.public')}</div>
             <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>{t('mobile.channel.publicHint')}</div>
           </Button>
-          <Button variant="bare" type="button" data-testid="mobile-channel-access-read-only" style={accessPillStyle(access === 'read-only')} onClick={() => meta.set('access', 'read-only')}>
-            <div style={{ fontSize: 16 }}>👁</div>
+          <Button variant="bare" type="button" aria-pressed={access === 'read-only'} data-testid="mobile-channel-access-read-only" style={accessPillStyle(access === 'read-only')} onClick={() => meta.set('access', 'read-only')}>
+            <EyeIcon size={19} />
             <div>{t('mobile.channel.readOnly')}</div>
             <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>{t('mobile.channel.readOnlyHint')}</div>
           </Button>
-          <Button variant="bare" type="button" data-testid="mobile-channel-access-private" style={accessPillStyle(access === 'private')} onClick={() => meta.set('access', 'private')}>
-            <div style={{ fontSize: 16 }}>🔒</div>
+          <Button variant="bare" type="button" aria-pressed={access === 'private'} data-testid="mobile-channel-access-private" style={accessPillStyle(access === 'private')} onClick={() => meta.set('access', 'private')}>
+            <LockIcon size={19} />
             <div>{t('mobile.channel.private')}</div>
             <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>{t('mobile.channel.privateHint')}</div>
           </Button>
@@ -123,11 +132,14 @@ export function ChannelSettingsSheet({
             <Button
               variant="bare"
               key={k}
+              aria-pressed={channelKind === k}
+              className="flex min-h-12 items-center justify-center gap-2"
               disabled={k === 'forum' && publicationsDisabled}
               type="button"
               onClick={() => meta.set('kind', k)}
               style={kindPillStyle(channelKind === k)}
             >
+              {k === 'text' ? <HashIcon size={16} /> : k === 'voice' ? <MicIcon size={16} /> : k === 'forum' ? <ListIcon size={16} /> : <HeadphonesIcon size={16} />}
               {t(KIND_LABEL[k])}
             </Button>
           ))}
@@ -148,7 +160,7 @@ export function ChannelSettingsSheet({
                   value={sfu.url}
                   onChange={(e) => sfu.setUrl(e.target.value)}
                   spellCheck={false}
-                  placeholder="https://sfu.obelisk.ar"
+                  placeholder="https://sfu.example.org"
                   style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}
                   data-testid="mobile-sfu-url"
                 />
@@ -184,6 +196,7 @@ export function ChannelSettingsSheet({
         </section>
       )}
 
+      </>}
       <FormError variant="sheet">{meta.error}</FormError>
       <Button
         variant="mobilePrimary"
@@ -197,6 +210,7 @@ export function ChannelSettingsSheet({
       </Button>
 
       {/* Members */}
+      {!limited && <>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Label variant="sheet" htmlFor={newMemberId}>
           {t('mobile.members.addHelp')}
@@ -237,7 +251,7 @@ export function ChannelSettingsSheet({
         <Label variant="sheet">
           {t('mobile.members.count', { count: allPubkeys.length })}
         </Label>
-        {allPubkeys.length === 0 ? (
+        {rights?.relayKey ? <ChannelRoles groupId={group.id} rights={rights} admins={adminSet} members={allPubkeys} /> : allPubkeys.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--app-text-mute)', padding: '6px 4px' }}>
             {t('mobile.members.emptyHelp')}
           </div>
@@ -255,6 +269,7 @@ export function ChannelSettingsSheet({
         )}
       </section>
 
+      </>}
       <SheetActions onCancel={close} dismiss="close" />
     </Sheet>
   );

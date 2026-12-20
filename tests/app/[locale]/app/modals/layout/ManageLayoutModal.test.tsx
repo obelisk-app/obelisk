@@ -27,7 +27,7 @@ describe('ManageLayoutModal', () => {
   it('shows the layout title with the relay in its subtitle', () => {
     mount();
     expect(screen.getByText('Categories & order')).toBeInTheDocument();
-    expect(screen.getByText(/Shared layout for relay\.test/)).toBeInTheDocument();
+    expect(screen.getByText(/Changes to categories and channel order apply to everyone on relay\.test/)).toBeInTheDocument();
   });
 
   it('closes from the header close button', () => {

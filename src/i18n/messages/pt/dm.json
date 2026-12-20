@@ -1,5 +1,7 @@
 {
   "optIn": {
+    "mobileTitle": "Ativar DMs neste dispositivo?",
+    "mobileBody": "O Obelisk vai se conectar aos seus relays para receber mensagens criptografadas. Quando quiser ler as mensagens, desbloqueie-as com seu assinador.",
     "title": "Ligar as mensagens diretas",
     "subtitle": "Ative os DMs só nos aparelhos onde você quer que fiquem ativos.",
     "point": {

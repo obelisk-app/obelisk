@@ -30,7 +30,7 @@ describe('createChannelForm', () => {
     await act(() => result.current.submit({ preventDefault: prevent } as never));
     expect(prevent).toHaveBeenCalled();
     expect(createGroup).toHaveBeenCalledWith({ name: 'general', isPublic: true, isOpen: true });
-    expect(onCreated).toHaveBeenCalledWith('rly/new');
+    expect(onCreated).toHaveBeenCalledWith('rly/new', 'text');
     expect(result.current.values.name).toBe('');
     expect(result.current.submitting).toBe(false);
     expect(result.current.error).toBeNull();

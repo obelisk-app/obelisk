@@ -17,6 +17,16 @@ function mount() {
 }
 
 describe('ChannelComposer (mobile)', () => {
+  it('shares the mobile action styling hooks and replaces only the mic while typing', () => {
+    mount();
+    const row = screen.getByTestId('composer-picker-button').closest('.composer-inner')!;
+    expect([...row.querySelectorAll('button')].map(button => button.className)).toEqual([
+      expect.stringContaining('composer-attach'), expect.stringContaining('composer-emoji'), expect.stringContaining('composer-mic'),
+    ]);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hi' } });
+    expect(row.querySelector('.composer-mic')).toBeNull();
+    expect(row.querySelector('.composer-send')).toBeInTheDocument();
+  });
   it('renders the stylesheet-classed input and shows Send once there is a draft', () => {
     mount();
     const input = screen.getByPlaceholderText('Message #general');

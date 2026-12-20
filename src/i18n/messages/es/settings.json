@@ -32,8 +32,10 @@
         "unsupported": "Este navegador no admite notificaciones."
       },
       "background": {
-        "label": "Escuchar en relays recientes",
-        "description": "Seguí conectado a los últimos 3 relays que usaste y recibí avisos de menciones y respuestas también ahí."
+        "label": "Relés en segundo plano",
+        "description": "Recibí menciones y respuestas de 3 relés recientes y hasta 2 fijados mientras el navegador siga activo. Para fijar otro, abrilo primero.",
+        "pin": "Fijar",
+        "unpin": "Desfijar"
       },
       "test": "Probar sonido",
       "ringtone": {
@@ -356,12 +358,6 @@
     "remove": "Borrar",
     "removing": "Borrando...",
     "learnMore": "Para qué está y otras formas de borrarlo",
-    "analytics": {
-      "title": "Google Analytics",
-      "granted": "Permitido. Google recibe las páginas que abrís (en la app, en qué relay y en qué canal estás) y tu ubicación aproximada a partir de tu dirección IP, y guarda una cookie con un identificador de este dispositivo. Elegí \"No permitir\" para cortarlo ya; sus cookies se borran en el momento.",
-      "denied": "No permitido. No se carga nada de Google y no queda ninguna cookie de Analytics.",
-      "unset": "Todavía no respondiste. No se carga nada de Google hasta que lo permitas."
-    },
     "removeAll": {
       "title": "Borrar todo de este dispositivo",
       "description": "Cierra tu sesión, borra tu login cifrado y todo lo de arriba, y después recarga.",
@@ -383,10 +379,11 @@
       "wallet": "Se borra la conexión de billetera de este dispositivo y la página se recarga. Para volver a hacer zaps o pagar desde Obelisk, pegá el enlace de conexión de la app de tu billetera. La billetera y sus fondos no se tocan.",
       "offline": "Se borran los archivos guardados de la app. Obelisk los vuelve a descargar la próxima vez que cargue, y hasta entonces no abre sin conexión.",
       "language": "Obelisk se olvida del idioma que elegiste y vuelve al idioma de tu navegador. La página se recarga.",
-      "analytics": "Se borran tu respuesta sobre Google Analytics y sus cookies. Analytics se detiene y Obelisk vuelve a preguntar; no se carga nada de Google si no lo permitís."
+      "analytics": "Se borran tu preferencia de Google Analytics y sus cookies. Analytics queda desactivado hasta que lo habilites."
     }
   },
   "invites": {
+    "manage": "Firmar para gestionar invitaciones",
     "title": "Invitar personas",
     "create": "Crear enlace de invitación",
     "copied": "Enlace de invitación copiado",
@@ -428,6 +425,7 @@
       "title": "Nuevo enlace de invitación",
       "label": "Etiqueta (opcional)",
       "labelHint": "Solo la ves tú.",
+      "options": "Opciones del enlace · Usos: {people} · Días: {days}",
       "people": "Cuántas personas pueden usar este enlace",
       "peopleHint": "De 1 a {max}",
       "days": "Vence en (días)",

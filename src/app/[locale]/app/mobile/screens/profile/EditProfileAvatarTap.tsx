@@ -5,7 +5,7 @@ import { useRef, type ChangeEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import FileInput from '@/components/ui/forms/FileInput';
 import { NameAvatar } from '../../common/NameAvatar';
-import { CameraIcon } from '@/assets/icons';
+import { EditIcon } from '@/assets/icons';
 
 /** The avatar as a tap target that opens the image picker, with the upload tip beside it. */
 export default function EditProfileAvatarTap({
@@ -39,7 +39,7 @@ export default function EditProfileAvatarTap({
           {uploading ? (
             <span className="edit-uploading-spinner" aria-hidden="true" />
           ) : (
-            <CameraIcon size={null} strokeWidth={2} />
+            <EditIcon size={null} strokeWidth={2} />
           )}
         </div>
         <FileInput ref={inputRef} accept="image/*" onChange={onFile} />

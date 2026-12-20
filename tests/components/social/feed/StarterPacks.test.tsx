@@ -1,4 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { verifyEvent } from 'nostr-tools';
+import laCrypta from '@/constants/social/la-crypta.json';
+import { featuredStarterPack } from '@/services/social/starter-packs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { fakeBridge } from '@tests/support/fake-bridge';
@@ -62,25 +65,38 @@ beforeEach(() => {
   mocks.publishEvent.mockResolvedValue(undefined);
 });
 
+const discovered = async () => within((await screen.findByText('Nostr devs')).closest('section')!);
+
 describe('StarterPacks', () => {
-  it('shows a skeleton before the relays answer', () => {
+  it('offers a verified pack immediately, without silently following or changing the signed list', async () => {
+    expect(verifyEvent(laCrypta)).toBe(true);
+    mocks.fetchStarterPacks.mockRejectedValue(new Error('offline'));
     renderPacks();
-    expect(screen.getByTestId('starter-packs-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('starter-pack')).toHaveTextContent('fabri@obelisk.ar');
+    expect(mocks.publishEvent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Follow 74' }));
+    await waitFor(() => expect(mocks.publishEvent).toHaveBeenCalledTimes(1));
+    const members = mocks.publishEvent.mock.calls[0][0].tags.map((tag: string[]) => tag[1]);
+    expect(members).toHaveLength(74);
+    expect(new Set(members).size).toBe(74);
+    expect(members).toContain('d9590d95a7811e1cb312be66edd664d7e3e6ed57822ad9f213ed620fc6748be8');
+    expect(members).toContain('419b7df0b0701bc75c7a105722549dd16220c41f51e79d92b7697d6e7124181a');
+    expect(laCrypta.tags.filter(tag => tag[0] === 'p')).toHaveLength(73);
   });
 
   it('lists packs with their size and a few faces', async () => {
     renderPacks();
-    const card = await screen.findByTestId('starter-pack');
+    const card = (await screen.findByText('Nostr devs')).closest('section')!;
     expect(card).toHaveTextContent('Nostr devs');
     expect(card).toHaveTextContent('3 people');
-    expect(screen.getAllByTestId('starter-pack-face')).toHaveLength(3);
+    expect(within(card).getAllByTestId('starter-pack-face')).toHaveLength(3);
   });
 
   it('follows the whole pack in ONE contact-list write', async () => {
     // Follows are a single replaceable event: a per-person loop races
     // itself and ends with whichever write landed last, i.e. one follow.
     renderPacks();
-    fireEvent.click(await screen.findByTestId('starter-pack-follow'));
+    fireEvent.click((await discovered()).getByTestId('starter-pack-follow'));
 
     await waitFor(() => expect(mocks.publishEvent).toHaveBeenCalledTimes(1));
     const [event] = mocks.publishEvent.mock.calls[0];
@@ -95,7 +111,7 @@ describe('StarterPacks', () => {
       tags: [['p', pk(7), 'wss://hint.example', 'zoe']],
     };
     renderPacks();
-    fireEvent.click(await screen.findByTestId('starter-pack-follow'));
+    fireEvent.click((await discovered()).getByTestId('starter-pack-follow'));
 
     await waitFor(() => expect(mocks.publishEvent).toHaveBeenCalled());
     const [event] = mocks.publishEvent.mock.calls[0];
@@ -106,34 +122,29 @@ describe('StarterPacks', () => {
   it('counts down how many are actually new', async () => {
     mocks.follows = [pk(1)];
     renderPacks();
-    expect(await screen.findByTestId('starter-pack-follow')).toHaveTextContent('2');
-    expect(screen.getByTestId('starter-pack')).toHaveTextContent('1 already followed');
+    expect((await discovered()).getByTestId('starter-pack-follow')).toHaveTextContent('2');
+    expect((await discovered()).getByText(/1 already followed/)).toBeInTheDocument();
   });
 
   it('disables the button once you follow everyone in it', async () => {
     mocks.follows = [pk(1), pk(2), pk(3)];
     renderPacks();
-    const button = await screen.findByTestId('starter-pack-follow');
+    const button = (await discovered()).getByTestId('starter-pack-follow');
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Following all');
   });
 
-  it('points at Global only when the relays really have no packs', async () => {
-    mocks.fetchStarterPacks.mockResolvedValue([]);
+  it('keeps the reviewed snapshot first even if discovery returns a newer edit', async () => {
+    mocks.fetchStarterPacks.mockResolvedValue([pack(), pack({ id: featuredStarterPack().id, title: 'Edited', createdAt: 2000000000 })]);
     renderPacks();
-    expect(await screen.findByTestId('starter-packs-empty')).toHaveTextContent(/Global/);
-  });
-
-  it('survives relays that error rather than spinning forever', async () => {
-    mocks.fetchStarterPacks.mockRejectedValue(new Error('no relay'));
-    renderPacks();
-    expect(await screen.findByTestId('starter-packs-empty')).toBeInTheDocument();
+    await discovered();
+    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['La Crypta', 'Nostr devs']);
   });
 
   it('opens a member profile from a face', async () => {
     const onOpenProfile = vi.fn();
     renderPacks({ onOpenProfile });
-    fireEvent.click((await screen.findAllByTestId('starter-pack-face'))[0]);
+    fireEvent.click((await discovered()).getAllByTestId('starter-pack-face')[0]);
     expect(onOpenProfile).toHaveBeenCalledWith(pk(1));
   });
 });
@@ -157,7 +168,7 @@ describe('following a pack', () => {
     let finish: () => void = () => {};
     mocks.publishEvent.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
     renderPacks();
-    const button = await screen.findByTestId('starter-pack-follow');
+    const button = (await discovered()).getByTestId('starter-pack-follow');
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveTextContent('Saving'));
     expect(button).toBeDisabled();
@@ -169,7 +180,7 @@ describe('following a pack', () => {
   it('reports a failed write and frees the button', async () => {
     mocks.publishEvent.mockRejectedValue(new Error('relay said no'));
     renderPacks();
-    const button = await screen.findByTestId('starter-pack-follow');
+    const button = (await discovered()).getByTestId('starter-pack-follow');
     fireEvent.click(button);
     await waitFor(() => expect(button).not.toBeDisabled());
     expect(useToastStore.getState().toasts.at(-1)).toMatchObject({ title: 'Could not publish to the feed relays.', body: 'Nostr devs' });
@@ -180,7 +191,7 @@ describe('following a pack', () => {
       id: 'c', pubkey: pk(5), kind: 3, created_at: 4_000_000_000, sig: '', content: '', tags: [],
     };
     renderPacks();
-    fireEvent.click(await screen.findByTestId('starter-pack-follow'));
+    fireEvent.click((await discovered()).getByTestId('starter-pack-follow'));
     await waitFor(() => expect(mocks.publishEvent).toHaveBeenCalled());
     const [event, opts] = mocks.publishEvent.mock.calls[0];
     expect(event.created_at).toBe(4_000_000_001);
@@ -190,7 +201,7 @@ describe('following a pack', () => {
   it('shows twelve faces and counts the rest', async () => {
     mocks.fetchStarterPacks.mockResolvedValue([pack({ members: Array.from({ length: 15 }, (_, i) => pk(i + 10)) })]);
     renderPacks();
-    expect(await screen.findAllByTestId('starter-pack-face')).toHaveLength(12);
-    expect(screen.getByTestId('starter-pack')).toHaveTextContent('+3');
+    expect((await discovered()).getAllByTestId('starter-pack-face')).toHaveLength(12);
+    expect((await discovered()).getByText('+3')).toBeInTheDocument();
   });
 });

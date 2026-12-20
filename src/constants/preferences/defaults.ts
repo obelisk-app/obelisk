@@ -36,6 +36,7 @@ export const DEFAULTS: Preferences = {
   notificationRingtone: 'crystal',
   browserNotifications: true,
   backgroundRelayWatch: true,
+  relayPins: {},
   socialRelays: [...DEFAULT_SOCIAL_RELAYS],
   feedWidgets: [...DEFAULT_FEED_WIDGETS],
   callRelays: [...DEFAULT_CALL_RELAYS],

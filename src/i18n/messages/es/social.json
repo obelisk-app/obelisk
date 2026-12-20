@@ -1,5 +1,6 @@
 {
   "profileFeed": {
+    "backToTop": "Volver al inicio de tu perfil",
     "posts": "Publicaciones",
     "replies": "Respuestas",
     "media": "Multimedia",
@@ -40,6 +41,15 @@
   },
   "feed": "Feed",
   "following": "Siguiendo",
+  "followers": "Seguidores",
+  "followerEstimate": "Estimación basada en relays públicos",
+  "followerCoverage": "Cada relay público puede mostrar distintos seguidores. Esta lista puede diferir del total estimado.",
+  "connectionsUnavailable": "No se pudo cargar la lista. Volvé a intentarlo.",
+  "connectionsEmpty": "No se encontraron cuentas en los relays públicos.",
+  "refreshFailed": "No se pudo actualizar. Estás viendo publicaciones guardadas.",
+  "refreshing": "Buscando publicaciones…",
+  "retryOlder": "Reintentar cargar publicaciones anteriores",
+  "windowLimit": "Llegaste al límite de esta vista.",
   "global": "Global",
   "refresh": "Actualizar",
   "relaySettings": "Relays del feed",
@@ -157,8 +167,8 @@
     "error": "Error al hablar con el relay"
   },
   "packsTitle": "Encontrá a quién seguir",
-  "packsSubtitle": "Packs curados desde los relays que leés. Seguí uno y tu feed se llena.",
-  "packsEmpty": "Todavía no hay packs en tus relays. La pestaña Global es la otra puerta de entrada.",
+  "packsSubtitle": "Elegí un pack para seguir a sus integrantes y llenar tu feed.",
+  "featuredPack": "Destacado · Obelisk agregó a {account}",
   "packAllFollowed": "Los seguís a todos",
   "packFollowed": "Seguiste el pack",
   "highlights": "Destacados",
@@ -175,14 +185,14 @@
     "writesAbout": "Escribe sobre",
     "follows": "Sigue a",
     "publishesTo": "Publica en",
-    "relaysHelp": "De su lista de relays NIP-65. Ahí es donde hay que buscar sus notas."
+    "relaysHelp": "Estos son los servidores donde publica sus notas."
   },
   "note": {
     "openIn": "Abrir en"
   },
   "profileViewer": {
     "notFound": "Perfil no encontrado",
-    "notFoundHelp": "Ese identificador no se pudo resolver en los relays públicos."
+    "notFoundHelp": "Revisá la dirección del perfil o volvé a intentarlo en un momento."
   },
   "tagPage": {
     "notFound": "Etiqueta no encontrada",

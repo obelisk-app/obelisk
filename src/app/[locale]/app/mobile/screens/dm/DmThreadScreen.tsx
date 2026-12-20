@@ -2,7 +2,7 @@
 
 import { avatarInitials } from '@/utils/identity/display-name';
 import DmThreadMenu from '@/components/chat/dm/thread/DmThreadMenu';
-import { shortNpubLabel } from '@/utils/identity/short-npub';
+import Button from '@/components/ui/buttons/Button';
 import PqShield from '@/components/chat/pq/PqShield';
 import { guidePath } from '@/utils/guides/guide-urls';
 import { useTranslations } from 'next-intl';
@@ -42,31 +42,29 @@ export function DmThreadScreen({
 
   return (
     <div className="screen active" data-screen="dm-thread">
-      <div className="dm-header">
+      <div className="dm-header lc-header-surface">
         <BackButton onClick={back} />
-        <div className="dm-ava-list" style={avatarStyle(peer)} onClick={() => openProfile(peer)}>
-          {thread.meta?.picture ? <RemoteImage src={thread.meta.picture} alt="" /> : avatarInitials(thread.peerName, peer)}
-        </div>
-        <div className="dm-header-meta" onClick={() => openProfile(peer)}>
-          <div className="dm-header-name">{thread.peerName}</div>
-          <div className="dm-header-pubkey">
-            <LockIcon size={null} strokeWidth={2} className="lock" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {shortNpubLabel(peer)} · <span data-testid="dm-header-protocol">{protocolChoice.protocol === 'nip04' ? 'NIP-04' : 'NIP-17'}</span>
+        <Button variant="bare" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => openProfile(peer)}>
+          <span className="dm-ava-list" style={avatarStyle(peer)} aria-hidden="true">
+            {thread.meta?.picture ? <RemoteImage src={thread.meta.picture} alt="" /> : avatarInitials(thread.peerName, peer)}
+          </span>
+          <span className="dm-header-meta">
+            <span className="dm-header-name block">{thread.peerName}</span>
+            <span className="dm-header-protocol">
+              <LockIcon size={null} strokeWidth={2} className="lock" />
+              <span data-testid="dm-header-protocol">{protocolChoice.protocol === 'nip04' ? 'NIP-04' : 'NIP-17'}</span>
             </span>
-          </div>
-        </div>
-        {/* One icon, tapped rather than hovered on a phone. */}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
+          </span>
+        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <DmCallButtons peer={peer} variant="mobile" />
-          <PqShield level={thread.protection} guideHref={guidePath('quantum-safe-dms')} />
-          {/* Beside the shield, not instead of it. */}
-          <DmThreadMenu peer={peer} onOpenProfile={openProfile} />
+          <DmThreadMenu peer={peer} onOpenProfile={openProfile} className="dm-header-action" />
         </div>
       </div>
       {/* Below the header, not in it: a phone header has no room left. */}
       <div className="dm-protocol-bar">
         <DmProtocolSwitch choice={protocolChoice} />
+        <PqShield level={thread.protection} guideHref={guidePath('quantum-safe-dms')} />
       </div>
       <DmUnlock peer={peer} />
       <DmProtocolNotice choice={protocolChoice} className="px-3.5" />

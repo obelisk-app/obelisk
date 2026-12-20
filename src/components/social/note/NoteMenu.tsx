@@ -19,7 +19,7 @@ import { useNoteMenu } from '@/hooks/social/note/useNoteMenu';
 import AnchoredMenu from '../../common/AnchoredMenu';
 import NoteMenuLinkItem from './NoteMenuLinkItem';
 import NoteRawEventModal from './NoteRawEventModal';
-import { MoreIcon } from '@/assets/icons';
+import { BellIcon, BellOffIcon, CopyIcon, HashIcon, KeyIcon, LinkIcon, MoreIcon, ServerIcon, ShareIcon, TerminalIcon, TrashIcon, UserIcon } from '@/assets/icons';
 
 export default function NoteMenu({
   note,
@@ -55,29 +55,32 @@ export default function NoteMenu({
         open={vm.open}
         onClose={vm.close}
         anchorRef={triggerRef}
-        width={240}
+        width={304}
         testId="note-menu"
         panelClassName={MENU_PANEL_CLASS}
       >
         <>
-          <MenuItem onClick={vm.share} testId="note-menu-share" label={t('social.shareNote')} />
+          <MenuItem icon={<ShareIcon size={16} />} onClick={vm.share} testId="note-menu-share" label={t('social.shareNote')} />
           <MenuItem
             onClick={() => vm.copy(vm.shareUrl, t('social.linkCopied'))}
             testId="note-menu-copy-link"
+            icon={<LinkIcon size={16} />}
             label={t('social.copyLink')}
           />
 
           <MenuDivider />
 
-          <MenuItem onClick={vm.openRaw} testId="note-menu-raw" label={t('social.viewRaw')} />
+          <MenuItem icon={<TerminalIcon size={16} />} onClick={vm.openRaw} testId="note-menu-raw" label={t('social.viewRaw')} />
           <MenuItem
             onClick={() => vm.copy(vm.identifier, t('social.idCopied'))}
             testId="note-menu-copy-id"
+            icon={<HashIcon size={16} />}
             label={t('social.copyEventId')}
           />
           <MenuItem
             onClick={() => vm.copy(vm.npub, t('social.npubCopied'))}
             testId="note-menu-copy-npub"
+            icon={<KeyIcon size={16} />}
             label={t('social.copyAuthorNpub')}
           />
           {/*
@@ -87,20 +90,24 @@ export default function NoteMenu({
           <MenuItem
             onClick={() => vm.copy(vm.authorUrl, t('social.profileFeed.linkCopied'))}
             testId="note-menu-copy-author-link"
+            icon={<UserIcon size={16} />}
             label={t('social.copyAuthorLink')}
           />
           <MenuItem
             onClick={() => vm.copy(note.content, t('social.textCopied'))}
             testId="note-menu-copy-text"
+            icon={<CopyIcon size={16} />}
             label={t('social.copyText')}
           />
 
-          <MenuDivider />
-
           {vm.groupUrl && (
+            <>
+            <MenuDivider />
             <NoteMenuLinkItem href={vm.groupUrl} testId="note-menu-open-group" newTab={false}>
+              <ServerIcon size={16} className="shrink-0 opacity-80" />
               {t('social.openInGroup')}
             </NoteMenuLinkItem>
+            </>
           )}
 
           {!isMine && (
@@ -109,6 +116,7 @@ export default function NoteMenu({
               <MenuItem
                 onClick={vm.mute}
                 testId="note-menu-mute"
+                icon={vm.muted ? <BellIcon size={16} /> : <BellOffIcon size={16} />}
                 label={t(vm.muted ? 'social.profileFeed.unmute' : 'social.profileFeed.mute')}
               />
             </>
@@ -117,7 +125,7 @@ export default function NoteMenu({
           {isMine && (
             <>
               <MenuDivider />
-              <MenuItem onClick={vm.remove} danger testId="note-menu-delete" label={t('social.deleteNote')} />
+              <MenuItem icon={<TrashIcon size={16} />} onClick={vm.remove} danger testId="note-menu-delete" label={t('social.deleteNote')} />
             </>
           )}
         </>

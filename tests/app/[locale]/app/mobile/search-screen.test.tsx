@@ -116,6 +116,23 @@ afterEach(() => {
 });
 
 describe('mobile SearchScreen', () => {
+  it('opens relay people from the author chip instead of listing channels', () => {
+    renderScreen();
+    fireEvent.click(screen.getByTestId('mobile-search-chip-from'));
+    expect(screen.getByTestId('mobile-search-person')).toHaveTextContent('Alice');
+    expect(screen.queryByText('General')).toBeNull();
+  });
+
+  it.each([['from', 'authors'], ['mentions', 'mentions']])('selects an exact identity for %s without losing terms', async (token, field) => {
+    const { input } = renderScreen();
+    await type(input, `hello ${token}:@ali`);
+    fireEvent.click(screen.getByTestId('mobile-search-person'));
+    expect(screen.queryByTestId('mobile-search-person')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(mockSearchMessages).toHaveBeenLastCalledWith(expect.objectContaining({
+      [field]: ['a'.repeat(64)], terms: [{ text: 'hello', phrase: false }],
+    }));
+  });
   it('searches messages, not just channel names', async () => {
     // Regression: this screen used to issue zero relay queries while its
     // placeholder promised message and people search.

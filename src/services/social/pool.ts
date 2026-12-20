@@ -30,6 +30,7 @@ import { SESSION_IDENTITY_ID } from '@nostr-wot/relay/hub';
 import { pageRelayHub } from '@/services/nostr-bridge/facade/page-hub';
 import { normalizeSocialRelays } from '@/utils/social/relays';
 import { DEFAULT_SOCIAL_RELAYS, SOCIAL_RELAY_MAX } from '@/constants/social/relays';
+import { queryFeedPage, type FeedRead } from './feed-query';
 
 /** localStorage namespace for the SDK's own TTL cache. Listed in the local-data inventory (`sdk-data-cache`). */
 const SOCIAL_SDK_CACHE_NAMESPACE = 'obelisk-social-sdk/';
@@ -137,9 +138,10 @@ export function socialRelays(): string[] {
  */
 export function querySocial(
   filters: Filter[],
-  opts: { relays?: readonly string[]; timeoutMs?: number } = {},
+  opts: { relays?: readonly string[]; timeoutMs?: number; read?: FeedRead } = {},
 ): Promise<NostrEvent[]> {
   const relays = opts.relays?.length ? [...opts.relays] : socialRelays();
+  if (opts.read) return queryFeedPage(pageRelayHub(), filters, relays, opts.read, opts.timeoutMs);
   return sharedCoalescer.querySync(filters, {
     relays,
     ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
@@ -147,8 +149,8 @@ export function querySocial(
 }
 
 /**
- * Live subscription through the shared coalescer. Returns a teardown; the
- * underlying REQ is only closed once the last consumer lets go.
+ * Unlike finite SDK lookups, the tail must outlive the coalescer's 20s
+ * deadline. The hub shares identical REQs and reissues them on reconnect.
  */
 export function subscribeSocial(
   filters: Filter[],
@@ -156,12 +158,10 @@ export function subscribeSocial(
   opts: { relays?: readonly string[]; onEose?: (relay: string) => void } = {},
 ): () => void {
   const relays = opts.relays?.length ? [...opts.relays] : socialRelays();
-  return sharedCoalescer.enqueue({
-    filters,
-    relays,
-    onEvent,
-    ...(opts.onEose ? { onEose: opts.onEose } : {}),
+  const handle = pageRelayHub().subscribe({
+    filters, relays, onEvent, onEose: opts.onEose, label: 'social-live', watchdogMs: 6000,
   });
+  return () => handle.release();
 }
 
 /**

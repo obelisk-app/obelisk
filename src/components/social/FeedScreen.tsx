@@ -77,23 +77,24 @@ export default function FeedScreen({
   // Handed to the host when it has a pane; otherwise inline here, never a
   // modal: an article in a centred card has less room than the feed it came
   // from, and a thread in one can't be scrolled and replied to comfortably.
-  if (feed.openArticle) {
-    return (
+  const reading = !!feed.openArticle || !!feed.openNoteId;
+  return (
+    <>
+    {feed.openArticle && (
       <InlineReader
         title={t('social.article')}
-        onBack={() => feed.setOpenArticle(null)}
+        onBack={feed.closeLayer}
+        hostOwnsHistory
         testId="feed-article-reader"
       >
         <ArticleReader note={feed.openArticle} onOpenProfile={onOpenProfile} />
       </InlineReader>
-    );
-  }
-
-  if (feed.openNoteId) {
-    return (
+    )}
+    {feed.openNoteId && (
       <InlineReader
         title={t('social.thread')}
-        onBack={() => feed.setOpenNoteId(null)}
+        onBack={feed.closeLayer}
+        hostOwnsHistory
         testId="feed-thread-reader"
       >
         <NoteThread
@@ -102,25 +103,20 @@ export default function FeedScreen({
           onOpenNote={feed.setOpenNoteId}
         />
       </InlineReader>
-    );
-  }
-
-  if (feed.searching) {
-    return (
-      <div className="flex h-full min-h-0 flex-col" data-testid="feed-screen">
+    )}
+    {feed.searching && (
+      <div className={reading ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
         <FeedSearch
           initialQuery={feed.searchSeed}
           onOpenProfile={onOpenProfile}
           onOpenNote={feed.openThread}
           onOpenArticle={feed.handleOpenArticle}
-          onClose={feed.closeSearch}
+          onClose={feed.closeLayer}
         />
       </div>
-    );
-  }
-
-  return (
-    <div className="relative flex h-full min-h-0 flex-col" data-testid="feed-screen">
+    )}
+    {/* Keep the scroller and search results mounted across reader navigation. */}
+    <div className={reading || feed.searching ? 'hidden' : 'relative flex h-full min-h-0 flex-col'} data-testid="feed-screen">
       <FeedToolbar
         tab={feed.tab}
         onTab={feed.setTab}
@@ -209,7 +205,7 @@ export default function FeedScreen({
       </div>
 
       <FeedFloatingControls
-        showBackToTop={!feed.feedAtTop && !composer && feed.filter !== 'media'}
+        showBackToTop={!feed.feedAtTop && !composer}
         showCompose={!!myPubkey && (mobile || !composeRowVisible) && !composer}
         pendingCount={state.pendingCount}
         mobile={mobile}
@@ -260,6 +256,7 @@ export default function FeedScreen({
         />
       )}
     </div>
+    </>
   );
 }
 

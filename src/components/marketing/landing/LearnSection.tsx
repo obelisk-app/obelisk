@@ -33,34 +33,27 @@ export default function LearnSection({ guides: all }: { guides: readonly { slug:
               {t('marketing.learn.subtitle')}
             </Text>
           </div>
-          <div className="hidden md:block">
-            <GuideCarouselControls trackId={TRACK_ID} prevLabel={t('marketing.learn.prev')} nextLabel={t('marketing.learn.next')} />
-          </div>
-        </div>
-        <div
-          id={TRACK_ID}
-          className="-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-5 overflow-x-auto px-6 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {guides.map((g) => (
-            <GuideCard
-              key={g.slug}
-              slug={g.slug}
-              frontmatter={g.frontmatter}
-              headingAs="h3"
-              className="w-[85%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc((100%-40px)/3)]"
-            />
-          ))}
-        </div>
-        <div className="mt-8 flex items-center justify-center gap-4 md:justify-start">
-          <div className="md:hidden">
-            <GuideCarouselControls trackId={TRACK_ID} prevLabel={t('marketing.learn.prev')} nextLabel={t('marketing.learn.next')} />
-          </div>
-          <Link
-            href={guidePath()}
-            variant="button" buttonVariant="pillSecondary" size="sm" className="inline-flex items-center gap-2"
-          >
-            {t('marketing.learn.cta')} <span aria-hidden="true">→</span>
+          <Link href={guidePath()} variant="button" buttonVariant="pillSecondary" size="sm">
+            {t('marketing.learn.cta')}
           </Link>
+        </div>
+        <div className="relative">
+          <div
+            id={TRACK_ID}
+            className="-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-5 overflow-x-auto px-6 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {guides.map((g) => (
+              <GuideCard
+                key={g.slug}
+                slug={g.slug}
+                frontmatter={g.frontmatter}
+                headingAs="h3"
+                fromLanding
+                className="w-[85%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc((100%-40px)/3)]"
+              />
+            ))}
+          </div>
+          <GuideCarouselControls trackId={TRACK_ID} prevLabel={t('marketing.learn.prev')} nextLabel={t('marketing.learn.next')} />
         </div>
       </Container>
     </PageSection>

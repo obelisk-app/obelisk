@@ -65,7 +65,21 @@ describe('useServerScreen', () => {
     expect(result.current.relayMenuFor).toBeNull();
   });
 
-  it('opens a new channel sheet only with a relay, and a created channel as text', () => {
+  it('opens the directory in place of the active server menu', () => {
+    const { result } = setup();
+    act(() => result.current.openActiveRelayMenu());
+    act(() => result.current.openAddRelay());
+    expect(result.current.relayMenuFor).toBeNull();
+    expect(result.current.addRelayOpen).toBe(true);
+  });
+
+  it.each(['voice', 'voice-sfu', 'forum'] as const)('routes a newly created %s channel to its own screen', kind => {
+    const { result, selectGroup } = setup();
+    result.current.onChannelCreated('new', kind);
+    expect(selectGroup).toHaveBeenCalledWith('new', kind);
+  });
+
+  it('opens a new channel sheet only with a relay, and defaults to text', () => {
     const { result, selectGroup } = setup();
     act(() => result.current.openCreateChannel());
     expect(result.current.createChannelOpen).toBe(true);

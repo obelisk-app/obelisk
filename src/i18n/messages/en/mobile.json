@@ -1,5 +1,7 @@
 {
   "settings": {
+    "communication": "Communication",
+    "account": "Account and privacy",
     "identity": "Identity",
     "openOtherClient": "Open in another client",
     "editNostrProfile": "Edit Nostr Profile",
@@ -12,7 +14,8 @@
     "addBanner": "Tap to add banner",
     "changeBannerImage": "Change banner image",
     "changeProfilePicture": "Change profile picture",
-    "uploadTip": "Tap your avatar or banner to upload a new image. Your changes are published to your public Nostr profile.",
+    "uploadTip": "When you save, your changes will be public on Nostr.",
+    "imageLinks": "Advanced: image links",
     "displayName": "Display name",
     "yourName": "Your name",
     "aboutPlaceholder": "A short bio...",
@@ -95,6 +98,7 @@
     "replyingToMessage": "replying to a message"
   },
   "profile": {
+    "media": "Media",
     "more": "More",
     "follow": "Follow",
     "message": "Message",
@@ -103,8 +107,11 @@
   },
   "search": {
     "aria": "Search messages, people, and channels",
-    "placeholder": "Search messages, people, channels...",
+    "placeholder": "Search this server",
     "all": "All",
+    "author": "Author",
+    "mentionsMe": "Mentions me",
+    "images": "Images",
     "channelsHelp": "Type to filter channels.",
     "serverSideHelp": "Server-side message search uses from:, in:#, has:."
   },
@@ -120,6 +127,17 @@
   },
   "navigation": {
     "pressBackAgain": "Press back again to exit"
+  },
+  "connections": {
+    "title": "Connections",
+    "manage": "Manage",
+    "empty": "No feed relays configured.",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "unknown": "Unchecked",
+    "offline": "Offline",
+    "failed": "Failed",
+    "notes": "{count, plural, one {# note} other {# notes}}"
   },
   "signing": {
     "label": "Signature status",
@@ -148,7 +166,7 @@
     "moveDown": "Move category down",
     "deleteCategory": "Delete category",
     "title": "Categories & order",
-    "help": "Shared layout for everyone on this relay · only the relay operator can edit · NIP-78 kind 30078.",
+    "help": "Changes to categories and channel order apply to everyone on this server.",
     "newCategory": "New category",
     "categories": "Categories",
     "empty": "No categories yet. Channels render under “Uncategorized” until you add one.",
@@ -162,6 +180,7 @@
   },
   "rail": {
     "addRelay": "Add relay",
+    "openServer": "Open server",
     "addTitle": "Add a community",
     "addHelp": "Paste a NIP-29 group relay URL. Each relay is a separate “server” in the rail.",
     "adding": "Adding…",

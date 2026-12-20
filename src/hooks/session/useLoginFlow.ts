@@ -10,6 +10,8 @@ import { isTransientNip46Error } from '@/utils/nip46/signer-link';
 import { installLoginTrace } from '@/services/session/login-trace-sdk';
 import { traceLogin, traceLoginFailure } from '@/services/session/login-trace';
 import { errorText } from '@/utils/errors/error-text';
+import { copyText } from '@/services/common/clipboard';
+import { SDK_LOGIN_COPY } from '@/constants/session/sdk-login-copy';
 
 
 
@@ -30,11 +32,7 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState('');
   const [shared, setShared] = useState(false);
-  // The draft is written on every keystroke of the generated-profile step but is
-  // only ever *read* when the login completes, so it lives in a ref rather than
-  // state. Holding it in state re-rendered LoginModal on each character, which
-  // re-rendered the SDK's profile step and let its autofocused name input snatch
-  // focus mid-word, the fields became untypeable after the first character.
+  // Snapshot the entire draft at submit, including images, for publication retries.
   const generatedProfile = useRef<GeneratedProfileDraft>({});
   const profileAttempt = useRef({ generation: 0, pending: false });
   const [nip46Retry, setNip46Retry] = useState(0);
@@ -44,8 +42,8 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
     if (onClose) onClose();
     else router.push('/');
   }, [onClose, router]);
-  const updateGeneratedProfile = useCallback((patch: GeneratedProfileDraft) => {
-    generatedProfile.current = { ...generatedProfile.current, ...patch };
+  const updateGeneratedProfile = useCallback((draft: GeneratedProfileDraft) => {
+    generatedProfile.current = draft;
   }, []);
   useEffect(() => () => {
     if (retryTimer.current) clearTimeout(retryTimer.current);
@@ -130,8 +128,7 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
       if (navigator.share) {
         await navigator.share({ title: t('shell.login.shareTitle'), url: link });
       } else {
-        await navigator.clipboard?.writeText(link);
-        setShared(true);
+        setShared(await copyText(link));
       }
     } catch {
       // Share sheet dismissed, or the clipboard is unavailable: neither is
@@ -140,6 +137,7 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
   };
 
   return {
+    translate: (source: string) => Object.hasOwn(SDK_LOGIN_COPY, source) ? t(SDK_LOGIN_COPY[source]) : t('shell.login.loginFailed'),
     generatedLogin,
     profilePublishing,
     profilePublishError,
@@ -147,6 +145,9 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
     backFromGenerated: () => {
       profileAttempt.current.generation += 1;
       profileAttempt.current.pending = false;
+      generatedProfile.current = {};
+      setShared(false);
+      setFinishError('');
       setGeneratedLogin(null);
     },
     finishing,
@@ -155,6 +156,10 @@ export function useLoginFlow({ onSuccess, onClose }: { onSuccess?: () => void; o
     finish,
     shareProfile,
     nip46Retry,
+    cancelRetry: () => {
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      setHideTransientError(false);
+    },
     hideTransientError,
     closeLogin,
     updateGeneratedProfile,

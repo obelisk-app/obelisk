@@ -26,13 +26,14 @@ export function MobileScreensHost({
   hostRef, dragLayerRef, isDragging, nav, dragNeighbors, screenProps, slideClass, closeSheet, openZap,
 }: Props) {
   const slots = useCarouselSlots(nav, dragNeighbors, isDragging);
+  const overlay = showsOverlay(nav);
   return (
     <div className="screens-host" ref={hostRef}>
       <div ref={dragLayerRef} className={`drag-layer ${isDragging ? 'is-dragging' : ''}`}>
         {/* Slot keys stay stable after a tab is first shown or revealed by a
          * swipe. Unvisited tabs do not fetch feeds or mount profile trees. */}
         {slots.map((slot) => (
-          <div key={slot.screen} className={`drag-slot ${slot.role}`} aria-hidden={slot.role !== 'drag-curr'}>
+          <div key={slot.screen} className={`drag-slot ${slot.role}`} aria-hidden={overlay || slot.role !== 'drag-curr'} inert={overlay || slot.role !== 'drag-curr'}>
             {slot.mounted && <TopLevelScreen screen={slot.screen} p={screenProps} />}
           </div>
         ))}
@@ -41,7 +42,7 @@ export function MobileScreensHost({
          * as a single overlay. Different sub-screens use different keys so
          * navigating between them does remount, that's correct: a forum is
          * not a channel. */}
-        {showsOverlay(nav) && (
+        {overlay && (
           <div className="drag-slot drag-overlay" key={`sub-${overlayScreenKeyFor(nav)}`}>
             <div className={`screen-anim ${slideClass}`}><MobileScreenBody nav={nav} p={screenProps} /></div>
           </div>

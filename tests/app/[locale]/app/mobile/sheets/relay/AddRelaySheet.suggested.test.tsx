@@ -33,7 +33,7 @@ describe('AddRelaySheet suggestions', () => {
     await waitFor(() => expect(document.querySelector('img[src="https://favicon/wss://relay.two.test"]')).not.toBeNull());
     fireEvent.error(document.querySelector('img[src="https://favicon/wss://relay.two.test"]')!);
     expect(document.querySelector('img[src="https://favicon/wss://relay.two.test"]')).toBeNull();
-    expect(screen.getByText('R')).toBeInTheDocument();
+    expect(screen.getByText('T')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add' })).not.toBeDisabled();
   });
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Heading from '@/components/ui/layout/Heading';
+import Card from '@/components/ui/layout/Card';
 
 /** One titled block of the author context. */
 export default function AuthorDetailsSection({
@@ -12,9 +13,9 @@ export default function AuthorDetailsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0" data-testid={testId}>
-      <Heading as="h2" variant="label" className="mb-3">{title}</Heading>
+    <Card as="section" padding="xl" radius="2xl" className="min-w-0" data-testid={testId}>
+      <Heading as="h2" className="mb-3 text-base font-bold tracking-tight text-lc-white">{title}</Heading>
       {children}
-    </section>
+    </Card>
   );
 }

@@ -23,11 +23,12 @@ export default function LanguagePreference({ variant = 'desktop' }: Props) {
   const switchLocale = useSwitchLocale();
 
   const controls = (
-    <div className="flex shrink-0 overflow-hidden rounded-full border border-lc-border bg-lc-black/60 p-0.5" data-testid="language-preference-control">
+    <div role="group" aria-label={t('settings.preferences.language.label')} className="flex shrink-0 overflow-hidden rounded-full border border-lc-border bg-lc-black/60 p-0.5" data-testid="language-preference-control">
       {OPTIONS.map((option) => (
         <Button
           variant="bare"
           key={option.locale}
+          lang={option.locale}
           type="button"
           onClick={() => switchLocale(option.locale)}
           aria-pressed={option.locale === locale}
@@ -46,7 +47,7 @@ export default function LanguagePreference({ variant = 'desktop' }: Props) {
     return (
       <div className="settings-row language-row" data-testid="language-preference">
         <span>{t('settings.preferences.language.label')}</span>
-        <span className="settings-row-meta">{controls}</span>
+        {controls}
       </div>
     );
   }

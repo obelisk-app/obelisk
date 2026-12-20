@@ -6,11 +6,11 @@ export function relayDeckFrame(index: number, position: number, count: number) {
   const visible = count > 6 ? Math.max(0, Math.min(1, (3 - Math.abs(distance)) * 2)) : 1;
   const contentOpacity = 1 - Math.max(0, Math.min(1, (Math.abs(distance) - 0.1) / 0.35));
   // Two cards otherwise share the same vertical center at rest and hide the rear card.
-  const y = Math.sin(angle) * 112 + (count === 2 ? (1 - depth) * 72 : 0);
+  const y = Math.sin(angle) * (count === 2 ? 112 : 134) + (count === 2 ? (1 - depth) * 72 : 0);
   return {
     style: {
-      transform: `perspective(900px) translateY(${y}px) scale(${0.68 + depth * 0.32}) rotateX(${-Math.sin(angle) * 42}deg)`,
-      opacity: (0.65 + contentOpacity * 0.35) * visible,
+      transform: `perspective(900px) translateY(${y}px) scale(${0.68 + depth * 0.32}) rotateX(${-Math.sin(angle) * 24}deg)`,
+      opacity: (0.8 + contentOpacity * 0.2) * visible,
       zIndex: Math.round(depth * 1000) * Math.max(1, count) + count - index,
       pointerEvents: visible === 0 ? 'none' as const : undefined,
     },

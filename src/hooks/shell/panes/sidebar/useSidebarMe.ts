@@ -26,6 +26,7 @@ export function useSidebarMe() {
   }), []);
 
   return {
+    preloadSettings: () => { void import('@/app/[locale]/app/user-panel/UserSettingsModal').catch(() => undefined); },
     myPubkey,
     meta,
     name: profileName(meta),

@@ -130,6 +130,7 @@ const hookDefaults = {
   useAdmins: () => EMPTY_LIST,
   useAdminsByGroup: () => EMPTY_RECORD,
   useMembers: () => EMPTY_LIST,
+  useChannelModeration: () => null,
   useMembersByGroup: () => EMPTY_RECORD,
   useGroupMemberInfo: () => EMPTY_LIST,
   useRelayPeople: () => EMPTY_LIST,

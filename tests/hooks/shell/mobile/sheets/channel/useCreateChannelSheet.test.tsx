@@ -16,7 +16,7 @@ describe('useCreateChannelSheet', () => {
     act(() => result.current.set('name', '  lounge '));
     await act(() => result.current.submit());
     expect(createGroup).toHaveBeenCalledWith({ name: 'lounge', isPublic: true, isOpen: true });
-    expect(onCreated).toHaveBeenCalledWith('g9');
+    expect(onCreated).toHaveBeenCalledWith('g9', 'text');
     expect(order).toEqual(['created', 'closed']);
   });
 

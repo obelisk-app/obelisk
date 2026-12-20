@@ -1,8 +1,8 @@
 /*
  * Obelisk mobile shell - full-screen mobile experience for /app on phones.
  *
- * Every selector is nested under `.obelisk-mobile` so this file cannot leak
- * into the desktop AppShell tree. Token names mirror the mobile design study
+ * Rules live under `.obelisk-mobile` or its portalled `.relay-switcher`.
+ * Token names mirror the mobile design study
  * (Inter font, JetBrains Mono for tags, La Crypta accent).
  */
 
@@ -23,6 +23,8 @@
   --app-text-mute: #6b6b6b;
   --app-accent: var(--obelisk-accent, #b4f953);
   --app-accent-bg: var(--obelisk-accent-soft, #2d3a1a);
+  --chrome-surface: color-mix(in srgb, var(--app-accent) 6%, #17191c);
+  --chrome-edge: color-mix(in srgb, var(--app-accent) 12%, #27292b);
   --accent: var(--obelisk-accent, #b4f953);
   --accent-deep: var(--obelisk-accent-deep, #8bc34a);
   --accent-soft: var(--obelisk-accent-soft, #2d3a1a);
@@ -154,6 +156,11 @@
 .obelisk-mobile [role='button'] {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* Inline mentions follow the text instead of stretching the message row. */
+.obelisk-mobile button.message-mention {
+  min-height: 24px;
 }
 
 /* Button reset for the mobile shell. Wrapped in `@layer base` so Tailwind v4's
@@ -390,35 +397,27 @@
   letter-spacing: -0.02em;
   color: var(--app-text);
 }
-.obelisk-mobile .icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+/* One header action treatment across artwork and plain conversation headers. */
+.obelisk-mobile :is(.icon-btn, .back-btn, .dm-header-action, .mark-all-read) {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--app-text-dim);
-}
-.obelisk-mobile .icon-btn:active {
-  background: var(--app-surface);
   color: var(--app-text);
+  background: rgba(10, 12, 14, 0.6);
+  border: 1px solid rgba(250, 250, 250, 0.15);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
-.obelisk-mobile .back-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(96, 165, 250, 0.18);
-  color: var(--app-text);
-  flex-shrink: 0;
+.obelisk-mobile :is(.icon-btn, .back-btn, .dm-header-action, .mark-all-read):active {
+  background: rgba(23, 23, 23, 0.82);
 }
-.obelisk-mobile .back-btn:active {
-  background: rgba(96, 165, 250, 0.3);
-  color: var(--app-text);
-}
-.obelisk-mobile .back-btn svg {
+.obelisk-mobile :is(.icon-btn, .back-btn, .dm-header-action, .mark-all-read) svg {
   width: 20px;
   height: 20px;
 }
@@ -442,9 +441,10 @@
   bottom: 0;
   z-index: 30;
   margin-top: auto;
-  border-top: 1px solid var(--app-line-soft);
-  padding: 8px 8px calc(10px + env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)));
-  background: var(--app-bg);
+  border-top: 1px solid var(--chrome-edge);
+  padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px))) max(6px, env(safe-area-inset-left));
+  background: linear-gradient(165deg, var(--chrome-surface), #16181b 76%);
+  box-shadow: 0 -6px 22px rgb(0 0 0 / 18%);
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -456,9 +456,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px 0 4px;
-  color: var(--app-text-mute);
+  gap: 3px;
+  padding: 3px 0;
+  min-height: 54px;
+  justify-content: center;
+  border-radius: 16px;
+  color: #bbc0bc;
+  line-height: 1.25;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   position: relative;
@@ -468,34 +473,47 @@
 }
 .obelisk-mobile .nav-item.active {
   color: var(--app-accent);
+  font-weight: 700;
 }
-.obelisk-mobile .nav-item.active::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 18px;
-  height: 2px;
-  background: var(--app-accent);
-  border-radius: 2px;
+.obelisk-mobile .nav-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: 999px;
+}
+.obelisk-mobile .nav-item.active .nav-symbol {
+  background: color-mix(in srgb, var(--app-accent) 17%, transparent);
+}
+.obelisk-mobile .nav-symbol .hint-dot {
+  right: 6px;
+  top: 1px;
 }
 .obelisk-mobile .nav-item svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.5;
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.8;
 }
 .obelisk-mobile .nav-badge {
   position: absolute;
-  top: 0;
-  right: calc(50% - 18px);
+  top: -4px;
+  left: 35px;
   background: var(--app-accent);
   color: var(--accent-ink);
-  font-size: 9px;
+  box-shadow: 0 0 0 2px var(--chrome-surface);
+  font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 8px;
-  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 17px;
+}
+.obelisk-mobile .nav-item:focus-visible,
+.obelisk-mobile .server-banner button:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
 }
 
 /* ===== server screen ===== */
@@ -825,33 +843,25 @@
 
 .obelisk-mobile .server-banner-actions {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: calc(12px + env(safe-area-inset-top));
+  left: 18px;
   right: 18px;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.obelisk-mobile .server-banner-actions .icon-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  color: var(--app-text);
-  background: rgba(10, 10, 10, 0.46);
-  border: 1px solid rgba(250, 250, 250, 0.08);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+.obelisk-mobile .server-banner .action-sign { margin-right: auto; }
+.obelisk-mobile .server-banner .activity-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  top: 4px;
+  right: 4px;
+  background: var(--app-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #131519;
 }
-
-.obelisk-mobile .server-banner-actions .icon-btn:active {
-  background: rgba(23, 23, 23, 0.82);
-}
-
-.obelisk-mobile .icon-btn.action-sign { background: rgba(180, 249, 83, 0.15); color: #b4f953; }
-.obelisk-mobile .icon-btn.action-search { background: rgba(96, 165, 250, 0.18); color: var(--app-text); }
-.obelisk-mobile .icon-btn.action-create { background: rgba(52, 211, 153, 0.18); color: var(--app-text); }
-.obelisk-mobile .icon-btn.action-menu { background: rgba(192, 132, 252, 0.18); color: var(--app-text); }
-.obelisk-mobile .icon-btn.action-members { background: rgba(251, 146, 60, 0.18); color: #fdba74; }
 
 .obelisk-mobile .server-banner-meta {
   position: absolute;
@@ -895,7 +905,7 @@
 .obelisk-mobile .server-banner-copy h2 {
   margin: 0;
   color: var(--app-text);
-  font-size: 24px;
+  font-size: clamp(19px, 5.5vw, 24px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: 0;
@@ -905,8 +915,17 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
 }
 
+.obelisk-mobile .relay-deck-trigger > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.15;
+}
 /* Match the relay avatar and keep the picker aligned with channel controls. */
 .obelisk-mobile .relay-deck-chevron {
+  position: relative;
   width: 46px;
   height: 46px;
   flex: 0 0 46px;
@@ -914,8 +933,54 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  border: 1px solid var(--app-line);
-  background: var(--app-surface);
+  border: 1px solid rgb(255 255 255 / 15%);
+  background: rgb(10 12 14 / 60%);
+}
+
+/* The deck is portalled outside the phone. Only the relay cards have edges. */
+.relay-switcher {
+  background: rgb(5 8 11 / 85%);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  padding: calc(8px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+.relay-switcher .relay-switcher-panel {
+  max-height: 100%;
+  scrollbar-width: none;
+}
+.relay-switcher .relay-wheel {
+  container: relay-wheel / size;
+  height: clamp(300px, calc(100dvh - 148px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 472px);
+}
+/* Keep the neighboring names between the front card and the wheel edge.
+ * A two-server deck has a shallower rear card and needs no extra inset. */
+.relay-wheel:has(> :nth-child(3)) .relay-peek {
+  margin-block: clamp(0px, 220px - 50cqh, 54px);
+}
+@container relay-wheel (height < 350px) {
+  .relay-peek { visibility: hidden; }
+}
+.relay-switcher .relay-switcher-header { padding: 6px 18px; border: 0; }
+.relay-switcher .relay-switcher-header h2 { font-size: 23px; letter-spacing: -0.025em; }
+.relay-switcher .relay-switcher-control,
+.relay-switcher .relay-switcher-remove {
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 9%);
+  color: white;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.relay-switcher .relay-switcher-remove {
+  background: rgb(0 0 0 / 50%);
+  width: 44px;
+  height: 44px;
+}
+.relay-switcher .relay-switcher-remove:disabled { visibility: hidden; }
+.relay-switcher .relay-switcher-remove:enabled:is(:active, :hover, :focus-visible) { background: #942f38; }
+.relay-switcher .relay-switcher-control:active { background: rgb(255 255 255 / 18%); }
+@media (prefers-reduced-motion: reduce) {
+  .obelisk-mobile :is(.drag-layer, .drag-overlay) { transition: none !important; }
 }
 
 /* Horizontal category pills - strip above the channel list. Tapping a pill
@@ -1238,7 +1303,8 @@
   padding: 10px 18px 12px;
   border-bottom: 1px solid var(--app-line-soft);
   flex-shrink: 0;
-  padding-top: max(10px, env(safe-area-inset-top));
+  padding-top: calc(10px + env(safe-area-inset-top));
+  background: linear-gradient(var(--chrome-surface), transparent);
 }
 .obelisk-mobile .chat-breadcrumb {
   display: flex;
@@ -1293,23 +1359,21 @@
   display: flex;
   gap: 4px;
 }
-.obelisk-mobile .chat-actions .icon-btn {
-  width: 40px;
-  height: 40px;
-}
-.obelisk-mobile .chat-actions svg {
-  width: 22px;
-  height: 22px;
-  stroke-width: 1.5;
-}
 .obelisk-mobile .chat-header-compact .chat-title-block {
-  gap: 4px;
-}
-.obelisk-mobile .chat-header-compact .back-btn {
-  margin-left: -8px;
+  gap: 8px;
 }
 .obelisk-mobile .chat-header-compact .chat-channel {
-  font-size: 20px;
+  font-size: clamp(16px, 5vw, 20px);
+}
+@media (max-width: 389px) {
+  .obelisk-mobile .chat-header-compact { padding-inline: 8px; }
+  .obelisk-mobile .chat-header-compact .chat-row { gap: 5px; }
+  .obelisk-mobile .chat-header-compact .chat-actions { gap: 2px; }
+}
+@media (max-width: 340px) {
+  .obelisk-mobile .chat-header-compact .chat-channel .hash { display: none; }
+  .obelisk-mobile .chat-header-compact .chat-channel { font-size: 15px; }
+  .obelisk-mobile .chat-header-compact .chat-title-block { gap: 5px; }
 }
 .obelisk-mobile .member-presence-count {
   flex-shrink: 0;
@@ -1814,11 +1878,11 @@
   background: var(--app-surface);
   border: 1px solid var(--app-line);
   border-radius: 22px;
-  padding: 6px 6px 6px 14px;
+  padding: 6px;
   display: flex;
   /* The field grows with multi-line drafts; the buttons stay on its last line. */
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
 }
 .obelisk-mobile .composer-input {
   flex: 1;
@@ -1826,7 +1890,7 @@
   color: var(--app-text);
   font-size: 16px;
   line-height: 22px;
-  padding: 8px 0;
+  padding: 11px 0;
   resize: none;
   background: transparent;
   border: none;
@@ -1852,32 +1916,33 @@
   align-items: center;
   gap: 2px;
 }
-.obelisk-mobile .composer-attach,
-.obelisk-mobile .composer-emoji {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  /* Same 44px tap-target floor as .composer-send - without min-height these
-     render 38x44 and the rounded square reads as a lozenge. */
-  min-height: 38px;
-  border-radius: 10px;
+.obelisk-mobile .composer-attachments {
+  display: flex;
+  flex-shrink: 0;
+}
+.obelisk-mobile .composer-inner :is(.composer-attach, .composer-emoji, .composer-mic) {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--app-text-dim);
+  color: var(--app-text);
+  background: color-mix(in srgb, var(--app-text) 14%, var(--app-surface)) padding-box;
   flex-shrink: 0;
 }
-.obelisk-mobile .composer-attach:active,
-.obelisk-mobile .composer-emoji:active {
-  background: var(--app-bg);
-  color: var(--app-text);
+.obelisk-mobile .composer-inner :is(.composer-attach, .composer-emoji, .composer-mic):is(:active, :focus-visible, [aria-expanded="true"]) {
+  background: var(--app-accent) padding-box;
+  color: var(--accent-ink);
 }
-.obelisk-mobile .composer-attach svg,
-.obelisk-mobile .composer-emoji svg {
-  width: 22px;
-  height: 22px;
+.obelisk-mobile .composer-inner :is(.composer-attach, .composer-emoji, .composer-mic) svg {
+  width: 20px;
+  height: 20px;
 }
 .obelisk-mobile .composer-send {
+  margin: 3px;
   background: var(--app-accent);
   color: var(--accent-ink);
   width: 38px;
@@ -1940,13 +2005,6 @@
   flex-shrink: 0;
   position: relative;
   z-index: 5;
-}
-.obelisk-mobile .voice-room-topbar .back-btn {
-  color: var(--app-text);
-  background: rgba(96, 165, 250, 0.18);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border-radius: 999px;
 }
 .obelisk-mobile .voice-room-meta {
   flex: 1;
@@ -2022,8 +2080,16 @@
 }
 /* Hide the desktop RoomHeader - the mobile shell's voice-room-topbar already
  * shows channel name + status. */
-.obelisk-mobile [data-testid='voice-room-header'] {
+.obelisk-mobile [data-testid='voice-room-header']:not([data-host-controls]),
+.obelisk-mobile [data-testid='voice-room-header'][data-host-controls] > div:first-child {
   display: none !important;
+}
+.obelisk-mobile [data-testid='voice-room-header'][data-host-controls] {
+  padding-block: 4px;
+  justify-content: flex-end;
+}
+.obelisk-mobile [data-host-controls] button[aria-haspopup='dialog'] > span {
+  display: inline;
 }
 /* Bottom controls bar: ensure it sits above safe-area on phones with home
  * indicators, and the buttons get a hair more spacing for thumb tapping. */
@@ -2234,6 +2300,7 @@
 }
 .obelisk-mobile .dms-tabs::-webkit-scrollbar { display: none; }
 .obelisk-mobile .filter-tab {
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: 18px;
   font-size: 13.5px;
@@ -2252,6 +2319,46 @@
   font-weight: 600;
 }
 
+.obelisk-mobile .dm-opt-in {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 20px clamp(22px, 7vw, 36px);
+}
+.obelisk-mobile .dm-opt-in-art {
+  position: relative;
+  width: 96px;
+  margin: 0 auto 28px;
+  color: var(--app-accent);
+}
+.obelisk-mobile .dm-opt-in-art > svg {
+  fill: var(--app-accent-bg);
+  filter: drop-shadow(0 0 32px color-mix(in srgb, var(--app-accent) 22%, transparent));
+}
+.obelisk-mobile .dm-opt-in-art span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--app-bg);
+  border-radius: 50%;
+  background: var(--app-accent);
+  color: var(--accent-ink);
+}
+.obelisk-mobile .dm-opt-in .btn-primary { box-shadow: none; font-size: 16px; }
+@media (max-height: 640px) {
+  .obelisk-mobile .dm-opt-in { padding-block: 8px; }
+  .obelisk-mobile .dm-opt-in-art { margin-bottom: 12px; width: 78px; }
+  .obelisk-mobile .dm-opt-in-art > svg { width: 64px; height: 64px; }
+  .obelisk-mobile .dm-opt-in-art span { width: 36px; height: 36px; }
+  .obelisk-mobile .dm-opt-in h3 { font-size: 21px; }
+  .obelisk-mobile .dm-opt-in .btn-primary { margin-top: 16px; }
+}
 .obelisk-mobile .dms-list-rows {
   flex: 1;
   min-height: 0;
@@ -2351,28 +2458,25 @@
 .obelisk-mobile .dm-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px 12px;
-  border-bottom: 1px solid var(--app-line-soft);
+  gap: 6px;
+  padding: calc(10px + env(safe-area-inset-top)) clamp(8px, 3vw, 16px) 12px;
   flex-shrink: 0;
-  padding-top: max(10px, env(safe-area-inset-top));
 }
 .obelisk-mobile .dm-protocol-bar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
   padding: 6px 14px;
   border-bottom: 1px solid var(--app-line-soft);
   flex-shrink: 0;
 }
-.obelisk-mobile .dm-header-action {
-  color: var(--app-text);
-  background: transparent;
-  border: 0;
-  flex-shrink: 0;
+.obelisk-mobile .dm-protocol-bar .lc-segment-item {
+  padding-inline: clamp(6px, 2.5vw, 12px);
+  font-size: clamp(11px, 3.3vw, 13px);
 }
-.obelisk-mobile .dm-header-action:active {
-  background: var(--app-line-soft);
-}
+.obelisk-mobile .dm-protocol-bar [data-level] svg { margin-inline: auto; }
 .obelisk-mobile .dm-header .dm-ava-list {
   width: 40px;
   height: 40px;
@@ -2392,9 +2496,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.obelisk-mobile .dm-header-pubkey {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12.5px;
+.obelisk-mobile .dm-header-protocol {
+  font-size: 11px;
   color: var(--app-text-dim);
   display: flex;
   align-items: center;
@@ -2404,7 +2507,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.obelisk-mobile .dm-header-pubkey .lock {
+.obelisk-mobile .dm-header-protocol .lock {
   color: var(--accent);
   width: 12px;
   height: 12px;
@@ -2695,25 +2798,6 @@
   border-color: var(--app-accent);
   font-weight: 700;
 }
-.obelisk-mobile .mark-all-read {
-  font-size: 12.5px;
-  color: var(--accent-ink);
-  font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  background: var(--app-accent);
-  border: 1px solid var(--app-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  letter-spacing: 0.005em;
-}
-.obelisk-mobile .mark-all-read:active {
-  background: var(--accent-deep);
-  border-color: var(--accent-deep);
-}
 
 .obelisk-mobile .voice-pill {
   margin: 0 12px 8px;
@@ -2782,12 +2866,70 @@
   50% { transform: scaleY(1); }
 }
 
+.obelisk-mobile .post-editor { background: var(--app-bg); }
+.obelisk-mobile .post-editor > header,
+.obelisk-mobile .search-header,
+.obelisk-mobile .feed-toolbar,
+.obelisk-mobile [data-screen='dms-list'] .app-header,
+.obelisk-mobile .dm-header {
+  background: linear-gradient(to bottom, var(--chrome-surface), var(--app-bg));
+  border-bottom: 1px solid var(--app-line);
+}
+/* Feed and profile share the same compact, scroll-safe source controls. */
+.obelisk-mobile .feed-toolbar {
+  padding: calc(9px + env(safe-area-inset-top)) 12px 9px;
+  gap: 4px;
+}
+.obelisk-mobile .feed-tools { gap: 2px; }
+.obelisk-mobile .feed-tools > button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.obelisk-mobile .feed-toolbar .lc-segment,
+.obelisk-mobile .profile-feed-tabs .lc-segment {
+  border-color: var(--chrome-edge);
+  background: var(--chrome-surface);
+  padding: 2px;
+}
+.obelisk-mobile .feed-toolbar .lc-segment-item,
+.obelisk-mobile .profile-feed-tabs .lc-segment-item {
+  padding: 0 10px;
+  justify-content: center;
+  min-height: 44px;
+  color: #c7ccc8;
+  font-size: 13px;
+}
+.obelisk-mobile :is(.feed-toolbar, .profile-feed-tabs) .lc-segment-item[aria-selected='true'] {
+  background: var(--app-accent);
+  color: var(--accent-ink);
+}
+@media (max-width: 400px) {
+  .obelisk-mobile .feed-toolbar .lc-segment-item svg { display: none; }
+  .obelisk-mobile .feed-toolbar .lc-segment-item { padding: 0 8px; }
+}
+@media (max-width: 350px) {
+  .obelisk-mobile .feed-toolbar { padding-inline: 6px; }
+}
+.obelisk-mobile .feed-pending {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: 13px;
+}
+
 /* ===== profile view ===== */
-.obelisk-mobile .profile-view-screen { background: var(--app-bg); }
+.obelisk-mobile .profile-view-screen {
+  padding-bottom: 92px;
+  /* 104px on a 390px phone, centered on the bottom edge of the cover. */
+  --profile-cover-height: clamp(128px, 37vw, 184px);
+  --profile-avatar-size: clamp(88px, 26.67vw, 112px);
+  --profile-overlap: calc(var(--profile-avatar-size) / 2);
+  background: var(--app-bg);
+}
 .obelisk-mobile .profile-view-banner {
   position: relative;
-  height: 100px;
-  background: linear-gradient(135deg, #312e81, #5b21b6, #2d3a1a);
+  height: calc(var(--profile-cover-height) + env(safe-area-inset-top));
+  background: radial-gradient(ellipse at 90% 100%, var(--app-accent-bg), transparent 70%), linear-gradient(125deg, #263c4d, #161b20);
   flex-shrink: 0;
   padding-top: env(safe-area-inset-top);
   background-size: cover;
@@ -2797,59 +2939,59 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background: linear-gradient(rgb(0 0 0 / 30%), transparent 55%, rgb(0 0 0 / 15%));
   pointer-events: none;
 }
 .obelisk-mobile .profile-view-topbar {
   position: absolute;
-  top: max(8px, calc(env(safe-area-inset-top) + 4px));
-  left: 8px;
-  right: 8px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 18px;
+  right: 18px;
   display: flex;
   justify-content: space-between;
   z-index: 2;
 }
-.obelisk-mobile .profile-view-topbar .icon-btn,
-.obelisk-mobile .profile-view-topbar .back-btn {
-  background: rgba(96, 165, 250, 0.18);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border-radius: 999px;
-  color: #fff;
+.obelisk-mobile .profile-view-topbar button {
+  min-height: 44px;
+  background: rgb(10 12 14 / 72%);
+  border: 1px solid rgb(255 255 255 / 20%);
+  color: white;
+  padding-inline: 14px;
 }
+.obelisk-mobile .profile-identity-row {
+  margin-top: calc(-1 * var(--profile-overlap));
+  align-items: flex-start;
+  padding: 0 18px;
+}
+.obelisk-mobile .profile-identity-actions { margin: calc(var(--profile-overlap) + 8px) 0 0; gap: 6px; }
+.obelisk-mobile .profile-identity-actions > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
 .obelisk-mobile .profile-view-avatar {
   position: relative;
-  width: 80px;
-  height: 80px;
+  /* UserAvatar supplies the same intrinsic size for photos and initials. */
+  max-width: var(--profile-avatar-size);
+  max-height: var(--profile-avatar-size);
   border-radius: 50%;
-  margin: -40px 0 0 18px;
-  background: linear-gradient(135deg, #4a78a8, #7ec8ff);
+  margin: 0;
+  background: var(--app-accent-bg);
   border: 4px solid var(--app-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 30px;
+  font-size: calc(var(--profile-avatar-size) / 3);
   color: #fff;
   letter-spacing: -0.02em;
   flex-shrink: 0;
   z-index: 1;
   overflow: hidden;
 }
-.obelisk-mobile .profile-view-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .obelisk-mobile .profile-view-meta {
   padding: 8px 18px 4px;
   flex-shrink: 0;
 }
 .obelisk-mobile .profile-view-name {
-  font-size: 20px;
+  font-size: 23px;
+  overflow-wrap: anywhere;
   font-weight: 800;
   color: var(--app-text);
   letter-spacing: -0.025em;
@@ -2859,24 +3001,61 @@
   flex-wrap: wrap;
 }
 .obelisk-mobile .profile-view-nip05 {
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  margin-block: -8px;
+  text-align: left;
+  font-size: 14px;
   color: var(--accent);
-  margin-top: 2px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
-.obelisk-mobile .profile-view-npub {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: var(--app-text-dim);
-  margin-top: 4px;
-}
+.obelisk-mobile .profile-view-nip05 svg { color: var(--app-text-dim); }
 .obelisk-mobile .profile-view-bio {
-  margin: 12px 18px 4px;
-  font-size: 13px;
+  margin: 0;
+  padding: 4px 18px 14px;
+  font-size: 14px;
   color: var(--app-text-dim);
   line-height: 1.5;
   white-space: pre-wrap;
-  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.obelisk-mobile .profile-view-bio > p { color: #d4d7d4; line-height: 1.5; }
+.obelisk-mobile .profile-counts { padding: 0 18px 12px; }
+.obelisk-mobile .profile-view-bio :is(a, button) { max-width: 100%; white-space: normal; }
+.obelisk-mobile .profile-contact-links {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin: 8px 0 -6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.obelisk-mobile .profile-contact-links > :is(a, button) {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  min-height: 34px;
+  text-align: left;
+  color: var(--app-text);
+}
+.obelisk-mobile .profile-contact-links svg { width: 16px; height: 16px; color: var(--accent); }
+.obelisk-mobile .profile-contact-links a { color: var(--accent); }
+.obelisk-mobile .profile-feed-tabs {
+  top: env(safe-area-inset-top);
+  padding: 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+.obelisk-mobile .profile-feed-tabs .lc-segment { min-width: max-content; }
+.obelisk-mobile .profile-feed-tabs .lc-segment-item {
+  flex: 1 0 auto;
+  padding-inline: clamp(4px, calc(6vw - 15px), 12px);
+  font-size: clamp(12px, 3.3vw, 14px);
 }
 .obelisk-mobile .profile-view-actions {
   display: flex;
@@ -2994,8 +3173,12 @@
   gap: 8px;
   padding: 12px 12px 12px;
   flex-shrink: 0;
-  padding-top: max(12px, env(safe-area-inset-top));
+  padding-top: calc(12px + env(safe-area-inset-top));
 }
+.obelisk-mobile .search-header .search-input-wrap { height: 46px; background: var(--chrome-surface); }
+.obelisk-mobile .search-header .search-input-wrap input { font-size: 16px; }
+.obelisk-mobile .search-header .search-input-wrap input::-webkit-search-cancel-button { display: none; }
+.obelisk-mobile .search-header .search-input-wrap svg { width: 18px; height: 18px; color: var(--app-text-dim); }
 .obelisk-mobile .search-input-wrap {
   flex: 1;
   display: flex;
@@ -3027,13 +3210,14 @@
   min-width: 0;
 }
 .obelisk-mobile .search-input-wrap input::placeholder {
-  color: var(--app-text-mute);
+  color: var(--app-text-dim);
 }
 .obelisk-mobile .search-clear {
-  width: 18px;
-  height: 18px;
+  width: 44px;
+  height: 44px;
+  margin-right: -14px;
   border-radius: 50%;
-  background: var(--app-surface-2);
+  background: transparent;
   color: var(--app-text-mute);
   display: flex;
   align-items: center;
@@ -3043,18 +3227,13 @@
   cursor: pointer;
 }
 .obelisk-mobile .search-context-pill {
-  margin: 0 12px 8px;
+  margin: 12px 16px;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  background: var(--accent-soft);
-  border: 1px solid rgba(180, 249, 83, 0.25);
-  border-radius: 999px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  color: var(--accent);
-  width: fit-content;
+  font-size: 14px;
+  color: var(--app-text-dim);
   flex-shrink: 0;
 }
 .obelisk-mobile .search-filter-chips {
@@ -3072,40 +3251,43 @@
 }
 .obelisk-mobile .search-filter-chips::-webkit-scrollbar { display: none; }
 .obelisk-mobile .search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
   padding: 7px 12px;
   border-radius: 999px;
-  background: transparent;
+  background: var(--chrome-surface);
   border: 1px solid var(--app-line);
-  color: var(--app-text-dim);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  color: var(--app-text);
+  font-size: 14px;
   cursor: pointer;
   flex-shrink: 0;
   white-space: nowrap;
 }
-.obelisk-mobile .search-chip.active {
+.obelisk-mobile .search-chip[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 .obelisk-mobile .search-section-label {
-  padding: 8px 16px 4px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--app-text-mute);
+  padding: 12px 8px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--app-accent);
   flex-shrink: 0;
 }
 .obelisk-mobile .search-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   -webkit-overflow-scrolling: touch;
 }
+.obelisk-mobile .search-body .ch-row { flex: none; min-height: 52px; background: var(--chrome-surface); border-radius: 14px; margin-bottom: 4px; }
+.obelisk-mobile .search-body .ch-name { color: var(--app-text); font-size: 16px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .obelisk-mobile .search-empty {
   text-align: center;
   padding: 32px 24px;
@@ -3381,6 +3563,24 @@
   z-index: 10;
   pointer-events: auto;
 }
+.obelisk-mobile .sheet-host[data-screen='channel-settings'] { z-index: 60; }
+.obelisk-mobile:has(.sheet-host[data-screen='channel-settings']) .bottom-nav { display: none; }
+.obelisk-mobile [data-screen='channel-settings'] [data-testid='channel-appearance-preview'] { aspect-ratio: 3.5; }
+.obelisk-mobile [data-screen='channel-settings'] > .sheet {
+  background: linear-gradient(var(--chrome-surface), var(--app-surface-2) 180px);
+  gap: 18px;
+  overflow-x: hidden;
+}
+.obelisk-mobile [data-screen='channel-settings'] .sheet-title-row { justify-content: space-between; gap: 8px; }
+.obelisk-mobile [data-screen='channel-settings'] .zap-title { font-size: 17px; text-align: left; overflow-wrap: anywhere; }
+.obelisk-mobile [data-screen='channel-settings'] .setup-textarea { width: 100%; min-width: 0; font-size: 16px; }
+.obelisk-mobile .channel-access-options { display: grid; gap: 6px; }
+.obelisk-mobile .channel-access-options button {
+  display: grid; grid-template-columns: 28px 1fr; text-align: left !important;
+  align-items: center; column-gap: 6px; min-height: 58px;
+}
+.obelisk-mobile .channel-access-options button svg { grid-row: span 2; }
+.obelisk-mobile .channel-access-options button div:last-child { font-size: 12px !important; opacity: .92 !important; }
 .obelisk-mobile .sheet-backdrop {
   position: absolute;
   inset: 0;
@@ -3574,6 +3774,33 @@
   top: 50%;
   transform: translateY(-50%);
 }
+.obelisk-mobile :is(.sheet-title-row, .sheet-identity) .sheet-title-close {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 7%);
+  color: var(--app-text);
+}
+.obelisk-mobile.connection-overlay { z-index: 160; background: transparent; }
+.obelisk-mobile.connection-overlay::before, .obelisk-mobile.connection-overlay::after { content: none; }
+.obelisk-mobile .sheet-host:is([data-screen='relay-status'], [data-screen='create-channel'], [data-screen='add-relay'], [data-screen='relay-menu']) > .sheet {
+  gap: 8px;
+  overflow: hidden;
+  background: linear-gradient(var(--chrome-surface), var(--app-surface) 160px);
+}
+.obelisk-mobile.connection-overlay .sheet-title-row { flex: none; justify-content: space-between; }
+.obelisk-mobile.connection-overlay .zap-title { font-size: 21px; }
+.obelisk-mobile .connection-body { overflow-y: auto; overflow-wrap: anywhere; }
+.obelisk-mobile .connection-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--app-accent-bg);
+  color: var(--app-accent);
+}
 .obelisk-mobile .sheet-subtitle {
   margin: 0;
   font-size: 12px;
@@ -3643,13 +3870,14 @@
   cursor: pointer;
   text-align: center;
 }
-.obelisk-mobile .relay-menu-close {
-  align-self: center;
-  padding: 9px 22px;
-  border: 1px solid var(--app-line);
-  border-radius: 999px;
-  background: var(--app-surface);
-}
+.obelisk-mobile :is([data-screen='create-channel'], [data-screen='add-relay']) .sheet-title-row { justify-content: space-between; gap: 10px; flex: none; }
+.obelisk-mobile :is([data-screen='create-channel'], [data-screen='add-relay']) .zap-title { font-size: 21px; line-height: 1.2; text-align: left; }
+.obelisk-mobile .server-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 3px; }
+.obelisk-mobile .server-sheet-body > * { flex: none; }
+.obelisk-mobile .server-sheet-body input { font-size: 16px; min-height: 44px; }
+.obelisk-mobile .server-sheet-body .preference-group { overflow: hidden; }
+.obelisk-mobile .server-option-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 12px; background: rgb(255 255 255 / 6%); }
+.obelisk-mobile .server-sheet-body .server-leave { color: #ff8585; background: rgb(239 68 68 / 7%); border-radius: 18px; font-size: 15px; gap: 12px; }
 
 /* ===== login screen ===== */
 .obelisk-mobile .login-screen {
@@ -4040,6 +4268,83 @@
 .obelisk-mobile .settings-row-meta.ok { color: var(--accent); }
 .obelisk-mobile .settings-row-meta.warn { color: var(--presence-idle); }
 .obelisk-mobile .settings-row-meta.muted { color: var(--app-text-mute); }
+/* Phone preferences: one surface per group, one touch target per row. */
+.obelisk-mobile .preferences-screen .app-header {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: linear-gradient(var(--chrome-surface), transparent);
+}
+.obelisk-mobile .preferences-screen .app-header h2 {
+  font-size: clamp(19px, 5.6vw, 22px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.obelisk-mobile .preferences-screen .settings-body {
+  padding-top: 6px;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.obelisk-mobile .preferences-screen .settings-body > * { flex: none; }
+.obelisk-mobile .preferences-screen .settings-section-title {
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--app-accent);
+  padding: 0 4px 2px;
+}
+.obelisk-mobile .preferences-detail:not([data-screen='settings-invites'], [data-screen='settings-data']) .settings-body > .settings-section > .settings-section-title { display: none; }
+.obelisk-mobile .preference-group {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--app-surface) 92%, var(--chrome-surface));
+  border: 1px solid rgb(255 255 255 / 6%);
+}
+.obelisk-mobile .preference-group .settings-row {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  min-height: 54px;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+}
+.obelisk-mobile .preference-group > .settings-row:not(:first-child) { border-top: 1px solid rgb(255 255 255 / 7%); }
+.obelisk-mobile .preference-group .settings-row.action:active { background: rgb(255 255 255 / 6%); }
+.obelisk-mobile .preference-group .settings-row > svg:first-child {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--app-accent);
+}
+.obelisk-mobile .preferences-screen .settings-row-meta {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+  max-width: 100%;
+  overflow: visible;
+  color: var(--app-text-dim);
+}
+.obelisk-mobile .preference-group .language-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.obelisk-mobile .language-row [role='group'] { display: flex; flex-wrap: wrap; border-radius: 14px; }
+.obelisk-mobile .language-row button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding-inline: 6px;
+  border-radius: 11px;
+  font-size: 13px;
+  color: var(--app-text);
+}
+.obelisk-mobile .language-row button[aria-pressed='true'] {
+  background: var(--app-accent);
+  color: var(--accent-ink);
+}
 .obelisk-mobile .appearance-row {
   align-items: flex-start;
 }
@@ -4242,44 +4547,38 @@
   object-fit: cover;
   display: block;
 }
-.obelisk-mobile .edit-banner-overlay {
+.obelisk-mobile :is(.edit-banner-overlay, .edit-avatar-overlay) {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  padding: 9px;
+  width: max-content;
+  max-width: 100%;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: var(--app-text);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  background: rgba(0, 0, 0, 0.32);
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  background: rgb(0 0 0 / 75%);
 }
-.obelisk-mobile .edit-banner-tap.empty .edit-banner-overlay,
-.obelisk-mobile .edit-banner-tap:active .edit-banner-overlay,
-.obelisk-mobile .edit-banner-tap.uploading .edit-banner-overlay {
-  opacity: 1;
-}
-.obelisk-mobile .edit-banner-tap.empty .edit-banner-overlay {
-  background: transparent;
-  color: var(--accent);
-}
-.obelisk-mobile .edit-banner-overlay svg {
-  width: 16px;
-  height: 16px;
+.obelisk-mobile :is(.edit-banner-overlay, .edit-avatar-overlay) svg {
+  width: 18px;
+  height: 18px;
 }
 .obelisk-mobile .edit-avatar-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 12px;
   padding: 0 18px;
-  margin-top: -56px;
-  position: relative;
-  z-index: 1;
 }
 .obelisk-mobile .edit-avatar-tap {
+  margin-top: -36px;
   position: relative;
   width: 88px;
   height: 88px;
@@ -4298,27 +4597,6 @@
 .obelisk-mobile .edit-avatar-tap .me-avatar::after {
   display: none;
 }
-.obelisk-mobile .edit-avatar-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-.obelisk-mobile .edit-avatar-tap:active .edit-avatar-overlay,
-.obelisk-mobile .edit-avatar-tap.empty .edit-avatar-overlay,
-.obelisk-mobile .edit-avatar-tap.uploading .edit-avatar-overlay {
-  opacity: 1;
-}
-.obelisk-mobile .edit-avatar-overlay svg {
-  width: 22px;
-  height: 22px;
-}
 .obelisk-mobile .edit-uploading-spinner {
   width: 22px;
   height: 22px;
@@ -4329,11 +4607,23 @@
 }
 .obelisk-mobile .edit-avatar-row .edit-avatar-tip {
   flex: 1;
-  font-size: 12px;
-  color: var(--app-text-dim);
+  font-size: 13px;
+  color: var(--app-text);
   line-height: 1.4;
-  padding-bottom: 6px;
+  padding-top: 10px;
 }
+.obelisk-mobile .edit-image-links summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--app-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.obelisk-mobile .edit-image-links summary::-webkit-details-marker { display: none; }
+.obelisk-mobile .edit-image-links[open] summary svg { transform: rotate(180deg); }
+.obelisk-mobile .edit-image-links .setup-field { margin-top: 12px; }
 .obelisk-mobile .edit-fields {
   padding: 0 18px;
   display: flex;
@@ -4471,14 +4761,6 @@
 .obelisk-mobile .nav-item svg,
 .obelisk-mobile .back-btn svg {
   display: block;
-}
-.obelisk-mobile .app-header .icon-btn {
-  width: 44px;
-  height: 44px;
-}
-.obelisk-mobile .app-header .icon-btn svg {
-  width: 26px;
-  height: 26px;
 }
 
 /* Tap-press feedback - subtle scale-down on common interactive elements
@@ -4660,83 +4942,24 @@
       radial-gradient(720px 460px at -5% 100%, rgba(180, 249, 83, 0.08), transparent 60%),
       #0a0a0a;
   }
-  .nui-modal-close {
-    width: 44px;
-    height: 44px;
-    right: 12px;
-    top: max(env(safe-area-inset-top, 0px), 12px);
-    font-size: 26px;
-  }
 
-  /* Back buttons - both rectangular `.nui-back` and pill `.nui-back-pill`
-   * default to small inline buttons. Mobile needs them to be obvious,
-   * fingertip-sized, and aligned with the screen edge. */
-  .nui-back,
-  .nui-back-pill {
-    align-self: flex-start;
-    min-height: 40px;
-    padding: 8px 14px;
-    margin: -4px 0 4px;
-    border-radius: 999px;
-    background: rgba(180, 249, 83, 0.08);
-    border: 1px solid rgba(180, 249, 83, 0.18);
-    color: #d4f7a8;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.2;
-    transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
-  }
-  .nui-back:hover,
-  .nui-back-pill:hover {
-    background: rgba(180, 249, 83, 0.14);
-    border-color: rgba(180, 249, 83, 0.32);
-    color: #e6ffc5;
-  }
-  .nui-back:active,
-  .nui-back-pill:active {
-    transform: scale(0.96);
-  }
-
-  /* Form chrome - bigger headings, more breathing room. */
-  .nui-form {
-    gap: 16px;
-  }
-  .nui-form-title {
-    font-size: 22px;
-    line-height: 1.2;
-  }
-  .nui-form-sub {
-    font-size: 14px;
-    line-height: 1.45;
-  }
-  .nui-widget-title {
-    font-size: 22px;
-  }
-
-  /* Inputs and primary CTAs need tappable height. */
-  .nui-input {
-    min-height: 48px;
-    font-size: 16px; /* prevents iOS zoom on focus */
-  }
-  .nui-pill,
-  .nui-login-button {
-    min-height: 48px;
-    font-size: 15px;
-  }
-
-  /* Remove the la-crypta keycard's soft elevation - looks heavy on a
-   * full-bleed background. */
-  .nui-keycard {
-    border-radius: 14px;
-  }
-
-  /* The auth-challenge banner shouldn't feel like a separate floating
-   * panel on a mobile screen. */
-  .nui-auth-banner {
-    border-radius: 12px;
-  }
 }
 
-/* The main server banner has no back button: split its actions. */
-.obelisk-mobile .server-banner .server-banner-actions { left: 18px; }
-.obelisk-mobile .server-banner .action-search { margin-right: auto; }
+.obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header {
+  padding-top: calc(12px + env(safe-area-inset-top));
+  gap: 6px;
+}
+.obelisk-mobile [data-screen='inbox'] .app-header {
+  background: linear-gradient(to bottom, var(--chrome-surface), transparent);
+}
+.obelisk-mobile :is([data-screen='inbox'], [data-screen='dms-list']) .app-header h2 {
+  font-size: clamp(17px, 5.2vw, 22px);
+  line-height: 1.15;
+}
+.obelisk-mobile [data-screen='dms-list'] .app-header h2 {
+  /* Match the action row even before DMs are enabled. */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.obelisk-mobile [data-screen='dms-list'] .app-header > div { flex-shrink: 0; }

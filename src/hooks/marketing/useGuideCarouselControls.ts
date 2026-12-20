@@ -13,12 +13,14 @@ const PAGE = 0.85;
  * `page`, which scrolls it by most of its width.
  */
 export function useGuideCarouselControls(trackId: string) {
-  const [edges, setEdges] = useState({ start: true, end: false });
+  const [edges, setEdges] = useState({ start: true, end: false, progress: 0 });
 
   const measure = useCallback(() => {
     const el = document.getElementById(trackId);
     if (!el) return;
-    setEdges({ start: el.scrollLeft <= EDGE_SLACK, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - EDGE_SLACK });
+    const right = el.scrollLeft + el.clientWidth;
+    const end = right >= el.scrollWidth - EDGE_SLACK;
+    setEdges({ start: el.scrollLeft <= EDGE_SLACK, end, progress: end ? 100 : Math.round(100 * right / el.scrollWidth) });
   }, [trackId]);
 
   useEffect(() => {
@@ -36,8 +38,8 @@ export function useGuideCarouselControls(trackId: string) {
 
   const page = useCallback((dir: 1 | -1) => {
     const el = document.getElementById(trackId);
-    el?.scrollBy({ left: dir * el.clientWidth * PAGE, behavior: 'smooth' });
+    el?.scrollBy({ left: dir * el.clientWidth * PAGE, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [trackId]);
 
-  return { atStart: edges.start, atEnd: edges.end, page };
+  return { atStart: edges.start, atEnd: edges.end, progress: edges.progress, page };
 }

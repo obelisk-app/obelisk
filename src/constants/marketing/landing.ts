@@ -1,25 +1,21 @@
 /**
  * The landing page's fixed content: the feature cards, the roadmap phases,
  * the stack, the demo video, the guide cards and the FAQ ids. The copy is in
- * `marketing.json`; the icons each card and step shows are picked by
- * `FeatureGlyph` and `StepGlyph` (`src/components/marketing/landing/`).
+ * `marketing.json`; `FeatureGlyph` selects the feature illustrations.
  */
 import type { MessageKey } from '@/i18n/keys';
 
 /** The feature grid, in order; `id` picks the card's icon. */
 export const FEATURE_KEYS = [
-  { id: 'realtimeChat', titleKey: 'marketing.features.realtimeChat.title', descKey: 'marketing.features.realtimeChat.desc' },
-  { id: 'encryptedDMs', titleKey: 'marketing.features.encryptedDMs.title', descKey: 'marketing.features.encryptedDMs.desc' },
-  { id: 'voice', titleKey: 'marketing.features.voice.title', descKey: 'marketing.features.voice.desc' },
-  { id: 'selfHosted', titleKey: 'marketing.features.selfHosted.title', descKey: 'marketing.features.selfHosted.desc' },
-  { id: 'zaps', titleKey: 'marketing.features.zaps.title', descKey: 'marketing.features.zaps.desc' },
-  { id: 'games', titleKey: 'marketing.features.games.title', descKey: 'marketing.features.games.desc' },
+  { id: 'realtimeChat', href: '/features#groups' },
+  { id: 'encryptedDMs', href: '/guides/quantum-safe-dms#from-features' },
+  { id: 'voice', href: '/features#p2p' },
+  { id: 'selfHosted', href: '/guides/run-your-own-relay#from-features' },
+  { id: 'zaps', href: '/guides/bitcoin-zaps#from-features' },
+  { id: 'games', href: '/features#games' },
 ] as const;
 
 export type LandingFeatureId = (typeof FEATURE_KEYS)[number]['id'];
-
-/** One of the three "how it works" steps; its copy is `marketing.steps.<n>`. */
-export type LandingStep = 1 | 2 | 3;
 
 export const ROADMAP_PHASES = [
   { key: 'phase0', num: '0', status: 'done' as const },
@@ -50,24 +46,24 @@ export const TECH_STACK: { name: string; descKey: MessageKey; color: string; ico
 
 /**
  * The hero's two looping product clips (muted, no captions), recorded from the
- * live app with the throwaway "Capitán Mate" account by obelisk-media's
- * recording kit. The poster is the clip's first frame, so the picture paints
+ * staging app with signed demo identities by obelisk-media/recording/studio.py.
+ * The poster is the clip's first frame, so the picture paints
  * first and the video fades in over it without a jump.
  */
 export const HERO_CLIPS = {
   desktop: {
-    webm: '/landing/character-call.webm',
-    mp4: '/landing/character-call.mp4',
-    poster: '/landing/character-call.webp',
-    width: 1280,
-    height: 800,
+    webm: '/landing/plaza.webm',
+    mp4: '/landing/plaza.mp4',
+    poster: '/landing/plaza.webp',
+    width: 1360,
+    height: 850,
   },
   mobile: {
-    webm: '/landing/hero-mobile.webm',
-    mp4: '/landing/hero-mobile.mp4',
-    poster: '/landing/hero-mobile.webp',
+    webm: '/landing/relay-switcher.webm',
+    mp4: '/landing/relay-switcher.mp4',
+    poster: '/landing/relay-switcher.webp',
     width: 412,
-    height: 915,
+    height: 916,
   },
 } as const;
 
@@ -82,4 +78,4 @@ export const LEARN_GUIDES = [
 ] as const;
 
 /** FAQ entries, in order; copy lives under `faq.<id>.question` / `.answer`. */
-export const FAQ_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11'] as const;
+export const FAQ_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q12', 'q11'] as const;

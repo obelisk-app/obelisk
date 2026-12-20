@@ -32,8 +32,10 @@
         "unsupported": "This browser doesn't support notifications."
       },
       "background": {
-        "label": "Listen on recent relays",
-        "description": "Stay connected to the last 3 relays you used and notify you of mentions and replies there too."
+        "label": "Background relays",
+        "description": "Receive mentions and replies from 3 recent and up to 2 pinned relays while the browser stays active. Open another relay to pin it.",
+        "pin": "Pin",
+        "unpin": "Unpin"
       },
       "test": "Test sound",
       "ringtone": {
@@ -356,12 +358,6 @@
     "remove": "Remove",
     "removing": "Removing...",
     "learnMore": "Why it is there, and other ways to remove it",
-    "analytics": {
-      "title": "Google Analytics",
-      "granted": "Allowed. Google receives the pages you open (in the app, which relay and channel you are in) and your approximate location from your IP address, and keeps a cookie with an identifier for this device. Choose \"Don't allow\" to stop it now; its cookies are deleted at once.",
-      "denied": "Not allowed. Nothing from Google loads, and no Analytics cookie is kept.",
-      "unset": "Not answered yet. Nothing from Google loads until you allow it."
-    },
     "removeAll": {
       "title": "Remove everything from this device",
       "description": "Logs you out, deletes your encrypted login and everything listed above, then reloads.",
@@ -383,10 +379,11 @@
       "wallet": "The wallet connection is deleted from this device and the page reloads. To zap or pay again from Obelisk, paste the connection link from your wallet's app. The wallet itself and its funds are not affected.",
       "offline": "The saved app files are deleted. Obelisk downloads them again the next time it loads, and will not open offline until then.",
       "language": "Obelisk forgets the language you picked and goes back to your browser's language. The page reloads.",
-      "analytics": "Your answer about Google Analytics and its cookies are deleted. Analytics stops, and Obelisk asks again; nothing from Google loads unless you allow it."
+      "analytics": "Your Google Analytics preference and cookies are deleted. Analytics stays off until you enable it."
     }
   },
   "invites": {
+    "manage": "Sign to manage invites",
     "title": "Invite people",
     "create": "Create invite link",
     "copied": "Invite link copied",
@@ -428,6 +425,7 @@
       "title": "New invite link",
       "label": "Label (optional)",
       "labelHint": "Only you see it.",
+      "options": "Link options · Uses: {people} · Days: {days}",
       "people": "How many people can use this link",
       "peopleHint": "1 to {max}",
       "days": "Expires after (days)",

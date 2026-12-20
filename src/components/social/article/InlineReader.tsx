@@ -29,14 +29,16 @@ export default function InlineReader({
   onBack,
   children,
   testId = 'inline-reader',
+  hostOwnsHistory = false,
 }: {
   title: string;
   onBack: () => void;
   children: React.ReactNode;
   testId?: string;
+  hostOwnsHistory?: boolean;
 }) {
   const t = useTranslations();
-  const dismiss = useHistoryDismiss(true, onBack);
+  const dismiss = useHistoryDismiss(!hostOwnsHistory, onBack);
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid={testId}>

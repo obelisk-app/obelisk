@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { LocaleProvider } from '@tests/support/intl';
 import Footer from '@/components/marketing/site/Footer';
 import AnalyticsConsentRoot from '@/components/analytics/AnalyticsConsentRoot';
@@ -78,7 +78,7 @@ describe('Footer', () => {
   describe('the Google Analytics link', () => {
     beforeEach(resetAnalyticsPage);
 
-    it.each(['en', 'es', 'pt'] as const)('reopens the question so the answer can be changed (%s)', (locale) => {
+    it.each(['en', 'es', 'pt'] as const)('keeps consent controls out of the public footer (%s)', (locale) => {
       setAnalyticsConsent('denied');
       render(
         <LocaleProvider initialLocale={locale}>
@@ -86,10 +86,9 @@ describe('Footer', () => {
           <AnalyticsConsentRoot />
         </LocaleProvider>,
       );
-      expect(screen.queryByTestId('analytics-consent')).toBeNull();
-      fireEvent.click(screen.getByTestId('footer-analytics-choice'));
-      expect(screen.getByTestId('analytics-consent')).toBeInTheDocument();
-      expect(screen.getByTestId('analytics-consent-denied')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('site-footer')).not.toHaveTextContent('Google Analytics');
+      expect(screen.queryByTestId('footer-analytics-choice')).toBeNull();
+      expect(screen.queryByTestId('analytics-setting')).toBeNull();
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import Script from 'next/script';
 import { notFound } from 'next/navigation';
 import { locale as segmentLocale } from 'next/root-params';
@@ -18,9 +18,10 @@ import AnalyticsConsentRoot from '@/components/analytics/AnalyticsConsentRoot';
 import '@nostr-wot/ui/styles.css';
 import '../globals.css';
 
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+// @fontsource-variable/inter 5.3.2, SIL OFL. Keep release builds independent of Google CSS.
+const inter = localFont({
+  src: './inter-latin.woff2',
+  weight: '100 900',
 });
 
 /** `/`, `/es`, `/pt`: one tree per language. */

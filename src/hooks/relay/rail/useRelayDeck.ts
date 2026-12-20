@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, type PointerEvent, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { relayDeckDrag, relayDeckSwipeTarget } from '@/utils/relay/deck-swipe';
 import { useRelayDeckMotion } from './useRelayDeckMotion';
@@ -13,6 +13,34 @@ export function useRelayDeck(relays: readonly string[], activeRelay: string | nu
   const wheelTime = useRef(0);
   const count = relays.length;
   const front = count ? ((Math.round(motion.position) % count) + count) % count : 0;
+  const deckRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const deck = deckRef.current;
+    const trigger = document.activeElement;
+    const dialog = deck?.closest<HTMLElement>('[role="dialog"]');
+    const card = deck?.querySelector<HTMLButtonElement>('[data-front="true"] button');
+    (card ?? dialog?.querySelector('button'))?.focus({ preventScroll: true });
+    const trap = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog?.contains(document.activeElement)) return;
+      const controls = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (document.activeElement !== (event.shiftKey ? first : last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    };
+    dialog?.addEventListener('keydown', trap);
+    return () => {
+      dialog?.removeEventListener('keydown', trap);
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (motion.settled && deck?.contains(document.activeElement) && document.activeElement?.closest('[data-front="false"]')) {
+      deck.querySelector<HTMLButtonElement>('[data-front="true"] button')?.focus({ preventScroll: true });
+    }
+  }, [motion.settled, front]);
   const step = (direction: number) => {
     if (count > 1) motion.animate(Math.round(motion.target.current) + direction);
   };
@@ -31,7 +59,7 @@ export function useRelayDeck(relays: readonly string[], activeRelay: string | nu
     motion.animate(relayDeckSwipeTarget(press.position, event.clientY - press.y, velocity, count, event.type === 'pointercancel'));
   };
   return {
-    position: motion.position, front, settled: motion.settled, focus, step,
+    deckRef, position: motion.position, front, settled: motion.settled, focus, step,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0 || count < 2) return;
       motion.stop();

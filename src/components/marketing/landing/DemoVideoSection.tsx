@@ -7,9 +7,7 @@ import Text from '@/components/ui/layout/Text';
 
 /**
  * Demo video: sits between the hero pitch and the device screenshots
- * so the flow is claim → see it move → see it still. Click-to-play:
- * no YouTube iframe (and no Google cookies) until the visitor asks
- * for it, so the landing page's first paint stays first-party.
+ * with first-party posters and sound only on explicit playback.
  */
 export default function DemoVideoSection() {
   const t = useTranslations();

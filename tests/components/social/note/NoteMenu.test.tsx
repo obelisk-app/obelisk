@@ -41,6 +41,12 @@ beforeEach(() => {
 });
 
 describe('NoteMenu', () => {
+  it.each([true, false])('renders one SVG per action (own note: %s)', (mine) => {
+    open(mine);
+    const rows = screen.getByTestId('note-menu').querySelectorAll('[role="menuitem"]');
+    expect(rows.length).toBeGreaterThanOrEqual(8);
+    for (const row of rows) expect(row.querySelectorAll('svg')).toHaveLength(1);
+  });
   it('offers far more than copy-link and mute', () => {
     // It used to hold exactly two items, which made it look like an
     // afterthought on what is a signed event on a public network.

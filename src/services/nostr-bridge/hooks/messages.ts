@@ -8,15 +8,15 @@ import type { DmLockState, JsDirectMessage, JsMessage, JsReaction, JsUserMetadat
 import { useBridge } from './provider';
 import { useSubscription } from './subscription';
 
-export function useMessages(groupId: string | null): ReadonlyArray<JsMessage> {
+export function useMessages(groupId: string | null, preview = false): ReadonlyArray<JsMessage> {
   // The bridge owns durable message storage. Moderation/WoT decisions must be
   // non-destructive: they may hide/filter in UI paths, but they must not wipe
   // cached channel data just because a verdict or subscription-budget change
   // happened.
   return useSubscription<ReadonlyArray<JsMessage>>(
-    (b, cb) => (groupId ? b.subscribeMessages(groupId, cb) : () => {}),
+    (b, cb) => (groupId ? b.subscribeMessages(groupId, cb, preview) : () => {}),
     [],
-    [groupId],
+    [groupId, preview],
   );
 }
 

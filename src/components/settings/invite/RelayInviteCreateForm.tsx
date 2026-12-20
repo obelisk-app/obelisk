@@ -9,7 +9,6 @@ import { RELAY_INVITE_LABEL_MAX } from '@/constants/relay/relay-invite';
 import Form from '@/components/ui/forms/Form';
 import FormActions from '@/components/ui/forms/FormActions';
 import Input from '@/components/ui/forms/Input';
-import Heading from '@/components/ui/layout/Heading';
 
 interface Props {
   relay: string;
@@ -27,7 +26,10 @@ export default function RelayInviteCreateForm({ relay, limits, onCreated }: Prop
   const form = useForm(relayInviteCreateForm(relay, limits, onCreated));
   return (
     <Form form={form} layout="stack" error={form.error} data-testid="relay-invite-create-form">
-      <Heading as="h4" variant="label">{t('settings.invites.form.title')}</Heading>
+      <details className="space-y-3 rounded-lg border border-lc-border p-3">
+        <summary className="cursor-pointer text-sm">
+          {t('settings.invites.form.options', { people: form.values.people, days: form.values.days })}
+        </summary>
       <Input
         {...form.field('label')}
         label={t('settings.invites.form.label')}
@@ -60,6 +62,7 @@ export default function RelayInviteCreateForm({ relay, limits, onCreated }: Prop
           data-testid="relay-invite-days"
         />
       </div>
+      </details>
       <FormActions
         variant="start"
         submitLabel={t('settings.invites.create')}

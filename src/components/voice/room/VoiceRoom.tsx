@@ -16,6 +16,7 @@
 import VoiceControls from '../controls/VoiceControls';
 import { DebugOverlay } from './DebugOverlay';
 import { useTranslations } from 'next-intl';
+import CallManagement from './CallManagement';
 import Button from '@/components/ui/buttons/Button';
 import CenteredPanel from './CenteredPanel';
 import Spinner from './RoomSpinner';
@@ -73,6 +74,7 @@ export default function VoiceRoom({ channelId, channelName, chatSlot, isChatOpen
         passiveParticipantPubkeys={vm.passiveParticipantPubkeys}
         browsingWhileConnected={vm.browsingWhileConnected}
         onJoin={vm.join}
+        hosting={vm.hosting}
         error={error}
         chatSlot={chatSlot}
         isChatOpen={isChatOpen}
@@ -85,7 +87,8 @@ export default function VoiceRoom({ channelId, channelName, chatSlot, isChatOpen
       {vm.debugOverlay && <DebugOverlay />}
       <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl border border-lc-border bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-800 shadow-2xl">
         <StageBackdrop />
-        <RoomHeader name={vm.displayName} count={vm.totalCount} sfuStatus={vm.sfuStatus} meshSyncingCount={vm.meshSyncingCount} />
+        <RoomHeader name={vm.displayName} count={vm.totalCount} sfuStatus={vm.sfuStatus} meshSyncingCount={vm.meshSyncingCount}
+          action={vm.moderation && <CallManagement key={channelId} {...vm.moderation} leave={vm.leave} />} />
 
         <StageArea {...vm.stage} />
 

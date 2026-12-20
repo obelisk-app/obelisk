@@ -113,6 +113,14 @@ describe('Peer simple-peer adapter', () => {
     peer.close();
   });
 
+  it('attaches one microphone when joining and enabling audio overlap', async () => {
+    const { peer } = makePeer();
+    const mic = new FakeMediaStreamTrack('audio') as unknown as MediaStreamTrack;
+    await Promise.all([peer.setLocalTrack('audio', mic), peer.setLocalTrack('audio', mic)]);
+    expect(peer.pc.getSenders().filter(sender => sender.track === mic)).toHaveLength(1);
+    peer.close();
+  });
+
   it('announces track kind and applies sender limits', async () => {
     const { peer, sent } = makePeer();
     const camera = new FakeMediaStreamTrack('video') as unknown as MediaStreamTrack;

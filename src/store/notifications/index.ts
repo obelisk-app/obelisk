@@ -95,11 +95,13 @@ export interface NotificationsPersisted {
    * {@link registerRelay} keys the first-connect floor off.
    */
   mentionCursorByRelay: Record<string, number>;
+  railVisitedAt?: Record<string, number>;
   /** Newest-first DM cards. Cursor lives in the read-state store. */
   dmNotifications: DmNotification[];
 }
 
 interface NotificationsActions {
+  visitRail: (relay: string) => void;
   /**
    * Stamp a first-connect floor for `relay` if it has never been seen.
    * Must run BEFORE the relay's kind-9 subscriptions open, otherwise the
@@ -141,6 +143,7 @@ export type NotificationsStore = NotificationsPersisted & NotificationsActions;
 export const NOTIFICATIONS_INITIAL: NotificationsPersisted = {
   mentionsByRelay: {},
   mentionCursorByRelay: {},
+  railVisitedAt: undefined,
   dmNotifications: [],
 };
 
@@ -219,6 +222,9 @@ export const useNotificationsStore = create<NotificationsStore>()(
         };
       }),
 
+      visitRail: (relay) => set((state) => ({
+        railVisitedAt: { ...state.railVisitedAt, [relay]: Date.now() },
+      })),
       markMentionsRead: (relay) => set((state) => ({
         mentionCursorByRelay: { ...state.mentionCursorByRelay, [relay]: Math.max(state.mentionCursorByRelay[relay] ?? 0, Date.now()) },
       })),
@@ -252,6 +258,7 @@ export const useNotificationsStore = create<NotificationsStore>()(
       partialize: (state): NotificationsPersisted => ({
         mentionsByRelay: state.mentionsByRelay,
         mentionCursorByRelay: state.mentionCursorByRelay,
+        railVisitedAt: state.railVisitedAt,
         // A DM card is saved without its preview: DM text is only ever on
         // disk inside the encrypted DM store (docs/features/direct-messages.md).
         dmNotifications: state.dmNotifications.map(({ id, senderPubkey, createdAt }) => ({ id, senderPubkey, createdAt })),

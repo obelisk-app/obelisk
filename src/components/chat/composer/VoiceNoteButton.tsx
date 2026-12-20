@@ -46,6 +46,7 @@ export function VoiceNoteButton({
 
   return (
     <IconButton
+      className="composer-mic"
       disabled={disabled}
       onClick={() => void start()}
       aria-label={t('chat.composer.recordVoice')}

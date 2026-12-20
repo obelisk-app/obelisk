@@ -26,6 +26,13 @@ afterEach(() => {
 });
 
 describe('ShootingStars', () => {
+  it('does not run a canvas loop when the reader prefers reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const { container } = render(<ShootingStars contained />);
+    expect(container.querySelector('canvas')).toBeNull();
+    expect(frames).toHaveLength(0);
+  });
+
   it('draws a fixed, click-through canvas the size of the window, hidden from screen readers', () => {
     const { container } = render(<ShootingStars />);
     const canvas = container.querySelector('canvas')!;

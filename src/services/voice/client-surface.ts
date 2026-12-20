@@ -90,7 +90,7 @@ export abstract class VoiceClientSurface {
     pubkeys: readonly string[] = [],
     options: { merge?: boolean } = {},
   ): void {
-    this.mesh.setPassiveParticipantHints(pubkeys, options);
+    if (!this.room.browserHost) this.mesh.setPassiveParticipantHints(pubkeys, options);
   }
 
   /** Live-flip the topology after a channel-kind reclassification; see `topology-switch.ts`. */
@@ -127,7 +127,23 @@ export abstract class VoiceClientSurface {
   }
 
   /** NIP-29 membership plus the mesh session's pseudo-members. */
+  private readonly removedGuests = new Set<string>();
+
+  getBrowserHost(): string | undefined { return this.room.browserHost; }
+
+  removeGuest(pubkey: string): void {
+    if (this.room.browserHost !== this.room.selfPubkey || pubkey === this.room.selfPubkey) return;
+    const peer = this.room.peers.get(pubkey);
+    if (!peer) return;
+    this.removedGuests.add(pubkey);
+    peer.close({ reason: 'host-removed' });
+    this.mesh.tearDownPeer(pubkey);
+  }
+
   isMember(pubkey: string): boolean {
+    if (this.removedGuests.has(pubkey)) return false;
+    const host = this.room.browserHost;
+    if (host && host !== this.room.selfPubkey && pubkey !== host && pubkey !== this.room.selfPubkey) return false;
     return this.membership.isMember(pubkey, this.mesh);
   }
 

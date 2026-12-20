@@ -99,14 +99,21 @@ call ends. So the call relay sees two random keys trading opaque blobs (not
 who is calling whom, not the call id, not the SDP, and so not the IP
 addresses in it). It still sees one IP for both the session's connection
 and the call's, if the user is on that relay: this removes the
-cryptographic link AUTH would create, not network-level correlation. And a
-relay that whitelists real npubs (the group relays, `public.obelisk.ar`)
-cannot carry a call, since the call never authenticates. That is why call
+cryptographic link AUTH would create, not network-level correlation. A relay
+requiring member authentication to subscribe to or publish kind 25050 blocks
+DM negotiation even when both users are members. Channel voice uses a separate
+transport that supports NIP-42, including on restricted relays. That is why call
 relays are a separate list, `preferences.callRelays` (default
 `relay.damus.io`, `nos.lol`; Settings → Privacy → Calls). The caller's list
 travels in the invite, so both sides use the same ones.
 
 No presence beacon (kind 20078) is published for a DM call.
+
+**Future work:** clarify this scope in Settings in English, Spanish and Portuguese.
+Evaluate short-lived authorization for temporary keys. Preserve the separate
+sockets, avoid linking temporary keys to accounts, and never silently switch to
+public relays. Test restricted subscriptions and writes separately, including
+reconnect, before enabling a new transport.
 
 ## Call flow
 

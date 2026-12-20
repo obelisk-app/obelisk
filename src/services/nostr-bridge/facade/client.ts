@@ -139,6 +139,10 @@ export class BridgeImpl extends BridgeCommands {
     return this.m.rail.addRelay(url);
   }
 
+  moveRelay(url: string, target: string): void {
+    this.m.rail.moveRelay(url, target);
+  }
+
   removeRelay(url: string): Promise<void> {
     return this.m.rail.removeRelay(url);
   }

@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { displayNameFor } from '@/utils/identity/display-name';
 import type { JsMessage, JsUserMetadata } from '../common/types';
 import { useSubscription } from './subscription';
+import type { ChannelModeration } from '../groups/membership/membership';
 import { useGroups, useGroupCreators } from './groups';
 import { relayMentionCandidates } from '@/utils/message-text/mentions';
 
@@ -39,6 +40,12 @@ export function useMembers(groupId: string | null): ReadonlyArray<string> {
 
 export function useMembersByGroup(enabled = true): Readonly<Record<string, ReadonlyArray<string>>> {
   return useSubscription((b, cb) => b.subscribeMembersByGroup(cb), {}, [], enabled);
+}
+
+export function useChannelModeration(groupId: string) {
+  return useSubscription<ChannelModeration | null>(
+    (b, cb) => groupId ? b.subscribeChannelModeration(groupId, cb) : () => {}, null, [groupId],
+  );
 }
 
 export interface JsMemberInfo {

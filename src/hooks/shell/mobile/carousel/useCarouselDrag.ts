@@ -14,6 +14,7 @@
  */
 import { useCallback, useRef, type RefObject } from 'react';
 import { useChatStore } from '@/store/chat';
+import { usePrefersReducedMotion } from '@/hooks/common/usePrefersReducedMotion';
 import { useDMStore } from '@/store/chat/dm';
 import type { NavState } from '@/utils/shell/mobile/url-state';
 import { initialNav, CAROUSEL_TRANSITION } from '@/constants/shell/mobile';
@@ -47,6 +48,7 @@ export function useCarouselDrag({
   navRef, pushNav, dragLayerRef, screensHostRef, suppressSlideRef, setIsDragging,
 }: CarouselDragInputs) {
   const dragRef = useRef<DragInfo | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
     if (e.touches.length !== 1) { dragRef.current = null; return; }
@@ -123,7 +125,7 @@ export function useCarouselDrag({
           action.dir,
         );
         setIsDragging(false);
-      }, 180);
+      }, reducedMotion ? 0 : 180);
     } else {
       if (layer) {
         layer.style.transition = CAROUSEL_TRANSITION;
@@ -131,9 +133,9 @@ export function useCarouselDrag({
       }
       window.setTimeout(() => {
         setIsDragging(false);
-      }, 180);
+      }, reducedMotion ? 0 : 180);
     }
-  }, [pushNav, dragLayerRef, navRef, suppressSlideRef, setIsDragging]);
+  }, [pushNav, dragLayerRef, navRef, suppressSlideRef, setIsDragging, reducedMotion]);
 
   const onTouchEnd = useCallback((_e: React.TouchEvent) => {
     const drag = dragRef.current;

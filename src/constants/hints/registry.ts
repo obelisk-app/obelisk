@@ -25,6 +25,7 @@ export const HINTS: readonly Hint[] = [
     id: 'rail-add',
     surface: 'server',
     anchor: 'rail-add-relay',
+    shell: 'desktop',
     titleKey: 'shell.hints.railAdd.title',
     bodyKey: 'shell.hints.railAdd.body',
     order: 20,

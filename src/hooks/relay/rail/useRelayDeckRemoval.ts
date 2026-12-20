@@ -7,7 +7,7 @@ import { errorText } from '@/utils/errors/error-text';
 import { useToastStore } from '@/store/feedback/toast';
 
 /** Remove the displayed relay through the bridge's active-relay fallback. */
-export function useRelayDeckRemoval(relays: readonly string[], front: number, onClose: () => void) {
+export function useRelayDeckRemoval(relays: readonly string[], front: number, finish: (action: () => void) => void) {
   const t = useTranslations();
   const [busy, setBusy] = useState(false);
   const url = relays[front];
@@ -16,8 +16,11 @@ export function useRelayDeckRemoval(relays: readonly string[], front: number, on
     setBusy(true);
     try {
       if (!(await confirmLeaveRelay(t, relayHostLabel(url)))) return;
-      await nostrActions.removeRelay(url);
-      onClose();
+      // Removing the active relay also switches URLs. Let the picker consume
+      // its history entry before the bridge chooses the fallback server.
+      finish(() => void nostrActions.removeRelay(url).catch(error => {
+        useToastStore.getState().pushToast({ title: errorText(t, error), body: '' });
+      }));
     } catch (error) {
       useToastStore.getState().pushToast({ title: errorText(t, error), body: '' });
     } finally {

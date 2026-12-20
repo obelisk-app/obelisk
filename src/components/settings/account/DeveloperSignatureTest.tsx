@@ -8,27 +8,22 @@ export default function DeveloperSignatureTest({ mobile = false }: { mobile?: bo
   const t = useTranslations();
   const vm = useDeveloperSignatureTest();
 
-  return (
-    <details className={mobile ? 'settings-section' : 'rounded-lg border border-lc-border bg-lc-dark/30 p-3'} data-testid="developer-signature-test">
-      <summary className={mobile ? 'settings-section-title cursor-pointer' : 'cursor-pointer text-xs font-semibold uppercase tracking-wider text-lc-muted'}>
-        {t('settings.developer.title')}
-      </summary>
+  const controls = (
+    <>
       {mobile && (
         <Button
           variant="mobileRow"
           type="button"
+          role="switch"
+          aria-checked={vm.relayDebug}
+          data-testid="mobile-developer-relay-debug-toggle"
           onClick={vm.toggleRelayDebug}
         >
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: 'block' }}>{t('settings.developer.relayLogs')}</span>
             <span className="settings-row-meta muted" style={{ display: 'block', maxWidth: '100%', marginTop: 3 }}>{t('settings.developer.console')}</span>
           </span>
-          <span
-            className={`toggle ${vm.relayDebug ? 'on' : ''}`}
-            role="switch"
-            aria-checked={vm.relayDebug}
-            data-testid="mobile-developer-relay-debug-toggle"
-          />
+          <span aria-hidden="true" className={`toggle ${vm.relayDebug ? 'on' : ''}`} />
         </Button>
       )}
       <div className={mobile ? 'settings-row !block' : 'mt-3 space-y-3'}>
@@ -53,6 +48,15 @@ export default function DeveloperSignatureTest({ mobile = false }: { mobile?: bo
           </div>
         )}
       </div>
+    </>
+  );
+  if (mobile) return <div className="preference-group" data-testid="developer-signature-test">{controls}</div>;
+  return (
+    <details className="rounded-lg border border-lc-border bg-lc-dark/30 p-3" data-testid="developer-signature-test">
+      <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-lc-muted">
+        {t('settings.developer.title')}
+      </summary>
+      {controls}
     </details>
   );
 }

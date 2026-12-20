@@ -75,6 +75,7 @@ export class RoomState {
    * pubkeys, even if those pubkeys' own beacons were dropped by the relay.
    */
   readonly connectedPubkeys = new Set<string>();
+  hostedGuests: readonly string[] = [];
   /** The renderable participant list, minus self. */
   rosterPubkeys: string[] = [];
   /** Receive-side mute: every remote audio track disabled, publish untouched. */
@@ -104,6 +105,7 @@ export class RoomState {
     readonly selfPubkey: string,
     readonly ui: VoiceUiSink,
     events: VoiceClientEvents,
+    readonly browserHost?: string,
   ) {
     this.events = events;
   }
@@ -151,6 +153,9 @@ export class RoomState {
   /** Replace the renderable roster and tell the owner. */
   setRoster(pubkeys: readonly string[]): void {
     this.rosterPubkeys = [...pubkeys];
+    if (this.browserHost && this.selfPubkey !== this.browserHost) {
+      this.rosterPubkeys = [...new Set([...pubkeys, ...this.hostedGuests, ...this.getRemoteTracks().map(t => t.pubkey)])];
+    }
     this.events.onParticipantsChange?.([...this.rosterPubkeys]);
   }
 
@@ -165,8 +170,16 @@ export class RoomState {
    * SFU mode lights up the right tile and not "the SFU is speaking".
    */
   addRemoteTrack(entry: RemoteTrack, receiveTrack: MediaStreamTrack): void {
+    if (this.browserHost === this.selfPubkey) {
+      for (const [pk, peer] of this.peers) {
+        if (pk !== entry.pubkey && this.connectedPubkeys.has(pk)) {
+          void peer.forward(receiveTrack, entry.kind, entry.pubkey).catch(e => console.warn('[voice] forwarding failed', e));
+        }
+      }
+    }
     if (this.deafened && isAudioKind(entry.kind)) receiveTrack.enabled = false;
     this.remoteTracks.set(entry.trackId, entry);
+    if (this.browserHost && this.browserHost !== this.selfPubkey) this.setRoster([...this.connectedPubkeys]);
     if (entry.kind === 'audio') this.attachSpeakingDetector(entry.pubkey, entry.stream);
     this.emitRemoteTracks();
   }
@@ -175,6 +188,8 @@ export class RoomState {
   endRemoteTrack(trackId: string): void {
     const removed = this.remoteTracks.get(trackId);
     this.remoteTracks.delete(trackId);
+    if (this.browserHost === this.selfPubkey) for (const peer of this.peers.values()) peer.stopForwarding(trackId);
+    if (this.browserHost && this.browserHost !== this.selfPubkey) this.setRoster([...this.connectedPubkeys]);
     if (removed?.kind === 'audio') this.detachSpeakingDetector(removed.pubkey);
     this.emitRemoteTracks();
   }
@@ -190,6 +205,7 @@ export class RoomState {
     for (const [id, t] of Array.from(this.remoteTracks.entries())) {
       if (t.viaPubkey !== viaPubkey) continue;
       this.remoteTracks.delete(id);
+      if (this.browserHost === this.selfPubkey) for (const peer of this.peers.values()) peer.stopForwarding(id);
       if (t.kind === 'audio') droppedAudioOrigins.add(t.pubkey);
       changed = true;
     }
@@ -244,6 +260,7 @@ export class RoomState {
     this.peers.clear();
     this.rosterPubkeys = [];
     this.connectedPubkeys.clear();
+    this.hostedGuests = [];
     this.remoteTracks.clear();
     this.emitRemoteTracks();
     for (const [pk, det] of this.speakingDetectors) {

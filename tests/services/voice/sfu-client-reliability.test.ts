@@ -166,7 +166,10 @@ async function startClient(): Promise<Harness> {
       onReliabilityEvent: (ev) => { reliability.push(ev); },
     },
   });
-  await client.start();
+  const starting = client.start();
+  expect(client.readyToPublish).toBe(false);
+  await starting;
+  expect(client.readyToPublish).toBe(true);
 
   // After start(), reset the request mock so per-test scripting takes
   // over for the consume + resumeConsumer calls.

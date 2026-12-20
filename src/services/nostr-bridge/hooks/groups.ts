@@ -103,9 +103,7 @@ export function useGroupCreators(enabled = true): Readonly<Record<string, string
 
 /**
  * Pubkey hex of the kind 9007 author for `groupId`, or `null` until the relay
- * has delivered the create-group event. Used by settings/admin paths to
- * decide whether the local user is the creator and should one-shot claim
- * admin via {@link nostrActions.claimCreatorAdmin}.
+ * has delivered the create-group event. Creation is not a current grant.
  */
 export function useGroupCreator(groupId: string | null): string | null {
   const all = useSubscription<Readonly<Record<string, string>>>(

@@ -43,7 +43,10 @@ function render(answers: Record<string, () => Response>) {
     { currentRelayUrl: A, configuredRelays: [A, B], myPubkey: `${++n}`.padStart(64, 'f') },
     { signEventTemplate } as unknown as Partial<BridgeImpl>,
   );
+  signEventTemplate.mockClear();
   renderWithBridge(<RelayInviteSettings />, bridge);
+  expect(signEventTemplate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('manage-invites'));
   return fetchMock;
 }
 
@@ -67,10 +70,12 @@ describe('RelayInviteSettings', () => {
 
     expect(await screen.findByTestId('relay-invite-explanation')).toHaveTextContent('As the owner of a.example you can bring in up to 10 people, in one link or several.');
     expect(screen.getByTestId('relay-invites-quota')).toHaveTextContent('7 of 10 left');
-    expect((screen.getByTestId('relay-invite-people') as HTMLInputElement).value).toBe('7');
+    expect((screen.getByTestId('relay-invite-people') as HTMLInputElement).value).toBe('1');
     expect((screen.getByTestId('relay-invite-days') as HTMLInputElement).value).toBe('7');
 
     fireEvent.change(picker, { target: { value: B } });
+    expect(signEventTemplate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('manage-invites'));
     await waitFor(() => expect(screen.getByTestId('relay-invite-explanation')).toHaveTextContent('An admin of b.example lets you invite up to 4 people.'));
     expect(screen.getByTestId('relay-invites-quota')).toHaveTextContent('4 of 4 left');
     expect((screen.getByTestId('relay-invite-days') as HTMLInputElement).value).toBe('3');

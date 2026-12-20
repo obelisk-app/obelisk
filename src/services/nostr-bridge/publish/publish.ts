@@ -23,6 +23,7 @@ import { signForSession, type SignDeps, type SignableTemplate } from './publish-
 import {
   acceptedOf,
   alreadyJoined,
+  refusalCode,
   anyAuthRequired,
   authShapedRefusals,
   isAuthRequired,
@@ -107,6 +108,11 @@ export class PublishModule {
     const extraRelays = normalized.extraRelays ?? [];
     const session = this.ctx.session();
     if (!session) throw new CodedError('not-logged-in', 'Not logged in');
+    // Switching relays mutates the same session. A pending channel signature
+    // (possibly containing an invite code) must never follow the new selection.
+    // Explicitly pinned voice traffic owns its destination independently.
+    const scoped = normalized.mode !== 'replace' && template.tags.some(([key]) => key === 'h');
+    const channelRelay = scoped ? this.ctx.relays()[0] : undefined;
     // `quiet`: best-effort background publish (e.g. lazy member self-add).
     // Suppress the activity-bar lifecycle so the user doesn't see a
     // Publishing/Failed toast for a write the relay routinely declines.
@@ -121,6 +127,9 @@ export class PublishModule {
     opts?.assertCurrent?.();
     if (this.ctx.session() !== session || event.pubkey !== session.pubKeyHex) {
       throw new DOMException('Signing session was replaced', 'AbortError');
+    }
+    if (scoped && (!channelRelay || this.ctx.relays()[0] !== channelRelay)) {
+      throw new DOMException('Active channel relay changed', 'AbortError');
     }
     const targetRelays = (normalized.mode ?? 'merge') === 'replace'
       ? Array.from(new Set(extraRelays))
@@ -220,7 +229,7 @@ export class PublishModule {
     if (accepted.length === 0 && !joined) {
       const msg = rejectionMessage(event, finalResults, targetRelays);
       console.warn('[publish] rejected', JSON.stringify({ eventKind: event.kind, eventId: event.id, reason: msg }));
-      const code: ErrorCode = timedOutEverywhere(accepted, finalResults) ? 'publish-timeout' : 'publish-rejected';
+      const code: ErrorCode = timedOutEverywhere(accepted, finalResults) ? 'publish-timeout' : refusalCode(finalResults);
       if (pubId != null) failActivity(pubId, code);
       pushRelayDebug({ kind: "publish-error", relays: targetRelays, eventKind: event.kind, reason: msg });
       throw new CodedError(code, msg);

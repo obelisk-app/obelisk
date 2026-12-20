@@ -4,13 +4,21 @@ Where a piece of code goes, and what a component file may hold. The folder table
 
 ## App interaction guarantees
 
+In the phone profile editor, keep a visible edit pencil centered on each image, the publication notice below the banner, and both optional image URLs in a collapsed disclosure after the website. Closing it preserves typed values.
+
+Mobile search suggests people known on the active relay for `from:` and `mentions:`. Selecting a row inserts its exact npub and preserves preceding terms. The mobile DM header reserves the action row height even when DMs are disabled.
+
+Inline @mentions in mobile messages use a 24px minimum height so the highlight follows the text. Keep the 44px minimum for standalone controls.
+
+Phone channel and DM composers use the same circular surface for attachments, the sticker picker and voice notes. Keep each action inside a 44×44 CSS pixel target with a centered 20px icon. Check the empty draft and the transition to multiline text at 320px: the picker must stay aligned with the plus and mic, and typing should replace the mic with Send without moving the other actions. Scope these styles to `.obelisk-mobile`.
+
 The viewport gate paints a shared loading state while resolving the responsive shell and downloading it. Only the active desktop or phone shell mounts. Page magnification remains available; custom media gestures must not disable zoom throughout the app.
 
 Desktop destination changes create browser-history entries; initial restoration, replay and transient message-target updates replace the current entry. Message toolbars remain keyboard reachable when visually faded, reveal on focus, and move focus into the action menu. Arrow keys and Home/End move through menu actions; dismissing returns focus when it was inside the menu.
 
 The desktop DM opt-in has one primary explanation and enable action in the main pane. Its sidebar uses a compact fallback, and both react to the same device setting. Composer metadata, membership and bot-profile subscriptions are active only while their relevant picker is open; opening replays the latest bridge snapshot without changing relay-wide mention discovery or WoT filtering.
 
-Analytics consent stays outside sign-in: the public root suppresses its banner on app routes and the app mount offers it after authentication, using the same stored choice. Signup has one publisher for the complete profile and waits for the first relay acknowledgement, bounded to eight seconds. Failure keeps the profile draft in the signup flow for retry; it does not claim publication succeeded. Relay access failures offer the existing relay chooser, suppress onboarding hints, and show authorization status separately from socket connectivity.
+Analytics defaults to off. The locale root silently applies the device preference; users can change it in device data settings. Signup has one publisher for the complete profile and waits for the first relay acknowledgement, bounded to eight seconds. Failure keeps the profile draft in the signup flow for retry; it does not claim publication succeeded. Relay access failures offer the existing relay chooser, suppress onboarding hints, and show authorization status separately from socket connectivity.
 
 ## Where a file goes
 

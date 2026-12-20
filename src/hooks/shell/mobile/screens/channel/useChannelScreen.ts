@@ -1,4 +1,5 @@
 import { useMessageZaps } from '@/hooks/chat/zaps/useMessageZaps';
+import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useAdmins, useCurrentRelayUrl, useGroupById, useGroups, useMessages, useMessagesStatus, useReactions, type JsMessage } from '@/services/nostr-bridge';
@@ -60,6 +61,7 @@ export function useChannelScreen({ groupId, openMsgActions, openProfile }: {
   useEnsureGroupMetadata(groupId, !!group);
   const channelAdmins = useAdmins(groupId);
   const isChannelAdmin = !!myPubkey && channelAdmins.includes(myPubkey);
+  const rights = useChannelRights(group, relay, myPubkey);
   // Stable per channel/role, so the memoized rows do not re-render on every
   // ChannelScreen render just because a closure was recreated.
   const onLongPressMessage = useCallback((m: JsMessage) => openMsgActions({
@@ -91,6 +93,7 @@ export function useChannelScreen({ groupId, openMsgActions, openProfile }: {
     zapTotals,
     myPubkey,
     isChannelAdmin,
+    rights,
     timeline,
     onLongPressMessage,
     onAvatarTap,

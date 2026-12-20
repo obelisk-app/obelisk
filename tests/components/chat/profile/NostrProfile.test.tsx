@@ -146,6 +146,8 @@ function renderProfile(props: Partial<React.ComponentProps<typeof NostrProfile>>
 }
 
 beforeEach(() => {
+  flushFeedCacheWrites();
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ following: 98, followers: 184 })));
   window.localStorage.clear();
   vi.clearAllMocks();
   bridgeMocks.metadata = null;
@@ -157,6 +159,60 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
+  it('loads people only after opening a count, retries, and navigates to a selected profile', async () => {
+    const other = 'c'.repeat(64);
+    const onOpenProfile = vi.fn();
+    renderProfile({ mainView: true, onOpenProfile });
+    await screen.findByText('184');
+    const url = `/api/profile-connections?pubkey=${AUTHOR}&list=followers&cursor=0`;
+    expect(fetch).not.toHaveBeenCalledWith(url, expect.anything());
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(Response.json({
+      people: [{ pubkey: other, name: 'River', picture: null }], next: 10,
+    })).mockResolvedValueOnce(Response.json({ people: [{ pubkey: other, name: 'River' }, { pubkey: 'd'.repeat(64), name: 'Sol' }], next: null }));
+    fireEvent.click(screen.getByTestId('profile-followers'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ credentials: 'omit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await screen.findByText('Sol');
+    expect(screen.getAllByTestId('profile-connection')).toHaveLength(2);
+    fireEvent.click(screen.getByText('River'));
+    await waitFor(() => expect(onOpenProfile).toHaveBeenCalledWith(other));
+    expect(screen.queryByTestId('profile-connections')).toBeNull();
+  });
+
+  it('keeps the compact preview free of counts and social graph requests', async () => {
+    renderProfile({ hideClose: true });
+    await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalled());
+    expect(screen.queryByTestId('profile-counts')).toBeNull();
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/profile-counts'), expect.anything());
+  });
+
+  it.each([
+    { publicProfile: { address: null, notes: [], openNote: vi.fn() } },
+    { mainView: true },
+    { mainView: true, mobile: true },
+  ])('fetches counts independently of posts for main profiles: %o', async props => {
+    socialMocks.loadProfileFeed.mockImplementation(() => new Promise(() => {}));
+    renderProfile(props);
+    const counts = screen.getByTestId('profile-counts');
+    await waitFor(() => expect(counts).toHaveTextContent('98Following'));
+    expect(counts).toHaveTextContent('184Followers');
+    expect(fetch).toHaveBeenCalledWith(`/api/profile-counts?pubkey=${AUTHOR}`, expect.objectContaining({ credentials: 'omit' }));
+    expect(screen.getByTestId('feed-loading')).toBeInTheDocument();
+  });
+  it('offers an up arrow after scrolling down on You and hides it again at the top', () => {
+    bridgeMocks.myPubkey = AUTHOR;
+    renderProfile({ settingsMode: true, mobile: true });
+    const profile = screen.getByTestId('nostr-profile');
+    profile.scrollTo = vi.fn();
+    expect(screen.queryByTestId('profile-back-to-top')).toBeNull();
+    fireEvent.scroll(profile, { target: { scrollTop: 810 } });
+    fireEvent.click(screen.getByTestId('profile-back-to-top'));
+    expect(profile.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    fireEvent.scroll(profile, { target: { scrollTop: 0 } });
+    expect(screen.queryByTestId('profile-back-to-top')).toBeNull();
+  });
+
   it('loads the author feed through the shared social core, not its own pool', async () => {
     renderProfile();
     await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalled());
@@ -229,7 +285,22 @@ describe('NostrProfile', () => {
     expect(screen.getByText('Share profile')).toBeInTheDocument();
   });
 
-  it('embeds the shared owner profile cleanly in mobile settings', () => {
+  it('copies the displayed Nostr address on mobile and keeps the npub in the menu', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      renderProfile({ mobile: true });
+      expect(screen.queryByTestId('profile-npub-row')).toBeNull();
+      fireEvent.click(screen.getByTestId('copy-nip05'));
+      expect(writeText).toHaveBeenCalledWith('alice@example.com');
+      fireEvent.click(screen.getByTestId('profile-more-button'));
+      expect(screen.getByTestId('profile-menu-copy-npub')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('embeds the shared owner profile cleanly in desktop settings', () => {
     bridgeMocks.myPubkey = AUTHOR;
     const onEditProfile = vi.fn();
     renderProfile({ settingsMode: true, onEditProfile });

@@ -32,7 +32,7 @@ export default async function Page() {
     <div className="min-h-screen">
 
       <Container width="5xl" as="main" className="px-6 pb-24 pt-28">
-        <Link href="/app" prefetch={false} variant="text" className="text-sm font-medium">
+        <Link href="/app" prefetch={false} variant="button" buttonVariant="pillSecondary" size="sm" className="border border-white/20">
           {t('help.back')}
         </Link>
         <Heading as="h1" variant="page" className="mt-5">

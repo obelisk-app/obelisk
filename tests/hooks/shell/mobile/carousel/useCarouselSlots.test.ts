@@ -14,11 +14,11 @@ describe('carousel tab activation', () => {
     });
     expect(mounted(result.current)).toEqual(['server']);
     rerender({ nav: at('server'), dragging: true });
-    expect(mounted(result.current)).toEqual(['server', 'feed']);
+    expect(mounted(result.current)).toEqual(['server', 'dms-list']);
     rerender({ nav: at('server'), dragging: false });
-    expect(mounted(result.current)).toEqual(['server', 'feed']);
+    expect(mounted(result.current)).toEqual(['server', 'dms-list']);
     rerender({ nav: at('inbox'), dragging: false });
-    expect(mounted(result.current)).toEqual(['server', 'feed', 'inbox']);
+    expect(mounted(result.current)).toEqual(['server', 'dms-list']);
   });
   it('mounts the parent behind a deep-linked overlay without starting the other tab trees', () => {
     const nav = { ...at('channel'), groupId: 'channel' };

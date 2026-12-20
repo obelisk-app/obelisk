@@ -1,5 +1,6 @@
 {
   "profileFeed": {
+    "backToTop": "Back to the top of your profile",
     "posts": "Posts",
     "replies": "Replies",
     "media": "Media",
@@ -40,6 +41,15 @@
   },
   "feed": "Feed",
   "following": "Following",
+  "followers": "Followers",
+  "followerEstimate": "Estimated from public relays",
+  "followerCoverage": "Public relays may show different followers, so this list can differ from the estimate.",
+  "connectionsUnavailable": "Couldn’t load this list. Try again.",
+  "connectionsEmpty": "No accounts found on public relays.",
+  "refreshFailed": "Couldn’t refresh. Showing saved posts.",
+  "refreshing": "Checking for posts…",
+  "retryOlder": "Retry loading older posts",
+  "windowLimit": "You’ve reached the limit for this view.",
   "global": "Global",
   "refresh": "Refresh",
   "relaySettings": "Feed relays",
@@ -157,8 +167,8 @@
     "error": "Error talking to the relay"
   },
   "packsTitle": "Find people to follow",
-  "packsSubtitle": "Curated packs from the relays you read. Follow one and your feed fills up.",
-  "packsEmpty": "No starter packs on your relays yet. The Global tab is the other way in.",
+  "packsSubtitle": "Choose a pack to follow its members and fill your feed.",
+  "featuredPack": "Featured · Obelisk added {account}",
   "packAllFollowed": "Following all",
   "packFollowed": "Followed the pack",
   "highlights": "Highlights",
@@ -175,14 +185,14 @@
     "writesAbout": "Writes about",
     "follows": "Follows",
     "publishesTo": "Publishes to",
-    "relaysHelp": "From their NIP-65 relay list. These are where to look for their notes."
+    "relaysHelp": "These are the servers where they publish their posts."
   },
   "note": {
     "openIn": "Open in"
   },
   "profileViewer": {
     "notFound": "Profile not found",
-    "notFoundHelp": "That identifier couldn’t be resolved on the public relays."
+    "notFoundHelp": "Check the profile address or try again in a moment."
   },
   "tagPage": {
     "notFound": "Tag not found",

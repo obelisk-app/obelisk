@@ -18,7 +18,9 @@ import { ServerChannelList } from './ServerChannelList';
 export function ServerScreen({
   go,
   selectGroup,
+  backgroundPings,
 }: {
+  backgroundPings?: number;
   go: (s: ScreenName) => void;
   selectGroup: (groupId: string, kind: JsGroup['kind']) => void;
 }) {
@@ -37,11 +39,13 @@ export function ServerScreen({
             iconUrl={vm.space.icon}
             bannerUrl={vm.space.banner}
             onSearch={() => go('search')}
+            onInbox={() => go('inbox')}
+            backgroundPings={backgroundPings}
             onCreateChannel={vm.openCreateChannel}
             onOpenMenu={vm.openActiveRelayMenu}
           />
 
-          <div className="channel-list native-scroll-y" ref={channelListRef}>
+          <div className="channel-list native-scroll-y" ref={channelListRef} data-tour="channels-list">
             <ServerChannelList vm={vm} />
           </div>
         </section>
@@ -57,11 +61,14 @@ export function ServerScreen({
       )}
       {vm.relayMenuFor && (
         <RelayMenuSheet
+          key={vm.relayMenuFor.url}
           close={vm.closeRelayMenu}
+          onAdd={vm.openAddRelay}
           relayUrl={vm.relayMenuFor.url}
           label={vm.relayMenuFor.label}
           iconUrl={vm.relayMenuFor.iconUrl}
-          isAdmin={vm.operator.isRelayOperator}
+          isAdmin={vm.relayMenuFor.url === vm.relay && vm.operator.isRelayOperator}
+          canManageLayout={vm.relayMenuFor.url === vm.relay && vm.operator.canManageLayout}
           branding={vm.operator.branding}
           emojiSet={vm.operator.emojiSet}
           roles={vm.operator.relayRoles}

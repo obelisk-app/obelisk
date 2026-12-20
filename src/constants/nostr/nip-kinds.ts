@@ -44,6 +44,9 @@ export const KIND_GROUP_REMOVE_PERMISSION = 9003;
 /** NIP-29 - moderation: delete an event from a group (admin event). */
 export const KIND_GROUP_DELETE_EVENT = 9005;
 
+/** Replace roles, or apply a relay-bound Obelisk channel action. */
+export const KIND_GROUP_SET_ROLES = 9006;
+
 /** NIP-29: group create (admin event). */
 export const KIND_GROUP_CREATE = 9007;
 

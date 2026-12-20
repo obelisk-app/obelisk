@@ -4,7 +4,7 @@ import List from '@/components/ui/layout/List';
 import { useTranslations } from 'next-intl';
 import { useDmOptInGate } from '@/hooks/shell/dm/useDmOptInGate';
 import Button from '@/components/ui/buttons/Button';
-import { LockIcon } from '@/assets/icons';
+import { ChatIcon, LockIcon } from '@/assets/icons';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
 
@@ -31,20 +31,38 @@ export default function DmOptInGate({
 }: DmOptInGateProps) {
   const t = useTranslations();
   const compact = surface === 'sidebar';
-  const mobile = surface === 'mobile';
   const resolvedSecondaryLabel = secondaryLabel ?? t('dm.optIn.notNow');
 
   const { enable } = useDmOptInGate(onEnable);
 
+  if (surface === 'mobile') return (
+    <div className="dm-opt-in native-scroll-y" data-testid="dm-opt-in-gate-mobile">
+      <section className="my-auto w-full max-w-sm text-center" aria-labelledby="dm-opt-in-title-mobile">
+        <div className="dm-opt-in-art" aria-hidden="true">
+          <ChatIcon size={78} strokeWidth={1.5} />
+          <span><LockIcon size={22} strokeWidth={2} /></span>
+        </div>
+        <Heading as="h3" id="dm-opt-in-title-mobile" className="text-balance text-2xl font-bold leading-tight tracking-tight">
+          {t('dm.optIn.mobileTitle')}
+        </Heading>
+        <Text as="p" className="mt-3 text-pretty leading-relaxed text-lc-white/75">{t('dm.optIn.mobileBody')}</Text>
+        <Button variant="mobilePrimary" onClick={enable} className="mt-7 min-h-12" data-testid="enable-dms-button">
+          {t('dm.optIn.enable')}
+        </Button>
+        {onSecondary && (
+          <Button variant="bare" onClick={onSecondary} className="mt-2 min-h-12 w-full rounded-full font-semibold text-lc-white active:bg-white/10">
+            {resolvedSecondaryLabel}
+          </Button>
+        )}
+      </section>
+    </div>
+  );
+
   return (
     <div
-      className={
-        mobile
-          ? 'flex min-h-0 flex-1 items-center justify-center px-5 py-6'
-          : compact
-            ? 'flex h-full w-full items-center justify-center bg-lc-dark p-3'
-            : 'flex h-full w-full items-center justify-center bg-lc-black p-6'
-      }
+      className={compact
+        ? 'flex h-full w-full items-center justify-center bg-lc-dark p-3'
+        : 'flex h-full w-full items-center justify-center bg-lc-black p-6'}
       data-testid={`dm-opt-in-gate-${surface}`}
     >
       <section

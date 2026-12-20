@@ -14,8 +14,7 @@ import { groupDistances } from '@/utils/chat/channel/group-distance';
 
 /**
  * The desktop sidebar's view of the operator data: the shared
- * `useRelayOperatorData`, plus two desktop-only pieces, the WoT operator
- * exemption and the title's skeleton grace.
+ * `useRelayOperatorData`, plus the desktop WoT operator exemption.
  */
 export function useSidebarOperatorData(relay: string) {
   const operator = useRelayOperatorData(relay);
@@ -26,22 +25,7 @@ export function useSidebarOperatorData(relay: string) {
   useEffect(() => {
     wotEngine.setOperatorPubkeys(operatorPubkey ? [operatorPubkey] : []);
   }, [operatorPubkey]);
-  // 1500ms grace period for the title, keeps a skeleton in place while
-  // we wait for branding. If nothing arrives by then, fall back to the
-  // shortHost() label so the user isn't staring at shimmer forever.
-  // The grace stamp is keyed on the relay: switching relays starts a new
-  // window with no reset step, and once branding has arrived the stamp is
-  // irrelevant anyway.
-  const [graceElapsedFor, setGraceElapsedFor] = useState<string | null>(null);
-  const brandingLoaded = operator.branding.updatedAt > 0;
-  useEffect(() => {
-    if (brandingLoaded) return;
-    const t = setTimeout(() => setGraceElapsedFor(relay), 1500);
-    return () => clearTimeout(t);
-  }, [brandingLoaded, relay]);
-  const showTitleSkeleton = !brandingLoaded && graceElapsedFor !== relay;
-
-  return { ...operator, brandingLoaded, showTitleSkeleton };
+  return operator;
 }
 
 /** Per-channel WoT distance for the channel-name colours, recomputed as verdicts resolve. */

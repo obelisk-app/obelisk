@@ -46,7 +46,7 @@ export default async function Page() {
         <div className="mb-10">
           <Link
             href="/"
-            className="inline-flex items-center text-sm font-medium text-lc-green hover:text-lc-green-dark transition-colors"
+            variant="button" buttonVariant="pillSecondary" size="sm" className="inline-flex items-center border border-white/20"
           >
             {t('guides.index.backHome')}
           </Link>

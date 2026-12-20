@@ -99,7 +99,7 @@ export class PingsModule {
     }
     this.backgroundWatcher.sync(
       me,
-      backgroundTargets(loadRecentRelays(me), this.ctx.currentRelayUrl.get(), this.ctx.configuredRelays.get()),
+      backgroundTargets(loadRecentRelays(me), this.ctx.currentRelayUrl.get(), this.ctx.configuredRelays.get(), getPreferences().relayPins[me]),
     );
   }
 

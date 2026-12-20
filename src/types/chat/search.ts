@@ -1,4 +1,4 @@
-import type { JsGroup, JsSearchHit } from '@/services/nostr-bridge';
+import type { JsGroup, JsMemberInfo, JsSearchHit } from '@/services/nostr-bridge';
 import type { ParsedQuery } from '@/utils/chat/search/search-query';
 
 export interface RelaySearchOptions {
@@ -12,6 +12,7 @@ export interface RelaySearch {
   readonly parsed: ParsedQuery;
   /** The free-text terms joined, for the people and channel sections. */
   readonly entityQuery: string;
+  readonly people: ReadonlyArray<JsMemberInfo>;
   /** True while the query is a structured token search, when the entity sections are noise. */
   readonly hasStructuredTokens: boolean;
   readonly groups: ReadonlyArray<JsGroup>;

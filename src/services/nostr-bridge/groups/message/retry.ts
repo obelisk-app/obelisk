@@ -12,6 +12,42 @@ import type { MessagesState } from './state';
 import { BACKGROUND_MESSAGE_LIMIT, EMPTY_RETRY_DELAYS } from '@/constants/nostr-bridge/groups';
 
 export class MessageRetry {
+  private readonly previews = new Map<string, () => boolean>();
+  private previewReads = 0;
+
+  /** Cards can sit behind parked background streams. Give missing previews
+   * one finite read without promoting every child to an active chat. */
+  watchPreview(id: string): () => void {
+    const epoch = this.s.epoch;
+    const relay = this.ctx.currentRelayUrl.get();
+    const session = this.ctx.session();
+    let mounted = true;
+    const current = () => mounted && !!session && session === this.ctx.session() && epoch === this.s.epoch
+      && relay === this.ctx.currentRelayUrl.get() && this.ctx.groups.get().some(g => g.id === id);
+    const timer = setTimeout(() => {
+      if (!current()) return;
+      this.previews.set(id, current);
+      this.drainPreviews();
+    }, 650);
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+      if (this.previews.get(id) === current) this.previews.delete(id);
+    };
+  }
+
+  private drainPreviews(): void {
+    for (const [id, current] of this.previews) {
+      if (this.previewReads >= 2) return;
+      this.previews.delete(id);
+      if (!current() || this.s.messagesByGroup.get()[id]?.length || this.s.messagesStatusByGroup.get()[id] === 'empty-confirmed') continue;
+      this.previewReads++;
+      void this.querySyncFallback(id, current).finally(() => {
+        this.previewReads--;
+        this.drainPreviews();
+      });
+    }
+  }
   constructor(
     private readonly s: MessagesState,
     private readonly ctx: MessagesContext,
@@ -35,6 +71,7 @@ export class MessageRetry {
    * relay switch, pending retries are tied to the old pool's filters.
    */
   clearAll(): void {
+    this.previews.clear();
     for (const entry of this.s.retryByGroup.values()) {
       if (entry.timer) clearTimeout(entry.timer);
     }
@@ -128,7 +165,7 @@ export class MessageRetry {
    * On empty / error: the `empty-confirmed` verdict already set by the
    * caller stands, no further action needed.
    */
-  async querySyncFallback(groupId: string): Promise<void> {
+  async querySyncFallback(groupId: string, current?: () => boolean): Promise<void> {
     const epoch = this.s.epoch;
     if (!this.ctx.session()) return;
     const filter: Filter = {
@@ -141,7 +178,7 @@ export class MessageRetry {
       // Bypass the result cache: this runs because the live REQ came back
       // empty, so a cached answer (very likely that same empty) would turn
       // the retry into a no-op. The retry exists to ask the wire again.
-      events = (await this.ctx.queryRelaysWithConfidence(this.ctx.relays(), filter, 6000, { cache: 'bypass' })).events;
+      events = (await this.ctx.queryRelaysWithConfidence(this.ctx.relays(), filter, current ? 2500 : 6000, { cache: 'bypass' })).events;
     } catch {
       return;
     }
@@ -151,7 +188,10 @@ export class MessageRetry {
     // unrelated path already flipped status (don't fight ingest races).
     if (!this.ctx.session()) return;
     if (epoch !== this.s.epoch || events.length === 0) return;
-    for (const ev of events) this.m.ingestor.ingest(groupId, ev);
+    if (current && !current()) return;
+    for (const ev of events) {
+      if (ev.tags.find(tag => tag[0] === 'h')?.[1] === groupId) this.m.ingestor.ingest(groupId, ev);
+    }
   }
 
   /**

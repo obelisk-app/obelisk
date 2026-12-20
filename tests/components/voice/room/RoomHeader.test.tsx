@@ -34,7 +34,7 @@ describe('RoomHeader', () => {
 
   it.each<[SfuStatus, string]>([
     ['starting', 'SFU connecting'],
-    ['connected', 'SFU connected'],
+    ['connected', 'SFU signaling connected'],
     ['unavailable', 'SFU unavailable'],
     ['unauthorized', 'SFU rejected'],
   ])('labels the %s status "%s"', (status, label) => {

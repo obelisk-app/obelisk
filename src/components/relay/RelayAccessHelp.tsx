@@ -4,9 +4,11 @@ import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/buttons/Button';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
-import { CopyIcon, ShieldIcon } from '@/assets/icons';
+import { CopyIcon, ShareIcon, ShieldIcon } from '@/assets/icons';
 import { useRelayAccessHelp } from '@/hooks/relay/status/useRelayAccessHelp';
 import { cn } from '@/utils/style/cn';
+
+const actionClass = 'flex min-h-[46px] flex-[1_1_142px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold hover:bg-white/10';
 
 /**
  * What a person the relay refused can do about it: ask the operator to add
@@ -18,22 +20,24 @@ export default function RelayAccessHelp({ onChooseRelay, className }: { onChoose
   const t = useTranslations();
   const vm = useRelayAccessHelp();
   return (
-    <div className={cn('mx-auto flex max-w-sm flex-col items-center gap-3 text-center', className)} data-testid="relay-access-help">
+    <div className={cn('m-auto flex w-full min-w-0 max-w-sm flex-col items-center gap-3 text-center [overflow-wrap:anywhere]', className)} data-testid="relay-access-help">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-red-400" aria-hidden>
         <ShieldIcon size={22} />
       </span>
       <Heading as="h2" variant="card" className="text-lc-white">{t('shell.relayAccess.title', { host: vm.host })}</Heading>
       <Text as="p" variant="muted">{t('shell.relayAccess.body')}</Text>
       {vm.npub && (
-        <div className="flex w-full items-center gap-2 rounded-lg border border-lc-border bg-lc-card/60 px-3 py-2">
-          <div className="min-w-0 flex-1 text-left">
-            <Text as="div" variant="label" size="10" tone="muted" weight="semibold">{t('shell.relayAccess.npubLabel')}</Text>
-            <Text as="div" size="sm" tone="default" className="truncate font-mono" data-testid="relay-access-npub">{vm.npubShort}</Text>
+        <div className="grid w-full min-w-0 gap-3 text-lc-white">
+          <div className="min-w-0 select-all rounded-[14px] border border-white/15 bg-[#090909] p-3.5 font-mono text-[13px] leading-5" dir="ltr" data-testid="relay-access-npub">{vm.npub}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="bare" className={actionClass} onClick={vm.copyNpub} data-testid="relay-access-copy-npub">
+              <CopyIcon size={19} />{vm.copied ? t('shell.login.signer.copied') : t('shell.login.copyNpub')}
+            </Button>
+            <Button variant="bare" className={actionClass} onClick={vm.shareProfile} data-testid="relay-access-share-profile">
+              <ShareIcon size={19} />{vm.shared ? t('shell.login.linkCopied') : t('shell.login.shareMyProfile')}
+            </Button>
           </div>
-          <Button variant="secondary" size="sm" onClick={vm.copyNpub} data-testid="relay-access-copy-npub">
-            <CopyIcon size={14} />
-            <span>{t('shell.user.copyNpub')}</span>
-          </Button>
+          {vm.error && <Text as="p" role="alert">{t('shell.login.copyFailed')}</Text>}
         </div>
       )}
       <Text as="p" variant="caption">{t('shell.relayAccess.other')}</Text>

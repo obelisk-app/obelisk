@@ -91,9 +91,10 @@ describe('feed cache', () => {
     expect(raw).not.toContain('sig-should-not-be-stored');
   });
 
-  it('writes are debounced: nothing lands before the flush', () => {
+  it('a quick return sees pending rows before the debounced storage write', () => {
     writeFeedCache(RELAYS, GLOBAL_FEED_ID, [note('a', 100)]);
-    expect(readFeedCache(RELAYS, GLOBAL_FEED_ID)).toEqual([]);
+    expect(window.localStorage.length).toBe(0);
+    expect(readFeedCache(RELAYS, GLOBAL_FEED_ID)).toEqual([note('a', 100)]);
     flushFeedCacheWrites();
     expect(readFeedCache(RELAYS, GLOBAL_FEED_ID)).toHaveLength(1);
   });

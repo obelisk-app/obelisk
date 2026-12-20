@@ -6,6 +6,7 @@ import {
   anyAuthRequired,
   authShapedRefusals,
   rejectionMessage,
+  refusalCode,
   reportRejections,
   timedOutEverywhere,
   type PublishResults,
@@ -16,6 +17,17 @@ const no = (reason: string): PromiseRejectedResult => ({ status: 'rejected', rea
 const ev = (kind: number): NostrEvent => ({ id: 'e', pubkey: 'p', kind, created_at: 1, content: '', tags: [], sig: '' });
 
 describe('publish-results', () => {
+  it('keeps channel denials specific to the event, without AUTH retries or relay lockout', () => {
+    const ctx = { setRelayAccess: vi.fn(), setRelayAccessDeferred: vi.fn() };
+    for (const code of ['channel-invite-invalid', 'channel-fields', 'channel-last-admin', 'channel-banned', 'channel-denied']) {
+      const results = [no(`restricted: ${code}: not allowed`)];
+      reportRejections(ctx, results, ['wss://test'], 9006);
+      expect(refusalCode(results)).toBe(code);
+      expect(authShapedRefusals(results)).toEqual([]);
+    }
+    expect(ctx.setRelayAccess).not.toHaveBeenCalled();
+    expect(ctx.setRelayAccessDeferred).not.toHaveBeenCalled();
+  });
   it('reports a whitelist refusal at once, an auth race through the soak, and nothing for an accept', () => {
     const ctx = { setRelayAccess: vi.fn(), setRelayAccessDeferred: vi.fn() };
     const results: PublishResults = [ok(), no('restricted: not on the whitelist'), no('auth-required: sign in')];

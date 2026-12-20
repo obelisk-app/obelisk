@@ -10,7 +10,7 @@ export function useCarouselSlots(nav: NavState, neighbors: { left: ScreenName | 
   const [visited, setVisited] = useState<ReadonlySet<ScreenName>>(() => new Set(visible.map((slot) => slot.screen)));
 
   // Retain newly exposed tabs before committing children. The condition is
-  // monotonic (at most five additions), so this cannot loop or trigger an
+  // monotonic (at most four additions), so this cannot loop or trigger an
   // extra post-paint effect/render when an animation starts.
   if (visible.some((slot) => !visited.has(slot.screen))) {
     setVisited(new Set([...visited, ...visible.map((slot) => slot.screen)]));

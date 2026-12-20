@@ -8,15 +8,23 @@
 
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
 import { socialRelayKey } from '@/utils/social/relays';
+import { normalizePublicRelayUrl } from '@/utils/relay-url/public-relay';
 import { chunkItems } from '@/utils/common/arrays';
 import { findReplyParentId, findRootEventId, relaysForAuthor } from '@nostr-wot/data';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { kindsForFilter, type ContentFilter } from './kinds';
 import { querySocial } from './pool';
-import { dedupeReposts } from './repost';
+import type { FeedRead } from './feed-query';
 import { FEED_PAGE_SIZE, FEED_MAX_NOTES, AUTHORS_PER_FILTER } from '@/constants/social/feed';
 
 export type FeedKind = 'following' | 'global';
+interface PageOptions {
+  until?: number;
+  limit?: number;
+  relays?: readonly string[];
+  filter?: ContentFilter;
+  read?: FeedRead;
+}
 
 /**
  * Does this event actually belong in the feed that asked for it?
@@ -81,7 +89,7 @@ export function mergeNotes(
   for (const note of incoming) {
     // First write wins on id collision: an id is content-addressed, so a
     // second copy from another relay is byte-identical anyway.
-    if (!byId.has(note.id)) byId.set(note.id, note);
+    if (!byId.has(note.id) || (!byId.get(note.id)?.sig && note.sig)) byId.set(note.id, note);
   }
   return [...byId.values()]
     .sort((a, b) => (b.created_at - a.created_at) || (a.id < b.id ? -1 : 1))
@@ -111,19 +119,19 @@ function baseFilter(limit: number, until?: number, filter: ContentFilter = 'all'
   // Narrow the REQ itself, not just the rendering: asking for 50 mixed
   // events and showing the three articles among them is how an "Articles"
   // view ends up looking empty.
-  return { kinds: kindsForFilter(filter), limit, ...(until ? { until } : {}) };
+  return { kinds: kindsForFilter(filter), limit, ...(until !== undefined ? { until } : {}) };
 }
 
 /** Global firehose. */
 export async function loadGlobalFeed(
-  opts: { until?: number; limit?: number; relays?: readonly string[]; filter?: ContentFilter } = {},
+  opts: PageOptions = {},
 ): Promise<NostrEvent[]> {
   const events = await querySocial([baseFilter(opts.limit ?? FEED_PAGE_SIZE, opts.until, opts.filter)], {
-    ...(opts.relays ? { relays: opts.relays } : {}),
+    relays: opts.relays, read: opts.read,
   });
   // Global has no author to filter on, so the kind guard is the only thing
   // standing between the coalescer's other consumers and the reader's feed.
-  return dedupeReposts(mergeNotes([], filterForSource(events, { kind: 'global' }, undefined, opts.filter)));
+  return mergeNotes([], filterForSource(events, { kind: 'global' }, undefined, opts.filter), opts.limit);
 }
 
 /**
@@ -136,7 +144,7 @@ export async function loadGlobalFeed(
  */
 export async function loadFollowingFeed(
   authors: readonly string[],
-  opts: { until?: number; limit?: number; relays?: readonly string[]; filter?: ContentFilter } = {},
+  opts: PageOptions = {},
 ): Promise<NostrEvent[]> {
   if (authors.length === 0) return [];
   const limit = opts.limit ?? FEED_PAGE_SIZE;
@@ -145,14 +153,15 @@ export async function loadFollowingFeed(
     authors: chunk,
   }));
   const events = await querySocial(filters, {
-    ...(opts.relays ? { relays: opts.relays } : {}),
+    relays: opts.relays, read: opts.read,
   });
   // Filter by author AND kind on the way in: see `noteMatchesSource`.
   const allowed = new Set(authors);
-  return dedupeReposts(mergeNotes(
+  return mergeNotes(
     [],
     filterForSource(events, { kind: 'following', authors }, allowed, opts.filter),
-  ));
+    opts.limit,
+  );
 }
 
 /**
@@ -173,7 +182,11 @@ export function authorOutboxRelays(
   if (cached) return cached;
   // `relaysForAuthor` unions the author's kind-10002 *write* relays with the
   // defaults it's given, and falls back to them when there's no relay list.
-  const promise = relaysForAuthor(pubkey, [...fallback]).catch(() => [...fallback]);
+  const promise = relaysForAuthor(pubkey, [...fallback]).then(urls => {
+    // A published relay list can include the author's local development ports.
+    const publicUrls = urls.map(normalizePublicRelayUrl).filter((url): url is string => !!url);
+    return [...new Set([...publicUrls, ...fallback])];
+  }).catch(() => [...fallback]);
   if (authorRelayCache.size >= AUTHOR_RELAY_CACHE_LIMIT) authorRelayCache.delete(authorRelayCache.keys().next().value!);
   authorRelayCache.set(key, promise);
   return promise;
@@ -199,8 +212,8 @@ registerRuntimeCache({
  * *reader's* four relays and then said "that's everything these relays
  * have", which for anyone who publishes elsewhere was true and useless.
  *
- * Now the author's NIP-65 write relays come first, unioned with ours so a
- * person with no relay list (or an unreachable one) still resolves.
+ * Start the reader's relays immediately. Discovery adds only missing write
+ * relays. Neither leg can discard good results from the other.
  *
  * It also no longer goes through `fetchNotesByAuthor` at all, because that
  * helper is `kinds: [1]` only: a profile's articles, pictures and videos
@@ -209,25 +222,28 @@ registerRuntimeCache({
  */
 export async function loadProfileFeed(
   pubkey: string,
-  opts: {
-    until?: number;
-    limit?: number;
-    relays?: readonly string[];
-    filter?: ContentFilter;
-  } = {},
+  opts: PageOptions = {},
 ): Promise<NostrEvent[]> {
   const limit = opts.limit ?? FEED_PAGE_SIZE;
-  const relays = await authorOutboxRelays(pubkey, opts.relays ?? []);
-  if (relays.length === 0) return [];
-
-  const events = await querySocial(
-    [{ ...baseFilter(limit, opts.until, opts.filter), authors: [pubkey] }],
-    { relays },
-  );
-
-  // Same guard as the following feed: the coalescer fans other consumers'
-  // events into this handle too.
-  return mergeNotes([], filterForSource(events, { kind: 'profile', pubkey }, undefined, opts.filter));
+  const fallback = opts.relays ?? [];
+  const filters = [{ ...baseFilter(limit, opts.until, opts.filter), authors: [pubkey] }];
+  const read = async (relays: readonly string[]) => {
+    opts.read?.signal.throwIfAborted();
+    if (!relays.length) return null;
+    const events = await querySocial(filters, { relays, read: opts.read });
+    // Fast EOSE may arrive before the transport's batch timer fires.
+    if (events.length) opts.read?.onBatch?.(events);
+    return events;
+  };
+  const parts = await Promise.allSettled([
+    read(fallback),
+    authorOutboxRelays(pubkey, fallback).then(urls => read(urls.filter(url => !fallback.includes(url)))),
+  ]);
+  opts.read?.signal.throwIfAborted();
+  const events = parts.flatMap(part => part.status === 'fulfilled' && part.value ? part.value : []);
+  const failure = parts.find(part => part.status === 'rejected');
+  if (failure && !events.length) throw failure.reason;
+  return mergeNotes([], filterForSource(events, { kind: 'profile', pubkey }, undefined, opts.filter), limit);
 }
 
 /**

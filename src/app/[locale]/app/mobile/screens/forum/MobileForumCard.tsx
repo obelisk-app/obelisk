@@ -35,7 +35,7 @@ export function MobileForumCard({
           </div>
           <div className="forum-card-body">
             <div className="forum-card-title">{card.title}</div>
-            <div className="forum-card-preview" style={{ opacity: 0.6 }}>{t('common.loading')}</div>
+            <div className="forum-card-preview">{group.about || t('common.loading')}</div>
           </div>
         </div>
       </Button>

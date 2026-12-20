@@ -53,6 +53,32 @@ export class Peer {
   private readonly remoteTracks: PeerRemoteTracks;
   private readonly binding: PeerSessionBinding;
   private localMedia = new Map<VoiceTrackKind, LocalMedia>();
+  private forwarded = new Map<string, MediaStream>();
+
+  async forward(source: MediaStreamTrack, kind: VoiceTrackKind, originPubkey: string): Promise<void> {
+    if (this.closed || this.forwarded.has(source.id)) return;
+    const track = source.clone();
+    track.enabled = true;
+    const stream = new MediaStream([track]);
+    this.forwarded.set(source.id, stream);
+    try {
+      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind, originPubkey } });
+      if (!this.closed && this.forwarded.get(source.id) === stream) this.simple.addTrack(track, stream);
+    } catch (error) {
+      if (this.forwarded.get(source.id) === stream) this.forwarded.delete(source.id);
+      track.stop();
+      throw error;
+    }
+  }
+
+  stopForwarding(id: string): void {
+    const stream = this.forwarded.get(id);
+    if (!stream) return;
+    this.forwarded.delete(id);
+    const [track] = stream.getTracks();
+    if (!this.closed && this.pc.getSenders().some((s) => s.track === track)) this.simple.removeTrack(track, stream);
+    track.stop();
+  }
   private outboundSeq = 0;
   private connected = false;
   private closed = false;
@@ -129,18 +155,25 @@ export class Peer {
     this.armConnectWatchdog(this.pc);
   }
 
-  private armConnectWatchdog(pc: RTCPeerConnection): void {
+  private armConnectWatchdog(pc: RTCPeerConnection, graceMs = 0): void {
     if (this.connectWatchdog) clearTimeout(this.connectWatchdog);
     this.connectWatchdog = setTimeout(() => {
       this.connectWatchdog = null;
       if (!this.closed && !this.connected) {
+        // ICE can finish just before the ordinary deadline while DTLS is still negotiating.
+        // Give that handshake one extension, never a rolling timeout or a longer signer budget.
+        if (!graceMs && this.connectTimeoutMs === INITIAL_CONNECT_TIMEOUT_MS &&
+          pc.connectionState === 'connecting' && ['connected', 'completed'].includes(pc.iceConnectionState)) {
+          this.armConnectWatchdog(pc, 5000);
+          return;
+        }
         console.warn('[voice] open-timeout', this.remotePubkey.slice(0, 8), {
           connection: pc.connectionState, ice: pc.iceConnectionState, signaling: pc.signalingState,
           localSdp: pc.localDescription?.type, remoteSdp: pc.remoteDescription?.type, budgetMs: this.connectTimeoutMs,
         });
         this.events.onPeerDead?.('open-timeout');
       }
-    }, Math.max(0, this.openedAt + this.connectTimeoutMs - Date.now()));
+    }, Math.max(0, this.openedAt + this.connectTimeoutMs + graceMs - Date.now()));
   }
 
   private rawPc(): RTCPeerConnection {
@@ -195,6 +228,8 @@ export class Peer {
     if (current?.track === track) return;
     if (track) {
       await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind } });
+      // Joining and enabling a device can attach the same track concurrently.
+      if (this.closed || track.readyState === 'ended' || this.localMedia.get(kind) !== current) return;
     }
     if (current && track) {
       this.simple.replaceTrack(current.track, track, current.stream);
@@ -294,15 +329,16 @@ export class Peer {
     await applyAudioSenderParams(this.pc, media.track);
   }
 
-  close(options: { notifyRemote?: boolean } = {}): void {
+  close(options: { notifyRemote?: boolean; reason?: 'host-removed' } = {}): void {
     if (this.closed) return;
     this.closed = true;
+    for (const id of this.forwarded.keys()) this.stopForwarding(id);
     if (options.notifyRemote !== false) {
-      this.control.broadcast({ type: 'bye', reason: 'local-leave' });
+      this.control.broadcast({ type: 'bye', reason: options.reason ?? 'local-leave' });
       // The control-channel bye above covers a connected peer; a peer that
       // never connected only learns from this relay bye, so a lost one is
       // worth a line.
-      this.sendUnawaited({ type: 'bye', byeReason: 'local-leave' });
+      this.sendUnawaited({ type: 'bye', byeReason: options.reason ?? 'local-leave' });
     }
     if (this.connectWatchdog) clearTimeout(this.connectWatchdog);
     this.control.stop();

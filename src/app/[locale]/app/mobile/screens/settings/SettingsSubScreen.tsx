@@ -19,7 +19,7 @@ export function SettingsSubScreen({
   children: ReactNode;
 }) {
   return (
-    <div className="screen active" data-screen={screen}>
+    <div className="screen active preferences-screen preferences-detail" data-screen={screen}>
       <div className="app-header">
         <BackButton onClick={onBack} data-testid={backTestId} />
         <Heading as="h2">{title}</Heading>

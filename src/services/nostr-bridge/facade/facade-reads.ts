@@ -10,6 +10,7 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { getPreferences } from '@/services/preferences/preferences';
 import type { IncomingDmCallMessage } from '@/services/call/protocol';
 import type { BridgeModules } from './compose';
+import type { ChannelModeration } from '../groups/membership/membership';
 import type { LoginMethod } from '../session/state';
 import type { SessionNotice } from '../session/vault';
 import type { Listener, StateStore } from '../common/state-store';
@@ -49,6 +50,7 @@ export abstract class BridgeReads {
   get childrenByParent(): StateStore<Record<string, string[]>> { return this.m.metadata.childrenByParent; }
   get adminsByGroup(): StateStore<Record<string, string[]>> { return this.m.membership.adminsByGroup; }
   get membersByGroup(): StateStore<Record<string, string[]>> { return this.m.membership.membersByGroup; }
+  get moderationByGroup() { return this.m.membership.moderationByGroup; }
   get membershipReadyByGroup(): StateStore<Record<string, boolean>> { return this.m.membership.membershipReadyByGroup; }
   get groupCreators(): StateStore<Record<string, string>> { return this.m.membership.groupCreators; }
   get messagesByGroup(): StateStore<Record<string, JsMessage[]>> { return this.m.messageState.messagesByGroup; }
@@ -122,13 +124,16 @@ export abstract class BridgeReads {
     return this.groupMetadataEose.subscribe(cb);
   }
 
-  subscribeMessages(groupId: string, cb: (msgs: ReadonlyArray<JsMessage>) => void): Unsubscribe {
+  subscribeMessages(groupId: string, cb: (msgs: ReadonlyArray<JsMessage>) => void, preview = false): Unsubscribe {
     // Belt-and-braces: messages start streaming as soon as group metadata
     // arrives (see ingestGroupMetadata). This call is idempotent and only
     // matters for groups the user opens via deep link before metadata lands.
     this.m.messages.stream.subscribe(groupId);
     const adapter: Listener<Record<string, JsMessage[]>> = (byGroup) => cb(byGroup[groupId] ?? []);
-    return this.messagesByGroup.subscribe(adapter);
+    const unsubscribe = this.messagesByGroup.subscribe(adapter);
+    if (!preview) return unsubscribe;
+    const cancel = this.m.messages.retry.watchPreview(groupId);
+    return () => { cancel(); unsubscribe(); };
   }
 
   subscribeMessagesByGroup(
@@ -230,6 +235,11 @@ export abstract class BridgeReads {
     cb: (byGroup: Readonly<Record<string, ReadonlyArray<string>>>) => void,
   ): Unsubscribe {
     return this.adminsByGroup.subscribe(cb);
+  }
+
+  subscribeChannelModeration(groupId: string, cb: (roster: ChannelModeration | null) => void): Unsubscribe {
+    this.m.membership.ensurePerGroup(groupId);
+    return this.moderationByGroup.subscribe((groups) => cb(groups[groupId] ?? null));
   }
 
   subscribeMembers(groupId: string, cb: (members: ReadonlyArray<string>) => void): Unsubscribe {

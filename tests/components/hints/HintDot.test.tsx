@@ -5,7 +5,7 @@ import HintDot from '@/components/hints/HintDot';
 
 beforeEach(() => {
   window.localStorage.clear();
-  useHintsStore.setState({ seen: [], muted: false });
+  useHintsStore.setState({ seen: [], mode: 'on' });
 });
 
 describe('HintDot', () => {
@@ -20,8 +20,8 @@ describe('HintDot', () => {
     expect(screen.queryByTestId('hint-dot')).not.toBeInTheDocument();
   });
 
-  it('disappears when hints are muted', () => {
-    useHintsStore.setState({ muted: true });
+  it.each(['off', 'pending'] as const)('is hidden when tips are %s', (mode) => {
+    useHintsStore.setState({ mode });
     render(<HintDot hintId="rail-feed" />);
     expect(screen.queryByTestId('hint-dot')).not.toBeInTheDocument();
   });

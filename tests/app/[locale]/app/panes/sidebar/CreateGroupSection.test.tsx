@@ -20,14 +20,18 @@ function mount(onCreated = vi.fn()) {
 }
 
 describe('CreateGroupSection', () => {
-  it('opens the inline form from the + button and types a channel name', () => {
+  it('opens the dialog from the + button and types a channel name', () => {
     mount();
     expect(screen.queryByTestId('create-channel-input')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Create channel' }));
     const input = screen.getByTestId('create-channel-input');
-    expect(input).toHaveAttribute('placeholder', 'channel name');
+    expect(screen.getByRole('dialog', { name: 'Create channel' })).toContainElement(input);
+    expect(screen.getByTestId('create-channel-submit')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Big-room voice' }));
+    expect(screen.getByRole('button', { name: 'Big-room voice' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(input, { target: { value: 'dev' } });
     expect(input).toHaveValue('dev');
+    expect(screen.getByTestId('create-channel-submit')).toBeEnabled();
   });
 
   it('names the channel-name input for screen readers', () => {

@@ -9,6 +9,8 @@ import { pushVoiceDebug } from './debug';
 const VOICE_SUB_WATCHDOG_MS = 2500;
 
 export interface VoiceTransportOptions {
+  browserHost?: string;
+  findHosts?: boolean;
   /**
    * When set, all mesh voice traffic is pinned to this relay instead of the
    * bridge's currently-viewed relay. This keeps an active call's beacons and
@@ -41,6 +43,7 @@ export async function publishViaBridge(
   options?: VoiceTransportOptions,
   extra?: { signStartDeadlineMs?: number },
 ): Promise<void> {
+  if (options?.browserHost) template.tags.push(['browser-host', options.browserHost]);
   await b.publishEvent(template, { ...publishOpts(options), ...extra });
 }
 
@@ -73,7 +76,12 @@ export function subscribeVoice(
   return resubscribeOnQuotaClose(
     ({ onQuotaOrRateLimitClose, alive }) => b.subscribeVoiceFilterWatched(
       filter,
-      (ev) => { alive(); onEvent(ev); },
+      (ev) => {
+        const host = ev.tags.find(([name]) => name === 'browser-host')?.[1];
+        if (options.findHosts ? host !== ev.pubkey : host !== options.browserHost) return;
+        alive();
+        onEvent(ev);
+      },
       { ...subscribeOpts(options), onQuotaOrRateLimitClose, onEose: () => alive('eose'), answerAuth: true },
     ),
     {

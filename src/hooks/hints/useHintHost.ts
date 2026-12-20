@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { hintsForSurface, type Shell, type SurfaceId } from '@/utils/hints/registry';
 import { findHintAnchor, hintTaughtBy } from '@/utils/hints/anchors';
-import { useHintsStore } from '@/store/hints';
+import { ensureHintsStoreForAccount, useHintsStore } from '@/store/hints';
+import { useMyPubkey } from '@/hooks/session/useSession';
 
 /**
  * Anchors mount asynchronously: a channel list paints after its relay
@@ -18,8 +19,16 @@ const HINT_LOOKUP_ATTEMPTS = 6;
  * (docs/ui/conventions.md#component-files).
  */
 export function useHintHost(surface: SurfaceId | null, shell: Shell) {
+  const pubkey = useMyPubkey();
+  // The shared account runtime hydrates in a passive effect. Resolve the
+  // choice before paint so returning users never see a flash of the offer.
+  useLayoutEffect(() => {
+    if (pubkey) ensureHintsStoreForAccount(pubkey);
+  }, [pubkey]);
   const seen = useHintsStore((state) => state.seen);
-  const muted = useHintsStore((state) => state.muted);
+  const mode = useHintsStore((state) => state.mode);
+  const start = useHintsStore((state) => state.resetHints);
+  const offer = mode === 'pending' && !!pubkey && (surface === 'server' || (shell === 'desktop' && surface === 'channel'));
   const markSeen = useHintsStore((state) => state.markSeen);
   const muteHints = useHintsStore((state) => state.muteHints);
   // Keyed by hint id rather than cleared on change: resetting state inside
@@ -28,20 +37,20 @@ export function useHintHost(surface: SurfaceId | null, shell: Shell) {
   const [resolved, setResolved] = useState<{ id: string; el: HTMLElement } | null>(null);
 
   // The next thing to explain here: first unseen hint for this surface.
-  const next = surface && !muted
+  const next = surface && mode === 'on'
     ? hintsForSurface(surface, shell).find((hint) => !seen.includes(hint.id))
     : undefined;
 
   // Using a control teaches it. One listener for every anchor in the app.
   useEffect(() => {
-    if (muted) return;
+    if (mode !== 'on') return;
     const onDown = (event: PointerEvent) => {
       const id = hintTaughtBy(event.target);
       if (id) markSeen(id);
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
-  }, [markSeen, muted]);
+  }, [markSeen, mode]);
 
   // Resolve the anchor, retrying while the surface finishes painting.
   useEffect(() => {
@@ -68,5 +77,5 @@ export function useHintHost(surface: SurfaceId | null, shell: Shell) {
 
   // Only trust an anchor that was resolved for the hint about to show.
   const anchorEl = next && resolved?.id === next.id ? resolved.el : null;
-  return { hint: anchorEl ? next : undefined, anchorEl, dismiss, muteAll: muteHints };
+  return { offer, start, hint: anchorEl ? next : undefined, anchorEl, dismiss, muteAll: muteHints };
 }

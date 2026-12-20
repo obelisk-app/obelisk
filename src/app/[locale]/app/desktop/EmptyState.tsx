@@ -16,7 +16,7 @@ export function EmptyState() {
   const access = useRelayAccess();
   const [choosingRelay, setChoosingRelay] = useState(false);
   return (
-    <div className="flex h-full items-center justify-center px-6 text-lc-muted" data-testid="desktop-empty-state">
+    <div className="flex h-full items-center justify-center overflow-y-auto px-6 py-4 text-lc-muted" data-testid="desktop-empty-state">
       {access === 'restricted' ? (
         <RelayAccessHelp onChooseRelay={() => setChoosingRelay(true)} />
       ) : (

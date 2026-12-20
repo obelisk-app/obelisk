@@ -61,6 +61,25 @@ beforeEach(() => {
 });
 
 describe('useFeed', () => {
+  it('retains same-second siblings, retries a duplicate boundary and keeps failed pages retryable', async () => {
+    const { result } = renderHook(() => useFeed({ kind: 'global' }, ['wss://r']));
+    const first = note('first', ALICE, 50);
+    const other = note('other', BOB, 50);
+    await act(async () => t.pages[0].resolve([first]));
+    act(() => result.current.loadMore());
+    await act(async () => t.pages[1].resolve([first, other]));
+    expect(ids(result.current.notes)).toEqual(['first', 'other']);
+    act(() => result.current.loadMore());
+    await act(async () => t.pages[2].resolve([other, first]));
+    expect(t.pages[3].until).toBe(first.created_at - 1);
+    await act(async () => t.pages[3].reject(new Error('offline')));
+    expect(result.current.pageError).toBe(true);
+    expect(result.current.exhausted).toBe(false);
+    act(() => result.current.loadMore());
+    await act(async () => t.pages[4].resolve([note('older', BOB, 80)]));
+    expect(ids(result.current.notes)).toEqual(['first', 'other', 'older']);
+  });
+
   it('paints the cached notes on the first render, then merges the fetched page', async () => {
     const global: FeedSource = { kind: 'global' };
     t.cache[cacheIdFor(global)] = [note('cached', ALICE, 50)];

@@ -33,7 +33,7 @@ export interface ChannelSfuCheck {
  * usable pin; then the metadata, then the signed NIP-78 pin. Resolves `true`
  * when saved, `false` when the SFU check stopped it (its message is shown).
  */
-export function channelMetaForm(group: JsGroup, sfu: ChannelSfuCheck, onSaved: () => void): FormSpec<ChannelMetaValues, boolean> {
+export function channelMetaForm(group: JsGroup, sfu: ChannelSfuCheck, onSaved: () => void, limited = false): FormSpec<ChannelMetaValues, boolean> {
   return {
     initial: () => ({
       name: group.name ?? '',
@@ -45,6 +45,14 @@ export function channelMetaForm(group: JsGroup, sfu: ChannelSfuCheck, onSaved: (
       forumTags: group.forumTags,
     }),
     submit: async (values) => {
+      if (limited) {
+        const patch: Partial<Pick<ChannelMetaValues, 'name' | 'about' | 'picture'>> = {};
+        for (const key of ['name', 'about', 'picture'] as const) {
+          if (values[key] !== (group[key] ?? '')) patch[key] = values[key];
+        }
+        if (Object.keys(patch).length) await nostrActions.editGroupMetadata({ groupId: group.id, ...patch });
+        return true;
+      }
       let pin: SfuEndpointInfo | null = null;
       if (values.kind === 'voice-sfu' && filled(sfu.url)) {
         pin = await sfu.verify();

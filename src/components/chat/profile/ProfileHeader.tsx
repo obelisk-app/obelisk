@@ -6,9 +6,11 @@ import ProfileMenu from '@/components/social/profile/ProfileMenu';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
-import { ChevronLeftIcon, CloseIcon, EditIcon, GearIcon } from '@/assets/icons';
+import { ChevronLeftIcon, CloseIcon, CopyIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
+import { copyWithToast } from '@/services/common/clipboard';
 import IconButton from '@/components/ui/buttons/IconButton';
+import Heading from '@/components/ui/layout/Heading';
 
 type Meta = Partial<JsUserMetadata> | null | undefined;
 
@@ -24,10 +26,11 @@ export function ProfileHeader({
   mobile,
   settingsMode,
   hideClose,
+  publicPage,
+  address,
   onClose,
   onEditProfile,
   onOpenSettings,
-  onCreatePost,
   onCopyNpub,
   onExpandMedia,
 }: {
@@ -38,14 +41,16 @@ export function ProfileHeader({
   mobile: boolean;
   settingsMode: boolean;
   hideClose: boolean;
+  publicPage?: boolean;
+  address?: string | null;
   onClose: () => void;
   onEditProfile?: () => void;
   onOpenSettings?: () => void;
-  onCreatePost: () => void;
   onCopyNpub: () => void;
   onExpandMedia: (url: string) => void;
 }) {
   const t = useTranslations();
+  const handle = address || meta?.nip05;
   return (
     <>
       {!settingsMode && !hideClose && (
@@ -74,7 +79,7 @@ export function ProfileHeader({
           </Button>
         )}
         <div className={'profile-view-topbar absolute inset-x-3 top-3 z-10 flex ' + (settingsMode ? 'justify-end' : 'justify-between')}>
-          {!settingsMode && (
+          {!settingsMode && !publicPage && (
             <IconButton tone="overlay" onClick={onClose} className="back-btn md:hidden" aria-label={t('common.back')}>
               <ChevronLeftIcon size={18} strokeWidth={2} />
             </IconButton>
@@ -98,7 +103,7 @@ export function ProfileHeader({
         phone expects the profile's own controls: settings on your own
         profile, and the button that opens the composer.
       */}
-      <div className="relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
+      <div className="profile-identity-row relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
         <Button variant="bare" type="button" disabled={!meta?.picture} aria-label={t('social.profileFeed.media')} onClick={() => onExpandMedia(meta!.picture!)}>
           <UserAvatar
             pubkey={pubkey}
@@ -110,7 +115,7 @@ export function ProfileHeader({
             initialClassName="text-3xl"
           />
         </Button>
-        <div className="mb-2 flex items-center gap-2">
+        <div className="profile-identity-actions mb-2 flex items-center gap-2">
           {/*
             The ⋯ lives here on every profile. On your own it used to sit
             alone in a row under the bio, left-aligned, with its panel
@@ -118,19 +123,7 @@ export function ProfileHeader({
             the screen. Beside the other profile controls it lines up with
             them and the panel has room.
           */}
-          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} />
-          {isMe && mobile && (
-            <IconButton
-              tone="primary"
-              size="11"
-              onClick={onCreatePost}
-              className="active:scale-95"
-              aria-label={t('social.profileFeed.createPost')}
-              data-testid="profile-create-post"
-            >
-              <EditIcon size={19} strokeWidth={2} />
-            </IconButton>
-          )}
+          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} />
           {onOpenSettings && (
             <IconButton
               tone="outline"
@@ -148,9 +141,16 @@ export function ProfileHeader({
       </div>
 
       <div className="profile-view-meta shrink-0 px-5 pb-1 pt-3">
-        <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>
-        {meta?.nip05 && <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{meta.nip05}</div>}
-        <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
+        {publicPage ? <Heading as="h1" className="profile-view-name">{displayName}</Heading>
+          : <div className="profile-view-name text-xl font-extrabold text-lc-white">{displayName}</div>}
+        {handle && (mobile || publicPage ? (
+          <Button variant="bare" className="profile-view-nip05" data-testid="copy-nip05"
+            aria-label={t('common.copy', { label: handle })}
+            onClick={() => copyWithToast(handle, t('common.copied'), handle)}>
+            <span>{handle}</span><CopyIcon size={15} className="shrink-0" />
+          </Button>
+        ) : <div className="profile-view-nip05 mt-1 text-xs text-lc-green">{handle}</div>)}
+        {!mobile && !publicPage && <div className="mt-1 flex min-w-0 items-center gap-2" data-testid="profile-npub-row">
           <div className="profile-view-npub min-w-0 truncate font-mono text-[10px] text-lc-muted">{profileShortNpub(pubkey)}</div>
           {settingsMode && (
             <Button
@@ -163,7 +163,7 @@ export function ProfileHeader({
               {t('social.profileFeed.copyNpub')}
             </Button>
           )}
-        </div>
+        </div>}
       </div>
     </>
   );

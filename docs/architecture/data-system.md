@@ -483,8 +483,7 @@ Nothing from Google is in any page's HTML. `AnalyticsConsentRoot`
 nothing on the server; in the browser it reads the answer
 (`src/services/analytics/consent.ts`) and:
 
-- no answer: shows the question (en, es, pt; `common.analyticsConsent`),
-  with "Allow" and "Don't allow" as two equal buttons, and loads nothing;
+- no answer or a cleared preference: stays off without prompting;
 - `granted`: `startAnalytics()` (`gtag.ts`) defines `dataLayer` and `gtag`
   from the bundle and appends one `<script src>` from
   `www.googletagmanager.com`, the CSP's only third-party script host
@@ -494,8 +493,7 @@ nothing on the server; in the browser it reads the answer
   hit and cookie write) and expires the `_ga*` cookies, without a reload.
 
 The answer is changed in Settings > Data on this device
-(`AnalyticsSetting`) or from the marketing footer's link, which reopens the
-question (`reviewAnalyticsConsent()`). Another tab's change arrives through
+(`AnalyticsSetting`). Another tab's change arrives through
 the `storage` event.
 
 A removal that reloads first raises a **write fence**
@@ -620,10 +618,8 @@ History pagination owns each outstanding request by identity. Switching conversa
 
 ### Remote signer login controls
 
-The vendored SDK fork's `login-create-first` branch owns the QR and bunker-URI
-switcher. Both desktop and mobile use a green selected segment, aligned Back and
-Close controls, and a primary signer-app link. Selecting the QR copies its current
-connection URI; its central retry control cancels the previous attempt and creates
-a new code. Clipboard feedback and signer recommendations come from the host's
-localized `nip46Connection.labels`. The dialog scrolls within the dynamic viewport
-on short screens, including safe-area padding.
+The [vendored UI fork](session.md#guided-login) owns QR and bunker pairing. Phones
+lead with the app link and a copy fallback. Desktop leads with the QR. Selecting
+the QR copies its current connection link. The separate refresh control cancels
+the previous attempt and creates a new code. A transient disconnect rotates the
+pairing in place. Switching methods clears the pending retry and its error.

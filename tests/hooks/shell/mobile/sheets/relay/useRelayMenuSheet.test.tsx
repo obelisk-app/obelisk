@@ -7,6 +7,7 @@ import { useRelayMenuSheet } from '@/hooks/shell/mobile/sheets/relay/useRelayMen
 import { OPEN_SETTINGS_EVENT } from '@/constants/settings/open-settings';
 import { takeRequestedInviteRelay } from '@/services/settings/open-settings';
 import type { BridgeImpl } from '@/services/nostr-bridge';
+import { fetchInviteStatus } from '@/services/relay/relay-invite-api';
 
 const signEventTemplate = vi.fn(async (t: { kind: number; tags: string[][]; content: string; created_at?: number }) => ({
   ...t, id: 'id', pubkey: 'pk', sig: 'sig', created_at: t.created_at ?? 0,
@@ -15,7 +16,7 @@ const signEventTemplate = vi.fn(async (t: { kind: number; tags: string[][]; cont
 function setup(relayUrl = 'wss://a') {
   const close = vi.fn();
   const { result } = renderHook(() => useRelayMenuSheet({ relayUrl, label: 'Alpha', close }), {
-    wrapper: bridgeWrapper(fakeBridge({ configuredRelays: ['wss://a', 'wss://b'] }, { signEventTemplate } as unknown as Partial<BridgeImpl>)),
+    wrapper: bridgeWrapper(fakeBridge({ myPubkey: 'a'.repeat(64), configuredRelays: ['wss://a', 'wss://b'] }, { signEventTemplate } as unknown as Partial<BridgeImpl>)),
   });
   return { result, close };
 }
@@ -70,6 +71,8 @@ describe('useRelayMenuSheet', () => {
 
   it('opens the invite panel on this relay when this account may create links there', async () => {
     const { result, close } = setup('wss://minty');
+    expect(result.current.canMint).toBe(false);
+    await act(async () => { await fetchInviteStatus('wss://minty', 'a'.repeat(64)); });
     await waitFor(() => expect(result.current.canMint).toBe(true));
     const opened = vi.fn();
     window.addEventListener(OPEN_SETTINGS_EVENT, opened);

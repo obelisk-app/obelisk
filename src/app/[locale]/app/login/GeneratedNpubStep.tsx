@@ -6,6 +6,8 @@ import { nip19 } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
+import { CheckIcon, ChevronLeftIcon, CopyIcon, ShareIcon } from '@/assets/icons';
+import { useCopyToClipboard } from '@/hooks/common/useCopyToClipboard';
 
 type Props = {
   publishing: boolean;
@@ -25,19 +27,24 @@ type Props = {
 export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pubkey, onClose, onBack, shared, onShare, finishing, finishError, onFinish }: Props) {
   const t = useTranslations();
   const npub = nip19.npubEncode(pubkey);
+  const { copied, error, copy } = useCopyToClipboard();
   return (
     <Modal
       open
+      closeOnOverlay={false}
+      closeOnEscape={!finishing}
+      showClose={false}
       onClose={onClose}
       aria-label={t('shell.login.shareProfile')}
       classes={{ modal: 'obelisk-login-modal obelisk-share-modal' }}
     >
-      <Button variant="bare" type="button" className="nui-back obelisk-flow-back" aria-label={t('common.back')} onClick={onBack}>
-        ‹
+      <Button variant="bare" type="button" className="login-back" aria-label={t('common.back')} onClick={onBack} disabled={finishing}>
+        <ChevronLeftIcon size={22} />
       </Button>
-      <div className="nui-form obelisk-npub-share" data-testid="generated-npub-step">
+      <div className="login-stack login-result" data-testid="generated-npub-step">
+        <span className="login-progress">{t('shell.login.step', { step: 3 })}</span>
         <div className="nui-form-head">
-          {!publishing && !publishError && <span className="obelisk-step-done" aria-hidden="true">✓</span>}
+          {!publishing && !publishError && <span className="login-medallion" aria-hidden="true"><CheckIcon size={32} /></span>}
           <Heading as="h3" className="nui-form-title">{publishing || publishError ? t('shell.loginRecovery.profilePending') : t('shell.login.profileReady')}</Heading>
           <Text as="p" className="nui-form-sub">{t('shell.login.npubHelp')}</Text>
         </div>
@@ -46,10 +53,10 @@ export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pu
           <Button
             variant="bare"
             type="button"
-            className="nui-back obelisk-copy-npub"
-            onClick={() => { void Promise.resolve(navigator.clipboard?.writeText(npub)).catch(() => {}); }}
+            className="login-secondary"
+            onClick={() => void copy(npub)}
           >
-            {t('shell.login.copyNpub')}
+            <CopyIcon />{copied ? t('shell.login.signer.copied') : t('shell.login.copyNpub')}
           </Button>
           {/*
             An npub is the address; a link is what people can actually open.
@@ -60,13 +67,14 @@ export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pu
           <Button
             variant="bare"
             type="button"
-            className="nui-back obelisk-share-profile"
+            className="login-secondary"
             onClick={onShare}
             data-testid="share-generated-profile"
           >
-            {shared ? t('shell.login.linkCopied') : t('shell.login.shareMyProfile')}
+            <ShareIcon />{shared ? t('shell.login.linkCopied') : t('shell.login.shareMyProfile')}
           </Button>
         </div>
+        {error && <Text as="p" role="alert">{t('shell.login.copyFailed')}</Text>}
         {publishing && <Text as="p" role="status">{t('shell.loginRecovery.publishing')}</Text>}
         {publishError && <Text as="p" role="alert">{t('shell.loginRecovery.publishFailed')}</Text>}
         {publishError && <Button onClick={onRetryPublish}>{t('shell.loginRecovery.retryPublish')}</Button>}

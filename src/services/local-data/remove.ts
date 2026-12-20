@@ -19,7 +19,7 @@ export interface RemovalEnv {
   readonly logout: () => Promise<void>;
   /** Drop the wallet connection from memory and delete its vault key (the record is web storage). */
   readonly disconnectWallet?: () => Promise<void>;
-  /** Forget the Analytics answer in memory too: Analytics stops and the question is asked again. */
+  /** Forget the Analytics choice in memory too, restoring the default off state. */
   readonly forgetAnalytics?: () => void;
   /** Stop the encrypted DM store writing and drop its key, before its database is deleted. */
   readonly forgetDirectMessages?: () => Promise<void>;

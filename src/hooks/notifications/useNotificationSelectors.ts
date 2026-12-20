@@ -6,7 +6,7 @@
  * callers are forced to be honest about the single-relay rule: a mention
  * badge is always "on THIS relay", never an account-wide aggregate.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   isDmNotificationRead,
   isMentionRead,
@@ -18,6 +18,19 @@ import { useReadStateStore } from '@/store/read-state';
 import { useDmLock } from '@/services/nostr-bridge';
 
 const EMPTY_MENTIONS: ReadonlyArray<MentionNotification> = [];
+
+/** A rail visit acknowledges the badge, never the underlying inbox cards. */
+export function useBackgroundPings(relay: string, active: boolean): number {
+  const mentions = useMentionNotifications(relay);
+  const cursor = useMentionCursor(relay);
+  const visited = useNotificationsStore(s => s.railVisitedAt?.[relay] ?? 0);
+  const visit = useNotificationsStore(s => s.visitRail);
+  useEffect(() => {
+    if (active) visit(relay);
+  }, [active, relay, visit, mentions]);
+  if (active) return 0;
+  return mentions.filter(m => !isMentionRead(m, cursor) && m.createdAt > visited).length;
+}
 
 /** Mention cards for `relay`, newest first. */
 export function useMentionNotifications(
@@ -32,16 +45,16 @@ export function useMentionCursor(relay: string | null | undefined): number {
   return useNotificationsStore((s) => (relay ? (s.mentionCursorByRelay[relay] ?? 0) : 0));
 }
 
-export function useUnreadMentionCount(relay: string | null | undefined): number {
+export function useUnreadMentionCount(relay: string | null | undefined, visible?: ReadonlySet<string>): number {
   const mentions = useMentionNotifications(relay);
   const cursor = useMentionCursor(relay);
   return useMemo(() => {
     let n = 0;
     for (const m of mentions) {
-      if (!isMentionRead(m, cursor)) n++;
+      if ((!visible || visible.has(m.channelId)) && !isMentionRead(m, cursor)) n++;
     }
     return n;
-  }, [mentions, cursor]);
+  }, [mentions, cursor, visible]);
 }
 
 /**

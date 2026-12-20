@@ -335,6 +335,27 @@
     "addFailed": "Não foi possível adicionar esse relay."
   },
   "channelSettings": {
+    "roles": {
+      "admin": "Admin", "editor": "Moderador", "member": "Membro", "banned": "Banido", "cancel": "Cancelar",
+      "empty": "Nenhuma pessoa corresponde a este filtro.",
+      "inherited": "Também pode editar por uma permissão do relay.",
+      "lastAdmin": "Promova outro admin antes de remover o último.",
+      "help": "Admins gerenciam acesso e funções. Moderadores editam nome, descrição e imagem. Admins e moderadores do relay também podem editar canais públicos. Admins do relay podem ler canais privados.",
+      "search": "Buscar por nome ou chave pública",
+      "actions": {
+        "promote": "Tornar admin", "demote": "Remover admin", "grant-editor": "Tornar moderador", "revoke-editor": "Remover moderador",
+        "remove": "Expulsar", "ban": "Banir", "unban": "Desbanir"
+      },
+      "confirm": {
+        "promote": "Permitir que {name} gerencie configurações, pessoas e funções deste canal?",
+        "demote": "Remover os direitos de admin de {name} e manter a pessoa como membro?",
+        "grant-editor": "Permitir que {name} edite apenas o nome, a descrição e a imagem deste canal?",
+        "revoke-editor": "Retirar a permissão de edição de {name} neste canal? As permissões do relay continuam valendo.",
+        "remove": "Expulsar {name}? Em um canal aberto, a pessoa pode voltar imediatamente.",
+        "ban": "Impedir que {name} entre e publique até você remover o banimento? Mensagens públicas continuam visíveis.",
+        "unban": "Permitir que {name} entre pelas regras normais de acesso? As funções não serão restauradas."
+      }
+    },
     "sfuUrlRequired": "A URL do SFU é obrigatória",
     "notNpub": "Não é um npub",
     "badMember": "Informe um npub ou uma chave pública hex de 64 caracteres",

@@ -35,7 +35,7 @@
  */
 import { getBridge, getBridgeImpl } from '@/services/nostr-bridge';
 import { KIND_SFU_CONTROL } from '@/constants/nostr/nip-kinds';
-import { resolveSfuPin } from './sfu-pin';
+import { fetchSfuInfo, resolveSfuPin } from './sfu-pin';
 import {
   advertisementCount,
   ensureAdvertisementSub,
@@ -87,7 +87,7 @@ const recentStarts = new Map<string, number>();
  */
 export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | null> {
   const pinnedPubkey = process.env.NEXT_PUBLIC_SFU_PUBKEY;
-  const pinnedUrl = process.env.NEXT_PUBLIC_SFU_URL;
+  const pinnedUrl = process.env.NEXT_PUBLIC_SFU_URL?.trim() || null;
   const pinnedRelays = (process.env.NEXT_PUBLIC_SFU_TRUSTED_RELAYS ?? '')
     .split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -129,6 +129,15 @@ export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | nu
       trustedRelays: pinnedRelays,
       generalRelays: pinnedRelays,
       createdAt: Math.floor(Date.now() / 1000),
+    };
+  }
+  if (pinnedUrl) {
+    if (pinnedPubkey) throw new Error('Invalid NEXT_PUBLIC_SFU_PUBKEY');
+    const info = await fetchSfuInfo(pinnedUrl);
+    return {
+      pubkey: info.pubkey, url: info.url, region: info.region, cap: info.cap,
+      trustedRelays: pinnedRelays.length ? pinnedRelays : info.trustedRelays,
+      generalRelays: info.relays, createdAt: Math.floor(Date.now() / 1000),
     };
   }
   await ensureAdvertisementSub();

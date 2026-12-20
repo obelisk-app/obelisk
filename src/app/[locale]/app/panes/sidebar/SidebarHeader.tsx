@@ -10,93 +10,76 @@ import { useMyLoginMethod } from '@/hooks/session/useSession';
 import { accessDotClass } from '@/utils/relay/relay-status-pill';
 import { relayStatus, connectionLabel } from '@/utils/relay/relay-status';
 import { GearIcon } from '@/assets/icons';
-import Skeleton from '@/components/ui/animations/Skeleton';
+import { RelayHorizon } from '@/assets/illustrations/relay/RelayHorizon';
+import { useRelayInfo } from '@/hooks/relay/info/useRelayInfo';
+import { colorFor, letterFor } from '@/utils/relay-url/relay-tile-style';
+import { useState } from 'react';
 
 type Props = {
   relay: string;
   conn: string;
   branding: RelayBranding;
-  brandingLoaded: boolean;
-  showTitleSkeleton: boolean;
   isRelayOperator: boolean;
   onOpenSettings: () => void;
 };
 
 /** The relay's banner, icon and name over the channel list, with the connection dot and the operator's gear. */
 export function SidebarHeader({
-  relay, conn, branding, brandingLoaded, showTitleSkeleton, isRelayOperator, onOpenSettings,
+  relay, conn, branding, isRelayOperator, onOpenSettings,
 }: Props) {
   const t = useTranslations();
+  const { info } = useRelayInfo(relay);
+  const host = shortHost(relay);
+  const accent = colorFor(host);
+  const icon = branding.icon?.trim() || info?.icon?.trim();
+  const [failedIcon, setFailedIcon] = useState<string>();
+  const [failedBanner, setFailedBanner] = useState<string>();
   const access = useRelayAccess(relay);
   const loginMethod = useMyLoginMethod();
   const status = relayStatus(conn, access, loginMethod, shortHost(relay), t);
   const label = status?.label ?? connectionLabel(conn, t);
+  const name = branding.name?.trim() || info?.name?.trim() || host;
+  const description = branding.description?.trim() || info?.description?.trim() || (branding.name || info?.name ? host : label);
   return (
     <div
-      className="group relative shrink-0 border-b border-transparent shadow-sm transition-colors hover:border-lc-border"
+      className="relative flex min-h-[9.5rem] shrink-0 flex-col justify-between overflow-hidden border-b border-lc-border"
       data-testid="sidebar-header"
     >
-      {/* Banner slot, always present so swapping in the real image
-          doesn't shift layout. Three states:
-            - branding not loaded yet: lc-banner-placeholder (transparent feel)
-            - branding loaded + has banner URL: image fades in
-            - branding loaded + no banner URL: nothing rendered (clean) */}
-      {!brandingLoaded && (
-        <div
-          aria-hidden
-          data-testid="sidebar-banner-placeholder"
-          className="lc-banner-placeholder absolute inset-0 h-full w-full"
-        />
-      )}
-      {brandingLoaded && branding.banner && (
+      <RelayHorizon accent={accent} />
+      {branding.banner && branding.banner !== failedBanner && (
         <RemoteImage
+          onError={() => setFailedBanner(branding.banner)}
           src={branding.banner}
           alt=""
           aria-hidden
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
-      {brandingLoaded && branding.banner && (
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-b from-lc-black/85 via-lc-black/40 to-transparent"
-        />
-      )}
-      <div className="relative flex h-14 items-center gap-3 overflow-hidden px-4">
-        {!brandingLoaded && (
-          <Skeleton
-            aria-hidden
-            data-testid="sidebar-icon-skeleton"
-            className="h-9 w-9 shrink-0 rounded-lg border border-lc-border"
-          />
-        )}
-        {brandingLoaded && branding.icon && (
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-lc-black/95 via-lc-black/75 to-lc-black/45" />
+      <div className="relative flex items-center gap-2.5 px-3 pt-3">
+        <div className="relative shrink-0">
+        {icon && icon !== failedIcon ? (
           <RemoteImage
-            src={branding.icon}
+            src={icon}
+            onError={() => setFailedIcon(icon)}
             alt=""
             className="h-9 w-9 shrink-0 rounded-lg border border-lc-border bg-lc-black object-cover"
           />
+        ) : (
+          <span aria-hidden style={{ backgroundColor: accent }} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg font-bold text-lc-white">{letterFor(host)}</span>
         )}
-        <div className="min-w-0 flex-1 truncate text-base font-bold text-lc-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-          {showTitleSkeleton ? (
-            <Skeleton
-              as="span"
-              aria-hidden
-              data-testid="sidebar-title-skeleton"
-              className="inline-block h-4 w-32 align-middle"
-            />
-          ) : (
-            branding.name || shortHost(relay)
-          )}
-        </div>
         <span
           title={label}
           aria-label={label}
           className={
-            'inline-block h-2.5 w-2.5 shrink-0 rounded-full ' +
+            'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-lc-black ' +
             (conn === 'Connected' ? accessDotClass(access) : conn === 'Connecting' ? 'bg-yellow-500' : 'bg-red-500')
           }
         />
+        </div>
+        <div title={name} className="min-w-0 flex-1 break-words text-sm font-bold leading-[18px] text-lc-white line-clamp-2">
+          {name}
+        </div>
         {isRelayOperator && (
           <Button
             variant="ghost"
@@ -110,14 +93,9 @@ export function SidebarHeader({
           </Button>
         )}
       </div>
-      {/* Banner-height spacer. Reserved while branding is still loading
-          so the placeholder occupies the same vertical space the real
-          banner would, no layout shift when the image arrives. After
-          branding loads we only keep the spacer if there's an actual
-          banner URL (kept-clean fallback for branding-without-banner). */}
-      {(!brandingLoaded || (brandingLoaded && branding.banner)) && (
-        <div aria-hidden className="relative h-24" />
-      )}
+      <div className="relative px-3 pb-3 pt-2.5">
+        <div title={description} className="line-clamp-3 break-words text-xs leading-[18px] text-lc-white/80">{description}</div>
+      </div>
     </div>
   );
 }

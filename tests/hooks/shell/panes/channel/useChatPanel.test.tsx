@@ -4,8 +4,10 @@ import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { BRIDGE_MOCK_PUBKEY, groupFixture, messageFixture } from '@tests/support/mocks/nostr-bridge';
 import { useVoiceStore } from '@/store/voice';
+import { nostrActions } from '@/services/nostr-bridge';
 
 const zaps = vi.hoisted(() => new Map());
+vi.mock('@/hooks/relay/info/useRelayInfo', () => ({ useRelayInfo: () => ({ info: null }) }));
 vi.mock('@/hooks/chat/zaps/useMessageZaps', () => ({ useMessageZaps: () => zaps }));
 vi.mock('@/hooks/games/channel/useChannelGames', () => ({ useChannelGamesSubscription: () => {} }));
 
@@ -61,6 +63,19 @@ describe('useChatPanel', () => {
 
   it('knows an admin', () => {
     expect(setup('g', { seed: { adminsByGroup: { g: [BRIDGE_MOCK_PUBKEY] } } }).result.current.isAdmin).toBe(true);
+  });
+
+  it('does not ask a former admin to reclaim the channel when browsing it', () => {
+    const claim = vi.spyOn(nostrActions, 'claimCreatorAdmin').mockResolvedValue(false);
+    const { result, rerender } = setup('g', { seed: {
+      groupCreators: { g: BRIDGE_MOCK_PUBKEY }, adminsByGroup: { g: ['b'.repeat(64)] },
+    } });
+    rerender({ id: 'g2' });
+    rerender({ id: 'g' });
+    expect(result.current.messagesVisible).toBe(true);
+    expect(result.current.isAdmin).toBe(false);
+    expect(claim).not.toHaveBeenCalled();
+    claim.mockRestore();
   });
 
   it('drops the reply target when the channel changes', () => {

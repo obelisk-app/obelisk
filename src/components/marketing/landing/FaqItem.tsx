@@ -1,6 +1,5 @@
 'use client';
 
-import Card from '@/components/ui/layout/Card';
 import Button from '@/components/ui/buttons/Button';
 import { useState } from 'react';
 import Heading from '@/components/ui/layout/Heading';
@@ -14,7 +13,7 @@ interface Props {
 export default function FaqItem({ id, question, answer }: Props) {
   const [open, setOpen] = useState(false);
   return (
-    <Card variant="interactive" padding="none"
+    <div
       className="overflow-hidden"
       data-testid={`faq-item-${id}`}
     >
@@ -22,7 +21,7 @@ export default function FaqItem({ id, question, answer }: Props) {
         variant="bare"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-6 py-5 flex items-start justify-between gap-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-lc-green/60 rounded-xl"
+        className="w-full py-5 flex items-start justify-between gap-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lc-green/60"
         aria-expanded={open}
         aria-controls={`faq-${id}-answer`}
       >
@@ -40,17 +39,18 @@ export default function FaqItem({ id, question, answer }: Props) {
       <div
         id={`faq-${id}-answer`}
         role="region"
+        aria-hidden={!open}
         className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
           }`}
       >
         <div className="overflow-hidden">
           <div
-            className="px-6 pb-6 text-[15px] text-lc-muted leading-7"
+            className="pb-6 pr-4 text-base text-lc-white/75 leading-7 [overflow-wrap:anywhere]"
           >
             {answer}
           </div>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

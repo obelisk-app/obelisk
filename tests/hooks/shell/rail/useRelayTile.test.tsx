@@ -8,6 +8,7 @@ vi.mock('@/services/relay/relay-info', async (importOriginal) => ({
 }));
 
 import { useRelayTile } from '@/hooks/shell/rail/useRelayTile';
+import { useNotificationsStore } from '@/store/notifications';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { colorFor, letterFor } from '@/utils/relay-url/relay-tile-style';
@@ -20,6 +21,23 @@ function setup() {
 }
 
 describe('useRelayTile', () => {
+  it('acknowledges a background ping on visit without marking its message read', () => {
+    const relay = 'wss://relay.example.com';
+    const card = { relay, id: 'one', channelId: 'gone', senderPubkey: 'bob', preview: 'ping', createdAt: Date.now() - 5000 };
+    useNotificationsStore.setState({ mentionsByRelay: { [relay]: [card] } });
+    const view = renderHook((active: boolean) => useRelayTile(relay, active, { onClick: vi.fn(), onRemove: vi.fn() }),
+      { initialProps: false, wrapper: bridgeWrapper(fakeBridge()) });
+    expect(view.result.current.backgroundUnread).toBe(1);
+    view.rerender(true);
+    view.rerender(false);
+    expect(view.result.current.backgroundUnread).toBe(0);
+    expect(useNotificationsStore.getState().mentionsByRelay[relay][0].seen).toBeFalsy();
+    act(() => useNotificationsStore.setState({ mentionsByRelay: { [relay]: [{ ...card, id: 'two', createdAt: Date.now() + 1000 }, card] } }));
+    expect(view.result.current.backgroundUnread).toBe(1);
+    view.unmount();
+    useNotificationsStore.getState().reset();
+  });
+
   it('letters the tile from the host, on its accent', () => {
     const { result } = setup();
     expect(result.current.initials).toBe(letterFor('relay.example.com'));

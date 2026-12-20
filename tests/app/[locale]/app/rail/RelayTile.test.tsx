@@ -48,8 +48,10 @@ describe('desktop RelayTile menu', () => {
   it('opens on right-click with the shared menu rows', () => {
     mount();
     expect(screen.getByRole('menu', { name: URL_ })).toBeInTheDocument();
+    for (const row of screen.getAllByRole('menuitem')) expect(row.querySelector('svg')).not.toBeNull();
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
       'Switch to this community',
+      'Mark all read',
       'Copy share link',
       'Remove',
     ]);

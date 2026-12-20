@@ -29,6 +29,8 @@ import { useMyPubkey } from '@/hooks/session/useSession';
 import { useTranslations } from 'next-intl';
 import { useHistoryDismiss } from '@/hooks/common/useHistoryDismiss';
 import Button from '@/components/ui/buttons/Button';
+import CloseButton from '@/components/ui/buttons/CloseButton';
+import { displayNameFor } from '@/utils/identity/display-name';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import { useNoteDraft, type ComposerMode } from '@/hooks/social/composer/useNoteDraft';
@@ -71,23 +73,17 @@ export default function MobileComposer({
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex flex-col bg-lc-black"
+      className="post-editor fixed inset-0 z-[130] flex flex-col bg-lc-black"
+      data-no-swipe
       role="dialog"
       aria-modal="true"
       aria-label={title}
       data-testid="mobile-composer"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lc-border px-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={dismiss}
-          data-testid="mobile-composer-cancel"
-        >
-          {t('common.cancel')}
-        </Button>
-        <Text size="sm" weight="semibold" tone="default" truncate="truncate" className="min-w-0 flex-1 text-center">
+      <header className="flex shrink-0 items-center gap-3 border-b border-lc-border px-3 py-2">
+        <CloseButton className="h-11 w-11 rounded-full bg-white/10" label={t('common.cancel')} onClick={dismiss} data-testid="mobile-composer-cancel" />
+        <Text weight="semibold" tone="default" className="min-w-0 flex-1 text-lg leading-tight">
           {title}
         </Text>
         {/*
@@ -97,10 +93,10 @@ export default function MobileComposer({
         */}
         <Button
           variant="pill"
-          size="xs"
+          size="sm"
           onClick={() => void submit()}
           disabled={!canPost}
-          className="shrink-0"
+          className="min-h-11 shrink-0"
           data-testid="mobile-composer-post"
         >
           {busy ? t('common.saving') : t('social.profileFeed.publish')}
@@ -113,8 +109,9 @@ export default function MobileComposer({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
         {myPubkey && (
+          <div className="flex shrink-0 items-center gap-3">
           <UserAvatar
             pubkey={myPubkey}
             picture={meta?.picture ?? null}
@@ -123,6 +120,8 @@ export default function MobileComposer({
             alt=""
             className="shrink-0"
           />
+          <Text weight="semibold" truncate="truncate">{displayNameFor(myPubkey, meta)}</Text>
+          </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           {/*
@@ -136,7 +135,8 @@ export default function MobileComposer({
             onChange={(event) => setDraft(event.target.value)}
             onPaste={onPaste}
             placeholder={placeholder}
-            className="min-h-40 w-full flex-1 bg-transparent text-base leading-relaxed text-lc-white outline-none placeholder:text-lc-muted"
+            aria-label={placeholder}
+            className="min-h-24 w-full flex-1 bg-transparent text-base leading-relaxed text-lc-white outline-none placeholder:text-lc-muted"
             data-testid="composer-input"
           />
 
@@ -164,7 +164,7 @@ export default function MobileComposer({
         off-screen.
       */}
       <div
-        className="flex shrink-0 items-center gap-1 border-t border-lc-border px-2 py-2"
+        className="flex shrink-0 items-center gap-2 border-t border-lc-border bg-white/5 px-3 py-3"
         style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
       >
         <ComposerToolButton
@@ -202,7 +202,7 @@ export default function MobileComposer({
         {busy && <Spinner size="sm" className="ml-1" />}
 
         <span
-          className={`ml-auto pr-2 text-[11px] tabular-nums ${
+          className={`ml-auto text-sm tabular-nums ${
             draft.length > SOFT_LIMIT ? 'text-amber-400' : 'text-lc-muted'
           }`}
           data-testid="mobile-composer-count"

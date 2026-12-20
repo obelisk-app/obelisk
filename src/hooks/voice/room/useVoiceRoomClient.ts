@@ -39,6 +39,8 @@ export interface VoiceRoomClientState {
   joined: boolean;
   /** The Join button. */
   join: () => void;
+  joinHosted: (host: string) => void;
+  browserHost?: string;
   /** Tear down the call and reset the store, even if the client rejects. */
   leave: () => Promise<void>;
   participants: string[];
@@ -80,6 +82,7 @@ export function useVoiceRoomClient({
     return c && c.isJoined() ? c.channelId : null;
   });
   const joined = joinedChannelId === channelId;
+  const [browserHost, setBrowserHost] = useState<string | undefined>(() => getActiveVoiceClient()?.getBrowserHost?.());
 
   const [sfuStatus, setSfuStatus] = useState<SfuStatus>('na');
   /**
@@ -124,6 +127,12 @@ export function useVoiceRoomClient({
     });
 
     const existing = getActiveVoiceClient();
+    events.onLeft = () => {
+      if (cancelled || !clientRef.current || getActiveVoiceClient() !== clientRef.current || clientRef.current.isJoined()) return;
+      setActiveVoiceClient(null);
+      useVoiceStore.getState().leaveVoice();
+      setJoinedChannelId(null);
+    };
     if (existing && existing.channelId === channelId && existing.isJoined()) {
       existing.setEvents(events);
       // Reapply expected-topology so a channel-kind reclassification
@@ -179,6 +188,7 @@ export function useVoiceRoomClient({
           if (cancelled) return;
         }
         client = new VoiceClient(channelId, {
+          browserHost,
           members: gate.members,
           admins: gate.admins,
           open: gate.open,
@@ -228,7 +238,7 @@ export function useVoiceRoomClient({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gate.phase, channelId, joined, expectSfu, loginMethod]);
+  }, [gate.phase, channelId, joined, expectSfu, loginMethod, browserHost]);
 
   // Feed the joined mesh client with the same passive live-call roster used
   // by the pre-join UI. This gives mesh bootstrap a second source when an
@@ -295,7 +305,8 @@ export function useVoiceRoomClient({
     return unsub;
   }, [channelId, clientRef, sinks]);
 
-  const join = useCallback(() => { setJoinedChannelId(channelId); }, [channelId]);
+  const join = useCallback(() => { setBrowserHost(undefined); setJoinedChannelId(channelId); }, [channelId]);
+  const joinHosted = useCallback((host: string) => { setBrowserHost(host); setJoinedChannelId(channelId); }, [channelId]);
 
-  return { joined, join, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus };
+  return { joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus };
 }

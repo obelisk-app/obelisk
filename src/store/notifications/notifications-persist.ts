@@ -81,6 +81,7 @@ export function sanitizeNotificationsPersisted(raw: Record<string, unknown>): No
       return cards.length > 0 ? cards : undefined;
     }),
     mentionCursorByRelay: recordOf(raw.mentionCursorByRelay, finiteOrUndefined),
+    ...(raw.railVisitedAt ? { railVisitedAt: recordOf(raw.railVisitedAt, finiteOrUndefined) } : {}),
     dmNotifications: arrayOf(raw.dmNotifications, sanitizeDmCard),
   };
 }

@@ -45,7 +45,7 @@ const renderHost = (props: { surface: string | null; shell?: 'desktop' | 'mobile
 
 beforeEach(() => {
   window.localStorage.clear();
-  useHintsStore.setState({ seen: [], muted: false });
+  useHintsStore.setState({ seen: [], mode: 'on' });
   // jsdom reports offsetParent as null for everything; the host uses it to
   // skip anchors that aren't laid out, so give the tree a real one.
   Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
@@ -80,6 +80,26 @@ async function exhaustLookups() {
 }
 
 describe('HintHost', () => {
+  it('waits for consent, remembers a skip and starts immediately for a different account', () => {
+    const show = (myPubkey: string) => renderWithBridge(<><Anchors /><HintHost surface="server" shell="mobile" /></>, fakeBridge({ myPubkey }));
+    const alice = '1'.repeat(64);
+    const first = show(alice);
+    expect(screen.queryByTestId('hint-callout')).toBeNull();
+    fireEvent.pointerDown(screen.getByText('first'));
+    expect(useHintsStore.getState().seen).toEqual([]);
+    fireEvent.click(screen.getByTestId('hint-skip'));
+    expect(screen.queryByTestId('hint-offer')).toBeNull();
+    first.unmount();
+    const other = show('2'.repeat(64));
+    fireEvent.click(screen.getByTestId('hint-start'));
+    expect(screen.getByTestId('hint-callout')).toBeVisible();
+    other.unmount();
+    show(alice);
+    expect(screen.queryByTestId('hint-offer')).toBeNull();
+    expect(screen.queryByTestId('hint-callout')).toBeNull();
+    act(() => useHintsStore.getState().resetHints());
+    expect(screen.getByTestId('hint-callout')).toBeVisible();
+  });
   it('shows the first unseen hint for the surface, and only one', async () => {
     renderHost({ surface: 'server' });
     const callout = await screen.findByTestId('hint-callout');
@@ -99,7 +119,7 @@ describe('HintHost', () => {
 
   it('goes quiet once everything here is seen', async () => {
     ownTheClock();
-    useHintsStore.setState({ seen: ['first', 'second', 'desk'], muted: false });
+    useHintsStore.setState({ seen: ['first', 'second', 'desk'] });
     renderHost({ surface: 'server' });
     await exhaustLookups();
     expect(screen.queryByTestId('hint-callout')).not.toBeInTheDocument();
@@ -116,7 +136,7 @@ describe('HintHost', () => {
 
   it('skips hints belonging to the other shell', async () => {
     ownTheClock();
-    useHintsStore.setState({ seen: ['first', 'second'], muted: false });
+    useHintsStore.setState({ seen: ['first', 'second'] });
     renderHost({ surface: 'server', shell: 'mobile' });
     await exhaustLookups();
     // 'desk' is desktop-only, so a phone has nothing left to say here.
@@ -155,5 +175,6 @@ describe('HintHost', () => {
 it('suppresses the tour while relay access blocks onboarding', () => {
   renderWithBridge(<><Anchors /><HintHost surface="server" shell="desktop" /></>, fakeBridge({ currentRelayUrl: 'wss://example.com', relayAccess: { 'wss://example.com': 'restricted' } }));
   expect(screen.queryByText('Got it')).toBeNull();
+  expect(screen.queryByTestId('hint-offer')).toBeNull();
   expect(useHintsStore.getState().seen).toEqual([]);
 });

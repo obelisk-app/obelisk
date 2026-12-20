@@ -62,6 +62,20 @@ describe('useRankedFeed', () => {
     act(() => { vi.advanceTimersByTime(4000 * 10); });
     expect(settled()).toBe(afterWindow);
   });
+
+  it('collapses reposts and removes muted attributions and pending rows immediately', () => {
+    const original = note('1', 'a', 10);
+    const wrapper = { ...note('2', 'b', 12), kind: 6, tags: [['e', original.id], ['p', original.pubkey]] };
+    const rows = [wrapper, original];
+    const pending = [note('3', 'b', 15), { ...wrapper, id: '4'.repeat(64) }];
+    const { result } = renderHook(() => useRankedFeed(rows, 'recent', 'k', false, pending));
+    expect(result.current.ordered).toEqual([original]);
+    expect(result.current.pendingCount).toBe(1);
+    expect(result.current.repostersByTarget.get(original.id)).toEqual([wrapper.pubkey]);
+    act(() => useModerationStore.setState({ mutedPubkeys: [wrapper.pubkey] }));
+    expect(result.current.repostersByTarget.size).toBe(0);
+    expect(result.current.pendingCount).toBe(0);
+  });
 });
 
 describe('useFeedSignals', () => {

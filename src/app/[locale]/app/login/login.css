@@ -1,0 +1,179 @@
+/* The SDK portals to body. All steps, including confirmation, share this shell. */
+.nui-modal.obelisk-login-modal {
+  --action: var(--color-lc-green);
+  --quiet: #b6b6b6;
+  --panel: #202020;
+  --line: #333;
+  --pad: clamp(18px, 5vw, 32px);
+  --top: 16px;
+  --nui-muted: var(--quiet);
+  width: 100%; max-width: 490px;
+  padding: 80px var(--pad) 30px;
+  max-height: calc(100dvh - 32px);
+  background: radial-gradient(ellipse 98% 270px at 50% -90px, #303d1c, transparent), #131313;
+  border: 1px solid var(--line); border-radius: 26px;
+  box-shadow: 0 24px 90px #0009; color: #fafafa;
+  font-family: inherit; line-height: 1.45;
+  outline: none; overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.obelisk-login-modal .nui-widget, .obelisk-login-modal:has(.nui-nip46) .nui-widget {
+  position: static; padding: 0; gap: 20px; font-family: inherit;
+}
+.obelisk-login-modal:has([data-view='picker']) { padding-top: 34px; padding-bottom: 18px; }
+.obelisk-login-modal :is(button, a) { touch-action: manipulation; cursor: pointer; }
+.obelisk-login-modal :is(button, a):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.obelisk-login-modal button:disabled { cursor: default; }
+.obelisk-login-modal .login-mark {
+  display: block; margin: 0 auto -4px; width: 64px; height: 64px; color: var(--action);
+  filter: drop-shadow(0 0 20px #b4f95357);
+}
+.obelisk-login-modal [data-view='picker'] { text-align: center; }
+.obelisk-login-modal :is(.nui-widget-title, .nui-form-title) {
+  font-size: clamp(24px, 6.8vw, 29px); letter-spacing: -.035em; line-height: 1.14; font-weight: 720;
+  margin: 0; text-wrap: balance; outline: none;
+}
+.obelisk-login-modal :is(.nui-widget-subtitle, .nui-form-sub) {
+  font-size: 15px; line-height: 1.5; color: var(--quiet); margin: 10px 0 0; text-wrap: pretty;
+}
+.obelisk-login-modal [data-view='picker'] .nui-widget-subtitle { max-width: 34ch; margin-inline: auto; text-wrap: balance; }
+.obelisk-login-modal .nui-method-button {
+  gap: 12px; border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+  background: var(--panel); font-family: inherit;
+}
+.obelisk-login-modal .nui-method-button::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 3px 0 auto;
+  transform: rotate(45deg); border: solid currentColor; border-width: 1.6px 1.6px 0 0; opacity: .7;
+}
+.obelisk-login-modal .nui-method-button:hover { background: #272727; border-color: #555; }
+.obelisk-login-modal .nui-method-button.nui-method-primary { background: var(--action); color: #121708; border-color: transparent; }
+.obelisk-login-modal .nui-method-icon {
+  display: grid; place-items: center; border-radius: 50%; background: #b4f95315;
+  color: var(--action); width: 44px; height: 44px; flex: none;
+}
+.obelisk-login-modal .nui-method-primary .nui-method-icon { background: #1416101a; color: inherit; }
+.obelisk-login-modal .nui-method-text { gap: 4px; }
+.obelisk-login-modal .nui-method-label { font-size: 16px; font-weight: 650; letter-spacing: -.015em; }
+.obelisk-login-modal .nui-method-hint { font-size: 13px; line-height: 1.4; text-wrap: pretty; }
+.obelisk-login-modal .nui-divider { margin: 10px 0; color: var(--quiet); text-transform: none; font-size: 13px; letter-spacing: 0; }
+.obelisk-login-modal .login-extension { display: grid; place-items: center; min-height: 44px; margin-top: -10px; font-size: 14px; color: var(--quiet); }
+.obelisk-login-modal .login-extension:hover { color: var(--action); }
+.nui-modal.obelisk-login-modal :is(.login-back, .nui-modal-close) {
+  position: absolute; display: grid; place-items: center; top: var(--top); right: 16px;
+  width: 44px; height: 44px; font-size: 25px; line-height: 1; padding: 0; border-radius: 50%;
+  background: #ffffff12; color: #fafafa; border: 1px solid #ffffff0c;
+}
+.nui-modal.obelisk-login-modal .login-back { left: 16px; right: auto; }
+.nui-modal.obelisk-login-modal :is(.login-back, .nui-modal-close):hover { background: #ffffff24; }
+.login-progress {
+  position: absolute; left: 50%; transform: translateX(-50%); top: var(--top); line-height: 44px;
+  font-size: 13px; font-weight: 600; color: var(--action); white-space: nowrap;
+}
+.login-stack { display: flex; flex-direction: column; gap: 18px; }
+.obelisk-login-modal :is(.nui-login-button, .login-secondary, .nui-btn) {
+  display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; width: 100%;
+  padding: 12px 15px; border-radius: 999px; font: inherit; font-weight: 650; font-size: 15px; line-height: 1.3;
+  white-space: normal; text-align: center;
+}
+.obelisk-login-modal :is(.nui-login-button, .nui-btn-primary) { background: var(--action); color: #101309; }
+.obelisk-login-modal :is(.nui-login-button, .nui-btn-primary, .nui-method-primary):hover:not(:disabled) { background: #c5ff7c; }
+.obelisk-login-modal :is(.login-secondary,.nui-key-download[data-done='true'],.nui-btn-secondary) {
+  background: #ffffff0b; color: #f5f5f5; border: 1px solid #ffffff1f; min-height: 46px; font-size: 14px;
+}
+.obelisk-login-modal .login-secondary:hover { background: #ffffff16; }
+.obelisk-login-modal .nui-key-download[data-done='true']:hover:not(:disabled) { background: #ffffff19; color: var(--action); }
+.obelisk-login-modal :is(.login-secondary, .nui-key-download) svg { width: 19px; height: 19px; flex: none; }
+.obelisk-login-modal .nui-login-button:disabled { background: #292929; color: #a4a4a4; opacity: 1; }
+.login-backup { display: grid; justify-items: center; gap: 14px; border-radius: 20px; background: var(--panel); padding: 20px; text-align: center; }
+.login-backup > svg { color: var(--action); }
+.login-backup p, .login-secret p { font-size: 14px; line-height: 1.5; text-wrap: pretty; }
+.obelisk-login-modal .login-ack {
+  width: 100%; min-height: 56px; gap: 12px; padding: 13px 16px;
+  border: 1px solid #ffffff30; border-radius: 18px; background: #ffffff08;
+  font-size: 15px; line-height: 1.4; font-weight: 550; text-align: left;
+}
+.obelisk-login-modal .login-ack:has(:disabled) { opacity: 1; color: #aaa; border-color: var(--line); }
+.obelisk-login-modal .login-ack:has(:enabled) { border-color: #bafa4d80; background: #bafa4d09; }
+.obelisk-login-modal .login-ack:has(:checked) { color: var(--action); background: #bafa4d16; border-color: var(--action); }
+.obelisk-login-modal .login-ack:has(:focus-visible) { outline: 2px solid var(--action); outline-offset: 3px; }
+.obelisk-login-modal .login-ack input:focus-visible { outline: none; }
+.obelisk-login-modal .login-ack input {
+  appearance: none; display: grid; place-items: center; width: 23px; height: 23px; margin: 0;
+  flex: none; border: 2px solid currentColor; border-radius: 8px; color: var(--action); cursor: inherit;
+}
+.obelisk-login-modal .login-ack input:disabled { color: #757575; }
+.obelisk-login-modal .login-ack input:checked { background: var(--action); }
+.obelisk-login-modal .login-ack input:checked::after {
+  content: ''; width: 7px; height: 12px; border: solid #101309; border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (forced-colors: active) { .obelisk-login-modal .login-ack input { appearance: auto; } }
+.login-secret { display: grid; gap: 10px; text-align: center; }
+.login-secret .login-secondary:first-child { border: none; background: transparent; color: var(--quiet); }
+.obelisk-login-modal .nui-key-display { background: #090909; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.obelisk-login-modal .nui-input {
+  width: 100%; min-height: 50px; color: #fff; background: var(--panel); border: 1px solid #404040;
+  border-radius: 14px; font-family: inherit; font-size: 16px; padding-inline-start: 14px;
+}
+.obelisk-login-modal .nui-input:focus { border-color: var(--action); }
+.login-profile label { color: #ccc; font-size: 14px; }
+.obelisk-login-modal .login-name { padding-right: 50px; }
+.obelisk-login-modal .login-name::placeholder { opacity: 1; color: #eee; }
+.login-dice { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--action); }
+.login-media-row { position: relative; padding-bottom: 42px; }
+.login-banner { height: clamp(104px, 16dvh, 142px); }
+.login-picture { position: absolute; left: 16px; bottom: 0; width: 88px; height: 88px; }
+.obelisk-login-modal .login-media {
+  width: 100%; height: 100%; position: relative; display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(115deg, #303a23, #21231e); border-radius: 18px;
+}
+.login-picture .login-media { border-radius: 50%; background: #30332b; border: 4px solid #131313; color: var(--action); }
+.login-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.login-media span { position: relative; display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; padding: 10px 14px; border-radius: 999px; background: #1119; }
+.login-picture .login-media span { padding: 10px; }
+.login-result { text-align: center; }
+.login-medallion { display: grid; place-items: center; width: 66px; height: 66px; background: #b4f95319; color: var(--action); margin: 0 auto 12px; border-radius: 50%; }
+.obelisk-share-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.obelisk-share-actions button { flex: 1 1 142px; }
+.obelisk-login-modal :is(.nui-warning, .nui-error) { font-size: 14px; line-height: 1.5; padding: 14px; border-radius: 14px; }
+.obelisk-login-modal .nui-warning { background: #ffca5710; border: 1px solid #ffca5724; color: #edd6a3; }
+.obelisk-login-modal .nui-error { color: #ffaaa4; }
+.obelisk-login-modal .nui-tabs { background: var(--panel); border-radius: 999px; }
+.obelisk-login-modal .nui-tab { border-radius: 999px; font-size: 14px; }
+.obelisk-login-modal .nui-tab-active, .obelisk-login-modal .nui-tab-active:hover { color: #111; }
+.obelisk-login-modal .nui-qr svg { width: min(230px, 64vw); height: auto; }
+.obelisk-login-modal .nui-qr-retry { left: 100%; margin-left: 6px; top: 0; transform: none; background: var(--panel); color: var(--action); border: 1px solid var(--line); }
+.obelisk-login-modal .nui-qr-hint { max-width: 34ch; font-size: 14px; order: -1; }
+.obelisk-login-modal .nui-qr-actions { text-align: center; }
+.obelisk-login-modal .nui-signer-copy-hint { font-size: 13px; color: var(--quiet); }
+@media (max-width: 767px) {
+  .nui-modal.obelisk-login-modal {
+    --top: calc(env(safe-area-inset-top) + 12px);
+    max-width: none; min-height: 100dvh; max-height: none; border: none; border-radius: 0;
+    box-shadow: none; padding: calc(var(--top) + 72px) var(--pad) calc(28px + env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse 110% 340px at 50% -80px, #27331b, transparent), #101010;
+  }
+  .nui-modal.obelisk-login-modal:has([data-view='picker']) { padding-top: calc(var(--top) + clamp(32px, 10dvh, 112px)); }
+  .obelisk-login-modal .nui-widget[data-view='picker'] { gap: 26px; }
+  .obelisk-login-modal .login-mark { width: 80px; height: 80px; }
+  .obelisk-login-modal .nui-qr-wrap > a { order: -3; }
+  .obelisk-login-modal .nui-qr svg { width: min(230px, 100vw - 164px); }
+  .obelisk-login-modal .nui-qr-actions { order: -2; margin-bottom: 10px; }
+  .obelisk-login-modal .login-result { padding-top: 8dvh; }
+}
+@media (max-width: 355px), (max-height: 650px) {
+  .nui-modal.obelisk-login-modal { --pad: 16px; }
+  .nui-modal.obelisk-login-modal:has([data-view='picker']) { padding-top: calc(var(--top) + 10px); }
+  .obelisk-login-modal .nui-widget[data-view='picker'], .login-stack { gap: 14px; }
+  .obelisk-login-modal .login-mark { width: 52px; height: 52px; }
+  .obelisk-login-modal .nui-method-button { padding: 12px; gap: 9px; }
+  .obelisk-login-modal .nui-method-label { font-size: 15px; }
+  .obelisk-login-modal .nui-method-icon { width: 38px; height: 38px; }
+  .login-backup { padding: 12px; gap: 8px; }
+  .obelisk-login-modal .login-ack { padding: 10px 12px; }
+  .login-profile { gap: 11px; }
+  .login-profile .nui-widget-subtitle { font-size: 14px; margin-top: 6px; }
+  .login-profile .login-media-row { padding-bottom: 34px; }
+  .login-profile .login-picture { width: 72px; height: 72px; }
+  .login-profile .login-banner { height: 94px; }
+}

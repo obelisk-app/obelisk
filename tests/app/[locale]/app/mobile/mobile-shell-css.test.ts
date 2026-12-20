@@ -12,6 +12,15 @@ const ruleBody = (selector: string) => {
 };
 
 describe('mobile shell CSS', () => {
+  it('keeps the DM title as tall as the enabled action row', () => {
+    const title = ruleBody(".obelisk-mobile [data-screen='dms-list'] .app-header h2");
+    expect(title).toContain('min-height: 44px');
+    expect(title).toContain('align-items: center');
+  });
+  it('keeps inline mentions compact without shrinking ordinary controls', () => {
+    expect(ruleBody('.obelisk-mobile button.message-mention')).toContain('min-height: 24px');
+    expect(ruleBody(".obelisk-mobile [role='button']")).toContain('min-height: 44px');
+  });
   it('aligns banner and header actions with the channel content inset', () => {
     expect(ruleBody('.obelisk-mobile .server-banner-actions')).toContain('right: 18px');
     const meta = ruleBody('.obelisk-mobile .server-banner-meta');
@@ -165,23 +174,13 @@ describe('mobile shell CSS', () => {
     expect(css).toContain('.obelisk-mobile .reaction:active,');
   });
 
-  it('keeps mobile action glyphs white over their colored squares', () => {
-    for (const action of ['search', 'create', 'menu']) {
-      expect(ruleBody(`.obelisk-mobile .icon-btn.action-${action}`))
-        .toContain('color: var(--app-text)');
-    }
-  });
-
-  it("renders every mobile back button as a colored circle", () => {
-    const back = ruleBody(".obelisk-mobile .back-btn");
-    expect(back).toContain("border-radius: 999px");
-    expect(back).toContain("background: rgba(96, 165, 250, 0.18)");
-    expect(back).toContain("color: var(--app-text)");
-    expect(ruleBody(".obelisk-mobile .voice-room-topbar .back-btn"))
-      .toContain("background: rgba(96, 165, 250, 0.18)");
-    expect(ruleBody(`.obelisk-mobile .profile-view-topbar .icon-btn,
-.obelisk-mobile .profile-view-topbar .back-btn`))
-      .toContain("background: rgba(96, 165, 250, 0.18)");
+  it('uses the server header touch targets in chat, DMs and back navigation', () => {
+    const control = ruleBody('.obelisk-mobile :is(.icon-btn, .back-btn, .dm-header-action, .mark-all-read)');
+    expect(control).toContain('width: 44px');
+    expect(control).toContain('height: 44px');
+    expect(control).toContain('border-radius: 50%');
+    expect(control).toContain('color: var(--app-text)');
+    expect(css).not.toMatch(/\.icon-btn\.action-\w+\s*\{[^}]*background:/);
   });
 
   it("fills the mobile viewport with every login modal step", () => {

@@ -7,16 +7,23 @@
  */
 
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
+import { DEFAULT_RELAYS } from '@/constants/nostr-bridge/relay';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
+import { parseRelayUrl } from '@nostr-wot/relay';
 import { nip19 } from 'nostr-tools';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 
 export type RelayInfo = {
   name?: string;
   description?: string;
   icon?: string;
-  /** NIP-11 `pubkey` field: relay operator hex pubkey. Used as the
-   *  authoritative author for shared metadata like the channel layout. */
+  /** NIP-11 service signing key. Resolve the operator separately via contact. */
   pubkey?: string;
   contact?: string;
+  /** Presence, even when empty, advertises channel moderation v1. */
+  publicEditors?: string[];
+  signedLayouts?: boolean;
   /** NIP-11 `supported_nips`. Search needs it to tell a relay that honours
    *  the NIP-50 `search` field from one that silently ignores it and hands
    *  back unfiltered recent events. */
@@ -41,12 +48,14 @@ export function supportsSearch(info: RelayInfo | null): boolean {
 }
 
 export function suggestedRelaysFromEnv(value?: string): ReadonlyArray<{ url: string }> {
-  return [...new Set((value ?? '').split(',').map((url) => url.trim()).filter((url) => {
-    try { return new URL(url).protocol === 'wss:'; } catch { return false; }
-  }))].map((url) => ({ url }));
+  const urls = (value ?? '').split(',').map(url => url.trim()).filter(url => parseRelayUrl(url, { policy: 'public-wss' }));
+  return [...new Set(urls.map(normalizeRelayUrl))].map(url => ({ url }));
 }
 
-export const SUGGESTED_RELAYS = suggestedRelaysFromEnv(process.env.NEXT_PUBLIC_RECOMMENDED_RELAYS);
+// Keep the directory visible on deployments without a custom list. Staging
+// has its own defaults; browsing must never import production communities.
+const recommended = suggestedRelaysFromEnv(process.env.NEXT_PUBLIC_RECOMMENDED_RELAYS);
+export const SUGGESTED_RELAYS = recommended.length ? recommended : DEFAULT_RELAYS.map((url) => ({ url }));
 
 import { createLocalStore } from '@/services/common/local-store';
 
@@ -103,10 +112,16 @@ export function operatorPubkeyFromRelayInfo(info: RelayInfo | null): string | nu
   return info?.pubkey ?? null;
 }
 
-export async function fetchRelayInfo(wsUrl: string): Promise<RelayInfo | null> {
+export function isPublicEditor(info: RelayInfo | null, pubkey: string): boolean {
+  if (!info?.pubkey || !info.publicEditors || !pubkey) return false;
+  const fingerprint = sha256(new TextEncoder().encode(`${info.pubkey}:${pubkey}`));
+  return info.publicEditors.includes(bytesToHex(fingerprint));
+}
+
+export async function fetchRelayInfo(wsUrl: string, maxAge = TTL_MS): Promise<RelayInfo | null> {
   const cache = cacheStore.load();
   const cached = cache[wsUrl];
-  if (cached && Date.now() - cached.fetchedAt < TTL_MS) return cached;
+  if (cached && Date.now() - cached.fetchedAt < maxAge) return cached;
 
   const existing = inflight.get(wsUrl);
   if (existing) return existing.promise;
@@ -123,7 +138,8 @@ export async function fetchRelayInfo(wsUrl: string): Promise<RelayInfo | null> {
         signal: controller.signal,
       });
       if (owner !== generation || controller.signal.aborted || !res.ok) return null;
-      const json = (await res.json()) as { name?: string; description?: string; icon?: string; pubkey?: string; contact?: string; supported_nips?: unknown };
+      const json = (await res.json()) as { name?: string; description?: string; icon?: string; pubkey?: string; contact?: string; supported_nips?: unknown; channel_moderation?: { version?: number; public_editors?: unknown; signed_layouts?: boolean } };
+      const moderation = json.channel_moderation;
       if (owner !== generation || controller.signal.aborted) return null;
       const info: RelayInfo = {
         name: typeof json.name === 'string' ? json.name : undefined,
@@ -131,6 +147,9 @@ export async function fetchRelayInfo(wsUrl: string): Promise<RelayInfo | null> {
         icon: typeof json.icon === 'string' ? json.icon : undefined,
         pubkey: typeof json.pubkey === 'string' && /^[0-9a-f]{64}$/i.test(json.pubkey) ? json.pubkey.toLowerCase() : undefined,
         contact: typeof json.contact === 'string' ? json.contact : undefined,
+        publicEditors: moderation?.version === 1 && Array.isArray(moderation.public_editors)
+          ? moderation.public_editors.filter((v): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) : undefined,
+        signedLayouts: moderation?.version === 1 && moderation.signed_layouts === true,
         // Some relays list NIPs as strings ("50") or as extension names
         // ("nip50"); keep only the plain numbers rather than guessing.
         supportedNips: Array.isArray(json.supported_nips)

@@ -34,13 +34,8 @@ export async function createGroup(
     tags: [['h', groupId]],
     created_at: Math.floor(Date.now() / 1000),
   });
-  // Optimistically record the creator locally so claimCreatorAdmin works
-  // without waiting for the relay to round-trip our own kind 9007 back. The
-  // explicit creator-admin claim used to live here as an unconditional
-  // putUser; that fired a kind 9000 even on relays that already auto-promoted
-  // the creator, polluting the moderation log. The claim is now lazy:
-  // ManageGroup / settings-open paths call `claimCreatorAdmin` only if 39001
-  // doesn't already include the local user.
+  // Keep the channel discoverable while waiting for the relay's echo.
+  // The creator record is independent of the current 39001 admin roster.
   const session = ctx.session();
   if (session) recordCreator(groupId, session.pubKeyHex);
   await editGroupMetadata(ctx, { ...opts, groupId });

@@ -9,6 +9,7 @@ import type { View } from '@/utils/shell/desktop/view';
 import { useGroupNode } from '@/hooks/shell/panes/sidebar/useGroupNode';
 import { PublicCallPreview } from '@/components/voice/room/PublicCallPreview';
 import { ActiveCallBadge } from './ActiveCallBadge';
+import { ChannelKindGlyph } from '@/components/chat/channel/ChannelKindGlyph';
 
 /**
  * One channel in the desktop sidebar, with its children under it: a
@@ -68,7 +69,7 @@ export function GroupNode({
           onClick={() => onSelect(group.id)}
           className="flex flex-1 items-center gap-2 truncate px-1 py-1.5 text-left"
         >
-          <span className="text-lc-muted">#</span>
+          <span className="grid w-4 shrink-0 place-items-center text-lc-muted"><ChannelKindGlyph kind={group.kind} /></span>
           <span
             className={`flex-1 truncate ${vm.unread > 0 ? 'font-semibold text-lc-white' : ''} ${vm.wotClass}`}
             title={vm.wotTitle}

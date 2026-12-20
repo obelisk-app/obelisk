@@ -7,6 +7,7 @@ import { ChannelScreen } from '@/app/[locale]/app/mobile/screens/channel/Channel
 import { group, message } from '@tests/app/[locale]/app/mobile/mobile-fixtures';
 
 vi.mock('@/hooks/relay/operator/useBotCommands', () => ({ useBotCommands: () => [] }));
+vi.mock('@/hooks/relay/info/useRelayInfo', () => ({ useRelayInfo: () => ({ info: null }) }));
 vi.mock('@/components/chat/message/MessageContent', () => ({
   default: ({ content }: { content: string }) => <span>{content}</span>,
 }));

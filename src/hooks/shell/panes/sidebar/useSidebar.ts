@@ -19,11 +19,8 @@ import { useGroupWotDistances, useSidebarOperatorData } from '@/hooks/shell/pane
  * operator's layout, the operator data for the header and editors, and the
  * states around the list.
  *
- * Creator-admin claim used to live here as a blanket loop that published a
- * kind 9000 ['admin'] for every visible group on every login. With 1000
- * channels that meant 1000 events per device per session, polluting the
- * relay-wide moderation log other NIP-29 clients render as an activity
- * feed. The claim is now lazy: see `useCreatorAdminClaim` (panes/channel/).
+ * Browsing a channel never claims admin status. Its creator may have
+ * since been demoted by another administrator.
  */
 export function useSidebar(relay: string, setView: (v: View) => void) {
   const groups = useGroups();

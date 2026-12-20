@@ -9,6 +9,8 @@
  */
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useChatStore } from '@/store/chat';
+import { usePrefersReducedMotion } from '@/hooks/common/usePrefersReducedMotion';
+import { scrollBehavior } from '@/utils/layout/scroll-behavior';
 import { useDMStore } from '@/store/chat/dm';
 import { type ScreenName, type NavState, urlFor } from '@/utils/shell/mobile/url-state';
 import { initialNav, NAV_ORDER, CAROUSEL_TRANSITION } from '@/constants/shell/mobile';
@@ -32,12 +34,18 @@ export interface CarouselTabsInputs {
 export function useCarouselTabs({
   navRef, relayRef, pushNav, setNav, setSlideDir, dragLayerRef, screensHostRef, suppressSlideRef, tabAnimTimerRef, setIsDragging,
 }: CarouselTabsInputs) {
+  const reducedMotion = usePrefersReducedMotion();
   // Tap-switch animation.
   const commitCarouselTransition = useCallback((target: ScreenName, dir: 'forward' | 'back') => {
     const current = NAV_ORDER.includes(navRef.current.screen)
       ? navRef.current.screen
       : resolveParent(navRef.current) ?? 'server';
-    if (!isAdjacentTabSwitch(current, target)) {
+    if (reducedMotion || !isAdjacentTabSwitch(current, target)) {
+      if (tabAnimTimerRef.current !== null) {
+        window.clearTimeout(tabAnimTimerRef.current);
+        tabAnimTimerRef.current = null;
+        setIsDragging(false);
+      }
       suppressSlideRef.current = true;
       useChatStore.setState({ activeChannelId: null });
       useDMStore.setState({ activeDMPubkey: null });
@@ -75,7 +83,7 @@ export function useCarouselTabs({
       );
       setIsDragging(false);
     }, 180);
-  }, [pushNav, dragLayerRef, navRef, screensHostRef, suppressSlideRef, tabAnimTimerRef, setIsDragging]);
+  }, [pushNav, dragLayerRef, navRef, screensHostRef, suppressSlideRef, tabAnimTimerRef, setIsDragging, reducedMotion]);
 
   // Pop to the bare top-level tab while on a sub-screen. The parent tab
   // is already at drag-curr behind the overlay, so we just slide the
@@ -85,7 +93,7 @@ export function useCarouselTabs({
   // whatever preceded the sub-screen, not back into it.
   const popToBareTab = useCallback((target: ScreenName) => {
     const overlay = screensHostRef.current?.querySelector('.drag-overlay') as HTMLElement | null;
-    if (overlay) {
+    if (overlay && !reducedMotion) {
       overlay.style.transition = CAROUSEL_TRANSITION;
       overlay.style.transform = 'translateX(100%)';
     }
@@ -112,13 +120,17 @@ export function useCarouselTabs({
         overlay.style.transition = '';
         overlay.style.transform = '';
       }
-    }, 180);
-  }, [navRef, relayRef, screensHostRef, setNav, setSlideDir, suppressSlideRef, tabAnimTimerRef]);
+    }, reducedMotion ? 0 : 180);
+  }, [navRef, relayRef, screensHostRef, setNav, setSlideDir, suppressSlideRef, tabAnimTimerRef, reducedMotion]);
 
   const onTabPress = useCallback((target: ScreenName) => {
     const action = decideTabPress(navRef.current, target);
     switch (action.kind) {
       case 'noop':
+        if (target === 'settings-profile' && navRef.current.screen === target) {
+          const profile = screensHostRef.current?.querySelector<HTMLElement>('[data-screen="settings-profile"] .profile-view-screen');
+          profile?.scrollTo({ top: 0, behavior: scrollBehavior() });
+        }
         return;
       case 'pop':
         popToBareTab(action.target);
@@ -127,7 +139,7 @@ export function useCarouselTabs({
         commitCarouselTransition(action.target, action.dir);
         return;
     }
-  }, [commitCarouselTransition, popToBareTab, navRef]);
+  }, [commitCarouselTransition, popToBareTab, navRef, screensHostRef]);
 
   return { onTabPress };
 }

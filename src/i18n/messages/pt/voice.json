@@ -1,4 +1,14 @@
 {
+  "manageCall": "Gerenciar chamada",
+  "noGuests": "Ninguém mais entrou ainda.",
+  "confirmEnd": "Confirmar e encerrar para todos",
+  "removeGuest": "Remover {name} desta chamada",
+  "endHosted": "Encerrar para todos",
+  "meshOrHost": "Voz: P2P ou com anfitrião",
+  "meshJoin": "Entrar por P2P",
+  "hostJoin": "Entrar na chamada de {name}",
+  "hostStart": "Hospedar neste computador",
+  "hostNotice": "O anfitrião pode acessar e retransmitir o áudio e o vídeo de todos. Hospedar exige boa velocidade de upload e um processador potente. Mantenha a aba aberta. Se o anfitrião sair, a chamada termina.",
   "voiceDebug": {
     "controlChannel": "canal de controle",
     "sfuReliability": "confiabilidade do SFU",
@@ -92,7 +102,7 @@
       "detail": "Pedindo ao SFU para abrir esta chamada de sala grande."
     },
     "connected": {
-      "label": "SFU conectado",
+      "label": "Sinalização SFU conectada",
       "detail": "Modo sala grande ativo: o áudio e o vídeo passam pelo SFU."
     },
     "unavailable": {
@@ -106,6 +116,7 @@
   },
   "meshSyncDetail": "{count, plural, one {Participante detectado; os canais de mídia WebRTC ainda estão sincronizando em segundo plano.} other {# participantes detectados; os canais de mídia WebRTC ainda estão sincronizando em segundo plano.}}",
   "error": {
+    "hostRemoved": "O anfitrião removeu você desta chamada.",
     "notLoggedIn": "Faça login para entrar na voz.",
     "membership": "Não foi possível carregar a associação do canal. Este ID de canal é válido?",
     "notMember": "Você não é membro deste canal de voz.",

@@ -107,7 +107,7 @@ describe('removing one category', () => {
     expect(env.reload).not.toHaveBeenCalled();
   });
 
-  it('forgets the Analytics answer too, so Analytics stops and the question is asked again', async () => {
+  it('forgets the Analytics answer too, so Analytics stops', async () => {
     localStorage.setItem('obelisk:analytics-consent', 'granted');
     localStorage.setItem('obelisk:preferences', '{}');
     await removeLocalDataCategory('analytics', env);

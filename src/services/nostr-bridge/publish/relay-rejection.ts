@@ -26,6 +26,7 @@ export function isRelayQuotaOrRateLimit(reason: string): boolean {
 
 export function parseRelayRejection(reason: string): RelayAccessState | null {
   const r = reason.toLowerCase();
+  if (/\bchannel-(denied|action|fields|last-admin|banned|invite-invalid)\b/.test(r)) return null;
   // Rate-limit / quota messages often ship with the "restricted:" prefix
   // (e.g. "restricted: connection rate limit exceeded", "restricted:
   // Subscription quota exceeded: 50/50", "ERROR: too many concurrent REQs").

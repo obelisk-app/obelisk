@@ -1,5 +1,7 @@
 {
   "settings": {
+    "communication": "Comunicação",
+    "account": "Conta e privacidade",
     "identity": "Identidade",
     "openOtherClient": "Abrir em outro cliente",
     "editNostrProfile": "Editar perfil Nostr",
@@ -12,7 +14,8 @@
     "addBanner": "Toque para adicionar um banner",
     "changeBannerImage": "Trocar a imagem do banner",
     "changeProfilePicture": "Trocar a foto de perfil",
-    "uploadTip": "Toque no avatar ou no banner para enviar uma imagem nova. As suas mudanças são publicadas no seu perfil público do Nostr.",
+    "uploadTip": "Ao salvar, as alterações serão públicas no Nostr.",
+    "imageLinks": "Avançado: links das imagens",
     "displayName": "Nome de exibição",
     "yourName": "Seu nome",
     "aboutPlaceholder": "Uma bio curta...",
@@ -95,6 +98,7 @@
     "replyingToMessage": "respondendo a uma mensagem"
   },
   "profile": {
+    "media": "Mídia",
     "more": "Mais",
     "follow": "Seguir",
     "message": "Mensagem",
@@ -103,8 +107,11 @@
   },
   "search": {
     "aria": "Buscar mensagens, pessoas e canais",
-    "placeholder": "Buscar mensagens, pessoas, canais...",
+    "placeholder": "Buscar no servidor",
     "all": "Tudo",
+    "author": "Autor",
+    "mentionsMe": "Me menciona",
+    "images": "Imagens",
     "channelsHelp": "Digite para filtrar os canais.",
     "serverSideHelp": "A busca de mensagens no servidor aceita from:, in:#, has:."
   },
@@ -120,6 +127,17 @@
   },
   "navigation": {
     "pressBackAgain": "Toque em voltar de novo para sair"
+  },
+  "connections": {
+    "title": "Conexões",
+    "manage": "Gerenciar",
+    "empty": "Nenhum relay configurado para o feed.",
+    "connected": "Conectado",
+    "connecting": "Conectando…",
+    "unknown": "Não verificado",
+    "offline": "Sem conexão",
+    "failed": "Falhou",
+    "notes": "{count, plural, one {# nota} other {# notas}}"
   },
   "signing": {
     "label": "Status da assinatura",
@@ -148,7 +166,7 @@
     "moveDown": "Mover categoria para baixo",
     "deleteCategory": "Excluir categoria",
     "title": "Categorias e ordem",
-    "help": "Layout compartilhado por todos neste relay · só o operador do relay pode editar · NIP-78 kind 30078.",
+    "help": "As mudanças nas categorias e na ordem dos canais valem para todos neste servidor.",
     "newCategory": "Nova categoria",
     "categories": "Categorias",
     "empty": "Ainda não há categorias. Os canais aparecem em “Sem categoria” até você criar uma.",
@@ -162,6 +180,7 @@
   },
   "rail": {
     "addRelay": "Adicionar relay",
+    "openServer": "Abrir servidor",
     "addTitle": "Adicionar uma comunidade",
     "addHelp": "Cole a URL de um relay de grupos NIP-29. Cada relay é um “servidor” separado na barra.",
     "adding": "Adicionando…",

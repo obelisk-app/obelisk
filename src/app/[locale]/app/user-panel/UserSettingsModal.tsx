@@ -127,7 +127,7 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
                       className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors ${settingsTab === id ? 'bg-lc-green/15 text-lc-green' : 'text-lc-white hover:bg-lc-border/40'}`}
                       data-testid={id === 'media' ? 'desktop-media-library' : `settings-nav-${id}`}
                     >
-                      <Icon size={16} />
+                      <span className="shrink-0 text-lc-green" aria-hidden="true"><Icon size={16} /></span>
                       <span>{t(`settings.section.${id}.label`)}</span>
                     </Button>
                   ))}

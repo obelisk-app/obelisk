@@ -31,6 +31,14 @@ function mount(onClose = vi.fn()) {
 }
 
 describe('ChannelSettingsModal', () => {
+  it('limits delegated moderators to presentation even in an SFU channel', () => {
+    render(<LocaleProvider initialLocale="en"><ChannelSettingsModal group={{ ...group, kind: 'voice-sfu' }} onClose={vi.fn()} limited /></LocaleProvider>);
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toBeInTheDocument();
+    expect(screen.queryByLabelText('SFU URL')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('add-member-admin-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByText('Big-room voice')).not.toBeInTheDocument();
+  });
   it('names the channel in its title and seeds the name field', () => {
     mount();
     expect(screen.getByText('Channel settings · #general')).toBeInTheDocument();
@@ -50,7 +58,7 @@ describe('ChannelSettingsModal SFU field', () => {
     mount();
     fireEvent.click(screen.getByText('Big-room voice'));
     const field = screen.getByLabelText('SFU URL');
-    expect(field).toHaveAttribute('placeholder', 'https://sfu.obelisk.ar');
+    expect(field).toHaveAttribute('placeholder', 'https://sfu.example.org');
     expect(field).toHaveClass('font-mono', 'text-xs', 'px-2', 'py-1.5');
   });
 });

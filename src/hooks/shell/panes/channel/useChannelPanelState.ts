@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { nostrActions, type RelayAccessState } from '@/services/nostr-bridge';
+import { nostrActions } from '@/services/nostr-bridge';
 
 /**
  * The two "have we waited long enough" gates behind the channel-missing
@@ -54,43 +54,4 @@ export function useChannelLoadGates(groupId: string, groupKnown: boolean) {
   }, [groupId]);
   const metadataFetchDone = !groupId || groupKnown || metadataFetchedFor === groupId;
   return { channelMissingGrace, metadataFetchDone };
-}
-
-/**
- * Lazy creator-admin claim. The blanket login-time loop that used to
- * publish a kind 9000 ['admin'] for every visible group has been removed.
- * Instead, when the active session opens a channel they themselves
- * created (kind 9007 author == myPubkey) and the relay hasn't already
- * listed them in 39001, fire exactly one kind 9000 ['admin']. The
- * localStorage key persists across sessions so this never re-fires.
- */
-export function useCreatorAdminClaim({
-  groupId, myPubkey, groupCreator, admins, relay, relayAccess,
-}: {
-  groupId: string;
-  myPubkey: string | null;
-  groupCreator: string | null;
-  admins: ReadonlyArray<string>;
-  relay: string;
-  relayAccess: RelayAccessState;
-}) {
-  useEffect(() => {
-    if (!myPubkey || !groupCreator) return;
-    if (groupCreator !== myPubkey) return;
-    if (admins.includes(myPubkey)) return;
-    // Same gate as the lazy member putUser: don't fire kind 9000 against
-    // a relay that's already telling us we can't write. Otherwise the
-    // user sees a "Publishing to relays / restricted: not whitelisted"
-    // toast every time they open a channel they happen to have created
-    // on a different relay.
-    if (relayAccess !== 'ok') return;
-    const key = `obelisk:claimed-admin:${relay}:${groupId}:${myPubkey}`;
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage.getItem(key)) return;
-      localStorage?.setItem(key, '1');
-    } catch {}
-    void nostrActions.claimCreatorAdmin(groupId).catch((err) => {
-      console.debug('[appshell] claimCreatorAdmin skipped (relay declined)', err);
-    });
-  }, [groupId, myPubkey, groupCreator, admins, relay, relayAccess]);
 }

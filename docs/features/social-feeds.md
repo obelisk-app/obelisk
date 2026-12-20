@@ -50,7 +50,8 @@ still read once on migration.
 | `pool.ts` | `initSocial`, the shared `@nostr-wot/data` pool + coalescer, NIP-65 import |
 | `feed.ts` | `loadFollowingFeed` / `loadGlobalFeed` / `loadProfileFeed`, `mergeNotes`, `until` cursor |
 | `cache.ts` | bridgeCache write-through (seed → paint → debounced write) |
-| `useFeed.ts` | the React lifecycle: seed, fetch, live tail, paginate |
+| `feed-query.ts` | abortable historical reads, early verified batches and per-relay completion |
+| `../../hooks/social/feed/useFeed.ts` | the React lifecycle: seed, fetch, live tail, paginate |
 | `engagement.ts` | batched reply/repost/reaction/zap counts |
 | `publish.ts` | **every write, and the single source of truth for tag shapes** |
 | `nip27.ts` | `nostr:` URI parse/encode |
@@ -59,23 +60,30 @@ still read once on migration.
 | `sensitive.ts` | NIP-36 detection |
 | `kinds.ts` | which kinds a feed requests and how each renders |
 
-**One pool.** Everything reads through `sharedCoalescer` on the SDK's
-`getPool()`, and that pool is the RelayHub's `SimplePool`-shaped facade
-(`src/services/social/pool.ts`), so social reads share the hub's sockets,
-registry and lease-gated AUTH with the bridge. Before this, `NostrProfile` did `new SimplePool()` in a mount
-effect, so two open profiles meant two independent socket sets and closing
-the component destroyed any warm connection.
+**One browser pool.** Ordinary lookups use the SDK coalescer. The feed uses
+RelayHub directly for 60 ms batches, cancellation and a live tail that
+outlives the coalescer's 20-second limit. Following splits all authors into
+filters of at most 300. Six seconds of silence with no rows or EOSE is a
+read failure. A confirmed empty page can end paging. A duplicate boundary
+first gets a same-second overlap, then a one-second step back and an
+optional wider relay set. A failed page leaves the rows in place and pauses
+automatic paging until retry. The window stops at 500 raw events.
 
 ---
 
 ## 3. Caching
 
 `obelisk-cache-v4/<socialRelayKey>/1/<feedId>` where `feedId` is
-`feed:following`, `feed:global`, or `profile:<pubkey>`.
+`feed:v2:following`, `feed:v2:global`, or `profile:v2:<pubkey>` followed by
+`:<account pubkey or guest>:<filter>`. The full follow list identifies a
+visit in memory only. Cached posts must still match the current list, so
+an unresolved or empty list cannot show a previous Following window.
 
 - Seeded synchronously in a **layout** effect, so cached notes appear in the
   first frame rather than after a flash of skeletons.
 - Written through with a 200 ms debounce, capped at `FEED_CACHE_LIMIT` (50).
+  A quick return sees queued writes before the storage flush. Repost wrappers
+  survive ingestion; moderation precedes grouping and ranking on display.
 - Signatures are **not** stored: nothing re-verifies a cached note, and
   `sig` roughly doubles the payload on a quota-limited origin.
 - Keyed by relay **set** (sorted, so member order doesn't split the cache).
@@ -135,8 +143,9 @@ These are why several of the rules above are not simply "follow the NIP":
 
 ### Outbox (NIP-65)
 
-`fetchNotesByAuthor` unions defaults with the author's NIP-65 **write**
-relays, so single-author reads and publishing get outbox routing. The
+`loadProfileFeed` starts the configured relays immediately while discovering
+the author's NIP-65 **write** relays. Only additional public destinations
+receive a second request. The
 **Following** feed deliberately does not: resolving NIP-65 per author across
 a 1000-follow list means a thousand kind-10002 lookups and hundreds of
 sockets. Following queries the configured social relay set only.
@@ -147,17 +156,19 @@ sockets. Following queries the configured social relay set only.
 
 - **`FeedScreen`**: Following / Global tabs. Desktop: rail tile directly
   below the DM arrow (`View = { kind: 'feed' }`). Mobile: a real top-level
-  tab, `NAV_ORDER = ['server','feed','dms-list','inbox','settings-profile']`.
+  tab after Servers and DMs, before You. Search and inline readers retain
+  the original feed scroller; media uses the same pending and retry controls.
 - **`NostrProfile`**: the same feed scoped to one author, plus
-  posts/replies/media tabs and follow.
+  posts/replies/media/articles tabs and follow. Public profile pages seed
+  the same feed with server results and use manual paging for footer access.
 - **`NoteCard`**: shared row. Reply, repost, quote, react, zap, ⋯; per-kind
   rendering (reposts resolve their target, long-form is a card, highlights are
   attributed quotations, picture notes size themselves from `imeta`).
 - **`NoteThread`**: parent chain + replies, via `fetchThread`.
 
-New notes from the live tail are buffered behind a "N new notes" pill rather
-than spliced into the list under a reading user. The pill is the **only** way
-they enter the list; there is deliberately no auto-merge at the top and no
+Once rows are present, new notes are buffered behind a "N new notes" pill
+until the reader reveals them or refreshes. The pending window is bounded to
+50 events. There is deliberately no auto-merge at the top and no
 refresh-on-scroll-to-top. Both existed, and both moved the list under
 whoever was reading it: `showPending` runs the buffer through `mergeNotes`,
 which re-sorts everything, so a note arriving while you were on row three
@@ -168,13 +179,46 @@ seconds for as long as the feed stayed mounted.
 
 ### Guarding what reaches a feed
 
-`querySocial` reads through the shared coalescer, which fans **every**
-consumer's events into every handle on the same relay set. Guarding by author
+Relays and coalesced queries can deliver unexpected events. Guarding by author
 is not enough: `fetchInterests` (kind 10015) and the starter-pack query
 (30000/39089) ride the same sockets, and a kind-10015 list reached the feed
 and rendered as "this client can't display this note yet". Every page merge
 goes through `filterForSource` (`feed.ts`), kind **and** author, not just
 the live tail.
+
+### Public profiles and counts
+
+`profile-reads.ts` shares public relay connections and identical lookups.
+It retains useful results after a 250 ms collection window or a 2.2 s
+deadline, with a bounded 45 s cache. Connections close after 30 s idle.
+The sidebar streams separately. No login, signature or group relay is needed.
+
+The public `/p` page uses the site grid, lime lighting and shooting stars
+behind the profile. Reduced motion keeps the static lighting without a
+canvas loop. The foreground and feed stay independent of the effects.
+
+`NostrProfile` mounts its count row only for `/p` and for in-app hosts
+that opt in with `mainView`: a phone profile (including You) or an expanded
+desktop profile. The compact desktop pane does not opt in. The row calls
+`/api/profile-counts?pubkey=<hex>` only when it becomes visible.
+Following counts distinct valid `p` tags on the newest returned kind 3.
+Followers is an estimate: the larger valid NIP-45 COUNT from Primal and
+Damus, never their sum. Relays have overlapping and incomplete indexes.
+Unavailable figures show a dash, not zero. Complete results are reused for
+two minutes server-side. User cards, search rows and OG images never ask
+for these counters. See [profile preview cards](../architecture/i18n.md#seo).
+
+Following and Followers are inline buttons below the profile links.
+Opening one requests `/api/profile-connections`
+with `pubkey`, `list` and a numeric `cursor`, without credentials or a signer.
+Following pages through the deduplicated contacts in published order. Followers
+reads matching signed kind 3 events (`#p`) from Primal, Damus and nos.lol.
+It pages backwards by timestamp, keeping returned ties together. Pages target
+20 people. Relay limits, stale lists and missing events can change which names
+appear, so the dialog explains why the estimate can differ. The client merges
+rows by key and keeps earlier pages during retries. Missing metadata falls back
+to a shortened npub. Select a person to open their profile, or use Back to
+dismiss just the list.
 
 ---
 

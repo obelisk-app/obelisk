@@ -54,7 +54,7 @@ export function ChannelScreen({
         header={vm.header}
         back={back}
         onSearch={() => go('search')}
-        isChannelAdmin={vm.isChannelAdmin}
+        isChannelAdmin={vm.isChannelAdmin || vm.rights.canEdit}
         onOpenSettings={vm.openSettings}
         openMembers={openMembers}
       />
@@ -95,8 +95,11 @@ export function ChannelScreen({
         setReplyingTo={vm.setReplyingTo}
         onOpenNewGame={vm.openNewGame}
       />}
-      {vm.settingsOpen && vm.group && (
+      {vm.settingsOpen && vm.group && (vm.isChannelAdmin || vm.rights.canEdit) && (
         <ChannelSettingsSheet
+          key={vm.group.id}
+          rights={vm.rights}
+          limited={!vm.isChannelAdmin}
           group={vm.group}
           close={vm.closeSettings}
         />

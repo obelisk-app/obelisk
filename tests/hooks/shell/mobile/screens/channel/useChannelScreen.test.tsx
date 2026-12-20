@@ -6,6 +6,8 @@ import { BRIDGE_MOCK_PUBKEY } from '@tests/support/mocks/nostr-bridge';
 import { useChannelScreen } from '@/hooks/shell/mobile/screens/channel/useChannelScreen';
 import { group, message } from '@tests/app/[locale]/app/mobile/mobile-fixtures';
 
+vi.mock('@/hooks/relay/info/useRelayInfo', () => ({ useRelayInfo: () => ({ info: { pubkey: 'relay', publicEditors: [] } }) }));
+
 function setup(seed: Parameters<typeof fakeBridge>[0] = {}) {
   const openMsgActions = vi.fn();
   const openProfile = vi.fn();

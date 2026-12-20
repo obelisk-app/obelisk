@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useMyContactListReady, useMyFollows } from '@/services/nostr-bridge';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
+import { useHistoryDismiss } from '@/hooks/common/useHistoryDismiss';
 import { useFeed, type FeedSource } from '@/hooks/social/feed/useFeed';
 import type { ContentFilter } from '@/services/social/kinds';
 import type { FeedSort } from '@/services/social/rank';
@@ -49,7 +50,8 @@ export function useFeedScreen({
     () => (tab === 'following' ? { kind: 'following', authors: follows } : { kind: 'global' }),
     [tab, follows],
   );
-  const state = useFeed(source, relays, filter, sort, showHighlights);
+  const feed = useFeed(source, relays, filter, sort, showHighlights, undefined, !feedAtTop || searching || !!openNoteId || !!openArticle);
+  const state = tab === 'following' && !contactsReady && !follows.length ? { ...feed, loading: true } : feed;
 
   // A fresh key follows nobody. "Try the Global tab" pointed at a firehose
   // of strangers and left the actual job (find people worth following) to
@@ -82,7 +84,7 @@ export function useFeedScreen({
   const startQuote = useCallback((note: NostrEvent) => setComposer({ kind: 'quote', target: note }), []);
   const openTag = useCallback((tag: string) => { setSearchSeed(`#${tag}`); setSearching(true); }, []);
 
-  const mediaItems = useMemo(() => feedMediaItems(state.notes), [state.notes]);
+  const mediaItems = useMemo(() => filter === 'media' ? feedMediaItems(state.notes) : [], [state.notes, filter]);
 
   const openMediaNote = useCallback((_url: string, noteId?: string) => {
     if (noteId) openThread(noteId);
@@ -90,7 +92,12 @@ export function useFeedScreen({
   const openComposer = useCallback(() => setComposer({ kind: 'note' }), []);
   const closeComposer = useCallback(() => setComposer(null), []);
   const toggleHighlights = useCallback(() => setShowHighlights((value) => !value), []);
-  const closeSearch = useCallback(() => { setSearching(false); setSearchSeed(''); }, []);
+  const closeLayer = useHistoryDismiss(Number(searching) + Number(!!openNoteId || !!openArticle), () => {
+    if (openNoteId) return setOpenNoteId(null);
+    if (openArticle) return setOpenArticle(null);
+    setSearching(false);
+    setSearchSeed('');
+  });
   // A post landed: close whichever composer sent it and pull it into view.
   const published = () => { setComposer(null); state.refresh(); };
 
@@ -101,7 +108,7 @@ export function useFeedScreen({
     filter, setFilter,
     sort, setSort,
     showHighlights, toggleHighlights,
-    searching, setSearching, searchSeed, closeSearch,
+    searching, setSearching, searchSeed, closeLayer,
     filtersOpen, setFiltersOpen,
     composer, setComposer, openComposer, closeComposer, published,
     openNoteId, setOpenNoteId,

@@ -9,6 +9,7 @@ import { shouldUseSfuTopology } from '@/services/voice/topology';
 import { useVoiceRoomGate } from '@/hooks/voice/room/useVoiceRoomGate';
 import { useVoiceRoomClient } from '@/hooks/voice/room/useVoiceRoomClient';
 import { useStagePin } from '@/hooks/voice/room/useStagePin';
+import { useBrowserHosts } from './useBrowserHosts';
 import {
   countMeshSyncing,
   groupTracksByPubkey,
@@ -46,10 +47,12 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
 
   const { gate, selfPubkey } = useVoiceRoomGate(channelId, clientRef, setError);
   const {
-    joined, join, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
+    joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
   } = useVoiceRoomClient({ channelId, clientRef, gate, expectSfu, activeCall, currentRelayUrl, loginMethod, setError });
 
   const [pinned, setPinned] = useStagePin(joined);
+  const canHost = channelKind === 'voice' && !!selfPubkey && !joined && gate.phase === 'ready';
+  const hosts = useBrowserHosts(currentRelayUrl, channelId, selfPubkey, gate, canHost);
 
   const tracksByPubkey = useMemo(() => groupTracksByPubkey(remoteTracks), [remoteTracks]);
 
@@ -74,14 +77,19 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     [pinned, screenSharers, tracksByPubkey, selfPubkey, localCamStream, localScreenStream],
   );
   const meshSyncingCount = useMemo(
-    () => countMeshSyncing({ joined, expectSfu, participants, peerConnectionStates }),
-    [joined, expectSfu, participants, peerConnectionStates],
+    () => countMeshSyncing({ joined, expectSfu, participants: browserHost && browserHost !== selfPubkey ? [browserHost] : participants, peerConnectionStates }),
+    [joined, expectSfu, participants, peerConnectionStates, browserHost, selfPubkey],
   );
 
   return {
     gate,
     error,
     joined,
+    moderation: joined && selfPubkey && browserHost === selfPubkey ? {
+      guests: participants.filter(pk => pk !== selfPubkey),
+      remove: (pk: string) => clientRef.current?.removeGuest(pk),
+    } : undefined,
+    hosting: canHost ? { hosts, start: () => joinHosted(selfPubkey), join: joinHosted } : undefined,
     join,
     leave,
     sfuStatus,

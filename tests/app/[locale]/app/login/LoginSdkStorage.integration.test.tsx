@@ -1,15 +1,10 @@
 /**
  * Against the REAL @nostr-wot/ui login widget: nothing it does in Obelisk
- * lands in localStorage, the "Remember on this device" box is the one thing
- * the hiding rule in globals.css matches, and a pasted nsec waits behind the
- * notice before the bridge sees it.
- *
+ * lands in localStorage. The SDK omits the remember toggle entirely.
  * The widget's own default storage is plaintext localStorage; Obelisk hands
  * it memory-only storage (`src/services/session/signer-storage.ts`). Every
  * assertion below is a scan of the real storage after the real widget ran.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveNewKeyFile } from '@tests/support/login-key-file';
@@ -27,14 +22,6 @@ vi.mock('nostr-tools/nip46', async (orig) => ({
   ...(await orig<typeof import('nostr-tools/nip46')>()),
   BunkerSigner: { fromURI: () => new Promise(() => {}), fromBunker: vi.fn() },
 }));
-
-/** The hiding rule, read from the stylesheet the app ships. */
-const REMEMBER_SELECTOR = (() => {
-  const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
-  const match = css.match(/^(\.obelisk-login-modal label[^{]*)\{\s*display:\s*none !important;\s*\}/m);
-  if (!match) throw new Error('remember-toggle hiding rule not found in globals.css');
-  return match[1].trim();
-})();
 
 function everyStoredString(): string {
   const parts: string[] = [];
@@ -59,20 +46,18 @@ beforeEach(() => {
 });
 
 describe('the SDK login widget in Obelisk (real SDK)', () => {
-  it('a pasted nsec with "Remember" ticked is not stored, and waits behind the notice', async () => {
+  it('a pasted nsec is not stored, and waits behind the notice', async () => {
     const sk = generateSecretKey();
     const nsec = nip19.nsecEncode(sk);
     renderModal(['import']);
-    fireEvent.click(await screen.findByText('Private key or key file'));
+    fireEvent.click(await screen.findByText('Use a backup or private key'));
     fireEvent.change(await screen.findByPlaceholderText(/nsec1/), { target: { value: nsec } });
-    const remember = screen.getByRole('checkbox', { name: /remember on this device/i });
-    fireEvent.click(remember);
-    expect(remember.closest('label')!.matches(REMEMBER_SELECTOR)).toBe(true);
+    expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^(log in|sign in|continue|import)/i }));
 
-    expect(await screen.findByTestId('pasted-key-notice')).toHaveTextContent(/least safe/);
+    expect(await screen.findByTestId('pasted-key-notice')).toHaveTextContent(/browser will use your private key/);
     expect(screen.getByTestId('pasted-key-notice')).toHaveTextContent(/extension/);
-    expect(screen.getByTestId('pasted-key-notice')).toHaveTextContent(/bunker/);
+    expect(screen.getByTestId('pasted-key-notice')).toHaveTextContent(/signer app/);
     expect(loginWithNsec).not.toHaveBeenCalled();
     expect(localStorage.getItem('@nostr-wot/ui:nsec')).toBeNull();
     expect(everyStoredString()).not.toContain(nsec);
@@ -89,7 +74,7 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
     const sk = generateSecretKey();
     const file = new File([`Nostr private key (nsec)\n\n${nip19.nsecEncode(sk)}\n\nPublic key (npub)\n\n${nip19.npubEncode(getPublicKey(sk))}\n`], 'nostr-key.txt', { type: 'text/plain' });
     renderModal(['generate', 'import']);
-    fireEvent.click(await screen.findByText('Private key or key file'));
+    fireEvent.click(await screen.findByText('Use a backup or private key'));
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
 
     expect(await screen.findByTestId('pasted-key-notice')).toBeInTheDocument();
@@ -100,31 +85,31 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
     expect(everyStoredString()).not.toContain(nip19.nsecEncode(sk));
   });
 
-  it('"Use an extension or bunker" drops the pasted key and returns to the methods', async () => {
+  it('"Choose another method" drops the pasted key and returns to the methods', async () => {
     renderModal(['import', 'nip46']);
-    fireEvent.click(await screen.findByText('Private key or key file'));
+    fireEvent.click(await screen.findByText('Use a backup or private key'));
     fireEvent.change(await screen.findByPlaceholderText(/nsec1/), { target: { value: nip19.nsecEncode(generateSecretKey()) } });
     fireEvent.click(screen.getByRole('button', { name: /^(log in|sign in|continue|import)/i }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Use an extension or bunker' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose another method' }));
 
-    expect(await screen.findByText('Private key or key file')).toBeInTheDocument();
+    expect(await screen.findByText('Use a backup or private key')).toBeInTheDocument();
     expect(screen.queryByTestId('pasted-key-notice')).toBeNull();
     expect(loginWithNsec).not.toHaveBeenCalled();
   });
 
-  it('the hiding rule matches the Remember box and not the backup acknowledgement; a ticked box stores nothing', async () => {
+  it('keeps the generated key out of the DOM and storage until explicitly revealed', async () => {
     renderModal(['generate']);
     fireEvent.click(await screen.findByText(/create a new/i));
-    const ack = await screen.findByRole('checkbox', { name: /backed up my nsec/i });
-    const remember = screen.getByRole('checkbox', { name: /remember on this device/i });
-
-    const hidden = Array.from(document.querySelectorAll(REMEMBER_SELECTOR));
-    expect(hidden).toEqual([remember.closest('label')]);
-    expect(ack.closest('label')!.matches(REMEMBER_SELECTOR)).toBe(false);
-
-    fireEvent.click(ack);
-    fireEvent.click(remember);
+    const ack = await screen.findByRole('checkbox', { name: /saved my file/i });
+    expect(screen.getAllByRole('checkbox')).toEqual([ack]);
+    expect(document.body.textContent).not.toMatch(/nsec1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Show private key' }));
+    expect(document.body.textContent).toMatch(/nsec1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide private key' }));
+    expect(document.body.textContent).not.toMatch(/nsec1/);
+    expect(ack).toBeDisabled();
     await saveNewKeyFile();
+    fireEvent.click(ack);
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
     await screen.findByPlaceholderText('Builder, chef, occasional cyclist.');
     expect(localStorage.getItem('@nostr-wot/ui:nsec')).toBeNull();
@@ -133,7 +118,7 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
 
   it('a NIP-46 QR pairing keeps its client key out of localStorage', async () => {
     renderModal(['nip46']);
-    const nip46 = await screen.findByText(/NIP-46/);
+    const nip46 = await screen.findByText(/Use a signer app/);
     fireEvent.click(nip46);
     await waitFor(() => expect(document.querySelector('.nui-qr svg, .nui-qr-wrap')).not.toBeNull(), { timeout: 3000 });
 

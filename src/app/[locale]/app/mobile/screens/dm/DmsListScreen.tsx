@@ -25,7 +25,7 @@ export function DmsListScreen({
 
   return (
     <div className="screen active" data-screen="dms-list">
-      <div className="app-header">
+      <div className="app-header lc-header-surface">
         <Heading as="h2">{t('dm.title')}</Heading>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <MobileSigningIndicator />

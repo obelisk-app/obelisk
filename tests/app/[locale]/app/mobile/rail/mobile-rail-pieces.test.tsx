@@ -22,9 +22,10 @@ vi.mock('@/hooks/relay/branding/useRelayBranding', () => ({
 
 const unread = vi.hoisted(() => ({ count: 0, keys: [] as Array<string | null | undefined> }));
 vi.mock('@/hooks/notifications/useNotificationSelectors', () => ({
-  useUnreadMentionCount: (relay: string | null | undefined) => {
-    unread.keys.push(relay);
-    return relay ? unread.count : 0;
+  useUnreadMentionCount: () => unread.count,
+  useBackgroundPings: (relay: string, active: boolean) => {
+    unread.keys.push(active ? null : relay);
+    return active ? 0 : unread.count;
   },
 }));
 
@@ -193,6 +194,16 @@ describe('MobileServerRail', () => {
 });
 
 describe('MobileServerBanner fallbacks', () => {
+  it('opens the inbox from the server header and exposes its mention count', () => {
+    const onInbox = vi.fn();
+    unread.count = 2;
+    renderLocalized(<MobileServerBanner label="Relay" relayUrl="wss://relay.example" onInbox={onInbox}
+      onSearch={vi.fn()} onCreateChannel={vi.fn()} onOpenMenu={vi.fn()} />);
+    const bell = screen.getByRole('button', { name: 'Inbox' });
+    expect(bell).toHaveAccessibleDescription('2 mentions or replies');
+    fireEvent.click(bell);
+    expect(onInbox).toHaveBeenCalledOnce();
+  });
   const noop = () => {};
 
   it('without images: the plain fallback banner and the host letter on a gradient', () => {
@@ -201,7 +212,7 @@ describe('MobileServerBanner fallbacks', () => {
     );
     const banner = screen.getByTestId('mobile-server-banner');
     expect(banner.querySelector('.server-banner-img')).toBeNull();
-    expect(banner.querySelector('.server-banner-fallback')).not.toBeNull();
+    expect(banner.querySelector('[data-testid="relay-horizon"]')).not.toBeNull();
     const icon = banner.querySelector('.server-banner-icon') as HTMLElement;
     expect(icon.textContent).toBe('R');
     expect(icon.style.background).toContain('linear-gradient');

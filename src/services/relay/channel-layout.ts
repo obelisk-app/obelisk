@@ -1,8 +1,7 @@
 /**
  * Shared channel layout: categories + channel ordering, stored as a
  * NIP-78 (kind 30078) replaceable parameterized event authored by the
- * **relay operator** (NIP-11 `pubkey`). Everyone subscribed to the relay
- * sees the same ordering; only the operator can publish/edit.
+ * operator or certified by the relay after an authorized layout edit.
  *
  * d-tag: `obelisk:layout:<relayUrl>`
  *
@@ -108,7 +107,8 @@ export function subscribeLayout(
   // Stale-while-revalidate: paint the cached layout immediately, then let
   // newest-wins overwrite once the relay confirms. Keyed by dTag so layout
   // and branding (both kind 30078) don't collide.
-  const cached = cacheGet<ChannelLayout>(relayUrl, KIND_LAYOUT, dTag(relayUrl));
+  const cacheId = `${dTag(relayUrl)}:${[...authors].sort().join(':')}`;
+  const cached = cacheGet<ChannelLayout>(relayUrl, KIND_LAYOUT, cacheId);
   if (cached) {
     latest = cached.value;
     onChange(latest);
@@ -118,10 +118,13 @@ export function subscribeLayout(
     authors: [...authors],
     '#d': [dTag(relayUrl)],
   };
+  let latestId = '';
   return impl.subscribeFilterWatched(filter, (ev) => {
-    if (ev.created_at <= latest.updatedAt) return;
+    if (!authors.includes(ev.pubkey) || ev.kind !== KIND_LAYOUT || ev.tags.find(t => t[0] === 'd')?.[1] !== dTag(relayUrl)) return;
+    if (ev.created_at < latest.updatedAt || (ev.created_at === latest.updatedAt && latestId && ev.id >= latestId)) return;
+    latestId = ev.id;
     latest = parseLayout(ev);
-    cacheSet(relayUrl, KIND_LAYOUT, dTag(relayUrl), latest);
+    cacheSet(relayUrl, KIND_LAYOUT, cacheId, latest);
     onChange(latest);
   });
 }
@@ -155,7 +158,7 @@ export interface LaidOutSidebar {
 /**
  * Apply a layout to the canonical channel list, returning render-ready
  * groupings. Channels missing from the layout fall to `uncategorized` in
- * their original order; channels in the layout but missing from
+ * stable ID order; channels in the layout but missing from
  * `allChannelIds` are dropped (they may have been deleted server-side).
  */
 export function applyLayout(layout: ChannelLayout, allChannelIds: ReadonlyArray<string>): LaidOutSidebar {
@@ -178,12 +181,12 @@ export function applyLayout(layout: ChannelLayout, allChannelIds: ReadonlyArray<
   }));
   const uncategorized: string[] = [];
   // First the explicitly-uncategorized (in layout, no catId), then anything
-  // not referenced at all in the layout (preserving relay order).
+  // not referenced at all in the layout, independent of metadata arrival.
   for (const ch of layout.channels) {
     if (!known.has(ch.id)) continue;
     if (!ch.categoryId) uncategorized.push(ch.id);
   }
-  for (const id of allChannelIds) {
+  for (const id of [...known].sort()) {
     if (!placed.has(id)) uncategorized.push(id);
   }
   return { categories, uncategorized };

@@ -46,6 +46,8 @@ export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
       <Button
         variant="bare"
         onClick={vm.openPreferences}
+        onPointerEnter={vm.preloadSettings}
+        onFocus={vm.preloadSettings}
         className={`shrink-0 rounded-md p-1.5 text-lc-white/80 transition-colors hover:bg-lc-green/15 hover:text-lc-green ${
           collapsible ? 'hidden group-hover/me:block group-focus-within/me:block' : ''
         }`}

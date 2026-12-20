@@ -3,7 +3,6 @@ import {
   applyStoredAnalyticsConsent,
   forgetAnalyticsConsent,
   getAnalyticsConsent,
-  reviewAnalyticsConsent,
   setAnalyticsConsent,
   subscribeAnalyticsConsent,
 } from '@/services/analytics/consent';
@@ -15,7 +14,7 @@ beforeEach(resetAnalyticsPage);
 
 describe('before an answer', () => {
   it('reads no answer, and the page start loads nothing from Google and writes no cookie', () => {
-    expect(getAnalyticsConsent()).toEqual({ known: true, choice: null, reviewing: false });
+    expect(getAnalyticsConsent()).toEqual({ known: true, choice: null });
     applyStoredAnalyticsConsent();
     expect(googleScripts()).toEqual([]);
     expect(document.cookie).not.toMatch(/_ga/);
@@ -79,18 +78,10 @@ describe('answering and changing the answer', () => {
     setAnalyticsConsent('denied');
     expect(optedOut()).toBe(true);
     expect(document.cookie).not.toMatch(/_ga/);
-    expect(getAnalyticsConsent()).toMatchObject({ choice: 'denied', reviewing: false });
+    expect(getAnalyticsConsent().choice).toBe('denied');
   });
 
-  it('reviewing reopens the question, and answering closes it', () => {
-    setAnalyticsConsent('denied');
-    reviewAnalyticsConsent();
-    expect(getAnalyticsConsent()).toMatchObject({ choice: 'denied', reviewing: true });
-    setAnalyticsConsent('denied');
-    expect(getAnalyticsConsent().reviewing).toBe(false);
-  });
-
-  it('forgetting removes the answer, stops Analytics and asks again', () => {
+  it('forgetting removes the answer and stops Analytics', () => {
     setAnalyticsConsent('granted');
     simulateGtagCookies();
     forgetAnalyticsConsent();

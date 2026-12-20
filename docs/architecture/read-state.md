@@ -106,13 +106,22 @@ Rules:
     highlights agree. Missing channel metadata is fetched on the active relay;
     a ping alone never invents a visible private-channel entry.
   - The **background relay watch** (`src/services/nostr-bridge/relay/background-watch.ts`)
-    on the 3 most-recently-used *other* relays, on a separate pool: a
+    uses RelayHub on up to 2 pinned relays plus 3 other recently used relays.
+    Account-specific pins live in device preferences. Settings > Notifications
+    can pin the current server or release an existing pin. Only configured
+    servers qualify. Normalize and deduplicate URLs, exclude the active relay
+    and never rotate through the rest. The active relay plus these watches
+    total at most 6 community connections per account, independent of DM,
+    social and call transports. Each watch holds a
     `#p:[me]` REQ from the relay's mention cursor (catch-up while the app
     was closed; needs the sender to p-tag, which Obelisk does per NIP-27)
     and a live relay-wide kind-9 REQ from now (catches un-tagged mentions).
-    Both pass `onauth`: a whitelist relay CLOSEs the first REQ on a fresh
-    socket with `auth-required:`, and nostr-tools re-issues it only when
-    `onauth` is given. Without it the watch silently heard nothing.
+    Both share the watch AUTH lease. Turning the watch off releases the
+    subscriptions and leases. A background server can observe online presence.
+    The catch-up request covers at most 7 days and 50 tagged messages. The
+    browser may suspend the page when the screen is off; there is no Web Push
+    receiver. The remaining servers are checked on return, without a delivery
+    guarantee. A busy live stream still costs traffic even with alerts muted.
   - Each card is stamped with its relay; background relays' unread counts
     badge their rail tiles, and the bell only shows the active relay's.
 - **Sound and OS popups.** A card that was actually added (the push
@@ -222,7 +231,8 @@ ServerRail relay-tile `@` overlay on the active relay.
 | Relay-tile `@` overlay | `src/app/[locale]/app/rail/ServerRail.tsx` (RelayTile) | Tiny green `@` badge when the active relay has unread mentions or replies in any channel. Cross-relay surveillance is a follow-up. |
 | Channel row badges | desktop `DesktopShell.tsx` (`GroupNode`), mobile `PhoneShell.tsx` (channel list) | Gray unread count + green pill for `mentions + replies`. Bold name when unread > 0. |
 | MentionNavigator | `src/components/chat/mentions/MentionNavigator.tsx` | Floating bottom-right of the message viewport. `↑ N / total ↓` when there are highlights; `F7` / `Shift+F7` keyboard shortcuts. Plus a `⌄` jump-to-latest button when scrolled away from the bottom. |
-| Inbox bell | desktop `DesktopShell.tsx` (`RelayTopBar`), mobile inbox tab | Two tabs: **Mentions** (active relay) and **DMs**, with independent counts, independent "mark read", and independent "clear". The bell glyph shows their sum. |
+| Inbox bell | desktop `RelayTopBar`, mobile `MobileServerBanner` | **Mentions** (active relay) and **DMs** have independent counts and mark-read actions. Desktop shows their sum. The mobile bell marks active-server mentions and replies. |
+| Mobile bottom bar | `useMobileBadges` | Servers counts unread loaded channel events and mention cards once per event, plus unacknowledged background pings. DMs counts unread conversations' messages and unopened envelopes when enabled. See [mobile navigation](../ui/mobile-navigation.md#server-controls-and-attention). |
 | Tab title + favicon | `src/hooks/notifications/useFaviconBadge.ts` | `useTotalDMUnread` + unread mentions on the active relay. Ordinary channel traffic does **not** badge the tab; a busy relay would otherwise pin it at `(99+)` forever. |
 
 ## 7. Encrypted multi-device sync

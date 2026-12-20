@@ -47,9 +47,23 @@ it('keeps adding a relay available without the side rail', () => {
   const add = vi.fn();
   renderWithBridge(<LocaleProvider><RelayDeckPicker relays={['wss://one.test']} activeRelay="wss://one.test" onSelect={vi.fn()} onAdd={add} /></LocaleProvider>, fakeBridge({}, { removeRelay }));
   fireEvent.click(screen.getByTestId('relay-deck-picker'));
-  fireEvent.click(screen.getByRole('button', { name: 'Add relay' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a community' }));
   expect(add).toHaveBeenCalledOnce();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('keeps keyboard focus on the displayed card and returns it to the picker on Escape', () => {
+  renderWithBridge(<RelayDeckPicker relays={['wss://one.test', 'wss://two.test']} activeRelay="wss://one.test" onSelect={vi.fn()} />, fakeBridge());
+  const picker = screen.getByTestId('relay-deck-picker');
+  picker.focus();
+  fireEvent.click(picker);
+  const first = screen.getByRole('button', { name: 'wss://one.test' });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  act(() => vi.advanceTimersByTime(660));
+  expect(screen.getByRole('button', { name: 'wss://two.test' })).toHaveFocus();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(picker).toHaveFocus();
 });
 
 

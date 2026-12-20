@@ -62,6 +62,19 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('EditProfileScreen image picking', () => {
+  it('keeps image links collapsed and preserves manual changes when closed', () => {
+    setup();
+    const details = pictureUrl().closest('details')!;
+    expect(details.open).toBe(false);
+    expect(details).toContainElement(bannerUrl());
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(true);
+    fireEvent.change(pictureUrl(), { target: { value: 'https://example.org/photo.jpg' } });
+    fireEvent.click(details.querySelector('summary')!);
+    expect(pictureUrl().value).toBe('https://example.org/photo.jpg');
+    expect(screen.getByTestId('edit-avatar-tap').querySelector('svg')).toBeTruthy();
+    expect(screen.getByTestId('edit-banner-tap').querySelector('svg')).toBeTruthy();
+  });
   it('refuses a file that is not an image', () => {
     const { avatarInput } = setup();
     pick(avatarInput, image('notes.txt', 10, 'text/plain'));

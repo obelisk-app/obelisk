@@ -25,7 +25,7 @@ describe('activeTabFor', () => {
   });
 
   it('is the recorded parent for a sub-screen, else the static one', () => {
-    expect(activeTabFor({ ...initialNav, screen: 'profile-view', parentScreen: 'inbox' })).toBe('inbox');
+    expect(activeTabFor({ ...initialNav, screen: 'profile-view', parentScreen: 'inbox' })).toBe('server');
     expect(activeTabFor({ ...initialNav, screen: 'dm-thread' })).toBe('dms-list');
   });
 });

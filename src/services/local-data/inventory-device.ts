@@ -28,12 +28,12 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
     perAccount: true, sensitive: true, source: 'src/services/nostr-bridge/account-data/storage.ts',
   },
   // ---- preferences and layout ---------------------------------------------
-  pref('preferences', 'obelisk:preferences', 'exact', 'App settings: sounds, notifications, feed, call and social relays, DM opt-in, post-quantum.', 'src/services/preferences/preferences.ts'),
+  pref('preferences', 'obelisk:preferences', 'exact', 'App settings: sounds, notifications, per-account background relay pins, feed, call and social relays, DM opt-in, post-quantum.', 'src/services/preferences/preferences.ts'),
   pref('appearance', 'obelisk:appearance', 'exact', 'Device colors and bubble motion.', 'src/services/preferences/appearance.ts'),
   pref('remote-media', 'obelisk:remote-media', 'exact', 'Whether to load images and embeds from other servers.', 'src/services/media/remote-media.ts'),
   pref('voice-quality', 'obelisk:voice:quality', 'exact', 'Voice and video quality choice.', 'src/store/voice/index.ts'),
   pref('wot', 'obelisk:wot', 'exact', 'Web of trust on or off, hops and minimum paths.', 'src/store/wot/index.ts'),
-  pref('hints', 'obelisk:hints:', 'prefix', 'Which tips this account has seen, or that tips are off.', 'src/store/hints/index.ts'),
+  pref('hints', 'obelisk:hints:', 'prefix', 'Whether this account enabled or skipped tips and which tips it has seen.', 'src/store/hints/index.ts'),
   pref('hints-base', 'obelisk:hints', 'exact', 'The unscoped key of the hints store.', 'src/store/common/multi-account.ts'),
   pref('sidebar-width', 'obelisk-dex/sidebar-width', 'exact', 'Desktop channel sidebar width.', 'src/utils/shell/desktop/desktop-layout.ts'),
   pref('profile-pane-width', 'obelisk-dex/profile-pane-width', 'exact', 'Desktop profile pane width.', 'src/utils/shell/desktop/desktop-layout.ts'),
@@ -50,7 +50,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   pref('search-history', 'obelisk-dex/search-history', 'exact', 'Recent relay searches.', 'src/services/chat/search/search-history.ts'),
   pref('stacker-audio', 'obelisk-dex/stacker/audio', 'exact', 'Stacker game sound and music switches.', 'src/lib/games/stacker/audio.ts'),
   pref('stacker-keys', 'obelisk-dex/stacker/keys', 'exact', 'Stacker game key bindings.', 'src/lib/games/stacker/keymap.ts'),
-  pref('claimed-admin', 'obelisk:claimed-admin:', 'prefix', 'Groups where this account already claimed creator admin rights, per relay.', 'src/hooks/shell/panes/channel/useChannelPanelState.ts'),
+  pref('claimed-admin', 'obelisk:claimed-admin:', 'prefix', 'Old creator-admin claim attempts, per relay.', 'src/hooks/shell/panes/channel/useChannelPanelState.ts', true),
   pref('mobile-setup-seen', 'obelisk-dex/mobile-setup-seen/', 'prefix', 'An old "phone tutorial seen" flag.', 'src/services/local-data/cache-clear.ts', true),
   pref('just-generated', 'obelisk-dex/just-generated/', 'prefix', 'An old "key just generated" flag.', 'src/services/local-data/cache-clear.ts', true),
   pref('forum-follow', 'obelisk-forum-follow', 'prefix', 'An old per-account publication follow store.', 'src/services/local-data/cache-clear.ts', true),
@@ -169,7 +169,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   {
     id: 'analytics-consent', area: LS, key: 'obelisk:analytics-consent', match: 'exact', category: 'analytics',
     holds: 'The answer to the Google Analytics question: `granted` or `denied`.',
-    why: 'Analytics loads only after `granted`; without an answer the banner asks again and nothing from Google loads.',
+    why: 'Analytics is off by default. Only `granted` loads it.',
     perAccount: false, sensitive: false, source: 'src/services/analytics/consent.ts',
   },
   {

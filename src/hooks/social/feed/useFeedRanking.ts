@@ -16,7 +16,7 @@ import { filterFeedHighlights } from '@/services/social/highlights';
 import { ensureCounts, getCounts } from '@/services/social/engagement';
 import { ensureSocialProfiles } from '@/services/social/profiles';
 import { applySort, type FeedSort } from '@/services/social/rank';
-import { groupReposts } from '@/services/social/repost';
+import { embeddedRepostEvent, groupReposts, isRepost, repostTarget } from '@/services/social/repost';
 
 /** How often to re-score while late signals are still arriving. */
 const SETTLE_INTERVAL_MS = 4000;
@@ -54,25 +54,37 @@ export function useRankedFeed(
   /** The feed key: restarts the settle window when the feed changes. */
   key: string,
   showHighlights: boolean,
-): { ordered: NostrEvent[]; repostersByTarget: Map<string, string[]> } {
+  pending: NostrEvent[] = [],
+  reading = false,
+) {
   const follows = useMyFollows();
-  const isMuted = useModerationStore((state) => state.isMuted);
-  const isBlocked = useModerationStore((state) => state.isBlocked);
-  const visible = useMemo(
-    () => applyModeration(
-      // A highlight of a Nostr article is not its own post: it's someone
-      // else's paragraph with no commentary, and it belongs on the article,
-      // where the reader can turn it on. Highlights of external pages stay:
-      // nothing here can render that page, so the passage IS the content.
-      filterFeedHighlights(notes, { includeSourced: showHighlights }),
-      (pubkey) => isMuted(pubkey) || isBlocked(pubkey),
-    ),
-    [notes, isMuted, isBlocked, showHighlights],
-  );
-
-  // Derived on read rather than stored: the cache holds notes only, and the
-  // grouping depends on which notes happen to share the window.
-  const repostersByTarget = useMemo(() => groupReposts(visible).repostersByTarget, [visible]);
+  const muted = useModerationStore(state => state.mutedPubkeys);
+  const blocked = useModerationStore(state => state.blockedPubkeys);
+  const project = useMemo(() => {
+    const hidden = new Set([...muted, ...blocked]);
+    return (raw: NostrEvent[]) => {
+      const rows = applyModeration(filterFeedHighlights(raw, { includeSourced: showHighlights }), pk => hidden.has(pk));
+      return groupReposts(rows.filter(note => !hidden.size || !isRepost(note)
+        || !hidden.has(embeddedRepostEvent(note)?.pubkey ?? repostTarget(note)?.author ?? '')));
+    };
+  }, [muted, blocked, showHighlights]);
+  const { notes: visible, repostersByTarget } = useMemo(() => {
+    const grouped = project(notes);
+    for (const row of grouped.notes) {
+      if (!isRepost(row)) continue;
+      const target = repostTarget(row)?.id ?? embeddedRepostEvent(row)?.id;
+      const people = target && grouped.repostersByTarget.get(target);
+      if (people) grouped.repostersByTarget.set(row.id, people);
+    }
+    return grouped;
+  }, [project, notes]);
+  const pendingCount = useMemo(() => {
+    if (!pending.length) return 0;
+    const represented = new Set(visible.map(row => isRepost(row)
+      ? repostTarget(row)?.id ?? embeddedRepostEvent(row)?.id ?? row.id : row.id));
+    return project(pending).notes.filter(row => !represented.has(isRepost(row)
+      ? repostTarget(row)?.id ?? embeddedRepostEvent(row)?.id ?? row.id : row.id)).length;
+  }, [project, pending, visible]);
 
   // Re-rank when late signals land. Counts and WoT verdicts resolve after the
   // notes do, so a score computed once would be a score computed on zeros.
@@ -84,7 +96,7 @@ export function useRankedFeed(
   // just the list rearranging for no reason the reader can see.
   const [signalTick, setSignalTick] = useState(0);
   useEffect(() => {
-    if (sort !== 'top') return;
+    if (sort !== 'top' || reading) return;
     const bump = () => setSignalTick((n) => n + 1);
     const offWot = wotEngine.on('verdicts-changed', bump);
     // Counts arrive in batches; a slow poll is cheaper than subscribing to
@@ -92,12 +104,12 @@ export function useRankedFeed(
     let ticks = 0;
     const timer = setInterval(() => {
       bump();
-      if (++ticks >= SETTLE_TICKS) clearInterval(timer);
+      if (++ticks >= SETTLE_TICKS) { clearInterval(timer); offWot(); }
     }, SETTLE_INTERVAL_MS);
     return () => { offWot(); clearInterval(timer); };
     // `key` restarts the window when the feed changes; `notes.length` when a
     // page lands, which is when fresh signals are actually pending.
-  }, [sort, key, notes.length]);
+  }, [sort, key, notes.length, reading]);
 
   const followSet = useMemo(() => new Set(follows), [follows]);
 
@@ -112,5 +124,5 @@ export function useRankedFeed(
     [visible, sort, followSet, repostersByTarget, signalTick],
   );
 
-  return { ordered, repostersByTarget };
+  return { ordered, repostersByTarget, pendingCount };
 }

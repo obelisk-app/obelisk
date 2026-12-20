@@ -22,18 +22,19 @@
  * pairing key or a "remembered" nsec to localStorage, and `autoRestore` is
  * off: the bridge, not the SDK, restores sessions.
  *
- * The widget has no prop for its own copy (method names, the paste and
- * new-key steps), so `useSdkLoginCopy` rewrites that text in place with
- * Obelisk's messages (`services/session/sdk-login-copy.ts`).
+ * The fork's guide slots render localized steps directly. No key is read
+ * from the DOM; the SDK retains the same account across setup steps.
  */
 
 import { LoginModal as SdkLoginModal, NostrSessionProvider, type LoginMethodId } from '@nostr-wot/ui';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePastedKeyStep } from '@/hooks/session/usePastedKeyStep';
-import { useSdkLoginCopy } from '@/hooks/session/useSdkLoginCopy';
+import Link from '@/components/ui/navigation/Link';
 import { OBELISK_NIP46_RELAYS } from '@/constants/nostr/nip46-relays';
-import GeneratedProfileEnhancements from './GeneratedProfileEnhancements';
+import AccountSetup from './AccountSetup';
+import { LoginStepHeader } from './LoginStepHeader';
+import ObeliskTwoToneMark from '@/assets/brand/ObeliskTwoToneMark';
 import { GeneratedNpubStep } from './GeneratedNpubStep';
 import { PastedKeyNoticeStep } from './PastedKeyNoticeStep';
 import { SessionNoticeBanner } from './SessionNoticeBanner';
@@ -41,7 +42,8 @@ import { loginSignerStorage } from '@/services/session/signer-storage';
 import { copyText } from '@/services/common/clipboard';
 import { signerAppHref } from '@/utils/nip46/signer-link';
 import { useLoginFlow } from '@/hooks/session/useLoginFlow';
-import { KeyIcon, LockIcon, ShieldIcon, SparklesIcon } from '@/assets/icons';
+import { FileIcon, KeyIcon, LockIcon, ShieldIcon, SparklesIcon } from '@/assets/icons';
+import './login.css';
 
 const NIP46_METADATA = {
   name: 'Obelisk',
@@ -76,7 +78,6 @@ export default function LoginModal({
   const t = useTranslations();
   const flow = useLoginFlow({ onSuccess, onClose });
   const pasted = usePastedKeyStep(flow.onLogin);
-  useSdkLoginCopy();
 
   if (flow.generatedLogin) {
     return (
@@ -109,11 +110,8 @@ export default function LoginModal({
   }
 
   return (
-    <>
-      <GeneratedProfileEnhancements onDraftChange={flow.updateGeneratedProfile} />
       <NostrSessionProvider autoRestore={false} signerStorage={loginSignerStorage} theme="la-crypta">
         <SdkLoginModal
-          key={flow.nip46Retry}
           open
           onClose={flow.closeLogin}
           closeOnSuccess={false}
@@ -128,10 +126,24 @@ export default function LoginModal({
           requireKeyDownload
           keyFilePrefix={keyFilePrefix}
           showRememberToggle={false}
-          // The app owns publication of the complete draft, including the banner.
-          // An empty SDK relay list retains its form without a second network write.
-          profileRelays={[]}
-          profileSetup
+          guide={{
+            dialogLabel: title ?? t('shell.login.title'), closeLabel: t('common.close'),
+            translate: flow.translate, errorMessage: flow.translate, fileIcon: <FileIcon size={21} />,
+            retryQr: flow.nip46Retry, cancelRetry: flow.cancelRetry,
+            methods: {
+              generate: { label: t('shell.login.sdk.methods.generate'), hint: t('shell.login.sdk.methods.generateHint') },
+              nip46: { label: t('shell.login.sdk.methods.bunker'), hint: t('shell.login.sdk.methods.bunkerHint') },
+              nip07: { label: t('shell.login.sdk.methods.extension'), hint: t('shell.login.sdk.methods.extensionHint') },
+              import: { label: t('shell.login.sdk.methods.importOrFile'), hint: t('shell.login.sdk.methods.importOrFileHint') },
+            },
+            setup: controls => <AccountSetup controls={controls} onDraftChange={flow.updateGeneratedProfile} />,
+            stepHeader: (method, back) => <LoginStepHeader onBack={back}
+              title={method === 'import' ? t('shell.login.importTitle') : t('shell.login.sdk.methods.bunker')}
+              detail={method === 'nip46' ? t('shell.login.signer.help') : undefined} />,
+          }}
+          noExtensionCta={<Link className="login-extension" href="https://nostr-wot.com/download" target="_blank" rel="noopener noreferrer">
+            {t('shell.login.sdk.noExtension.title')} ↗
+          </Link>}
           nip46Relays={OBELISK_NIP46_RELAYS}
           nip46Connection={{
             signerHref: signerAppHref,
@@ -150,7 +162,7 @@ export default function LoginModal({
             },
           }}
           nip46Metadata={NIP46_METADATA}
-          methods={methods}
+          methods={methods ?? ['generate', 'nip07', 'nip46', 'import']}
           modalClasses={{ modal: 'obelisk-login-modal' }}
           {...(flow.hideTransientError ? { styles: { error: { display: 'none' } } } : {})}
           onError={flow.handleSdkError}
@@ -160,10 +172,9 @@ export default function LoginModal({
             generate: <SparklesIcon size={20} strokeWidth={2} />,
             import: <KeyIcon size={20} strokeWidth={2} />,
           }}
-          slots={{ ...(headerSlot ? { header: headerSlot } : {}), beforeMethods: <SessionNoticeBanner /> }}
+          slots={{ header: headerSlot ?? <ObeliskTwoToneMark className="login-mark" fill="currentColor" aria-hidden="true" />, beforeMethods: <SessionNoticeBanner /> }}
           onLogin={pasted.intercept}
         />
       </NostrSessionProvider>
-    </>
   );
 }

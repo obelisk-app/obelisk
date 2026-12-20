@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { translator } from '@tests/support/intl';
 import { setRootLocale } from '@tests/support/root-params';
 
-vi.mock('next/font/google', () => ({
-  Inter: () => ({ className: 'inter' }),
+vi.mock('next/font/local', () => ({
+  default: () => ({ className: 'inter' }),
 }));
 
 import LocaleLayout, { generateMetadata } from '@/app/[locale]/layout';

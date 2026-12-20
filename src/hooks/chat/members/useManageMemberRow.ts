@@ -2,13 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { nostrActions } from '@/services/nostr-bridge';
+import { nostrActions, type ChannelAction } from '@/services/nostr-bridge';
 import { errorText } from '@/utils/errors/error-text';
 
-export type MemberRowAction = 'promote' | 'demote' | 'remove';
+export type MemberRowAction = 'promote' | 'demote' | 'remove' | ChannelAction;
 
 /** Member role actions are confirmed, serialized, and reflected by relay membership updates. */
-export function useManageMemberRow(groupId: string, pubkey: string) {
+export function useManageMemberRow(groupId: string, pubkey: string, relayKey?: string) {
   const t = useTranslations();
   const [confirming, setConfirming] = useState<MemberRowAction | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,9 +24,10 @@ export function useManageMemberRow(groupId: string, pubkey: string) {
     try {
       if (confirming === 'promote') await nostrActions.putUser(groupId, pubkey, ['admin']);
       else if (confirming === 'demote') await nostrActions.removePermission(groupId, pubkey, ['admin']);
-      else await nostrActions.removeUser(groupId, pubkey);
+      else if (confirming === 'remove') await nostrActions.removeUser(groupId, pubkey);
+      else if (relayKey) await nostrActions.channelAction(groupId, pubkey, confirming, relayKey);
     } catch (err) {
-      setError(errorText(t, err, 'chat.channelSettings.memberFailed'));
+      setError(errorText(t, err, 'errors.codes.channel-denied'));
     } finally {
       inFlight.current = false;
       setBusy(false);
