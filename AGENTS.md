@@ -148,7 +148,7 @@ Channel moderation v1: [permission guide](docs/features/channel-permissions.md).
 
 A new background subscription that is not a DM goes on the active relay, never across `useConfiguredRelays()`. A new DM-adjacent publish picks its `authMode` deliberately.
 
-The one sanctioned exception for groups is the **background relay watch** (`background-watch.ts`): the 3 most recently used other relays still in the rail, kind 9 only (`#p:[me]` catch-up and live-from-now), with an AUTH lease only while watched. Toggle: `preferences.backgroundRelayWatch`. Do not grow it into a general cross-relay sync.
+The one sanctioned exception for groups is the **background relay watch** (`background-watch.ts`): up to 2 explicitly pinned servers plus 3 other recently used servers still in the rail, excluding the active one, kind 9 only (`#p:[me]` catch-up and live-from-now), with an AUTH lease only while watched. Toggle: `preferences.backgroundRelayWatch`. Do not grow it into a general cross-relay sync.
 
 Default relays: groups `wss://public.obelisk.ar` (`DEFAULT_RELAY`) and `wss://lacrypta-relay.obelisk.ar` (`src/constants/nostr-bridge/relay.ts`); profile lookups `DEFAULT_PROFILE_LOOKUP_RELAYS` (`src/constants/nostr-bridge/profile.ts`); social `DEFAULT_SOCIAL_RELAYS` (`src/constants/social/relays.ts`); calls `DEFAULT_CALL_RELAYS` (`src/constants/preferences/defaults.ts`). Anywhere a stranger's name or picture is shown, read `useAuthor` (`src/hooks/social/profile/useAuthor.ts`), which merges the bridge's profiles with the social tier's.
 

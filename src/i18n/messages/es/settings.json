@@ -32,8 +32,10 @@
         "unsupported": "Este navegador no admite notificaciones."
       },
       "background": {
-        "label": "Escuchar en relays recientes",
-        "description": "Seguí conectado a los últimos 3 relays que usaste y recibí avisos de menciones y respuestas también ahí."
+        "label": "Relés en segundo plano",
+        "description": "Recibí menciones y respuestas de 3 relés recientes y hasta 2 fijados mientras el navegador siga activo. Para fijar otro, abrilo primero.",
+        "pin": "Fijar",
+        "unpin": "Desfijar"
       },
       "test": "Probar sonido",
       "ringtone": {

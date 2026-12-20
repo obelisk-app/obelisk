@@ -11,7 +11,7 @@
  *
  *   - Tracks the relays the user *interacts with* (opens, posts on) in a
  *     per-account MRU list, `obelisk-dex/recent-relays/{pubkey}`.
- *   - On each of the {@link BACKGROUND_RELAY_LIMIT} most recent relays
+ *   - On two explicit pins and the {@link BACKGROUND_RELAY_LIMIT} other most recent relays
  *     that are not the active one, keeps two kind 9 REQs open: `#p:[me]`
  *     from the relay's mention cursor (catch-up), and every kind 9 from
  *     "now" with no backfill (live, catches mentions nobody `p`-tagged).
@@ -26,7 +26,7 @@
  *
  * Privacy: each watched relay holds a `'watch'` AUTH lease for exactly as
  * long as it is watched, so the hub answers NIP-42 there and nowhere new:
- * these are relays the user themselves opened recently and therefore
+ * these are relays the user themselves opened recently or pinned and therefore
  * already authenticated to. The relay does learn "this user is still
  * online"; that is the cost of the feature, and why it can be turned off
  * (`preferences.backgroundRelayWatch`).
@@ -37,6 +37,7 @@ import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { KIND_GROUP_CHAT_MESSAGE } from '@/constants/nostr/nip-kinds';
 import {
   BACKGROUND_RELAY_LIMIT,
+  PINNED_RELAY_LIMIT,
   RECENT_RELAY_CAP,
   BACKGROUND_LOOKBACK_S,
   BACKGROUND_RETRY_MS,
@@ -73,11 +74,13 @@ export function backgroundTargets(
   recent: ReadonlyArray<string>,
   active: string | null,
   configured: ReadonlyArray<string>,
-  limit = BACKGROUND_RELAY_LIMIT,
+  pinned: ReadonlyArray<string> = [],
 ): string[] {
   const activeKey = active ? normalizeRelayUrl(active) : null;
   const allowed = new Set(configured.map(normalizeRelayUrl));
-  const out: string[] = [];
+  const pins = [...new Set(pinned.map(normalizeRelayUrl))].filter(url => url && allowed.has(url)).slice(0, PINNED_RELAY_LIMIT);
+  const out = pins.filter(url => url !== activeKey);
+  const limit = out.length + BACKGROUND_RELAY_LIMIT;
   for (const r of recent) {
     const key = normalizeRelayUrl(r);
     if (!key || key === activeKey || !allowed.has(key) || out.includes(key)) continue;

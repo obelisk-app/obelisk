@@ -1,6 +1,7 @@
 import { normalizeZapPresets } from './zap-presets';
 import type { NotificationRingtone, CallsFrom, CallIpProtection, Preferences } from '@/types/preferences/preferences';
 import { parseRelayUrl } from '@nostr-wot/relay';
+import { PINNED_RELAY_LIMIT } from '@/constants/nostr-bridge/relay';
 /**
  * Runtime validation of persisted preferences (old keys, hand-edited values
  * and other versions). Loading and saving belong to the preferences service.
@@ -11,6 +12,22 @@ import { DEFAULT_CALL_RELAYS, CALL_RELAY_MAX, DEFAULTS } from '@/constants/prefe
 const RINGTONE_VALUES = new Set<NotificationRingtone>(['crystal', 'marimba', 'aurora', 'bubble']);
 const CALLS_FROM_VALUES = new Set<CallsFrom>(['contacts', 'anyone']);
 const CALL_IP_VALUES = new Set<CallIpProtection>(['auto', 'always', 'never']);
+
+function normalizePins(value: unknown): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  if (!value || typeof value !== 'object') return result;
+  for (const [account, urls] of Object.entries(value)) {
+    if (!/^[a-f0-9]{64}$/.test(account) || !Array.isArray(urls)) continue;
+    const pins = new Set<string>();
+    for (const entry of urls) {
+      const url = typeof entry === 'string' && parseRelayUrl(entry);
+      if (url) pins.add(url.toString().replace(/\/$/, ''));
+      if (pins.size === PINNED_RELAY_LIMIT) break;
+    }
+    if (pins.size) result[account] = [...pins];
+  }
+  return result;
+}
 
 export function normalizePreferences(value: unknown): Preferences {
   const raw: Record<string, unknown> = value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -36,6 +53,7 @@ export function normalizePreferences(value: unknown): Preferences {
     browserNotifications: typeof raw.browserNotifications === 'boolean'
       ? raw.browserNotifications
       : DEFAULTS.browserNotifications,
+    relayPins: normalizePins(raw.relayPins),
     backgroundRelayWatch: typeof raw.backgroundRelayWatch === 'boolean'
       ? raw.backgroundRelayWatch
       : DEFAULTS.backgroundRelayWatch,
@@ -69,6 +87,7 @@ export function normalizeCallRelays(value: unknown): string[] {
 }
 
 export function normalizePreferenceValue<K extends keyof Preferences>(key: K, value: Preferences[K]): Preferences[K] {
+  if (key === 'relayPins') return normalizePins(value) as Preferences[K];
   if (key === 'zapPresets') return normalizeZapPresets(value) as Preferences[K];
   if (key === 'socialRelays') {
     return normalizeSocialRelays(value) as Preferences[K];

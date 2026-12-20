@@ -38,6 +38,7 @@ export interface Preferences {
    * used, not just the active one. See `src/services/nostr-bridge/relay/background-watch.ts`.
    */
   backgroundRelayWatch: boolean;
+  relayPins: Record<string, string[]>;
   /**
    * Relays for ordinary Nostr traffic (feeds, profiles) - NOT the NIP-29
    * group relays in the rail. Formerly `profileFeedRelays`, which was capped

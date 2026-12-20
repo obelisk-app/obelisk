@@ -32,8 +32,10 @@
         "unsupported": "This browser doesn't support notifications."
       },
       "background": {
-        "label": "Listen on recent relays",
-        "description": "Stay connected to the last 3 relays you used and notify you of mentions and replies there too."
+        "label": "Background relays",
+        "description": "Receive mentions and replies from 3 recent and up to 2 pinned relays while the browser stays active. Open another relay to pin it.",
+        "pin": "Pin",
+        "unpin": "Unpin"
       },
       "test": "Test sound",
       "ringtone": {

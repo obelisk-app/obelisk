@@ -106,13 +106,22 @@ Rules:
     highlights agree. Missing channel metadata is fetched on the active relay;
     a ping alone never invents a visible private-channel entry.
   - The **background relay watch** (`src/services/nostr-bridge/relay/background-watch.ts`)
-    on the 3 most-recently-used *other* relays, on a separate pool: a
+    uses RelayHub on up to 2 pinned relays plus 3 other recently used relays.
+    Account-specific pins live in device preferences. Settings > Notifications
+    can pin the current server or release an existing pin. Only configured
+    servers qualify. Normalize and deduplicate URLs, exclude the active relay
+    and never rotate through the rest. The active relay plus these watches
+    total at most 6 community connections per account, independent of DM,
+    social and call transports. Each watch holds a
     `#p:[me]` REQ from the relay's mention cursor (catch-up while the app
     was closed; needs the sender to p-tag, which Obelisk does per NIP-27)
     and a live relay-wide kind-9 REQ from now (catches un-tagged mentions).
-    Both pass `onauth`: a whitelist relay CLOSEs the first REQ on a fresh
-    socket with `auth-required:`, and nostr-tools re-issues it only when
-    `onauth` is given. Without it the watch silently heard nothing.
+    Both share the watch AUTH lease. Turning the watch off releases the
+    subscriptions and leases. A background server can observe online presence.
+    The catch-up request covers at most 7 days and 50 tagged messages. The
+    browser may suspend the page when the screen is off; there is no Web Push
+    receiver. The remaining servers are checked on return, without a delivery
+    guarantee. A busy live stream still costs traffic even with alerts muted.
   - Each card is stamped with its relay; background relays' unread counts
     badge their rail tiles, and the bell only shows the active relay's.
 - **Sound and OS popups.** A card that was actually added (the push

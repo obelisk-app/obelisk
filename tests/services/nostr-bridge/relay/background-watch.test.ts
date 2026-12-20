@@ -8,6 +8,7 @@ import {
   type WatchStreamCallbacks,
 } from '@/services/nostr-bridge/relay/background-watch';
 import { BACKGROUND_LOOKBACK_S, BACKGROUND_RETRY_MS, RECENT_RELAY_CAP } from '@/constants/nostr-bridge/relay';
+import { normalizePreferences } from '@/schemas/preferences/preferences';
 
 const ME = 'a'.repeat(64);
 const A = 'wss://a.example';
@@ -20,7 +21,7 @@ describe('recent relays (MRU)', () => {
   beforeEach(() => localStorage.clear());
 
   it('moves a relay to the front, dedupes, and caps', () => {
-    for (const r of [A, B, C, D, E]) touchRecentRelay(ME, r);
+    for (const r of [A, B, C, D, E, 'wss://f.example', 'wss://g.example']) touchRecentRelay(ME, r);
     touchRecentRelay(ME, C);
     const list = loadRecentRelays(ME);
     expect(list[0]).toBe(C);
@@ -41,6 +42,18 @@ describe('recent relays (MRU)', () => {
 });
 
 describe('backgroundTargets', () => {
+  it('normalizes and caps stored pins per account and excludes removed relays', () => {
+    const other = 'b'.repeat(64);
+    const { relayPins } = normalizePreferences({ relayPins: { [ME]: [A, A+'/', B, C], [other]: [D], bad: [E] } });
+    expect(relayPins).toEqual({ [ME]: [A, B], [other]: [D] });
+    expect(backgroundTargets([C], C, [A,C,D], relayPins[ME])).toEqual([A]);
+    expect(backgroundTargets([C], C, [A,C,D], relayPins[other])).toEqual([D]);
+  });
+  it('keeps two distinct pins plus three other recent relays out of twenty', () => {
+    const list = Array.from({ length: 20 }, (_, i) => `wss://relay${i}.example`);
+    expect(backgroundTargets(list, list[0], list, [list[5], list[5], list[7], list[8]])).toEqual([list[5], list[7], ...list.slice(1,4)]);
+    expect(backgroundTargets(list, list[0], list, [A, list[0]])).toEqual(list.slice(1,4));
+  });
   it('drops the active relay and relays no longer in the rail, keeps order, caps at 3', () => {
     expect(backgroundTargets([A, B, C, D, E], A, [A, B, C, D, E])).toEqual([B, C, D]);
     expect(backgroundTargets([A, B, C, D], B, [A, C, D])).toEqual([A, C, D]);

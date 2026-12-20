@@ -5,11 +5,12 @@
  * imports the one copy.
  */
 
-/** How many non-active relays stay watched. */
+/** Recent servers and explicit pins have separate budgets. */
 export const BACKGROUND_RELAY_LIMIT = 3;
+export const PINNED_RELAY_LIMIT = 2;
 
 /** MRU length: the active relay plus the watched ones. */
-export const RECENT_RELAY_CAP = BACKGROUND_RELAY_LIMIT + 1;
+export const RECENT_RELAY_CAP = BACKGROUND_RELAY_LIMIT + PINNED_RELAY_LIMIT + 1;
 
 /** How far back a (re)opened watch looks, at most. */
 export const BACKGROUND_LOOKBACK_S = 7 * 24 * 3600;

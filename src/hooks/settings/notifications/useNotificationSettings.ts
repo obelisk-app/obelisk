@@ -5,6 +5,10 @@ import { useTranslations } from 'next-intl';
 import { setPreference } from '@/services/preferences/preferences';
 import type { Preferences } from '@/types/preferences/preferences';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
+import { useMyPubkey } from '@/hooks/session/useSession';
+import { useCurrentRelayUrl, useConfiguredRelays } from '@/services/nostr-bridge';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
+import { PINNED_RELAY_LIMIT } from '@/constants/nostr-bridge/relay';
 import { desktopNotificationPermission, requestDesktopNotificationPermission } from '@/services/notifications/alert';
 import { previewRingtone } from '@/services/notifications/sound';
 import { watchNotificationPermission, type DesktopPermission } from '@/services/settings/notification-permission';
@@ -28,6 +32,18 @@ export interface NotificationRow {
 export function useNotificationSettings() {
   const t = useTranslations();
   const prefs = usePreferences();
+  const me = useMyPubkey();
+  const active = normalizeRelayUrl(useCurrentRelayUrl() || '');
+  const configured = new Set(useConfiguredRelays().map(normalizeRelayUrl));
+  const pins = me ? (prefs.relayPins[me] ?? []).filter(url => configured.has(url)) : [];
+  const pinRows = me && prefs.backgroundRelayWatch ? [...new Set([...pins, active])]
+    .filter(url => url && configured.has(url)).map(url => {
+      const pinned = pins.includes(url);
+      return {
+        url, pinned, disabled: !pinned && pins.length >= PINNED_RELAY_LIMIT,
+        toggle: () => setPreference('relayPins', { ...prefs.relayPins, [me]: pinned ? pins.filter(p => p !== url) : [...pins, url] }),
+      };
+    }) : [];
   const [permission, setPermission] = useState<DesktopPermission>('default');
 
   useEffect(() => watchNotificationPermission(setPermission), []);
@@ -80,6 +96,7 @@ export function useNotificationSettings() {
   };
 
   return {
+    pinRows,
     rows,
     soundsOn: prefs.notificationSounds,
     ringtone: prefs.notificationRingtone,
