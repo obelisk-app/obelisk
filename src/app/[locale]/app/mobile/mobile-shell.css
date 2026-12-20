@@ -4311,7 +4311,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--app-text-dim);
+  color: var(--app-accent);
 }
 .obelisk-mobile .preferences-screen .settings-row-meta {
   font-family: inherit;
