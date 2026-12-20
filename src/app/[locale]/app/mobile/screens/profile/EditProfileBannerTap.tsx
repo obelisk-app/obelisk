@@ -5,7 +5,7 @@ import { useRef, type ChangeEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import FileInput from '@/components/ui/forms/FileInput';
 import RemoteImage from '@/components/ui/media/RemoteImage';
-import { UploadIcon } from '@/assets/icons';
+import { EditIcon } from '@/assets/icons';
 
 /** The profile banner as one big tap target that opens the image picker. */
 export default function EditProfileBannerTap({
@@ -35,7 +35,7 @@ export default function EditProfileBannerTap({
           <span className="edit-uploading-spinner" aria-hidden="true" />
         ) : (
           <>
-            <UploadIcon size={null} strokeWidth={2} />
+            <EditIcon size={null} strokeWidth={2} />
             <span>{image ? t('mobile.settings.changeBanner') : t('mobile.settings.addBanner')}</span>
           </>
         )}

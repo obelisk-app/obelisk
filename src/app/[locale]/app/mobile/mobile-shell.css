@@ -4521,44 +4521,38 @@
   object-fit: cover;
   display: block;
 }
-.obelisk-mobile .edit-banner-overlay {
+.obelisk-mobile :is(.edit-banner-overlay, .edit-avatar-overlay) {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ffffff59;
+  border-radius: 999px;
+  padding: 9px;
+  width: max-content;
+  max-width: 100%;
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: var(--app-text);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  background: rgba(0, 0, 0, 0.32);
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  background: rgb(0 0 0 / 75%);
 }
-.obelisk-mobile .edit-banner-tap.empty .edit-banner-overlay,
-.obelisk-mobile .edit-banner-tap:active .edit-banner-overlay,
-.obelisk-mobile .edit-banner-tap.uploading .edit-banner-overlay {
-  opacity: 1;
-}
-.obelisk-mobile .edit-banner-tap.empty .edit-banner-overlay {
-  background: transparent;
-  color: var(--accent);
-}
-.obelisk-mobile .edit-banner-overlay svg {
-  width: 16px;
-  height: 16px;
+.obelisk-mobile :is(.edit-banner-overlay, .edit-avatar-overlay) svg {
+  width: 18px;
+  height: 18px;
 }
 .obelisk-mobile .edit-avatar-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 12px;
   padding: 0 18px;
-  margin-top: -56px;
-  position: relative;
-  z-index: 1;
 }
 .obelisk-mobile .edit-avatar-tap {
+  margin-top: -36px;
   position: relative;
   width: 88px;
   height: 88px;
@@ -4577,27 +4571,6 @@
 .obelisk-mobile .edit-avatar-tap .me-avatar::after {
   display: none;
 }
-.obelisk-mobile .edit-avatar-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-.obelisk-mobile .edit-avatar-tap:active .edit-avatar-overlay,
-.obelisk-mobile .edit-avatar-tap.empty .edit-avatar-overlay,
-.obelisk-mobile .edit-avatar-tap.uploading .edit-avatar-overlay {
-  opacity: 1;
-}
-.obelisk-mobile .edit-avatar-overlay svg {
-  width: 22px;
-  height: 22px;
-}
 .obelisk-mobile .edit-uploading-spinner {
   width: 22px;
   height: 22px;
@@ -4608,11 +4581,23 @@
 }
 .obelisk-mobile .edit-avatar-row .edit-avatar-tip {
   flex: 1;
-  font-size: 12px;
-  color: var(--app-text-dim);
+  font-size: 13px;
+  color: var(--app-text);
   line-height: 1.4;
-  padding-bottom: 6px;
+  padding-top: 10px;
 }
+.obelisk-mobile .edit-image-links summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  color: var(--app-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.obelisk-mobile .edit-image-links summary::-webkit-details-marker { display: none; }
+.obelisk-mobile .edit-image-links[open] summary svg { transform: rotate(180deg); }
+.obelisk-mobile .edit-image-links .setup-field { margin-top: 12px; }
 .obelisk-mobile .edit-fields {
   padding: 0 18px;
   display: flex;

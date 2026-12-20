@@ -6,6 +6,7 @@ import Input from '@/components/ui/forms/Input';
 import TextArea from '@/components/ui/forms/TextArea';
 import type { EditProfileScreenModel } from '@/hooks/shell/mobile/screens/profile/useEditProfileScreen';
 import Label from '@/components/ui/forms/Label';
+import { ChevronDownIcon } from '@/assets/icons';
 
 /** The profile editor's text fields, each named by its visible label. */
 export default function EditProfileFields({ vm }: { vm: EditProfileScreenModel }) {
@@ -76,13 +77,30 @@ export default function EditProfileFields({ vm }: { vm: EditProfileScreenModel }
           />
         </div>
       </div>
+      <div className="setup-field">
+        <Label htmlFor={websiteId}>{t('shell.user.field.website')}</Label>
+        <div className="setup-input-wrap">
+          <Input
+            variant="mobile"
+            id={websiteId}
+            value={vm.website}
+            onChange={(e) => vm.setWebsite(e.target.value)}
+            placeholder="https://…"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </div>
+      </div>
       {/*
         Tapping the banner/avatar above is the fast path, but a user who
         already hosts an image elsewhere needs somewhere to paste the
         link. Picking a file clears the URL (and vice versa) so save()
         can't upload a file while silently ignoring what was typed.
       */}
-      <div className="setup-field">
+      <details className="edit-image-links">
+        <summary>{t('mobile.settings.imageLinks')}<ChevronDownIcon size={18} /></summary>
+        <div className="setup-field">
         <Label htmlFor={pictureId}>{t('shell.user.field.picture')}</Label>
         <div className="setup-input-wrap">
           <Input
@@ -116,21 +134,7 @@ export default function EditProfileFields({ vm }: { vm: EditProfileScreenModel }
           />
         </div>
       </div>
-      <div className="setup-field">
-        <Label htmlFor={websiteId}>{t('shell.user.field.website')}</Label>
-        <div className="setup-input-wrap">
-          <Input
-            variant="mobile"
-            id={websiteId}
-            value={vm.website}
-            onChange={(e) => vm.setWebsite(e.target.value)}
-            placeholder="https://…"
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-          />
-        </div>
-      </div>
+      </details>
     </div>
   );
 }
