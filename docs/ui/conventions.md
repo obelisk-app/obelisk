@@ -4,6 +4,8 @@ Where a piece of code goes, and what a component file may hold. The folder table
 
 ## App interaction guarantees
 
+Phone channel and DM composers use the same circular surface for attachments, the sticker picker and voice notes. Keep each action inside a 44×44 CSS pixel target with a centered 20px icon. Check the empty draft and the transition to multiline text at 320px: the picker must stay aligned with the plus and mic, and typing should replace the mic with Send without moving the other actions. Scope these styles to `.obelisk-mobile`.
+
 The viewport gate paints a shared loading state while resolving the responsive shell and downloading it. Only the active desktop or phone shell mounts. Page magnification remains available; custom media gestures must not disable zoom throughout the app.
 
 Desktop destination changes create browser-history entries; initial restoration, replay and transient message-target updates replace the current entry. Message toolbars remain keyboard reachable when visually faded, reveal on focus, and move focus into the action menu. Arrow keys and Home/End move through menu actions; dismissing returns focus when it was inside the menu.
