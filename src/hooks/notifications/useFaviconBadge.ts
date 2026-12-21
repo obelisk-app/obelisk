@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { useCurrentRelayUrl } from '@/services/nostr-bridge';
 import { useTotalDMUnread } from '@/hooks/read-state/useUnreadCounts';
 import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
+import { useSocialUnread } from './useInboxActivity';
 import { setBadgeCount, clearBadge } from '@/utils/notifications/favicon-badge';
 
 const BASE_TITLE = 'Obelisk';
@@ -14,7 +15,7 @@ const BASE_TITLE = 'Obelisk';
  * the chat root (currently from `ReadStateRoot`).
  *
  * **The badge counts things addressed to you - nothing else.** That is
- * unread DMs plus unread @-mentions on the relay you're connected to.
+ * unread DMs, public social activity and mentions on the active relay.
  * Ordinary channel traffic deliberately does NOT badge the tab: a busy
  * relay would otherwise pin the title at `(99+)` permanently and the
  * signal would mean nothing. Per-channel unread dots in the sidebar are
@@ -52,7 +53,7 @@ export function useFaviconBadge(): void {
     };
   }, []);
 
-  const total = totalDM + mentions;
+  const total = totalDM + mentions + useSocialUnread();
 
   // Apply the badge + title on every relevant change.
   const originalTitleRef = useRef<string | null>(null);

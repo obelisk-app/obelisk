@@ -15,6 +15,7 @@ import {
   useUnreadMentionCount,
 } from '@/hooks/notifications/useNotificationSelectors';
 import { inboxTabs, type NotifTab } from '@/utils/shell/panes/topbar/inbox-tabs';
+import { useInboxActivity } from '@/hooks/notifications/useInboxActivity';
 
 /**
  * Close a popover on a click outside it (or its trigger) and on Escape.
@@ -47,12 +48,14 @@ export function useDismissOnOutside(
 export type { NotifTab };
 
 /**
- * The bell's two independent streams, see `src/store/notifications/index.ts`.
+ * The bell's independent streams, see `src/store/notifications/index.ts`.
  * Mentions are scoped to the relay this top bar represents; DMs are
  * account-wide.
  */
 export function useInboxStreams(relay: string) {
-  const [notifTab, setNotifTab] = useState<NotifTab>('mentions');
+  const [notifTab, selectTab] = useState<NotifTab>('mentions');
+  const { activity, target, setTarget, openSocial, resetTarget } = useInboxActivity();
+  const setNotifTab = (tab: NotifTab) => { resetTarget(); selectTab(tab); };
   const mentions = useMentionNotifications(relay);
   const mentionCursor = useMentionCursor(relay);
   const dmNotifications = useDmNotifications();
@@ -61,7 +64,7 @@ export function useInboxStreams(relay: string) {
   const unreadMentions = useUnreadMentionCount(relay);
   const unreadDms = useUnreadDmNotificationCount();
   const lockedDms = useLockedDmCount();
-  const unreadInboxCount = useNotificationBadgeCount(relay);
+  const unreadInboxCount = useNotificationBadgeCount(relay) + activity.unread;
   const markMentionsRead = useNotificationsStore((s) => s.markMentionsRead);
   const clearMentions = useNotificationsStore((s) => s.clearMentions);
   const clearDmNotifications = useNotificationsStore((s) => s.clearDmNotifications);
@@ -75,6 +78,8 @@ export function useInboxStreams(relay: string) {
   // imperatively at click time to keep this top bar from re-rendering on
   // every message arrival.
   const handleMarkRead = () => {
+    if (notifTab === 'mine') return;
+    if (notifTab === 'social') return activity.mark(activity.items.map(item => item.event.id));
     if (notifTab === 'mentions') {
       markMentionsRead(relay);
       markAllAsRead([], bridge ? Object.keys(bridge.messagesByGroup.get()).map((id) => relayChannelKey(relay, id)) : [], false);
@@ -84,19 +89,18 @@ export function useInboxStreams(relay: string) {
   };
   const handleClear = () => {
     if (notifTab === 'mentions') clearMentions(relay);
-    else clearDmNotifications();
+    else if (notifTab === 'dms') clearDmNotifications();
   };
 
   return {
-    notifTab, setNotifTab,
+    notifTab, setNotifTab, activity, target, setTarget, openSocial,
     mentions, mentionCursor, dmNotifications, dmCursor, dmCursors,
     unreadMentions, unreadDms, unreadInboxCount, lockedDms,
-    /** The two tabs with their unread counts. */
-    tabs: inboxTabs(unreadMentions, unreadDms),
-    tabItems: notifTab === 'mentions' ? mentions : dmNotifications,
+    tabs: inboxTabs(unreadMentions, unreadDms, activity.unread),
+    tabItems: notifTab === 'mentions' ? mentions : notifTab === 'dms' ? dmNotifications : notifTab === 'social' ? activity.items : [],
     /** The open tab has something to list: cards, or the locked DMs row. */
-    tabHasItems: notifTab === 'mentions' ? mentions.length > 0 : dmNotifications.length > 0 || lockedDms > 0,
-    tabUnread: notifTab === 'mentions' ? unreadMentions : unreadDms,
+    tabHasItems: notifTab === 'social' ? !!activity.items.length : notifTab === 'mine' ? false : notifTab === 'mentions' ? mentions.length > 0 : dmNotifications.length > 0 || lockedDms > 0,
+    tabUnread: notifTab === 'social' ? activity.unread : notifTab === 'mine' ? 0 : notifTab === 'mentions' ? unreadMentions : unreadDms,
     handleMarkRead,
     handleClear,
   };

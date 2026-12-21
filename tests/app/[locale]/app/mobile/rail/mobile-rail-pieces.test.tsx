@@ -23,6 +23,7 @@ vi.mock('@/hooks/relay/branding/useRelayBranding', () => ({
 const unread = vi.hoisted(() => ({ count: 0, keys: [] as Array<string | null | undefined> }));
 vi.mock('@/hooks/notifications/useNotificationSelectors', () => ({
   useUnreadMentionCount: () => unread.count,
+  useNotificationBadgeCount: () => unread.count,
   useBackgroundPings: (relay: string, active: boolean) => {
     unread.keys.push(active ? null : relay);
     return active ? 0 : unread.count;
@@ -194,13 +195,13 @@ describe('MobileServerRail', () => {
 });
 
 describe('MobileServerBanner fallbacks', () => {
-  it('opens the inbox from the server header and exposes its mention count', () => {
+  it('opens the inbox from the server header and exposes its notification count', () => {
     const onInbox = vi.fn();
     unread.count = 2;
     renderLocalized(<MobileServerBanner label="Relay" relayUrl="wss://relay.example" onInbox={onInbox}
       onSearch={vi.fn()} onCreateChannel={vi.fn()} onOpenMenu={vi.fn()} />);
     const bell = screen.getByRole('button', { name: 'Inbox' });
-    expect(bell).toHaveAccessibleDescription('2 mentions or replies');
+    expect(bell).toHaveAccessibleDescription('2 unread notifications');
     fireEvent.click(bell);
     expect(onInbox).toHaveBeenCalledOnce();
   });

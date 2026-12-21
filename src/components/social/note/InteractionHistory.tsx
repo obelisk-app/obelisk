@@ -10,11 +10,11 @@ import NoteThread from './NoteThread';
 import InlineReader from '../article/InlineReader';
 import ArticleReader from '../article/ArticleReader';
 
-export default function InteractionHistory() {
+export default function InteractionHistory({ hostOwnsHistory = false }: { hostOwnsHistory?: boolean }) {
   const t = useTranslations();
   const { ref, ...vm } = useInteractionHistory();
   return <>
-    {vm.reader && <InlineReader title={t(typeof vm.reader === 'string' ? 'social.thread' : 'social.article')} onBack={() => vm.setReader(undefined)}>
+    {vm.reader && <InlineReader hostOwnsHistory={hostOwnsHistory} title={t(typeof vm.reader === 'string' ? 'social.thread' : 'social.article')} onBack={() => vm.setReader(undefined)}>
       {typeof vm.reader === 'string' ? <NoteThread noteId={vm.reader} onOpenNote={vm.setReader} /> : <ArticleReader note={vm.reader} />}
     </InlineReader>}
     <div className="activity-list native-scroll-y min-h-0 h-full flex-1 overflow-y-auto px-3" style={vm.reader ? { display: 'none' } : undefined} ref={ref} data-testid="interaction-history">

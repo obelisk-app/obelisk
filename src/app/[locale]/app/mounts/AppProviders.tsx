@@ -20,13 +20,14 @@ import type { ReactNode } from 'react';
 import { BridgeProvider } from '@/services/nostr-bridge';
 import RuntimeTranslator from '@/components/i18n/RuntimeTranslator';
 import RelayInviteRoot from '@/components/relay/RelayInviteRoot';
+import SocialActivityProvider from '@/providers/notifications/SocialActivityProvider';
 
 export default function AppProviders({ children }: { children: ReactNode }) {
   return (
     <BridgeProvider>
       <RuntimeTranslator />
       <RelayInviteRoot />
-      {children}
+      <SocialActivityProvider>{children}</SocialActivityProvider>
     </BridgeProvider>
   );
 }

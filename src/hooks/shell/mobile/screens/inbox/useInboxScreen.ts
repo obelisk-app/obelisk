@@ -10,7 +10,8 @@ import {
   useUnreadMentionCount,
 } from '@/hooks/notifications/useNotificationSelectors';
 import { markInboxStreamRead, type InboxStream } from '@/services/shell/mobile/inbox-read';
-import { useSocialActivity } from '@/hooks/notifications/useSocialActivity';
+import { useInboxActivity } from '@/hooks/notifications/useInboxActivity';
+import { useHistoryDismiss } from '@/hooks/common/useHistoryDismiss';
 
 /**
  * The phone inbox: the mentions on the active relay and the DM pings, one
@@ -25,11 +26,10 @@ export function useInboxScreen(_selectGroup: (groupId: string, kind: JsGroup['ki
   const lockedDms = useLockedDmCount();
   const bridge = useBridge();
   const [tab, setTab] = useState<InboxStream | 'social' | 'mine'>('mentions');
-  const [target, setTarget] = useState<string>();
-  const { scroll, ...activity } = useSocialActivity();
+  const { activity, target, depth, setTarget, openSocial } = useInboxActivity();
+  const closeTarget = useHistoryDismiss(depth, () => setTarget());
   return {
-    target, setTarget, activity, scroll,
-    openSocial: (id: string, note: string) => { activity.mark([id]); setTarget(note); },
+    target, setTarget, closeTarget, activity, scroll: activity.scroll, openSocial,
     tab,
     setTab,
     mentions,

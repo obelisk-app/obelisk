@@ -73,6 +73,24 @@ describe('DmsListScreen (phone)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New message' }));
     expect(go).toHaveBeenCalledWith('compose-dm');
   });
+
+  it('searches names and earlier opened messages across both tabs without starting a new DM', () => {
+    const { go, selectPeer } = mount();
+    fireEvent.click(screen.getByTestId('dm-search'));
+    const field = screen.getByTestId('dm-search-field');
+    fireEvent.change(field, { target: { value: 'FRAN' } });
+    expect(screen.getByText('Fran')).toBeVisible();
+    expect(screen.queryByText('msg 250')).toBeNull();
+    fireEvent.change(field, { target: { value: 'msg 100' } });
+    expect(screen.getByText('msg 100')).toBeVisible();
+    fireEvent.change(field, { target: { value: '250' } });
+    fireEvent.click(screen.getByText('msg 250'));
+    expect(selectPeer).toHaveBeenCalledWith(STRANGER);
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByTestId('dm-search-field')).toBeNull();
+    expect(screen.getByText('Fran')).toBeVisible();
+  });
 });
 
 describe('MobileDmOptInScreen', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { useMyPubkey } from '@/hooks/session/useSession';
+import { useMyPubkey, useSessionGeneration } from '@/hooks/session/useSession';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
 import { useModerationStore } from '@/store/moderation';
 import { querySocial } from '@/services/social/pool';
@@ -15,7 +15,7 @@ export function useInteractionHistory() {
   const blocked = useModerationStore(s => s.blockedPubkeys);
   const [type, setType] = useState<Interaction['type']>('likes');
   const [revision, bump] = useState(0);
-  const scope = JSON.stringify([owner, relays, revision, type]);
+  const scope = JSON.stringify([owner, useSessionGeneration(), relays, revision, type]);
   const [opened, setOpened] = useState<{ scope: string; note: string | NostrEvent }>();
   const reader = opened?.scope === scope ? opened.note : undefined;
   const setReader = (note?: string | NostrEvent) => setOpened(note ? { scope, note } : undefined);

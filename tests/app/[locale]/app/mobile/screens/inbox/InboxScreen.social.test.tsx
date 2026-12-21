@@ -1,4 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import SocialActivityProvider from '@/providers/notifications/SocialActivityProvider';
+import { InboxPopover } from '@/app/[locale]/app/panes/topbar/InboxPopover';
+import { useInboxStreams } from '@/hooks/shell/panes/topbar/useTopBarPopovers';
+import { useSocialUnread } from '@/hooks/notifications/useInboxActivity';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxScreen } from '@/app/[locale]/app/mobile/screens/inbox/InboxScreen';
 import { useNotificationsStore } from '@/store/notifications';
@@ -31,6 +35,50 @@ beforeEach(() => {
 function mount() {
   return renderWithBridge(<InboxScreen go={vi.fn()} selectGroup={vi.fn()} selectPeer={vi.fn()} />, fakeBridge({ myPubkey: me }));
 }
+
+function Desktop() {
+  const inbox = useInboxStreams('wss://relay.test');
+  return <><span data-testid="social-unread">{useSocialUnread()}</span>
+    <InboxPopover inbox={inbox} onMentionClick={vi.fn()} onDmClick={vi.fn()} onOpenDms={vi.fn()} /></>;
+}
+
+describe('shared social activity', () => {
+  it('uses one subscription, opens the original, and keeps desktop history independent of read cursors', async () => {
+    const bridge = fakeBridge({ myPubkey: me });
+    renderWithBridge(<SocialActivityProvider><Desktop /></SocialActivityProvider>, bridge);
+    await waitFor(() => expect(screen.getByTestId('social-unread')).toHaveTextContent('2'));
+    fireEvent.click(screen.getByTestId('notif-tab-social'));
+    expect(screen.queryByTestId('notif-clear')).toBeNull();
+    fireEvent.click(screen.getByText('🔥'));
+    expect(await screen.findByText(target)).toBeVisible();
+    expect(screen.getByTestId('social-unread')).toHaveTextContent('1');
+    fireEvent.click(screen.getByTestId('inline-reader-back'));
+    fireEvent.click(screen.getByTestId('notif-mark-read'));
+    expect(screen.getByTestId('social-unread')).toHaveTextContent('0');
+    fireEvent.click(screen.getByTestId('notif-tab-mine'));
+    expect(await screen.findByRole('button', { name: 'Likes' })).toBeVisible();
+    expect(screen.queryByTestId('notif-mark-read')).toBeNull();
+    expect(useReadStateStore.getState().inboxLastReadAt).toBe(123);
+    expect(pool.subscribeSocial).toHaveBeenCalledOnce();
+  });
+
+  it('closes a stale reader, ignores late events and releases the login subscription on logout', async () => {
+    const bridge = fakeBridge({ myPubkey: me });
+    renderWithBridge(<SocialActivityProvider><Desktop /></SocialActivityProvider>, bridge);
+    fireEvent.click(screen.getByTestId('notif-tab-social'));
+    fireEvent.click(await screen.findByText('🔥'));
+    expect(await screen.findByText(target)).toBeVisible();
+    const [, receive, old] = pool.subscribeSocial.mock.calls[0];
+    act(() => bridge.stores.myPubkey.set('f'.repeat(64)));
+    await waitFor(() => expect(pool.subscribeSocial).toHaveBeenCalledTimes(2));
+    act(() => { receive(reaction); old.onEose(); });
+    expect(screen.queryByText(target)).toBeNull();
+    expect(screen.queryByText('🔥')).toBeNull();
+    expect(screen.getByTestId('social-unread')).toHaveTextContent('0');
+    act(() => bridge.stores.isLoggedIn.set(false));
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('mobile activity', () => {
   it('opens a reaction target, returns to Social, and marks just this stream', async () => {

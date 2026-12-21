@@ -1,5 +1,6 @@
 {
   "inbox": {
+    "unread": "{count, plural, one {# unread notification} other {# unread notifications}}",
     "title": "Inbox",
     "empty": "No notifications yet",
     "markAllRead": "Mark all read",

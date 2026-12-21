@@ -8,7 +8,7 @@ export function InboxTabLabel({ tab, selected }: { tab: InboxTab; selected: bool
   const t = useTranslations();
   return (
     <>
-      {tab.key === 'mentions' ? t('shell.inbox.tab.mentions') : t('shell.inbox.tab.dms')}
+      {tab.key === 'mine' || tab.key === 'social' ? t(`mobile.inbox.${tab.key}`) : t(`shell.inbox.tab.${tab.key}`)}
       {/* Ink-on-green on the selected segment, green-on-ink otherwise. */}
       {tab.count > 0 && (
         <span

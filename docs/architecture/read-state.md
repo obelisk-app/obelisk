@@ -1,8 +1,10 @@
 # Read state & notifications
 
-## Public activity in the mobile inbox
+## Public activity in the phone and desktop inboxes
 
-`useSocialActivity` opens one shared public subscription while the inbox is mounted. It narrows the configured social relay set to approved read entries in the newest available kind 10002, falling back to the configured set. Public mentions, replies, quotes, comments, reposts and reactions are filtered by account, deduplicated by ID and capped at 100 visible rows. Opening a row marks its event ID; mark-all on Social affects only those visible IDs. `socialSeen` keeps the last 500 IDs in the existing per-account notification store. These IDs stay local; no DM or community read cursor advances. The separate My interactions view has no unread cursor. This subscription does not deliver background push notifications.
+`SocialActivityProvider` under `AppProviders` owns one `useSocialActivity` subscription while signed in. The bell, tab badge and both inbox layouts read the same results. Switching accounts, logging out or changing the selected social relays releases the old subscription and invalidates its reader. Discovery narrows the configured social relay set to approved read entries in the newest available kind 10002, falling back to the configured set. The public queries expose the account public key and client IP to those relays. They do not send group IDs or request a signature.
+
+Public mentions, replies, quotes, comments, reposts and reactions are filtered by account, deduplicated by ID and capped at 100 visible rows. Opening a row marks its event ID; mark-all on Social affects only those visible IDs. `socialSeen` keeps the last 500 IDs in the existing per-account notification store. These IDs stay local; no DM or community read cursor advances. The separate My interactions view has no unread cursor. This subscription does not deliver background push notifications.
 
 Per-channel and per-DM cursors, mention/reply detection, mention
 navigation, and encrypted multi-device sync over NIP-59 gift-wrapped

@@ -416,10 +416,14 @@ describe('RelayMenuSheet admin gating', () => {
 });
 
 describe('mobile DM search', () => {
-  it('opens user search from the DMs search button', () => {
+  it('keeps conversation search local and opens user search only from New message', () => {
     const go = vi.fn();
     render(<LocaleProvider initialLocale="en"><DmsListScreen go={go} selectPeer={() => {}} myFollows={[]} /></LocaleProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'private words' } });
+    expect(go).not.toHaveBeenCalled();
+    expect(mockUserSearch).not.toHaveBeenCalledWith('private words');
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
     expect(go).toHaveBeenCalledWith('compose-dm');
   });
 

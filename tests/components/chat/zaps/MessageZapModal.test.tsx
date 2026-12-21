@@ -2,7 +2,7 @@ vi.mock('@/hooks/session/useSession', async () => {
   const { sessionMock } = await import('@tests/support/mocks/session');
   return sessionMock();
 });
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@tests/support/intl';
 
@@ -12,6 +12,8 @@ vi.mock('@/services/nostr-bridge', async () => {
 });
 vi.mock('@nostr-wot/wallet', () => ({ isWebLNAvailable: () => false, requestZapInvoice: vi.fn() }));
 vi.mock('@nostr-wot/data', () => ({ getDefaultRelays: () => [] }));
+const payment = vi.hoisted(() => ({ checkZap: vi.fn((zap) => ({ ok: true, zap })), sendZap: vi.fn(async () => ({ markerError: null })) }));
+vi.mock('@/services/wallet/send-zap', () => payment);
 
 import MessageZapModal from '@/components/chat/zaps/MessageZapModal';
 import { useMessageZapStore } from '@/store/chat/message-zap';
@@ -24,12 +26,28 @@ function mount() {
 
 describe('MessageZapModal', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     act(() => useMessageZapStore.getState().close());
   });
 
   it('renders nothing without a target', () => {
     mount();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('only submits the reviewed amount and recipient after the explicit final action', async () => {
+    mount();
+    const target = { recipientPubkey: RECIPIENT, recipientLud16: 'ana@example.org', displayName: 'Ana', groupId: 'g', messageId: 'note' };
+    act(() => useMessageZapStore.getState().open(target));
+    fireEvent.click(screen.getByRole('button', { name: '210' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    act(() => useMessageZapStore.getState().open(target));
+    fireEvent.click(screen.getByRole('button', { name: '420' }));
+    expect(payment.checkZap).not.toHaveBeenCalled();
+    expect(payment.sendZap).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Zap 420 sats' }));
+    await waitFor(() => expect(payment.sendZap).toHaveBeenCalledOnce());
+    expect(payment.sendZap).toHaveBeenCalledWith(expect.objectContaining({ recipient: target, amountSats: 420 }));
   });
 
   it('shows the amount (defaulting to the target) and comment fields and the quick amounts', () => {

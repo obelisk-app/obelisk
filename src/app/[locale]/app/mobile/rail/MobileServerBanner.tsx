@@ -9,7 +9,8 @@ import { useMobileServerBanner } from '@/hooks/shell/mobile/rail/useMobileServer
 import { avatarStyle } from '@/utils/shell/mobile/avatar-style';
 import { BellIcon, MenuIcon, PlusIcon, SearchIcon } from '@/assets/icons';
 import HintDot from '@/components/hints/HintDot';
-import { useUnreadMentionCount } from '@/hooks/notifications/useNotificationSelectors';
+import { useNotificationBadgeCount } from '@/hooks/notifications/useNotificationSelectors';
+import { useSocialUnread } from '@/hooks/notifications/useInboxActivity';
 import Heading from '@/components/ui/layout/Heading';
 import { RelayHorizon } from '@/assets/illustrations/relay/RelayHorizon';
 import { colorFor } from '@/utils/relay-url/relay-tile-style';
@@ -49,7 +50,7 @@ export function MobileServerBanner({
 }) {
   const t = useTranslations();
   const vm = useMobileServerBanner(relayUrl);
-  const mentions = useUnreadMentionCount(relayUrl);
+  const unread = useNotificationBadgeCount(relayUrl) + useSocialUnread();
   return (
     <header className="server-banner" data-testid="mobile-server-banner">
       <RelayHorizon accent={colorFor(relayUrl ? shortHost(relayUrl) : label)} />
@@ -61,9 +62,9 @@ export function MobileServerBanner({
         <MobileRelayStatus relays={vm.socialRelays} activeRelay={relayUrl} onOpenSettings={vm.openRelaySettings} />
         {onInbox && (
           <Button variant="mobileIcon" className="action-inbox" aria-label={t('shell.inbox.title')}
-            aria-description={mentions ? t('shell.desktop.channels.mentions', { count: mentions }) : undefined} onClick={onInbox}>
+            aria-description={unread ? t('shell.inbox.unread', { count: unread }) : undefined} onClick={onInbox}>
             <BellIcon size={20} />
-            {mentions ? <span className="activity-dot" aria-hidden="true" /> : <HintDot hintId="inbox" />}
+            {unread > 0 ? <span className="activity-dot" aria-hidden="true" /> : <HintDot hintId="inbox" />}
           </Button>
         )}
         <Button variant="mobileIcon" className="action-search" aria-label={t('mobile.header.search')} onClick={onSearch}>

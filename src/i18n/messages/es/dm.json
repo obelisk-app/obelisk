@@ -19,6 +19,7 @@
   "clearCacheTitle": "Dónde se guardan tus mensajes directos",
   "clearCacheAlert": "Los mensajes directos que abriste se guardan en este dispositivo, cifrados con una clave que tu firmante abre una vez por visita. Para borrarlos, abrí Ajustes > Datos en este dispositivo.",
   "conversationOptions": "Opciones de la conversación",
+  "searchConversations": "Buscar conversaciones",
   "viewProfile": "Ver perfil",
   "new": "Nuevo DM",
   "noConversations": "Todavía no hay conversaciones",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { watchPullToRefresh } from '@/services/social/feed-scroll';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { useMyPubkey } from '@/hooks/session/useSession';
+import { useMyPubkey, useSessionGeneration } from '@/hooks/session/useSession';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
 import { useModerationStore } from '@/store/moderation';
 import { useNotificationsStore } from '@/store/notifications';
@@ -10,10 +10,12 @@ import { ACTIVITY_KINDS } from '@/constants/social/activity';
 import { KIND_RELAY_LIST } from '@/constants/nostr/nip-kinds';
 import { querySocial, subscribeSocial } from '@/services/social/pool';
 
-export function useSocialActivity() {
-  const owner = useMyPubkey();
+export function useSocialActivity(enabled = true) {
+  const key = useMyPubkey();
+  const owner = enabled ? key : null;
+  const generation = useSessionGeneration();
   const relays = usePreferences().socialRelays;
-  const scope = JSON.stringify([owner, relays]);
+  const scope = JSON.stringify([owner, relays, generation]);
   const muted = useModerationStore(s => s.mutedPubkeys);
   const blocked = useModerationStore(s => s.blockedPubkeys);
   const seen = useNotificationsStore(s => s.socialSeen);
@@ -40,10 +42,10 @@ export function useSocialActivity() {
     async function start(account: string) {
       const lists = await querySocial([{ kinds: [KIND_RELAY_LIST], authors: [account], limit: 1 }], { relays, timeoutMs: 2500, read: { signal: controller.signal } }).catch(() => []);
       if (closed) return;
-      const inboxes = publicRoutes(account, relays, lists, 'read');
+      const inboxes = publicRoutes(account, relays, lists.filter(e => e.created_at <= Date.now()/1000 + 60), 'read');
       let answered = false;
       const stop = subscribeSocial([{ kinds: ACTIVITY_KINDS, '#p': [account], limit: 100 }], event => {
-        if (closed || events.has(event.id) || !activityFor(account, [event], new Set()).length) return;
+        if (closed || event.created_at > Date.now()/1000 + 60 || events.has(event.id) || !activityFor(account, [event], new Set()).length) return;
         events.set(event.id, event);
         if (events.size > 300) {
           const oldest = [...events.values()].reduce((a,b) => a.created_at < b.created_at ? a : b);
@@ -60,6 +62,6 @@ export function useSocialActivity() {
   const items = useMemo(() => owner && state?.scope === scope
     ? activityFor(owner, state.events, new Set([...muted, ...blocked])) : [], [owner, scope, state, muted, blocked]);
   const unread = items.filter(({event}) => !seen?.includes(event.id)).length;
-  return { items, unread, seen, mark, loading: !!owner && !!relays.length && state?.scope !== scope,
+  return { scope, items, unread, seen, mark, loading: !!owner && !!relays.length && state?.scope !== scope,
     failed: state?.scope === scope && state.failed, retry, scroll };
 }

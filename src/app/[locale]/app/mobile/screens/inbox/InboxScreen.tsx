@@ -30,7 +30,7 @@ export function InboxScreen({
   const t = useTranslations();
   const { scroll, ...vm } = useInboxScreen(selectGroup);
   if (vm.target) return <div className="screen active" data-screen="inbox">
-    <InlineReader title={t('social.thread')} onBack={() => vm.setTarget(undefined)}>
+    <InlineReader hostOwnsHistory title={t('social.thread')} onBack={vm.closeTarget}>
       <Suspense fallback={<Skeleton className="h-32" />}><NoteThread noteId={vm.target} onOpenNote={vm.setTarget} /></Suspense>
     </InlineReader>
   </div>;

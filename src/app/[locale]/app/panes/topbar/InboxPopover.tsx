@@ -17,8 +17,14 @@ import type { InboxStreams } from '@/hooks/shell/panes/topbar/useTopBarPopovers'
 import SegmentedControl from '@/components/ui/forms/SegmentedControl';
 import { InboxRow } from './InboxRow';
 import { InboxTabLabel } from './InboxTabLabel';
+import { lazy, Suspense } from 'react';
+import InlineReader from '@/components/social/article/InlineReader';
+import Skeleton from '@/components/ui/animations/Skeleton';
 
-/** The bell's popover: mentions on this relay and DMs, each with its own read cursor. */
+const NoteThread = lazy(() => import('@/components/social/note/NoteThread'));
+const InteractionHistory = lazy(() => import('@/components/social/note/InteractionHistory'));
+
+/** Mentions, DMs, public social activity and the account's own history. */
 export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
   inbox: InboxStreams;
   onMentionClick: (m: MentionNotification) => void;
@@ -33,7 +39,7 @@ export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
   return createPortal(
     <div
       data-notif-popover
-      className="fixed right-2 md:right-3 top-[3.75rem] md:top-11 z-[60] w-[min(380px,calc(100vw-1rem))] max-h-[70vh] overflow-hidden rounded-xl border border-lc-border bg-lc-dark shadow-2xl flex flex-col"
+      className="fixed right-2 md:right-3 top-[3.75rem] md:top-11 z-[60] w-[min(500px,calc(100vw-1rem))] max-h-[75vh] overflow-hidden rounded-xl border border-lc-border bg-lc-dark shadow-2xl flex flex-col"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-lc-border">
         <Text size="sm" tone="default" weight="semibold">{t('common.notifications')}</Text>
@@ -49,14 +55,14 @@ export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
               onClick={inbox.handleMarkRead}
               data-testid="notif-mark-read"
               className="rounded-full border border-lc-green/40 bg-lc-green/10 px-2.5 py-1 text-[11px] font-semibold leading-none text-lc-green transition-colors hover:border-lc-green/70 hover:bg-lc-green/20"
-              title={notifTab === 'mentions'
+              title={notifTab === 'social' ? t('shell.inbox.markAllRead') : notifTab === 'mentions'
                 ? t('shell.desktop.inbox.markReadMentionsTitle')
                 : t('shell.desktop.inbox.markReadDmsTitle')}
             >
               {t('shell.desktop.inbox.markRead')}
             </Button>
           )}
-          {tabHasItems && (
+          {tabHasItems && (notifTab === 'mentions' || notifTab === 'dms') && (
             <Button
               variant="bare"
               onClick={inbox.handleClear}
@@ -69,9 +75,9 @@ export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
           )}
         </Row>
       </div>
-      <div className="px-2 py-2 border-b border-lc-border" data-testid="notif-tabs" data-tour="inbox-tabs">
+      <div className="px-2 py-2 shrink-0 overflow-x-auto border-b border-lc-border" data-testid="notif-tabs" data-tour="inbox-tabs">
         <SegmentedControl
-          fit="fill"
+          className="min-w-full w-max"
           aria-label={t('common.notifications')}
           value={notifTab}
           onChange={setNotifTab}
@@ -82,8 +88,23 @@ export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
           }))}
         />
       </div>
-      <div className="overflow-y-auto flex-1">
-        {!tabHasItems ? (
+      <div className="min-h-0 overflow-y-auto flex-auto">
+        {notifTab === 'mine' ? <div className="h-[55vh] pt-3">
+          <Suspense fallback={<Skeleton className="h-32" />}><InteractionHistory hostOwnsHistory /></Suspense>
+        </div> : notifTab === 'social' ? inbox.target ? <div className="h-[55vh]">
+          <InlineReader hostOwnsHistory title={t('social.thread')} onBack={() => inbox.setTarget()}>
+            <Suspense fallback={<Skeleton className="h-32" />}><NoteThread noteId={inbox.target} onOpenNote={inbox.setTarget} /></Suspense>
+          </InlineReader>
+        </div> : <>
+          {inbox.activity.loading && <Skeleton className="h-32" />}
+          {inbox.activity.failed && <Button variant="pillSecondary" onClick={inbox.activity.retry}>{t('common.retry')}</Button>}
+          {!tabHasItems && !inbox.activity.loading && !inbox.activity.failed && <Text as="div" tone="muted" className="px-4 py-8 text-center">{t('mobile.inbox.emptySocial')}</Text>}
+          <List marker="none" spacing="none" className="flex flex-col">
+            {inbox.activity.items.map(({event, reason, target}) => <InboxRow key={event.id} publicAuthor={event.pubkey}
+              read={!!inbox.activity.seen?.includes(event.id)} label={t(`mobile.inbox.type.${reason}`)} time={formatTime(event.created_at * 1000)}
+              preview={reason === 'repost' ? '' : event.content.slice(0, 240)} onClick={() => inbox.openSocial(event.id, target)} />)}
+          </List>
+        </> : !tabHasItems ? (
           <Text as="div" size="sm" tone="muted" className="px-4 py-8 text-center">
             {notifTab === 'mentions'
               ? t('shell.desktop.inbox.caughtUpMentions')

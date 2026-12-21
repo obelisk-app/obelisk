@@ -19,6 +19,7 @@
   "clearCacheTitle": "Where your direct messages are kept",
   "clearCacheAlert": "Direct messages you have opened are kept on this device, encrypted with a key your signer unlocks once per visit. To remove them, open Settings > Data on this device.",
   "conversationOptions": "Conversation options",
+  "searchConversations": "Search conversations",
   "viewProfile": "View profile",
   "new": "New DM",
   "noConversations": "No conversations yet",

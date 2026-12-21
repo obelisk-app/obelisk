@@ -1,5 +1,6 @@
 {
   "inbox": {
+    "unread": "{count, plural, one {# notificación sin leer} other {# notificaciones sin leer}}",
     "title": "Bandeja de entrada",
     "empty": "Todavía no hay notificaciones",
     "markAllRead": "Marcar todo como leído",
