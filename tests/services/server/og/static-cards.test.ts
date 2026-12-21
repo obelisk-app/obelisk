@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { translator } from '@tests/support/intl';
 import { LOCALES } from '@/i18n';
@@ -34,6 +35,26 @@ function pngsUnder(dir: string): string[] {
 }
 
 describe('the static preview cards', () => {
+  it('gives each guide its own SVG portrait, shared across translations, beside the two-tone brand mark', async () => {
+    const portraits = new Map<string, string>();
+    for (const locale of LOCALES) {
+      const t = translator(locale);
+      for (const { ref, element, file } of await staticCards(t, locale)) {
+        if (!('guide' in ref)) continue;
+        const card = new DOMParser().parseFromString(renderToStaticMarkup(element), 'text/html');
+        const drawings = card.querySelectorAll('svg');
+        expect(drawings, file).toHaveLength(2);
+        expect(drawings[0].querySelectorAll('path'), file).toHaveLength(2);
+        expect(card.body.textContent, file).toContain(t('guides.article.readTime'));
+        const portrait = drawings[1].outerHTML;
+        if (portraits.has(ref.guide)) expect(portrait, file).toBe(portraits.get(ref.guide));
+        portraits.set(ref.guide, portrait);
+      }
+    }
+    expect(portraits.size).toBeGreaterThan(0);
+    expect(new Set(portraits.values()).size).toBe(portraits.size);
+  });
+
   it('are drawn from today\'s copy and design (run `npm run snap-og` if this fails)', async () => {
     const now = await current();
     expect(Object.keys(manifest).sort()).toEqual(Object.keys(now).sort());

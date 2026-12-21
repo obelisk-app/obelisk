@@ -4,8 +4,7 @@ import OgArt from '@/assets/illustrations/seo/OgArt';
 import ObeliskOgMark from '@/assets/brand/ObeliskOgMark';
 
 /**
- * A page's 1200x630 preview card, in the look of the guide cards
- * (`src/components/guides/article/GuideOgCard.tsx`): the dark-to-olive gradient,
+ * A page's 1200x630 preview card: the dark-to-olive gradient,
  * the green obelisk mark and wordmark, a green label, the page's title and
  * description, its address in the footer, and the page's own illustration.
  *
