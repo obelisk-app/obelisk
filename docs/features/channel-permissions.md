@@ -1,6 +1,6 @@
 # Channel permissions
 
-Open the channel gear on desktop or phone. The controls reflect your active account on the current relay. Browsing the channel or role list does not sign a role change. If a creator was demoted, a current admin must promote them again. Display badges in relay appearance settings do not grant access.
+Open the channel gear or hold a channel in the phone list. The phone menu includes **Copy link** and, for authorized accounts, **Channel settings**. This works for voice rooms without joining a call. The controls reflect your active account on the current relay. Browsing the channel or role list does not sign a role change. If a creator was demoted, a current admin must promote them again. Display badges in relay appearance settings do not grant access.
 
 | Role | What it means here |
 |---|---|

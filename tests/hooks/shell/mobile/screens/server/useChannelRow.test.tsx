@@ -16,9 +16,9 @@ beforeEach(() => useChannelPrefsStore.setState({ prefs: {} }));
 afterEach(() => vi.useRealTimers());
 
 describe('useChannelRow', () => {
-  it('has a menu for a text channel on a relay, not for voice or with no relay', () => {
+  it('has a menu for text and dedicated voice on a selected relay', () => {
     expect(run(() => useChannelRow(group({ id: 'g' }))).current.hasMenu).toBe(true);
-    expect(run(() => useChannelRow(group({ id: 'v', kind: 'voice-sfu' }))).current.hasMenu).toBe(false);
+    expect(run(() => useChannelRow(group({ id: 'v', kind: 'voice-sfu' }))).current.hasMenu).toBe(true);
     expect(run(() => useChannelRow(group({ id: 'g' })), { currentRelayUrl: '' }).current.hasMenu).toBe(false);
   });
 

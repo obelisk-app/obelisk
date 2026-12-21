@@ -9,7 +9,7 @@ import { MUTE_OPTIONS, NOTIFY_OPTIONS } from '@/constants/chat/channel';
 import { ChannelSheetRow } from './ChannelSheetRow';
 
 /** The phone's long-press version of the channel menu, as a sheet with drill-in views. */
-export function ChannelActionSheet({ target, onClose }: { target: ChannelMenuTarget; onClose: () => void }) {
+export function ChannelActionSheet({ target, onClose, onSettings }: { target: ChannelMenuTarget; onClose: () => void; onSettings?: () => void }) {
   const t = useTranslations();
   const vm = useChannelActionSheet(target, onClose);
 
@@ -23,6 +23,7 @@ export function ChannelActionSheet({ target, onClose }: { target: ChannelMenuTar
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {vm.view === 'main' && <>
+          {onSettings && <ChannelSheetRow label={t('shell.desktop.channel.settings')} onClick={onSettings} testId="channel-menu-settings" chevron />}
           <ChannelSheetRow label={t('chat.channelMenu.markRead')} onClick={vm.markRead} testId="channel-menu-mark-read" disabled={!target.hasUnread} />
           {target.canFollow !== false && <ChannelSheetRow
             label={vm.following ? t('chat.channelMenu.unfollow') : t('chat.channelMenu.follow')}

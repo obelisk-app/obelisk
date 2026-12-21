@@ -1,10 +1,11 @@
-import { useRef, useState, type MouseEvent } from 'react';
-import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useAdmins, useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
+import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { isChannelMuted, useChannelPref } from '@/store/chat/channel-prefs';
 import { useUnreadMentionCardsForChannel } from '@/hooks/notifications/useNotificationSelectors';
 import { useCachedChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
-import { isVoiceKind, rowAttention } from '@/utils/shell/mobile/channel-row';
+import { rowAttention } from '@/utils/shell/mobile/channel-row';
 
 /** A touch held this long opens the channel menu. */
 const LONG_PRESS_MS = 500;
@@ -12,8 +13,7 @@ const LONG_PRESS_MS = 500;
 /**
  * Long-press (or right-click) a channel row for the channel menu: mark read,
  * follow, mute, notification level, copy link. The tap that ends a long
- * press does not also open the channel. Voice channels, and rows with no
- * relay yet, have no menu.
+ * press does not also open the channel or join a call.
  */
 export function useChannelRow(group: JsGroup, subchannel?: boolean) {
   const relay = useCurrentRelayUrl();
@@ -21,15 +21,18 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
   const myPubkey = useMyPubkey();
   const highlights = useCachedChannelHighlights(group.id, myPubkey);
   const mentionCards = useUnreadMentionCardsForChannel(relay, group.id);
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Identity changes even on a round trip to a relay with the same channel id.
+  const scope = useMemo(() => ({ relay, id: group.id, myPubkey }), [relay, group.id, myPubkey]);
+  const [menu, setMenu] = useState<typeof scope | null>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressFired = useRef(false);
   const cancelPress = () => {
     if (pressTimer.current) clearTimeout(pressTimer.current);
     pressTimer.current = null;
   };
+  useEffect(() => () => { cancelPress(); pressFired.current = false; }, [scope]);
   return {
-    hasMenu: !isVoiceKind(group.kind) && !!relay,
+    hasMenu: !!relay,
     target: {
       relay,
       channelId: group.id,
@@ -37,18 +40,20 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
       canFollow: !!subchannel || !!pref.unfollowed,
       hasUnread: highlights.unread > 0 || mentionCards > 0,
     },
-    menuOpen,
-    closeMenu: () => setMenuOpen(false),
+    menuOpen: menu === scope,
+    closeMenu: () => { pressFired.current = false; setMenu(null); },
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
-      setMenuOpen(true);
+      if (pressTimer.current) pressFired.current = true;
+      cancelPress();
+      setMenu(scope);
     },
     onTouchStart: () => {
       pressFired.current = false;
       cancelPress();
       pressTimer.current = setTimeout(() => {
         pressFired.current = true;
-        setMenuOpen(true);
+        setMenu(scope);
       }, LONG_PRESS_MS);
     },
     cancelPress,
@@ -60,6 +65,18 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
       pressFired.current = false;
     },
   };
+}
+
+/** Only the open menu subscribes to channel roles and relay policy. */
+export function useChannelRowMenu(group: JsGroup) {
+  const relay = useCurrentRelayUrl();
+  const me = useMyPubkey();
+  const admins = useAdmins(group.id);
+  const rights = useChannelRights(group, relay, me);
+  const admin = !!me && admins.includes(me);
+  const allowed = !!me && !rights.banned.includes(me) && (admin || rights.canEdit);
+  const [editing, setEditing] = useState(false);
+  return { rights, admin, editing: editing && allowed, edit: allowed ? () => setEditing(true) : undefined };
 }
 
 /** One channel row's look: its name, whether it is muted or quiet, and its counts. */
