@@ -4,12 +4,13 @@ import Button from '@/components/ui/buttons/Button';
 import { avatarInitials, displayNameFor } from '@/utils/identity/display-name';
 import { relativeTime } from '@/utils/format/relative-time';
 import { useUserMetadata } from '@/services/nostr-bridge';
+import { useAuthor } from '@/hooks/social/profile/useAuthor';
 import { MentionText } from '@/components/chat/mentions/MentionText';
 import { useLocale, useTranslations } from 'next-intl';
 import { avatarStyle } from '@/utils/shell/mobile/avatar-style';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 
-/** Shared card chrome for both notification streams. */
+/** Only public activity needs to look up senders on social relays. */
 export function NotificationCard({
   senderPubkey,
   preview,
@@ -19,6 +20,7 @@ export function NotificationCard({
   label,
   icon,
   typeClass,
+  publicActivity,
   onJump,
 }: {
   senderPubkey: string;
@@ -29,11 +31,14 @@ export function NotificationCard({
   label: string;
   icon?: React.ReactNode;
   typeClass: string;
+  publicActivity?: boolean;
   onJump: () => void;
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const meta = useUserMetadata(senderPubkey);
+  const cached = useUserMetadata(senderPubkey);
+  const author = useAuthor(publicActivity ? senderPubkey : null);
+  const meta = publicActivity ? author : cached;
   const name = displayNameFor(senderPubkey, meta);
   return (
     <Button

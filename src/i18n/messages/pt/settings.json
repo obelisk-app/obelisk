@@ -342,12 +342,12 @@
     },
     "presets": {
       "title": "Valores de zap",
-      "intro": "Selecionar um destes emojis paga imediatamente. Todos os zaps compartilham um total.",
+      "intro": "Escolha os valores do menu Zap. Confira o destinatário e o valor antes de enviar. As reações com emojis são sempre gratuitas.",
       "emoji": "Emoji",
       "amount": "Valor (sats)",
       "add": "Adicionar valor",
       "invalid": "Use emojis únicos e valores inteiros positivos. O primeiro deve ser ⚡.",
-      "details": "Detalhes de zaps e reações"
+      "details": "Detalhes dos zaps"
     }
   },
   "localData": {

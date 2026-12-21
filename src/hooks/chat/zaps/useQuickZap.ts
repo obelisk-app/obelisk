@@ -8,7 +8,7 @@ import type { ZapTarget } from '@/store/chat/message-zap';
 import { errorText } from '@/utils/errors/error-text';
 import { MARKER_NO_BRIDGE } from '@/constants/wallet/zap';
 
-/** Immediate emoji and slash-command payments; sendZap guards every entry point. */
+/** Explicit slash-command payments. Reactions have no wallet path. */
 export function useQuickZap() {
   const t = useTranslations();
   const signer = useNipSigner();

@@ -33,11 +33,22 @@
     "dms": "MDs"
   },
   "inbox": {
+    "social": "Social",
+    "mine": "Mis interacciones",
+    "likes": "Me gusta",
+    "emoji": "Emojis",
+    "zaps": "Zaps",
+    "emptySocial": "No se encontró actividad pública en estos relays.",
+    "zapHint": "Solo recibos públicos con remitente identificado. Verificá el pago en tu billetera.",
     "mentions": "@menciones",
     "caughtUp": "Estás al día",
     "emptyDms": "Los mensajes directos que no abriste aparecen acá.",
     "emptyMentions": "Cuando alguien te mencione con @ en este relay, aparecerá acá.",
     "type": {
+      "quote": "Citó una publicación",
+      "reaction": "Reaccionó",
+      "repost": "Republicó",
+      "comment": "Comentó",
       "mention": "@ Te mencionó",
       "reply": "↩ Te respondió"
     }

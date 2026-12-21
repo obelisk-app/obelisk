@@ -32,7 +32,7 @@ export function MessageActionsSheet({
         <div className="sheet-handle" />
         <div className="ma-quick-reactions">
           {vm.quickReactions.map((e) => (
-            <Button variant="bare" key={e} title={vm.reactionTitle(e)} aria-label={vm.reactionTitle(e)} className="ma-quick-react" onClick={() => vm.quickReact(e)}>{e}<span className="text-[9px] leading-none">{vm.reactionAmount(e)}</span></Button>
+            <Button variant="bare" key={e} title={vm.reactionTitle(e)} aria-label={vm.reactionTitle(e)} className="ma-quick-react" onClick={() => vm.quickReact(e)}>{e}</Button>
           ))}
         </div>
         {vm.pickerOpen && (

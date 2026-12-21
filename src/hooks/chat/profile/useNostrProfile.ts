@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
-import type { JsUserMetadata } from '@/services/nostr-bridge';
+import { useBridge, type JsUserMetadata } from '@/services/nostr-bridge';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
 import type { ComposerMode } from '@/hooks/social/composer/useNoteDraft';
 import { copyWithToast } from '@/services/common/clipboard';
@@ -25,21 +25,31 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
   const relays = usePreferences().socialRelays;
   const follow = useProfileFollow(pubkey, relays);
   const { tab, setTab, state, visibleNotes, media } = useProfileFeed(pubkey, relays, initialNotes);
+  const bridge = useBridge();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const reload = state.refresh;
+  const refresh = useCallback(() => {
+    reload();
+    if (bridge) void Promise.resolve().then(() => bridge.refreshUserMetadata(pubkey)).catch(() => {});
+  }, [bridge, pubkey, reload]);
 
   const [composer, setComposer] = useState<ComposerMode | null>(null);
   const [expandedMedia, setExpandedMedia] = useState<string | null>(null);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [openArticle, setOpenArticle] = useState<NostrEvent | null>(null);
+  const [historyOwner, setHistoryOwner] = useState<string>();
   // The You tab scrolls its header and all four feeds in the same element.
   // Reattach after returning from an inline thread or article.
   const [scrolled, setScrolled] = useState<HTMLDivElement | null>(null);
   const ownProfileRef = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node;
     if (!node) return;
     const update = () => setScrolled(node.scrollTop > Math.max(360, node.clientHeight / 2) ? node : null);
     update();
     node.addEventListener('scroll', update, { passive: true });
     return () => {
       node.removeEventListener('scroll', update);
+      scrollRef.current = null;
       setScrolled(null);
     };
   }, []);
@@ -55,6 +65,7 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
     follow,
     isMe: follow.isMe,
     ownProfileRef,
+    scrollRef, refresh,
     backToTop: scrolled ? () => scrolled.scrollTo({ top: 0, behavior: scrollBehavior() }) : undefined,
     displayName,
     tab,
@@ -66,6 +77,9 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
     expandedMedia,
     openNoteId,
     openArticle,
+    historyOpen: follow.isMe && historyOwner === pubkey,
+    showHistory: () => setHistoryOwner(pubkey),
+    closeHistory: () => setHistoryOwner(undefined),
     setExpandedMedia,
     setOpenNoteId,
     closeMedia: () => setExpandedMedia(null),

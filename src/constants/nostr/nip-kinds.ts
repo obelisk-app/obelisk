@@ -223,6 +223,7 @@ export const KIND_NWC_RESPONSE = 23195;
  */
 export const KIND_REPOST = 6;
 export const KIND_GENERIC_REPOST = 16;
+export const KIND_ZAP_REQUEST = 9734;
 export const KIND_ZAP_RECEIPT = 9735;
 export const KIND_PICTURE = 20;
 export const KIND_VIDEO = 21;

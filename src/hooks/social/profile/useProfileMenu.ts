@@ -17,12 +17,14 @@ export function useProfileMenu({
   pubkey,
   displayName,
   onZap,
+  onHistory,
   onBeforeAction,
   address,
 }: {
   pubkey: string;
   displayName: string;
   onZap?: () => void;
+  onHistory?: () => void;
   onBeforeAction?: () => void;
   address?: string | null;
 }) {
@@ -49,6 +51,7 @@ export function useProfileMenu({
     open,
     toggle: () => setOpen((value) => !value),
     close,
+    showHistory: () => { close(); onHistory?.(); },
     url,
     npub: safeNpub(pubkey),
     muted,

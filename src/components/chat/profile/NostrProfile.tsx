@@ -22,6 +22,7 @@ import { ComposeButton } from '@/components/social/feed/FeedControls';
 import NoteComposer from '@/components/social/composer/NoteComposer';
 import MobileComposer from '@/components/social/composer/MobileComposer';
 import NoteThread from '@/components/social/note/NoteThread';
+import InteractionHistory from '@/components/social/note/InteractionHistory';
 import ArticleReader from '@/components/social/article/ArticleReader';
 import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
@@ -88,7 +89,11 @@ export default function NostrProfile({
   // opening in a modal on top of it: same reasoning as the feed, a card
   // with a dimmed backdrop gives an article less room than the list it came
   // from.
-  const reader = vm.openArticle ? (
+  const reader = vm.historyOpen ? (
+      <InlineReader title={t('mobile.inbox.mine')} onBack={vm.closeHistory} testId="profile-interactions">
+        <InteractionHistory />
+      </InlineReader>
+    ) : vm.openArticle ? (
       <InlineReader
         title={t('social.article')}
         onBack={vm.closeArticle}
@@ -111,7 +116,7 @@ export default function NostrProfile({
     {reader}
     <div
       style={reader ? { display: 'none' } : undefined}
-      ref={mobile && settingsMode && vm.isMe ? vm.ownProfileRef : undefined}
+      ref={publicProfile ? undefined : mobile && settingsMode && vm.isMe ? vm.ownProfileRef : vm.scrollRef}
       className={publicProfile ? 'profile-view-screen' : (settingsMode ? '' : 'screen active') + ' profile-view-screen flex h-full min-h-0 flex-col overflow-y-auto bg-lc-black'}
       data-testid="nostr-profile"
     >
@@ -128,6 +133,7 @@ export default function NostrProfile({
         onClose={onClose}
         onEditProfile={onEditProfile}
         onOpenSettings={onOpenSettings}
+        onHistory={vm.isMe && !publicProfile ? vm.showHistory : undefined}
         onCopyNpub={vm.copyNpub}
         onExpandMedia={vm.setExpandedMedia}
       />
@@ -173,7 +179,8 @@ export default function NostrProfile({
 
       <div className="profile-feed-content min-h-40 flex-1" aria-live="polite" role="tabpanel">
           <FeedList
-            state={{ ...vm.state, notes: vm.visibleNotes }}
+            state={{ ...vm.state, notes: vm.visibleNotes, refresh: vm.refresh }}
+            scrollRef={publicProfile ? undefined : vm.scrollRef}
             grid={vm.tab === 'media' ? <MediaGrid items={vm.media} onOpen={vm.setExpandedMedia} /> : undefined}
             manualPagination={!!publicProfile}
             onOpenProfile={onOpenProfile}

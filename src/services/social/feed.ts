@@ -14,6 +14,7 @@ import { findReplyParentId, findRootEventId, relaysForAuthor } from '@nostr-wot/
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { kindsForFilter, type ContentFilter } from './kinds';
 import { querySocial } from './pool';
+import { followingRoutes } from './following-routes';
 import type { FeedRead } from './feed-query';
 import { FEED_PAGE_SIZE, FEED_MAX_NOTES, AUTHORS_PER_FILTER } from '@/constants/social/feed';
 
@@ -137,10 +138,8 @@ export async function loadGlobalFeed(
 /**
  * Notes from the people you follow.
  *
- * Note this does NOT do per-author outbox (NIP-65) resolution: doing so for a
- * 1000-follow list would mean a thousand kind-10002 lookups and hundreds of
- * sockets. Following reads the configured social relay set; outbox routing is
- * reserved for single-author reads (`loadProfileFeed`) and for publishing.
+ * Resolve outboxes in batches within the approved set. A failed relay must
+ * not discard another relay's results or turn a total outage into an empty page.
  */
 export async function loadFollowingFeed(
   authors: readonly string[],
@@ -148,13 +147,18 @@ export async function loadFollowingFeed(
 ): Promise<NostrEvent[]> {
   if (authors.length === 0) return [];
   const limit = opts.limit ?? FEED_PAGE_SIZE;
-  const filters = chunkItems(authors, AUTHORS_PER_FILTER).map((chunk) => ({
-    ...baseFilter(limit, opts.until, opts.filter),
-    authors: chunk,
+  const plan = opts.relays?.length && opts.read ? await followingRoutes(authors, opts.relays, opts.read.signal)
+    : [{ authors: [...authors], relays: opts.relays }];
+  const replies = await Promise.allSettled(plan.map(async group => {
+    const filters = chunkItems(group.authors, AUTHORS_PER_FILTER).map(chunk => ({ ...baseFilter(limit, opts.until, opts.filter), authors: chunk }));
+    const batch = await querySocial(filters, { relays: group.relays, read: opts.read });
+    opts.read?.signal.throwIfAborted();
+    if (plan.length > 1 && batch.length) opts.read?.onBatch?.(batch);
+    return batch;
   }));
-  const events = await querySocial(filters, {
-    relays: opts.relays, read: opts.read,
-  });
+  opts.read?.signal.throwIfAborted();
+  if (replies.length && replies.every(reply => reply.status === 'rejected')) throw replies[0].reason;
+  const events = replies.flatMap(reply => reply.status === 'fulfilled' ? reply.value : []);
   // Filter by author AND kind on the way in: see `noteMatchesSource`.
   const allowed = new Set(authors);
   return mergeNotes(

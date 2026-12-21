@@ -49,19 +49,24 @@ describe('ReactionPills', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('shows one combined total and pays the base amount immediately', () => {
+  it('opens total details without paying', () => {
     const a = actions();
     mount(a, zaps([[A, 21], [B, 1000]]));
-    fireEvent.click(screen.getByRole('button', { name: /1,021/ }));
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'm', recipientPubkey: B }), 21);
+    const summary = screen.getByTitle('Zap details');
+    expect(summary).toHaveTextContent('1,021');
+    fireEvent.click(summary);
+    expect(screen.getByTestId('unified-zap')).toHaveAttribute('open');
+    expect(pay).not.toHaveBeenCalled();
     expect(screen.getAllByTestId('unified-zap')).toHaveLength(1);
   });
 
-  it('disables the zap pill on your own message', () => {
+  it('also lets the author inspect the total', () => {
     const a = actions({ msg: { id: 'm', pubkey: A } as never });
     const bridge = fakeBridge({ myPubkey: A });
     renderWithBridge(<ReactionPills actions={a} zapTotal={zaps([[A, 5]])} isAdmin={false} />, bridge);
-    expect(screen.getByRole('button', { name: /5/ })).toBeDisabled();
+    fireEvent.click(screen.getByTitle('Zap details'));
+    expect(screen.getByTestId('unified-zap')).toHaveAttribute('open');
+    expect(pay).not.toHaveBeenCalled();
   });
 
   it('a pill shows the emoji and count, names who reacted, and reacts on click', () => {
@@ -124,11 +129,12 @@ describe('ReactionPills', () => {
   });
 });
 
-it('merges unpaid lightning reactions without counting them as sats or rendering another pill', () => {
+it('keeps a free lightning reaction separate from sats', () => {
   mount(actions({ counts: [pill({ emoji: '⚡' })], reactions: [
     { id: 'plain', pubkey: A, emoji: '⚡' },
     { id: 'paid', pubkey: B, emoji: '⚡', zapMarker: true },
   ] }), zaps([[B, 21]]));
   expect(screen.getAllByTestId('unified-zap')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: /21 sats.*1 unpaid reaction/ })).toBeTruthy();
+  expect(screen.getByTitle('Zap details')).toHaveTextContent('21 sats');
+  expect(screen.getByTitle('React')).toHaveTextContent('⚡1');
 });

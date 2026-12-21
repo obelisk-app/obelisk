@@ -100,6 +100,7 @@ export default function FeedList({
 
   return (
     <div data-testid={grid ? 'feed-grid' : 'feed-list'}>
+      {state.refreshing && <div role="status" className="flex justify-center py-2 text-xs text-lc-green">{t('social.refreshing')}</div>}
       {header}
       {error && (
         <div role="status" className="flex items-center justify-center gap-3 p-3 text-sm text-lc-muted">

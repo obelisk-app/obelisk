@@ -45,7 +45,7 @@ export function useChannelMessage({
   return {
     meta,
     name: displayNameFor(msg.pubkey, meta),
-    grouped: grouped.filter((r) => r.emoji.replace(/\uFE0F/g, '') !== '⚡'),
+    grouped,
     /** A tap adds or takes back only the viewer's own reaction. */
     toggleReaction: (r: GroupedReaction) =>
       void toggle(r.emoji, r.customEmojis, r.myReactionId),

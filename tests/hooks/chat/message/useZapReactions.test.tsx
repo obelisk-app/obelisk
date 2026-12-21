@@ -12,29 +12,36 @@ const message = { id: 'message', pubkey: 'c'.repeat(64) };
 beforeEach(() => { pay.mockClear(); setPreference('zapPresets', DEFAULT_ZAP_PRESETS); });
 
 describe('configured zap reactions', () => {
-  it('pays the configured amount even when a plain reaction already exists', async () => {
-    const bridge = fakeBridge();
+  it('retracts a plain reaction even when that emoji is a wallet preset', async () => {
+    const removeReaction = vi.fn();
+    const bridge = fakeBridge({}, { removeReaction });
     const { result } = renderHook(() => useMessageReactions(message, 'g', [
       { id: 'plain', pubkey: 'me', emoji: '🔥' },
       { id: 'marker', pubkey: 'me', emoji: '⚡', zapMarker: true },
     ], 'me'), { wrapper: bridgeWrapper(bridge) });
     expect(result.current.grouped.map((r) => r.emoji)).toEqual(['🔥']);
     await act(async () => { await result.current.toggle('🔥', {}, 'plain'); });
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'message', recipientPubkey: message.pubkey }), 210);
+    expect(removeReaction).toHaveBeenCalledWith('g', 'plain');
+    expect(pay).not.toHaveBeenCalled();
   });
 
-  it('uses updated settings for the next emoji payment', async () => {
+  it('keeps lightning free after changing the preset', async () => {
     setPreference('zapPresets', [{ emoji: '⚡', amountSats: 42 }]);
-    const { result } = renderHook(() => useMessageReactions(message, 'g', [], 'me'), { wrapper: bridgeWrapper(fakeBridge()) });
+    const sendReaction = vi.fn();
+    const { result } = renderHook(() => useMessageReactions(message, 'g', [], 'me'), { wrapper: bridgeWrapper(fakeBridge({}, { sendReaction })) });
     await act(async () => { await result.current.toggle('⚡'); });
-    expect(pay).toHaveBeenCalledWith(expect.anything(), 42);
+    expect(sendReaction).toHaveBeenCalledOnce();
+    expect(pay).not.toHaveBeenCalled();
     setPreference('zapPresets', DEFAULT_ZAP_PRESETS);
   });
-  it('matches the same paid emoji with or without a presentation selector', async () => {
+  it('never charges for a heart with or without a presentation selector', async () => {
     setPreference('zapPresets', [{ emoji: '⚡', amountSats: 21 }, { emoji: '❤️', amountSats: 500 }]);
-    const { result } = renderHook(() => useMessageReactions(message, 'g', [], 'me'), { wrapper: bridgeWrapper(fakeBridge()) });
+    const sendReaction = vi.fn();
+    const { result } = renderHook(() => useMessageReactions(message, 'g', [], 'me'), { wrapper: bridgeWrapper(fakeBridge({}, { sendReaction })) });
     await act(async () => { await result.current.toggle('❤'); });
-    expect(pay).toHaveBeenCalledWith(expect.anything(), 500);
+    await act(async () => { await result.current.toggle('❤️'); });
+    expect(sendReaction).toHaveBeenCalledTimes(2);
+    expect(pay).not.toHaveBeenCalled();
     setPreference('zapPresets', DEFAULT_ZAP_PRESETS);
   });
 

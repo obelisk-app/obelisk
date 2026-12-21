@@ -48,9 +48,9 @@ export function useFeedList({
 
   useEffect(() => {
     const scroller = findScroller();
-    if (!scroller || scroller instanceof Window) return undefined;
+    if (!scroller || scroller instanceof Window || refreshing) return undefined;
     return watchPullToRefresh(scroller, refresh, lastRefreshRef);
-  }, [findScroller, refresh]);
+  }, [findScroller, refresh, refreshing]);
 
   const reveal = () => {
     state.showPending();

@@ -43,10 +43,11 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
             className="mb-3"
           />
           <div className="mb-3 flex flex-wrap gap-2">
-            {vm.quickAmounts.map((a) => (
+            {vm.zapPresets.map(({ emoji, amountSats: a }) => (
               <Button
                 variant="bare"
-                key={a}
+                key={emoji}
+                aria-pressed={vm.amount === a}
                 type="button"
                 onClick={() => vm.setAmount(a)}
                 className={`rounded-full border px-3 py-1 text-xs transition-colors ${
@@ -55,7 +56,7 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
                     : 'border-lc-border text-lc-white hover:bg-lc-border/40'
                 }`}
               >
-                {formatNumber(a)}
+                <span aria-hidden="true">{emoji}</span> {formatNumber(a)}
               </Button>
             ))}
           </div>

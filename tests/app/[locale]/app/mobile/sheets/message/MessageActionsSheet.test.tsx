@@ -70,19 +70,15 @@ describe('MessageActionsSheet', () => {
     mount();
     expect(screen.queryByTestId('mobile-msg-actions-delete')).toBeNull();
   });
-  it('pays the preset immediately from a message with channel context', () => {
-    mount({ msg: { ...MSG, groupId: 'g' } });
-    fireEvent.click(screen.getByTitle('Send 210 sats now'));
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ messageId: MSG.id, groupId: 'g' }), 210);
-  });
-
-  it('never emits an unpaid preset reaction when channel context is missing', () => {
+  it.each(['g', undefined])('keeps fire free with channel context %s', (groupId) => {
     const listener = vi.fn();
     window.addEventListener('obelisk-mobile:react', listener);
     try {
-      mount();
-      fireEvent.click(screen.getByTitle('Send 210 sats now'));
-      expect(listener).not.toHaveBeenCalled();
+      const { onZap } = mount({ msg: { ...MSG, groupId } });
+      fireEvent.click(screen.getByTitle('React 🔥'));
+      expect(listener.mock.calls[0][0].detail.emoji).toBe('🔥');
+      expect(onZap).not.toHaveBeenCalled();
+      expect(pay).not.toHaveBeenCalled();
     } finally { window.removeEventListener('obelisk-mobile:react', listener); }
   });
 

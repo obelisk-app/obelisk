@@ -29,7 +29,11 @@ Rules:
   opens authenticated sockets to whitelist-gated NIP-29 relays and produces
   the documented `Tried to send AUTH on a closed connection` loop.
 - Social writes go out as
-  `bridge.publishEvent(tpl, { extraRelays: socialRelays(), mode: 'replace' })`.
+  `bridge.publishEvent(tpl, { extraRelays: targets, mode: 'replace' })`.
+  The selected NIP-65 write relays for the author and read relays for tagged
+  recipients form the target set. Only configured social relays qualify.
+  Missing lists, over 32 recipients and deletions use the full approved set.
+  A changed session or relay selection during discovery cancels the send.
   `'replace'` (not the default `'merge'`) is what keeps kind-1 traffic off
   the group relay.
 - Group traffic is never published to social relays.
@@ -145,10 +149,12 @@ These are why several of the rules above are not simply "follow the NIP":
 
 `loadProfileFeed` starts the configured relays immediately while discovering
 the author's NIP-65 **write** relays. Only additional public destinations
-receive a second request. The
-**Following** feed deliberately does not: resolving NIP-65 per author across
-a 1000-follow list means a thousand kind-10002 lookups and hundreds of
-sockets. Following queries the configured social relay set only.
+receive a second request. **Following** pages batch discovery for up to 500
+uncached authors at once and group authors by approved write relays. The
+discovery deadline is 1.8 seconds. Missing or unusable lists retain all
+configured social relays. The account cache holds up to 2,000 routes for
+15 minutes (one minute for a miss). Live updates still use the configured
+set. Following never opens a new destination from a relay-list tag.
 
 ---
 
@@ -176,6 +182,14 @@ reshuffled the rows above it, and scrolling back up to re-read something
 replaced the page it was on. `applySort`'s settling window is bounded
 (`SETTLE_TICKS`) for the same reason: "Top" used to re-rank every four
 seconds for as long as the feed stayed mounted.
+
+### Pull refresh and My interactions
+
+Pull 60 pixels past the first row to refresh. Wheel and touch share a four-second cooldown. The distance back to the first row is excluded, as are zoom and horizontal gestures. In-app profiles explicitly pass their scroll container to `FeedList` so the gesture works while the paging sentinel is absent, including an empty profile. A profile pull reloads metadata and the current feed tab.
+
+Open your own profile menu or the mobile inbox and choose **My interactions**. `useInteractionHistory` requests recent public reactions and deletions (up to 200 per relay), or public zap receipts (up to 100) for the selected account, then fetches up to 100 target posts in one batch on the same configured social relays. The list belongs to the current account and relay selection. It excludes group records and hides loaded posts by muted and blocked authors. Deleted reactions disappear when the author's deletion is available. Reactions use the last `e` tag. `+` and empty reactions are likes; other reaction text, including custom emoji names, is shown under Emoji. An unavailable post can be retried in the reader.
+
+The Zaps filter requires a public sender `P` tag on a receipt, a matching signed request in `description`, the same post and recipient, a positive amount and a mainnet invoice reference. It lists each target once. It cannot establish settlement or certify an LNURL provider. Check the wallet for payment status. Anonymous, private, profile-only and address-only zaps and receipts without `P` are outside this view. No history action requests a signature or initiates a payment.
 
 ### Guarding what reaches a feed
 

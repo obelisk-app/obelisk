@@ -88,7 +88,7 @@ export function watchPullToRefresh(
   };
 
   const onWheel = (event: WheelEvent) => {
-    if (!atVeryTop() || event.deltaY >= 0) {
+    if (!atVeryTop() || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY >= 0) {
       pulled = 0;
       return;
     }
@@ -96,27 +96,38 @@ export function watchPullToRefresh(
     maybeRefresh();
   };
 
-  let touchStart: number | null = null;
+  let touchStart: { x: number; y: number } | null = null;
   const onTouchStart = (event: TouchEvent) => {
-    touchStart = atVeryTop() ? (event.touches[0]?.clientY ?? null) : null;
+    const point = event.touches[0];
+    touchStart = event.touches.length === 1 && point
+      ? { x: point.clientX, y: point.clientY + Math.max(0, scroller.scrollTop) } : null;
     pulled = 0;
   };
+  const cancel = () => { touchStart = null; pulled = 0; };
   const onTouchMove = (event: TouchEvent) => {
-    // Only the *start* has to be at the top. Re-checking here meant that
-    // the moment the browser rubber-banded (scrollTop going negative or
-    // the content shifting under the finger) the pull was abandoned
-    // halfway, which is why the gesture never fired on a phone.
     if (touchStart === null) return;
-    pulled = (event.touches[0]?.clientY ?? touchStart) - touchStart;
+    if (event.touches.length !== 1) return cancel();
+    const { clientX, clientY } = event.touches[0];
+    const dx = Math.abs(clientX - touchStart.x);
+    // Discount the distance spent scrolling back to the first row. Negative
+    // offsets during iOS overscroll still count as the top.
+    pulled = clientY - touchStart.y;
+    if (dx > PULL_THRESHOLD_PX / 2 && dx > pulled) return cancel();
+    if (!atVeryTop() || pulled < Math.max(PULL_THRESHOLD_PX, dx * 1.5)) return;
+    touchStart = null;
     maybeRefresh();
   };
 
   scroller.addEventListener('wheel', onWheel, { passive: true });
   scroller.addEventListener('touchstart', onTouchStart, { passive: true });
   scroller.addEventListener('touchmove', onTouchMove, { passive: true });
+  scroller.addEventListener('touchend', cancel);
+  scroller.addEventListener('touchcancel', cancel);
   return () => {
     scroller.removeEventListener('wheel', onWheel);
     scroller.removeEventListener('touchstart', onTouchStart);
     scroller.removeEventListener('touchmove', onTouchMove);
+    scroller.removeEventListener('touchend', cancel);
+    scroller.removeEventListener('touchcancel', cancel);
   };
 }

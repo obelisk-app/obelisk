@@ -10,6 +10,7 @@ import {
   useUnreadMentionCount,
 } from '@/hooks/notifications/useNotificationSelectors';
 import { markInboxStreamRead, type InboxStream } from '@/services/shell/mobile/inbox-read';
+import { useSocialActivity } from '@/hooks/notifications/useSocialActivity';
 
 /**
  * The phone inbox: the mentions on the active relay and the DM pings, one
@@ -23,8 +24,12 @@ export function useInboxScreen(_selectGroup: (groupId: string, kind: JsGroup['ki
   const dmNotifications = useDmNotifications();
   const lockedDms = useLockedDmCount();
   const bridge = useBridge();
-  const [tab, setTab] = useState<InboxStream>('mentions');
+  const [tab, setTab] = useState<InboxStream | 'social' | 'mine'>('mentions');
+  const [target, setTarget] = useState<string>();
+  const { scroll, ...activity } = useSocialActivity();
   return {
+    target, setTarget, activity, scroll,
+    openSocial: (id: string, note: string) => { activity.mark([id]); setTarget(note); },
     tab,
     setTab,
     mentions,
@@ -33,7 +38,7 @@ export function useInboxScreen(_selectGroup: (groupId: string, kind: JsGroup['ki
     unreadMentions: useUnreadMentionCount(relay),
     unreadDms: useUnreadDmNotificationCount(),
     isEmpty: tab === 'mentions' ? mentions.length === 0 : dmNotifications.length === 0 && lockedDms === 0,
-    markAllRead: () => markInboxStreamRead(tab, {
+    markAllRead: () => tab === 'mine' ? undefined : tab === 'social' ? activity.mark(activity.items.map(i => i.event.id)) : markInboxStreamRead(tab, {
       relay,
       groupIds: bridge ? Object.keys(bridge.messagesByGroup.get()) : [],
       peers: bridge ? Object.keys(bridge.dmsByPeer.get()) : [],

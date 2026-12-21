@@ -83,6 +83,33 @@ describe('watchAtTop', () => {
 
 describe('watchPullToRefresh', () => {
   const wheel = (el: HTMLElement, deltaY: number) => el.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+  const touch = (el: HTMLElement, type: string, x: number, y: number, fingers = 1) =>
+    el.dispatchEvent(Object.assign(new Event(type), { touches: Array(fingers).fill({ clientX: x, clientY: y }) }));
+
+  it('refreshes once when a drag goes past the top, excluding the distance back to row one', () => {
+    const el = scroller(120);
+    const refresh = vi.fn();
+    watchPullToRefresh(el, refresh, { current: 0 });
+    touch(el, 'touchstart', 20, 50);
+    el.scrollTop = 0;
+    touch(el, 'touchmove', 20, 175);
+    expect(refresh).not.toHaveBeenCalled();
+    el.scrollTop = -20;
+    touch(el, 'touchmove', 20, 235);
+    touch(el, 'touchmove', 20, 300);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores paging, pinching and cancelled drags', () => {
+    const el = scroller(0);
+    const refresh = vi.fn();
+    watchPullToRefresh(el, refresh, { current: 0 });
+    touch(el, 'touchstart', 10, 10); touch(el, 'touchmove', 200, 100);
+    touch(el, 'touchstart', 10, 10); touch(el, 'touchmove', 10, 90, 2);
+    touch(el, 'touchstart', 10, 10); touch(el, 'touchcancel', 10, 10); touch(el, 'touchmove', 10, 100);
+    el.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -90 }));
+    expect(refresh).not.toHaveBeenCalled();
+  });
 
   it('refreshes after a deliberate pull, once per cooldown', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(100_000);

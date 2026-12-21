@@ -33,11 +33,22 @@
     "dms": "DMs"
   },
   "inbox": {
+    "social": "Social",
+    "mine": "My interactions",
+    "likes": "Likes",
+    "emoji": "Emoji",
+    "zaps": "Zaps",
+    "emptySocial": "No public activity found on these relays.",
+    "zapHint": "Public receipts with a sender tag only. Check your wallet for payment status.",
     "mentions": "@mentions",
     "caughtUp": "All caught up",
     "emptyDms": "Direct messages you have not opened yet land here.",
     "emptyMentions": "When someone @-mentions you on this relay, it lands here.",
     "type": {
+      "quote": "Quoted a post",
+      "reaction": "Reacted",
+      "repost": "Reposted",
+      "comment": "Commented",
       "mention": "@ Mentioned you",
       "reply": "↩ Replied to you"
     }

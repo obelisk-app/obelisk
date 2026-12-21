@@ -6,24 +6,22 @@ channel. Both pay through the same wallet path, and there is no other.
 
 ## Zap presets and commands
 
-Settings > Wallet includes device-local zap presets: ⚡ 21, 🔥 100,
-🚀 1,000 and 💎 10,000 sats by default. The base ⚡ amount can be
+Settings > Wallet includes device-local zap presets: ⚡ 21, 🔥 210
+and 💎 420 sats by default. The base ⚡ amount can be
 changed; additional Unicode emoji presets can be added, edited or removed.
-Selecting a preset emoji pays immediately, including from the reaction picker.
-The desktop and mobile message Zap menu actions send the configured base
-amount immediately. Missing wallets or Lightning addresses produce feedback, never a free
-reaction in place of a payment.
+All emoji reactions are free. Message menus on desktop and mobile have a
+separate Zap action. It opens the recipient, amount and comment dialog.
+Selecting a preset changes the amount. Only the send button initiates payment.
 
 `/zap <npub|nprofile|hex|@mention>` opens that popup. Adding an amount,
 as in `/zap @person 21`, pays immediately. Text after the amount is the
 optional zap message: `/zap @person 21 thanks for the help`. A bare `/zap`
 or `/zap 21` keeps the popup for the inferred reply or last-message target.
 
-Desktop and mobile show one ⚡ pill containing the combined sats and a
-separately labeled unpaid reaction count. Details list payers and reactors;
-ordinary reactions may be removed there without initiating a payment. Larger
-preset emojis are sending shortcuts: all payments still publish the canonical
-⚡ marker. Plain emoji reactions from other clients never add sats.
+Desktop and mobile show the combined sats separately from free reactions.
+Tapping the sats total reveals details, including on the author's own message.
+Payments still publish the canonical ⚡ marker. A plain ⚡ reaction can be
+added or retracted like any other emoji and never adds sats.
 Markers and receipts with the same invoice count once; receipt data takes
 precedence. Group zap subscriptions use the bridge and the active relay only.
 Legacy amount-bearing zap markers remain supported, as before; they are

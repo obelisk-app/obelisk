@@ -90,15 +90,15 @@ describe('message hover toolbar', () => {
     useMessageZapStore.setState({ target: null });
   });
 
-  it('offers labeled zap presets alongside recent reactions and message controls', () => {
+  it('offers recent reactions and message controls', () => {
     pushRecentEmoji('🦀');
     renderRow();
     const bar = screen.getByTestId('message-toolbar');
     const buttons = within(bar).getAllByRole('button');
-    expect(buttons.length).toBeGreaterThan(7);
+    expect(buttons.length).toBe(7);
     const quick = within(bar).getAllByTestId('message-quick-reaction');
-    expect(quick.map((b) => b.textContent)).toEqual(expect.arrayContaining(['⚡', '🔥', '💎']));
-    expect(within(bar).getByTitle('Send 21 sats now')).toBeTruthy();
+    expect(quick.map((b) => b.textContent)).toEqual(['🦀', '🔥', '⚡']);
+    expect(within(bar).getByTitle('React ⚡')).toBeTruthy();
     for (const id of ['message-add-reaction', 'message-reply', 'message-forward', 'message-more']) {
       expect(within(bar).getByTestId(id).querySelector('svg')).not.toBeNull();
     }
@@ -122,11 +122,12 @@ describe('message hover toolbar', () => {
     expect(document.activeElement).toBe(more);
   });
 
-  it('a zap preset pays immediately without sending a free reaction', () => {
+  it('lightning reacts without touching the wallet', () => {
     renderRow();
-    fireEvent.click(screen.getByTitle('Send 21 sats now'));
-    expect(quickZap).toHaveBeenCalledWith(expect.objectContaining({ messageId: msg.id, recipientPubkey: msg.pubkey }), 21);
-    expect(sendReaction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle('React ⚡'));
+    expect(quickZap).not.toHaveBeenCalled();
+    expect(sendReaction).toHaveBeenCalledTimes(1);
+    expect(useMessageZapStore.getState().target).toBeNull();
   });
 
   it('reply button replies', () => {
@@ -136,12 +137,12 @@ describe('message hover toolbar', () => {
     expect(onReply).toHaveBeenCalledWith(msg);
   });
 
-  it('⋯ opens a menu with zap presets, recent reactions, and icon rows', () => {
+  it('⋯ opens a menu with recent reactions and a separate Zap action', () => {
     renderRow();
     fireEvent.click(screen.getByTestId('message-more'));
     const menu = screen.getByTestId('message-menu');
     expect(within(menu).getAllByTestId('message-menu-quick-reaction').length).toBeGreaterThanOrEqual(4);
-    expect(within(menu).getByTitle('Send 420 sats now')).toBeTruthy();
+    expect(within(menu).getByTitle('React 🔥')).toBeTruthy();
     for (const id of ['message-menu-add-reaction', 'message-menu-reply', 'message-menu-forward', 'message-menu-zap', 'message-menu-copy-text', 'message-menu-copy-link', 'message-menu-mute']) {
       expect(within(menu).getByTestId(id).querySelector('svg')).not.toBeNull();
     }

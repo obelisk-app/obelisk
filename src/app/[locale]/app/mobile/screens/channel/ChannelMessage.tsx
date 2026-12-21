@@ -127,7 +127,7 @@ export const ChannelMessage = memo(function ChannelMessage({
             </Button>
           </div>
         )}
-        <UnifiedZapPill message={msg} groupId={groupId} reactions={reactions} total={zapTotal} isAdmin={isAdmin} />
+        <UnifiedZapPill total={zapTotal} />
         {vm.grouped.length > 0 && (
           <div className="reactions">
             {vm.grouped.map((r) => (

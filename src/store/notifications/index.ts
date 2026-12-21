@@ -87,6 +87,7 @@ export interface DmNotification {
 }
 
 export interface NotificationsPersisted {
+  socialSeen?: string[];
   /** Newest-first mention cards, keyed by normalized relay URL. */
   mentionsByRelay: Record<string, MentionNotification[]>;
   /**
@@ -101,6 +102,7 @@ export interface NotificationsPersisted {
 }
 
 interface NotificationsActions {
+  markSocialSeen: (ids: string[]) => void;
   visitRail: (relay: string) => void;
   /**
    * Stamp a first-connect floor for `relay` if it has never been seen.
@@ -141,6 +143,7 @@ interface NotificationsActions {
 export type NotificationsStore = NotificationsPersisted & NotificationsActions;
 
 export const NOTIFICATIONS_INITIAL: NotificationsPersisted = {
+  socialSeen: undefined,
   mentionsByRelay: {},
   mentionCursorByRelay: {},
   railVisitedAt: undefined,
@@ -156,6 +159,7 @@ export const useNotificationsStore = create<NotificationsStore>()(
   persist(
     (set, get) => ({
       ...NOTIFICATIONS_INITIAL,
+      markSocialSeen: (ids) => set(state => ({ socialSeen: [...new Set([...ids, ...(state.socialSeen ?? [])])].slice(0, 500) })),
 
       registerRelay: (relay) => set((state) => {
         if (state.mentionCursorByRelay[relay] !== undefined) return state;
@@ -256,6 +260,7 @@ export const useNotificationsStore = create<NotificationsStore>()(
       name: 'obelisk-notifications',
       storage: createJSONStorage(() => quotaSafeLocalStorage),
       partialize: (state): NotificationsPersisted => ({
+        socialSeen: state.socialSeen,
         mentionsByRelay: state.mentionsByRelay,
         mentionCursorByRelay: state.mentionCursorByRelay,
         railVisitedAt: state.railVisitedAt,

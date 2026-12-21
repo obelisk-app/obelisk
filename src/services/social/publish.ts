@@ -19,6 +19,9 @@ import { KIND_TEXT_NOTE, KIND_REPOST, KIND_REACTION, KIND_EVENT_DELETION } from 
 import { hashtagTags } from './profile-feed';
 import { encodeEventRef, mentionedPubkeys, referencedEvents } from './nip27';
 import { socialRelays } from './pool';
+import { publicationRoutes } from './following-routes';
+import { captureActiveSession } from '@/services/session/connection';
+import { socialRelayKey } from '@/utils/social/relays';
 import { contentWarningTags } from './sensitive';
 import { CLIENT_TAG } from '@/constants/social/publish';
 
@@ -34,13 +37,24 @@ export type Attachment = {
 async function publish(
   template: { kind: number; content: string; tags: string[][] },
 ): Promise<NostrEvent> {
+  const session = captureActiveSession();
+  if (!session) throw new DOMException('No active session', 'AbortError');
   const bridge = await getBridge();
+  session.assertCurrent();
+  const approved = [...socialRelays()];
+  // Deletes also reach relays that hosted a former publication route.
+  const targets = template.kind === KIND_EVENT_DELETION ? approved
+    : await publicationRoutes(session.pubkey, template.tags, approved);
+  session.assertCurrent();
+  if (!targets.length || socialRelayKey(approved) !== socialRelayKey(socialRelays())) {
+    throw new DOMException('Social relay selection changed', 'AbortError');
+  }
   // Appended centrally so a new publish helper cannot forget it.
   const tags = template.tags.some((tag) => tag[0] === 'client')
     ? template.tags
     : [...template.tags, CLIENT_TAG];
   return bridge.publishEvent({ ...template, tags }, {
-    extraRelays: socialRelays(),
+    extraRelays: targets,
     mode: 'replace',
   });
 }

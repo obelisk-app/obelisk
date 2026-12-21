@@ -342,12 +342,12 @@
     },
     "presets": {
       "title": "Montos de zap",
-      "intro": "Elegir uno de estos emojis paga inmediatamente. Todos los zaps comparten un total.",
+      "intro": "Elegí los montos del menú Zap. Revisá el destinatario y el monto antes de enviar. Las reacciones con emojis siempre son gratis.",
       "emoji": "Emoji",
       "amount": "Monto (sats)",
       "add": "Agregar monto",
       "invalid": "Usá emojis únicos y montos enteros positivos. El primero debe ser ⚡.",
-      "details": "Detalles de zaps y reacciones"
+      "details": "Detalles de los zaps"
     }
   },
   "localData": {

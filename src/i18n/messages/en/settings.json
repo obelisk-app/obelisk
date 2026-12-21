@@ -342,12 +342,12 @@
     },
     "presets": {
       "title": "Zap presets",
-      "intro": "Selecting one of these emojis pays immediately. All zaps share one lightning total.",
+      "intro": "Choose preset amounts for the Zap dialog. Review the recipient and amount before sending. Emoji reactions are always free.",
       "emoji": "Emoji",
       "amount": "Amount (sats)",
       "add": "Add preset",
       "invalid": "Use unique emojis and positive whole-sat amounts. The first preset must be ⚡.",
-      "details": "Zap and reaction details"
+      "details": "Zap details"
     }
   },
   "localData": {

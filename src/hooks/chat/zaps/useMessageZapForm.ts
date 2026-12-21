@@ -29,7 +29,7 @@ export function useMessageZapForm(target: ZapTarget, close: () => void) {
   });
   const zap = useSendZap({ recipient: target, amountSats: form.values.amount, comment: form.values.comment, lud16, displayName, onSent: close });
   return {
-    quickAmounts: zapPresets.map((p) => p.amountSats),
+    zapPresets,
     amountId,
     commentId,
     amount: form.values.amount,

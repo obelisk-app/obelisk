@@ -1,6 +1,11 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
+import { lazy, Suspense } from 'react';
+import InlineReader from '@/components/social/article/InlineReader';
+import Skeleton from '@/components/ui/animations/Skeleton';
+import { NotificationCard } from './NotificationCard';
+import InteractionHistory from '@/components/social/note/InteractionHistory';
 import { type JsGroup } from '@/services/nostr-bridge';
 import { useTranslations } from 'next-intl';
 import { type ScreenName } from '@/utils/shell/mobile/url-state';
@@ -12,7 +17,7 @@ import { BellIcon, ChevronLeftIcon, CheckIcon } from '@/assets/icons';
 import { historyBack } from '@/services/shell/mobile/history';
 import Heading from '@/components/ui/layout/Heading';
 
-/** The phone inbox: mentions on the active relay and DM pings, a tab each. */
+const NoteThread = lazy(() => import('@/components/social/note/NoteThread'));
 export function InboxScreen({
   go,
   selectGroup,
@@ -23,14 +28,19 @@ export function InboxScreen({
   selectPeer: (peer: string) => void;
 }) {
   const t = useTranslations();
-  const vm = useInboxScreen(selectGroup);
+  const { scroll, ...vm } = useInboxScreen(selectGroup);
+  if (vm.target) return <div className="screen active" data-screen="inbox">
+    <InlineReader title={t('social.thread')} onBack={() => vm.setTarget(undefined)}>
+      <Suspense fallback={<Skeleton className="h-32" />}><NoteThread noteId={vm.target} onOpenNote={vm.setTarget} /></Suspense>
+    </InlineReader>
+  </div>;
 
   return (
     <div className="screen active" data-screen="inbox">
       <div className="app-header">
         <Button variant="bare" className="back-btn" aria-label={t('common.back')} onClick={historyBack}><ChevronLeftIcon size={20} /></Button>
         <Heading as="h2">{t('shell.inbox.title')}</Heading>
-        <Button variant="bare" className="mark-all-read" aria-label={t('shell.inbox.markAllRead')} title={t('shell.inbox.markAllRead')} onClick={vm.markAllRead}><CheckIcon size={20} /></Button>
+        {vm.tab !== 'mine' && <Button variant="bare" className="mark-all-read" aria-label={t('shell.inbox.markAllRead')} title={t('shell.inbox.markAllRead')} onClick={vm.markAllRead}><CheckIcon size={20} /></Button>}
       </div>
       <div className="filter-tabs native-scroll-x" data-tour="inbox-tabs">
         <Button
@@ -51,8 +61,22 @@ export function InboxScreen({
         >
           {t('shell.inbox.tab.dms')}{vm.unreadDms > 0 ? ` · ${vm.unreadDms}` : ''}
         </Button>
+        <Button variant="bare" className={`filter-tab ${vm.tab === 'social' ? 'active' : ''}`} aria-pressed={vm.tab === 'social'} onClick={() => vm.setTab('social')} data-testid="inbox-tab-social">
+          {t('mobile.inbox.social')}{vm.activity.unread > 0 ? ` · ${vm.activity.unread}` : ''}
+        </Button>
+        <Button variant="bare" className={`filter-tab ${vm.tab === 'mine' ? 'active' : ''}`} aria-pressed={vm.tab === 'mine'} onClick={() => vm.setTab('mine')} data-testid="inbox-tab-mine">{t('mobile.inbox.mine')}</Button>
       </div>
-      <div className="activity-list native-scroll-y">
+      {vm.tab === 'mine' ? <InteractionHistory /> : vm.tab === 'social' ? <div className="activity-list native-scroll-y" ref={scroll} data-testid="social-activity">
+        {vm.activity.loading && <Skeleton className="h-32 rounded-xl" />}
+        {vm.activity.failed && <Button variant="bare" onClick={vm.activity.retry}>{t('common.retry')}</Button>}
+        {!vm.activity.loading && !vm.activity.failed && !vm.activity.items.length && <div className="empty-state">{t('mobile.inbox.emptySocial')}</div>}
+        {vm.activity.items.map(({event, reason, target}) => (
+          <NotificationCard publicActivity key={event.id} senderPubkey={event.pubkey} createdAt={event.created_at * 1000}
+            label={t(`mobile.inbox.type.${reason}`)} typeClass="mention" isRead={!!vm.activity.seen?.includes(event.id)}
+            preview={reason === 'repost' ? '' : event.content.slice(0, 240)}
+            onJump={() => vm.openSocial(event.id, target)} />
+        ))}
+      </div> : <div className="activity-list native-scroll-y">
         {vm.isEmpty && (
           <div className="empty-state" style={{ padding: '40px 24px' }}>
             <BellIcon size={null} strokeWidth={1.5} />
@@ -76,7 +100,7 @@ export function InboxScreen({
               ))}
             </>
           )}
-      </div>
+      </div>}
     </div>
   );
 }

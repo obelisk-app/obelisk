@@ -76,6 +76,7 @@ function sanitizeDmCard(value: unknown): DmNotification | undefined {
 /** Cards missing a required field are dropped one by one; the rest of the log survives. */
 export function sanitizeNotificationsPersisted(raw: Record<string, unknown>): NotificationsPersisted {
   return {
+    ...(Array.isArray(raw.socialSeen) ? { socialSeen: raw.socialSeen.filter(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)).slice(0, 500) } : {}),
     mentionsByRelay: recordOf(raw.mentionsByRelay, (list) => {
       const cards = arrayOf(list, sanitizeMention);
       return cards.length > 0 ? cards : undefined;

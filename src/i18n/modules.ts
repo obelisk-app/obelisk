@@ -79,7 +79,7 @@ const CLIENT_PATHS: Partial<Record<Scope, readonly string[]>> = {
   hashtag: ['common', 'social.viewer', 'social.followTag', 'social.unfollowTag', 'social.actionFailed'],
   viewer: [
     'common', 'social', 'media', 'errors', 'settings.preferencesTitle',
-    'mobile.twitter', 'mobile.field', 'mobile.settings', 'mobile.profile',
+    'mobile.twitter', 'mobile.field', 'mobile.settings', 'mobile.profile', 'mobile.inbox',
     'chat.youtubeTitle', 'chat.invoice', 'chat.composer', 'chat.wallet', 'chat.voiceNote',
     'chat.sticker', 'chat.spoilerReveal', 'chat.channelLink', 'chat.profilePopover', 'chat.profile',
     'games.join', 'games.card', 'games.inProgress', 'games.draw', 'games.cancelled',

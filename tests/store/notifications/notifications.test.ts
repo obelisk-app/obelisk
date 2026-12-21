@@ -311,6 +311,20 @@ describe('per-account notifications store', () => {
     expect(stored(A)?.mentionsByRelay[RELAY_A].map((m) => m.id)).toEqual(['a1']);
   });
 
+  it('restores only this account’s bounded public activity IDs and clears them on detach', () => {
+    const account = '9'.repeat(64);
+    const ids = Array.from({ length: 501 }, (_, i) => i.toString(16).padStart(64, '0'));
+    ensureNotificationsStoreForAccount(account);
+    useNotificationsStore.getState().markSocialSeen([ids[0], ...ids]);
+    expect(stored(account)?.socialSeen).toEqual(ids.slice(0, 500));
+    ensureNotificationsStoreForAccount('8'.repeat(64));
+    expect(useNotificationsStore.getState().socialSeen).toBeUndefined();
+    ensureNotificationsStoreForAccount(account);
+    expect(useNotificationsStore.getState().socialSeen).toEqual(ids.slice(0, 500));
+    ensureNotificationsStoreForAccount(null);
+    expect(useNotificationsStore.getState().socialSeen).toBeUndefined();
+  });
+
   it('a second account starts from the initial state, and the first account survives the round trip', () => {
     const A = 'c'.repeat(64);
     const B = 'd'.repeat(64);

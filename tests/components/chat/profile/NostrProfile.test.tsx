@@ -159,6 +159,22 @@ beforeEach(() => {
 });
 
 describe('NostrProfile', () => {
+  it('offers my interactions only on my own in-app profile', async () => {
+    bridgeMocks.myPubkey = AUTHOR;
+    renderProfile({ mobile: true, settingsMode: true });
+    fireEvent.click(screen.getByTestId('profile-more-button'));
+    fireEvent.click(await screen.findByTestId('profile-menu-interactions'));
+    expect(await screen.findByTestId('interaction-history')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Zaps' }));
+    expect(await screen.findByText(/Check your wallet/)).toBeInTheDocument();
+  });
+  it('supports pull refresh even on an empty profile with no paging sentinel', async () => {
+    renderProfile({ mobile: true });
+    await screen.findByTestId('feed-empty');
+    socialMocks.loadProfileFeed.mockClear();
+    fireEvent.wheel(screen.getByTestId('nostr-profile'), { deltaY: -80 });
+    await waitFor(() => expect(socialMocks.loadProfileFeed).toHaveBeenCalledTimes(1));
+  });
   it('loads people only after opening a count, retries, and navigates to a selected profile', async () => {
     const other = 'c'.repeat(64);
     const onOpenProfile = vi.fn();

@@ -31,6 +31,7 @@ export function ProfileHeader({
   onClose,
   onEditProfile,
   onOpenSettings,
+  onHistory,
   onCopyNpub,
   onExpandMedia,
 }: {
@@ -46,6 +47,7 @@ export function ProfileHeader({
   onClose: () => void;
   onEditProfile?: () => void;
   onOpenSettings?: () => void;
+  onHistory?: () => void;
   onCopyNpub: () => void;
   onExpandMedia: (url: string) => void;
 }) {
@@ -123,7 +125,7 @@ export function ProfileHeader({
             the screen. Beside the other profile controls it lines up with
             them and the panel has room.
           */}
-          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} />
+          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} onHistory={onHistory} />
           {onOpenSettings && (
             <IconButton
               tone="outline"
