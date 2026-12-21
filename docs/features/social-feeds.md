@@ -145,6 +145,10 @@ These are why several of the rules above are not simply "follow the NIP":
   when it republishes. Obelisk keeps mutes local for now; see
   `settings/MutedAndBlocked.tsx`.
 
+### Community reactions
+
+The **Community** filter in My interactions reads only the active connected community. It requests up to 200 of your reactions and deletions across up to 200 visible, open public text channels and retrieves up to 100 original messages by ID from that same server. It checks the channel, original author and deletion signer, hides blocked and muted authors, and displays the original text without fetching linked media. Switching away cancels the read. These IDs never enter the public social query pool. Missing originals and private, hidden, closed or restricted channels are excluded.
+
 ### Outbox (NIP-65)
 
 `loadProfileFeed` starts the configured relays immediately while discovering

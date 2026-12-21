@@ -8,6 +8,9 @@ import { InboxScreen } from '@/app/[locale]/app/mobile/screens/inbox/InboxScreen
 import { useNotificationsStore } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
 import { fakeBridge } from '@tests/support/fake-bridge';
+import { groupFixture } from '@tests/support/mocks/nostr-bridge';
+import type { Event } from 'nostr-tools';
+import type { BridgeImpl } from '@/services/nostr-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 
 const pool = vi.hoisted(() => ({ querySocial: vi.fn(), subscribeSocial: vi.fn() }));
@@ -81,6 +84,49 @@ describe('shared social activity', () => {
 });
 
 describe('mobile activity', () => {
+  it('keeps community originals on the active relay and drops them after a ban', async () => {
+    const channel = groupFixture({ id: 'lobby', name: 'Lobby' });
+    const message = { ...reaction, id: target, tags: [['h', channel.id]], kind: 9, content: 'Community original', sig: '' };
+    const mine = { ...reaction, pubkey: me, tags: [['e',target],['p',author],['h',channel.id]], sig: '' };
+    const release = vi.fn();
+    const subscribe = vi.fn<BridgeImpl['subscribeFilterWatched']>((filter, receive, opts) => {
+      receive(filter.ids ? message : mine);
+      opts?.onEose?.();
+      return release;
+    });
+    const bridge = fakeBridge({ myPubkey: me, groups: [channel, groupFixture({ id: 'secret', isHidden: true })],
+      membersByGroup: { lobby: [me], secret: [me] } }, { subscribeFilterWatched: subscribe });
+    renderWithBridge(<InboxScreen go={vi.fn()} selectGroup={vi.fn()} selectPeer={vi.fn()} />,bridge);
+    fireEvent.click(screen.getByTestId('inbox-tab-mine'));
+    fireEvent.click(await screen.findByRole('button',{ name:'Community' }));
+    expect(await screen.findByText(message.content)).toBeVisible();
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(release).toHaveBeenCalledTimes(2);
+    for(const [filter,, opts] of subscribe.mock.calls) {
+      expect(filter['#h']).toEqual(['lobby']);
+      expect(opts).toMatchObject({ relays:[bridge.currentRelayUrl.get()],relayMode:'replace' });
+    }
+    expect(subscribe.mock.calls[1][0].ids).toEqual([target]);
+    expect(JSON.stringify(pool.querySocial.mock.calls)).not.toContain(target);
+    act(() => bridge.stores.moderationByGroup.set({ lobby: { banned:[me],editors:[],author } }));
+    expect(screen.queryByText(message.content)).toBeNull();
+  });
+
+  it('releases the community request on switching filters and ignores late deliveries', async () => {
+    let deliver: ((event: Event) => void) | undefined;
+    const release = vi.fn();
+    const bridge = fakeBridge({ myPubkey: me, groups:[groupFixture({ id:'lobby' })], membersByGroup:{ lobby:[me] } }, {
+      subscribeFilterWatched: (_, receive) => { deliver=receive;return release; },
+    });
+    renderWithBridge(<InboxScreen go={vi.fn()} selectGroup={vi.fn()} selectPeer={vi.fn()} />,bridge);
+    fireEvent.click(screen.getByTestId('inbox-tab-mine'));
+    fireEvent.click(await screen.findByRole('button',{ name:'Community' }));
+    await waitFor(() => expect(deliver).toBeDefined());
+    fireEvent.click(screen.getByRole('button',{ name:'Likes' }));
+    expect(release).toHaveBeenCalledOnce();
+    act(() => deliver?.({ ...reaction, content:'stale',sig:'' }));
+    expect(screen.queryByText('stale')).toBeNull();
+  });
   it('opens a reaction target, returns to Social, and marks just this stream', async () => {
     const view = mount();
     fireEvent.click(screen.getByTestId('inbox-tab-social'));

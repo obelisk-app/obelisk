@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { MessageActionsSheet } from '@/app/[locale]/app/mobile/sheets/message/MessageActionsSheet';
@@ -21,6 +21,22 @@ function mount(over: Partial<React.ComponentProps<typeof MessageActionsSheet>> =
 afterEach(() => writeText.mockClear());
 
 describe('MessageActionsSheet', () => {
+  it('sends a free lightning reaction from the real phone picker and never opens payment review', () => {
+    const react = vi.fn();
+    window.addEventListener('obelisk-mobile:react', react);
+    try {
+      const msg = { ...MSG, groupId: 'plaza' };
+      const { onZap, close } = mount({ msg });
+      fireEvent.click(screen.getByTitle('More emojis...'));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getAllByText('⚡')[0]);
+      expect(react).toHaveBeenCalledOnce();
+      expect(react.mock.calls[0][0].detail).toMatchObject({ msg, emoji:'⚡' });
+      expect(close).toHaveBeenCalledOnce();
+      expect(onZap).not.toHaveBeenCalled();
+      expect(pay).not.toHaveBeenCalled();
+    } finally { window.removeEventListener('obelisk-mobile:react', react); }
+  });
   it('shows who wrote the message and what it says', () => {
     mount();
     expect(screen.getByText('Bea')).toBeInTheDocument();

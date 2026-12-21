@@ -39,6 +39,7 @@
     "emoji": "Emoji",
     "zaps": "Zaps",
     "emptySocial": "No public activity found on these relays.",
+    "community": "Community",
     "zapHint": "Public receipts with a sender tag only. Check your wallet for payment status.",
     "mentions": "@mentions",
     "caughtUp": "All caught up",

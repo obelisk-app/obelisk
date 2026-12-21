@@ -13,7 +13,7 @@ export function useInteractionHistory() {
   const relays = usePreferences().socialRelays;
   const muted = useModerationStore(s => s.mutedPubkeys);
   const blocked = useModerationStore(s => s.blockedPubkeys);
-  const [type, setType] = useState<Interaction['type']>('likes');
+  const [type, setType] = useState<Interaction['type'] | 'community'>('likes');
   const [revision, bump] = useState(0);
   const scope = JSON.stringify([owner, useSessionGeneration(), relays, revision, type]);
   const [opened, setOpened] = useState<{ scope: string; note: string | NostrEvent }>();
@@ -27,7 +27,7 @@ export function useInteractionHistory() {
     return watchPullToRefresh(ref.current, () => bump(n => n + 1), last);
   }, []);
   useEffect(() => {
-    if (!owner || !relays.length) return;
+    if (!owner || !relays.length || type === 'community') return;
     const controller = new AbortController();
     const read = { signal: controller.signal };
     async function load(account: string) {
@@ -50,5 +50,5 @@ export function useInteractionHistory() {
     const note = active?.posts.get(item.target);
     return note && (blocked.includes(note.pubkey) || muted.includes(note.pubkey)) ? [] : [{ ...item, note }];
   });
-  return { rows, ref, type, setType, reader, setReader, failed: active?.failed, loading: !!owner && !!relays.length && !active, retry: () => bump(n => n + 1) };
+  return { rows, ref, type, setType, revision, reader, setReader, failed: active?.failed, loading: type !== 'community' && !!owner && !!relays.length && !active, retry: () => bump(n => n + 1) };
 }

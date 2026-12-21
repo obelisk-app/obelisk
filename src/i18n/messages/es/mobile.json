@@ -39,6 +39,7 @@
     "emoji": "Emojis",
     "zaps": "Zaps",
     "emptySocial": "No se encontró actividad pública en estos relays.",
+    "community": "Comunidad",
     "zapHint": "Solo recibos públicos con remitente identificado. Verificá el pago en tu billetera.",
     "mentions": "@menciones",
     "caughtUp": "Estás al día",
