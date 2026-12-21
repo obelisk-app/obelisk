@@ -48,6 +48,7 @@ describe('ChannelRow (phone)', () => {
     mount(<ChannelRow group={stage} live={false} onClick={open} />, { groups: [stage], adminsByGroup: { v: [BRIDGE_MOCK_PUBKEY] } });
     fireEvent.touchStart(screen.getByTestId('channel-row-menu-v'));
     act(() => { vi.advanceTimersByTime(500); });
+    expect(fireEvent.touchEnd(screen.getByTestId('channel-row-menu-v'), { cancelable: true })).toBe(false);
     fireEvent.click(screen.getByTestId('channel-menu-settings'));
     expect(screen.getByText('Channel settings · #Stage')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
@@ -106,7 +107,7 @@ describe('ChannelRow (phone)', () => {
     mount(<ChannelRow group={group({ id: 'g1', name: 'general' })} live={false} onClick={vi.fn()} />);
     const wrap = screen.getByTestId('channel-row-menu-g1');
     fireEvent.touchStart(wrap);
-    fireEvent.touchEnd(wrap);
+    expect(fireEvent.touchEnd(wrap, { cancelable: true })).toBe(true);
     act(() => { vi.advanceTimersByTime(600); });
     expect(screen.queryByTestId('channel-action-sheet')).toBeNull();
   });

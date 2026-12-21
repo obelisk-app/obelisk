@@ -19,7 +19,7 @@ export function ChannelRow(props: ChannelRowProps) {
         data-testid={`channel-row-menu-${props.group.id}`}
         onContextMenu={row.onContextMenu}
         onTouchStart={row.onTouchStart}
-        onTouchEnd={row.cancelPress}
+        onTouchEnd={row.onTouchEnd}
         onTouchMove={row.cancelPress}
         onTouchCancel={row.cancelPress}
         onClickCapture={row.onClickCapture}

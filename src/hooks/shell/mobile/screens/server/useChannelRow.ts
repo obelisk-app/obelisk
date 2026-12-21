@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
 import { useAdmins, useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -55,6 +55,11 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
         pressFired.current = true;
         setMenu(scope);
       }, LONG_PRESS_MS);
+    },
+    // Chromium can retarget the release click to the sheet now under the finger.
+    onTouchEnd: (e: TouchEvent) => {
+      if (pressFired.current && e.cancelable) e.preventDefault();
+      cancelPress();
     },
     cancelPress,
     /** The long press already opened the menu; don't also navigate. */
