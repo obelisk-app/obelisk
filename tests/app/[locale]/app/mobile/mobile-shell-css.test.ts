@@ -12,6 +12,11 @@ const ruleBody = (selector: string) => {
 };
 
 describe('mobile shell CSS', () => {
+  it('anchors discussion connectors to rows without limiting sheets to the thread list height', () => {
+    expect(ruleBody('.obelisk-mobile .forum-threads .ch-row.ch-thread')).toContain('position: relative');
+    expect(css).not.toMatch(/\.forum-threads\s*\{[^}]*position:\s*(relative|absolute|fixed|sticky)/);
+    expect(ruleBody('.obelisk-mobile .sheet-host')).toContain('inset: 0');
+  });
   it('keeps the DM title as tall as the enabled action row', () => {
     const title = ruleBody(".obelisk-mobile [data-screen='dms-list'] .app-header h2");
     expect(title).toContain('min-height: 44px');

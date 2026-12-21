@@ -1119,9 +1119,8 @@
  * ::before entirely - the L-corner already provides the full vertical
  * segment for that row, and keeping ::before would protrude past the corner
  * radius as a visible stub. Lines are thickened for mobile visibility. */
-.obelisk-mobile .forum-threads {
-  position: relative;
-}
+/* Only the rows anchor the connectors. The sibling action and settings
+ * sheets need the full screen as their containing block. */
 .obelisk-mobile .forum-threads .ch-row.ch-thread {
   position: relative;
 }
