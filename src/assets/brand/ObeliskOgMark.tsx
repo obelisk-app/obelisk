@@ -1,6 +1,5 @@
 /**
- * The small green obelisk in the corner of every Open Graph card (the site's
- * cards and the guide cards), drawn for Satori: fixed size, literal colours.
+ * Small mark for OgCard. Profile and guide cards use ObeliskTwoToneMark.
  */
 export default function ObeliskOgMark() {
   return (

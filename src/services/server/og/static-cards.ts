@@ -11,7 +11,7 @@ import { DEFAULT_LOCALE, type Locale } from '@/i18n';
 import type { Translate } from '@/i18n/keys';
 import OgCard from '@/components/seo/OgCard';
 import GuideOgCard from '@/components/guides/article/GuideOgCard';
-import { listSlugs, readGuideOrNull } from '@/services/guides/guides';
+import { estimateReadMinutes, listSlugs, readGuideOrNull } from '@/services/guides/guides';
 import { guideCardProps } from '@/utils/seo/card-layout';
 import { pageCardProps, type PageCard } from '@/utils/seo/cards';
 import { staticCardFile, type StaticCardRef } from '@/utils/seo/og';
@@ -33,10 +33,14 @@ export async function staticCards(t: Translate, locale: Locale): Promise<StaticC
   }));
   // Slugs are shared across languages; a guide not yet translated falls back to English.
   const slugs = await listSlugs(DEFAULT_LOCALE);
-  const guides = await Promise.all(slugs.map(async (slug) => ({
-    ref: { guide: slug },
-    file: staticCardFile(locale, { guide: slug }),
-    element: GuideOgCard(guideCardProps(t, locale, await readGuideOrNull(locale, slug))),
-  })));
+  const guides = await Promise.all(slugs.map(async (slug) => {
+    const guide = await readGuideOrNull(locale, slug);
+    const minutes = guide && (guide.frontmatter.readMinutes ?? estimateReadMinutes(guide.content));
+    return {
+      ref: { guide: slug },
+      file: staticCardFile(locale, { guide: slug }),
+      element: GuideOgCard(guideCardProps(t, locale, guide, minutes)),
+    };
+  }));
   return [...pages, ...guides];
 }

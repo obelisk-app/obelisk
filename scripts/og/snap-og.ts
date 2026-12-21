@@ -7,8 +7,8 @@
  * links) have no file: the route src/app/[locale]/og/[kind]/[id] draws them
  * on request.
  *
- * Run after changing a page's seo copy, a guide's title, search description
- * or tags, or the card design:  npm run snap-og
+ * Run after changing a page's seo copy, a guide's title, reading time,
+ * illustration or the card design: npm run snap-og
  */
 import { snapStaticCards } from '@/services/server/og/snap';
 import { translatorFor } from '../i18n/messages';

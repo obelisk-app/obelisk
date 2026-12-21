@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Guide } from '@/services/guides/guides';
 import { translator } from '@tests/support/intl';
-import { cardTitleSize, guideCardContent, guideCardProps, guideCardText } from '@/utils/seo/card-layout';
+import { cardTitleSize, guideCardProps } from '@/utils/seo/card-layout';
 
 describe('page card title size', () => {
   it('steps down as the title grows', () => {
@@ -13,58 +13,30 @@ describe('page card title size', () => {
   });
 });
 
-describe('guide card text', () => {
-  it('uses the largest type for a short title and keeps a description that fits', () => {
-    expect(guideCardText('Short title', 'fits')).toEqual({ titleFontSize: 72, descFontSize: 28, description: 'fits' });
-  });
-
-  it('shrinks the title past 40 and 56 characters, and the description with it past 56', () => {
-    expect(guideCardText('x'.repeat(41), '').titleFontSize).toBe(60);
-    expect(guideCardText('x'.repeat(57), '')).toMatchObject({ titleFontSize: 52, descFontSize: 24 });
-  });
-
-  it('cuts a description that would not fit with an ellipsis, allowing more under a long title', () => {
-    const long = 'd'.repeat(300);
-    expect(guideCardText('Short', long).description).toBe(`${'d'.repeat(199)}…`);
-    expect(guideCardText('x'.repeat(57), long).description).toBe(`${'d'.repeat(219)}…`);
-    expect(guideCardText('Short', 'd'.repeat(200)).description).toBe('d'.repeat(200));
-  });
-});
-
-describe('guide card content', () => {
-  it('reads the title, the search description and the tags', () => {
-    const guide = {
-      slug: 'g',
-      frontmatter: { title: 'T', description: 'plain', seoDescription: 'for search', heroComponent: 'vesta', tags: ['a'] },
-      content: '',
-    } as unknown as Guide;
-    expect(guideCardContent(guide)).toEqual({ title: 'T', description: 'for search', tags: ['a'] });
-  });
-
-  it('falls back to the site name when the guide is missing', () => {
-    expect(guideCardContent(null)).toEqual({ title: 'Obelisk', description: '', tags: [] });
-  });
-});
-
 describe('guide card props', () => {
   const guide = {
     slug: 'g',
-    frontmatter: { title: 'T', description: 'plain', seoDescription: 'for search', heroComponent: 'vesta', tags: ['a', 'b'] },
+    frontmatter: { title: 'Vesta: asentamientos y comercio', description: 'plain', seoDescription: 'for search', heroComponent: 'vesta', tags: ['a', 'b'] },
     content: '',
   } as unknown as Guide;
 
-  it('labels the card as a guide in its language and points at the guides section', () => {
+  it('pairs a compound headline with its hero and localized reading time, leaving out SEO copy and tags', () => {
     const t = translator('es');
-    expect(guideCardProps(t, 'es', guide)).toEqual({
+    expect(guideCardProps(t, 'es', guide, 5)).toEqual({
       label: t('seo.card.label.guide'),
-      title: 'T',
-      tags: ['a', 'b'],
-      ...guideCardText('T', 'for search'),
+      title: 'Vesta', subtitle: 'asentamientos y comercio', titleSize: 88,
+      art: 'vesta', readTime: '5 min de lectura',
       footer: 'obelisk.ar/es/guides',
     });
   });
 
+  it.each([[24, 88], [25, 74], [40, 74], [41, 56]])('keeps the full %i-character headline at %ipx', (length, titleSize) => {
+    const title = 'x'.repeat(length);
+    const article = { ...guide, frontmatter: { ...guide.frontmatter, title } };
+    expect(guideCardProps(translator('en'), 'en', article, 2)).toMatchObject({ title, titleSize, subtitle: '' });
+  });
+
   it('still draws a card for a missing guide', () => {
-    expect(guideCardProps(translator('en'), 'en', null)).toMatchObject({ title: 'Obelisk', tags: [], footer: 'obelisk.ar/guides' });
+    expect(guideCardProps(translator('en'), 'en', null, null)).toMatchObject({ title: 'Obelisk', readTime: '', footer: 'obelisk.ar/guides' });
   });
 });
