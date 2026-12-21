@@ -45,6 +45,7 @@ export async function fetchPage(
   until?: number,
   filter: ContentFilter = 'all',
   read?: FeedRead,
+  onOutboxes?: (authors: readonly string[], relays: readonly string[]) => void,
 ): Promise<NostrEvent[]> {
   const options = { until, relays, limit: FEED_PAGE_SIZE, filter, read };
   if (source.kind === 'profile') {
@@ -53,7 +54,7 @@ export async function fetchPage(
     return loadProfileFeed(source.pubkey, options);
   }
   if (source.kind === 'following') {
-    return loadFollowingFeed(source.authors, options);
+    return loadFollowingFeed(source.authors, { ...options, onOutboxes });
   }
   return loadGlobalFeed(options);
 }

@@ -105,28 +105,33 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
           cursor: current.cursor ?? nextCursor(incoming) ?? nextCursor(next.notes) };
       });
     };
-    void fetchPage(feed, relayList, undefined, filter, { signal, onBatch: events => accept(events, false) })
+    // Capture the lower bound before discovery so events arriving while the
+    // relay lists load are covered. The page and live tail use the same plan.
+    const since = Math.floor(Date.now() / 1000);
+    const stops: Array<() => void> = [];
+    const subscribe = (source: FeedSource, targets: readonly string[]) => {
+      if (signal.aborted || !targets.length) return;
+      const authors = source.kind === 'following' ? new Set(source.authors) : undefined;
+      const stop = subscribeSocial(liveTailFilters(source, filter, since), event => {
+        if (signal.aborted || event.created_at < since || !noteMatchesSource(event, source, authors, filter)) return;
+        setVisit(v => {
+          if (v.key !== key || v.notes.some(n => n.id === event.id) || v.pending.some(n => n.id === event.id)) return v;
+          if (!v.notes.length && !v.refreshing) return { ...ingest(v, [event]), error: false, exhausted: false };
+          return { ...v, pending: mergeNotes(v.pending, [event], FEED_PAGE_SIZE) };
+        });
+      }, { relays: targets });
+      stops.push(stop);
+    };
+    const grouped = feed.kind === 'following' && relayList.length > 1;
+    if (!grouped) subscribe(feed, relayList);
+    void fetchPage(feed, relayList, undefined, filter, { signal, onBatch: events => accept(events, false) },
+      grouped ? (authors, targets) => subscribe({ kind: 'following', authors }, targets) : undefined)
       .then(events => accept(events, true))
       .catch(() => {
         if (!signal.aborted) setVisit(v => ({ ...v, refreshing: false, error: true }));
       });
-    return () => controller.abort();
+    return () => { controller.abort(); stops.forEach(stop => stop()); };
   }, [key, nonce, empty, guard, feed, relayList, filter]);
-
-  useEffect(() => {
-    if (empty) return;
-    let live = true;
-    const since = Math.floor(Date.now() / 1000);
-    const stop = subscribeSocial(liveTailFilters(feed, filter, since), event => {
-      if (!live || event.created_at < since || !noteMatchesSource(event, feed, allowed, filter)) return;
-      setVisit(v => {
-        if (v.key !== key || v.notes.some(n => n.id === event.id) || v.pending.some(n => n.id === event.id)) return v;
-        if (!v.notes.length && !v.refreshing) return { ...ingest(v, [event]), error: false, exhausted: false };
-        return { ...v, pending: mergeNotes(v.pending, [event], FEED_PAGE_SIZE) };
-      });
-    }, { relays: relayList });
-    return () => { live = false; stop(); };
-  }, [key, empty, feed, filter, allowed, relayList]);
 
   const { notes, cursor, exhausted, refreshing, widened } = visit;
   const capped = notes.length >= FEED_MAX_NOTES;
@@ -151,7 +156,7 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
       // Keep same-second siblings. Only step past a repeated boundary after
       // giving that second a chance; an empty success can widen immediately.
       if (events.length && !progress(events) && until > 0) events = await read(until - 1);
-      if (!progress(events) && !widened) {
+      if (!progress(events) && !widened && feed.kind !== 'following') {
         const wider = widenedRelays(relayList);
         if (wider.length > targets.length) {
           targets = wider;

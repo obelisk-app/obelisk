@@ -43,4 +43,17 @@ describe('Following relay plan', () => {
     query.mockRejectedValue(new Error('offline'));
     await expect(loadFollowingFeed([a,b], { relays, read })).rejects.toThrow('offline');
   });
+
+  it('hands the live reader the exact page routes and rejects cross-group and community events', async () => {
+    const note = { id: b, pubkey: a, kind: 1, tags: [], created_at: 100, content: 'ok', sig: '' };
+    const privateNote = { ...note, id: 'd'.repeat(64), tags: [['h', 'private']] };
+    const wrongRelay = { ...note, id: 'e'.repeat(64) };
+    query.mockResolvedValueOnce([list]).mockResolvedValueOnce([note, privateNote]).mockResolvedValueOnce([wrongRelay]);
+    const read = { signal: new AbortController().signal, onBatch: vi.fn() };
+    const onOutboxes = vi.fn();
+    expect(await loadFollowingFeed([a,b], { relays, read, onOutboxes })).toEqual([note]);
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(onOutboxes.mock.calls).toEqual([[[a,b], [relays[0]]], [[b], relays.slice(1)]]);
+    expect(read.onBatch.mock.calls).toEqual([[[note]]]);
+  });
 });

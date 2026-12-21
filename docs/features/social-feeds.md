@@ -153,8 +153,10 @@ receive a second request. **Following** pages batch discovery for up to 500
 uncached authors at once and group authors by approved write relays. The
 discovery deadline is 1.8 seconds. Missing or unusable lists retain all
 configured social relays. The account cache holds up to 2,000 routes for
-15 minutes (one minute for a miss). Live updates still use the configured
-set. Following never opens a new destination from a relay-list tag.
+15 minutes (one minute for a miss). Live updates use the same author groups
+as the first page, starting from the time discovery began. Refresh rebuilds
+the groups and releases the old subscriptions. Following pagination stays
+within the selected relays, including after an empty page.
 
 ---
 

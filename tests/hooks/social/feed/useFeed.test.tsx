@@ -13,6 +13,7 @@ const t = vi.hoisted(() => ({
   writes: [] as Array<{ id: string; notes: NostrEvent[] }>,
   pages: [] as Array<{ source: unknown; until?: number; resolve: (notes: NostrEvent[]) => void; reject: (e: Error) => void }>,
   live: [] as Array<(event: NostrEvent) => void>,
+  routes: [] as Array<(authors: string[], relays: string[]) => void>,
 }));
 
 vi.mock('@/services/social/cache', async (orig) => ({
@@ -22,8 +23,10 @@ vi.mock('@/services/social/cache', async (orig) => ({
 }));
 vi.mock('@/services/social/feed-source', async (orig) => ({
   ...(await orig<typeof import('@/services/social/feed-source')>()),
-  fetchPage: (source: unknown, _relays: readonly string[], until?: number) =>
-    new Promise<NostrEvent[]>((resolve, reject) => { t.pages.push({ source, until, resolve, reject }); }),
+  fetchPage: (source: unknown, _relays: readonly string[], until?: number, _filter?: string, _read?: unknown, routes?: typeof t.routes[number]) => {
+    if (routes) t.routes.push(routes);
+    return new Promise<NostrEvent[]>((resolve, reject) => { t.pages.push({ source, until, resolve, reject }); });
+  },
 }));
 vi.mock('@/services/social/pool', () => ({
   subscribeSocial: (_filters: unknown, onEvent: (event: NostrEvent) => void) => {
@@ -58,9 +61,34 @@ beforeEach(() => {
   t.writes = [];
   t.pages = [];
   t.live = [];
+  t.routes = [];
 });
 
 describe('useFeed', () => {
+  it('waits for approved outboxes, isolates live deliveries and retires every group on refresh', async () => {
+    const { result, unmount } = renderHook(() => useFeed({ kind: 'following', authors: [ALICE, BOB] }, ['wss://r','wss://s']));
+    expect(t.live).toHaveLength(0);
+    t.routes[0]([ALICE], ['wss://r']);
+    t.routes[0]([BOB], ['wss://s']);
+    expect(t.live).toHaveLength(2);
+    await act(async () => t.pages[0].resolve([note('first', ALICE, 50)]));
+    const late = t.live[0];
+    act(() => {
+      t.live[0](note('wrong', BOB, -1));
+      t.live[1]({ ...note('private', BOB, -1), tags: [['h', 'private']] });
+      t.live[1](note('second', BOB, -1));
+    });
+    expect(result.current.pendingCount).toBe(1);
+    act(() => result.current.refresh());
+    t.routes[0]([ALICE], ['wss://r']);
+    act(() => late(note('stale', ALICE, -1)));
+    expect(t.live).toHaveLength(0);
+    expect(result.current.pendingCount).toBe(0);
+    expect(ids(result.current.notes)).toEqual(['second', 'first']);
+    t.routes[1]([ALICE,BOB], ['wss://s']);
+    unmount();
+    expect(t.live).toHaveLength(0);
+  });
   it('retains same-second siblings, retries a duplicate boundary and keeps failed pages retryable', async () => {
     const { result } = renderHook(() => useFeed({ kind: 'global' }, ['wss://r']));
     const first = note('first', ALICE, 50);

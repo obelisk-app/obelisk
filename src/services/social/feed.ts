@@ -25,6 +25,7 @@ interface PageOptions {
   relays?: readonly string[];
   filter?: ContentFilter;
   read?: FeedRead;
+  onOutboxes?: (authors: readonly string[], relays: readonly string[]) => void;
 }
 
 /**
@@ -42,12 +43,12 @@ interface PageOptions {
  * own merits: never trust the transport to have applied your filter.
  */
 export function noteMatchesSource(
-  note: Pick<NostrEvent, 'pubkey' | 'kind'>,
+  note: Pick<NostrEvent, 'pubkey' | 'kind'> & Partial<Pick<NostrEvent, 'tags'>>,
   source: { kind: 'following'; authors: readonly string[] } | { kind: 'global' } | { kind: 'profile'; pubkey: string },
   allowedAuthors?: ReadonlySet<string>,
   filter: ContentFilter = 'all',
 ): boolean {
-  if (!kindsForFilter(filter).includes(note.kind)) return false;
+  if (!kindsForFilter(filter).includes(note.kind) || note.tags?.some(tag => tag[0] === 'h')) return false;
   if (source.kind === 'profile') return note.pubkey === source.pubkey;
   if (source.kind === 'following') {
     const allowed = allowedAuthors ?? new Set(source.authors);
@@ -149,9 +150,15 @@ export async function loadFollowingFeed(
   const limit = opts.limit ?? FEED_PAGE_SIZE;
   const plan = opts.relays?.length && opts.read ? await followingRoutes(authors, opts.relays, opts.read.signal)
     : [{ authors: [...authors], relays: opts.relays }];
+  opts.read?.signal.throwIfAborted();
   const replies = await Promise.allSettled(plan.map(async group => {
+    if (group.relays?.length) opts.onOutboxes?.(group.authors, group.relays);
     const filters = chunkItems(group.authors, AUTHORS_PER_FILTER).map(chunk => ({ ...baseFilter(limit, opts.until, opts.filter), authors: chunk }));
-    const batch = await querySocial(filters, { relays: group.relays, read: opts.read });
+    const allowed = new Set(group.authors);
+    const matches = (events: NostrEvent[]) => filterForSource(events, { kind: 'following', authors: group.authors }, allowed, opts.filter);
+    const onBatch = opts.read?.onBatch;
+    const read = opts.read && onBatch ? { ...opts.read, onBatch: (events: NostrEvent[]) => onBatch(matches(events)) } : opts.read;
+    const batch = matches(await querySocial(filters, { relays: group.relays, read }));
     opts.read?.signal.throwIfAborted();
     if (plan.length > 1 && batch.length) opts.read?.onBatch?.(batch);
     return batch;

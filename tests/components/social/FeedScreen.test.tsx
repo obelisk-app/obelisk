@@ -50,7 +50,11 @@ vi.mock('@/services/social/feed', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/social/feed')>();
   return {
     ...actual,
-    loadFollowingFeed: socialMocks.loadFollowingFeed,
+    loadFollowingFeed: (...args: Parameters<typeof actual.loadFollowingFeed>) => {
+      const [authors, options] = args;
+      options?.onOutboxes?.(authors, options.relays ?? []);
+      return socialMocks.loadFollowingFeed(...args);
+    },
     loadGlobalFeed: socialMocks.loadGlobalFeed,
     loadProfileFeed: socialMocks.loadProfileFeed,
   };
@@ -603,27 +607,28 @@ describe('FeedScreen', () => {
     expect(actions).toContainElement(screen.getByTestId('feed-filters-open'));
   });
 
-  it('widens to more relays before declaring the feed finished', async () => {
+  it('widens the public Global feed before declaring it finished', async () => {
     // "No more content" is usually a statement about four relays, not
     // about Nostr.
-    socialMocks.loadFollowingFeed
+    socialMocks.loadGlobalFeed
       .mockResolvedValueOnce([note('a', 'first', 3000)])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([note('b', 'from a wider set', 2000)]);
 
     renderFeed();
+    fireEvent.click(screen.getByTestId('feed-tab-global'));
     await waitFor(() => expect(screen.getByText('first')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('feed-load-more'));
     await waitFor(() => expect(screen.getByText('from a wider set')).toBeInTheDocument());
 
     // The retry went to a bigger relay set than the configured one.
-    const [, firstOpts] = socialMocks.loadFollowingFeed.mock.calls[1];
-    const [, retryOpts] = socialMocks.loadFollowingFeed.mock.calls[2];
+    const [firstOpts] = socialMocks.loadGlobalFeed.mock.calls[1];
+    const [retryOpts] = socialMocks.loadGlobalFeed.mock.calls[2];
     expect(retryOpts.relays.length).toBeGreaterThan(firstOpts.relays.length);
   });
 
-  it('stops for good once the wider set is empty too', async () => {
+  it('keeps the follow list inside the selected relay set after an empty page', async () => {
     socialMocks.loadFollowingFeed
       .mockResolvedValueOnce([note('a', 'first', 3000)])
       .mockResolvedValue([]);
@@ -633,6 +638,8 @@ describe('FeedScreen', () => {
     fireEvent.click(screen.getByTestId('feed-load-more'));
 
     await waitFor(() => expect(screen.queryByTestId('feed-load-more')).not.toBeInTheDocument());
+    expect(socialMocks.loadFollowingFeed).toHaveBeenCalledTimes(2);
+    expect(socialMocks.loadFollowingFeed.mock.calls[1][1].relays).toEqual(socialMocks.loadFollowingFeed.mock.calls[0][1].relays);
   });
 
   it('pages the media grid too, not just the list', async () => {
