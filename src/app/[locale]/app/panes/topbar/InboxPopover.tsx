@@ -100,9 +100,9 @@ export function InboxPopover({ inbox, onMentionClick, onDmClick, onOpenDms }: {
           {inbox.activity.failed && <Button variant="pillSecondary" onClick={inbox.activity.retry}>{t('common.retry')}</Button>}
           {!tabHasItems && !inbox.activity.loading && !inbox.activity.failed && <Text as="div" tone="muted" className="px-4 py-8 text-center">{t('mobile.inbox.emptySocial')}</Text>}
           <List marker="none" spacing="none" className="flex flex-col">
-            {inbox.activity.items.map(({event, reason, target}) => <InboxRow key={event.id} publicAuthor={event.pubkey}
-              read={!!inbox.activity.seen?.includes(event.id)} label={t(`mobile.inbox.type.${reason}`)} time={formatTime(event.created_at * 1000)}
-              preview={reason === 'repost' ? '' : event.content.slice(0, 240)} onClick={() => inbox.openSocial(event.id, target)} />)}
+            {inbox.activity.groups.map(({event, reason, target, ids, people, read}) => <InboxRow key={event.id} publicAuthor={event.pubkey}
+              read={read} label={people > 1 ? t('mobile.inbox.group', { action: t(`mobile.inbox.type.${reason}`), count: people }) : t(`mobile.inbox.type.${reason}`)} time={formatTime(event.created_at * 1000)}
+              preview={reason === 'repost' ? '' : event.content.slice(0, 240)} onClick={() => inbox.openSocial(ids, target)} />)}
           </List>
         </> : !tabHasItems ? (
           <Text as="div" size="sm" tone="muted" className="px-4 py-8 text-center">

@@ -11,6 +11,24 @@ export type SocialActivity = {
   reason: 'mention' | 'reply' | 'quote' | 'repost' | 'reaction' | 'comment';
 };
 
+/** Input is already moderated, deduplicated and newest first. Keep distinct
+ * messages individually navigable, even if they refer to the same post. */
+export function groupActivity(items: SocialActivity[], seen: readonly string[] = []) {
+  const groups = new Map<string, SocialActivity[]>();
+  for (const item of items) {
+    const key = item.reason === 'reaction' ? JSON.stringify(['reaction', item.target, item.event.content])
+      : item.reason === 'repost' ? `repost:${item.target}` : item.event.id;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  const read = new Set(seen);
+  return [...groups.values()].map(group => {
+    const ids = group.map(item => item.event.id);
+    return { ...group[0], ids, read: ids.every(id => read.has(id)), people: new Set(group.map(item => item.event.pubkey)).size };
+  });
+}
+
 /** Only narrow the user's selected destinations. Never open arbitrary tag URLs. */
 export function publicRoutes(owner: string, approved: readonly string[], lists: NostrEvent[], direction: 'read' | 'write'): string[] {
   const latest = lists.filter(e => e.kind === KIND_RELAY_LIST && e.pubkey === owner && !e.tags.some(t => t[0] === 'h'))

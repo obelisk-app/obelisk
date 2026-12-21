@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finalizeEvent, generateSecretKey, type Event as NostrEvent } from 'nostr-tools/pure';
-import { activityFor, interactionsFor, publicRoutes } from '@/utils/social/activity';
+import { activityFor, groupActivity, interactionsFor, publicRoutes } from '@/utils/social/activity';
 
 const owner = 'a'.repeat(64);
 const author = 'b'.repeat(64);
@@ -10,6 +10,19 @@ const event = (changes: Partial<NostrEvent> = {}): NostrEvent => ({
 });
 
 describe('public social activity', () => {
+  it('groups by target and reaction, counts people once, and keeps each reply accessible', () => {
+    const other = '2'.repeat(64);
+    const rows = [event(), event({ id: '1'.repeat(64), pubkey: other }), event({ id: '3'.repeat(64) }),
+      event({ id: '4'.repeat(64), content: '🔥' }), event({ id: '5'.repeat(64), tags: [['p', owner], ['e', other]] }),
+      ...[1, 1, 6, 16].map((kind, i) => event({ id: String(i+6).repeat(64), kind, content: String(i) }))];
+    const notices = activityFor(owner, rows.reverse(), new Set());
+    const groups = groupActivity(notices, [rows[0].id, rows[1].id, '1'.repeat(64)]);
+    expect(groups.map(g => [g.reason, g.ids.length, g.people, g.read])).toEqual([
+      ['reaction', 3, 2, false], ['reaction', 1, 1, false], ['reaction', 1, 1, false],
+      ['reply', 1, 1, false], ['reply', 1, 1, false], ['repost', 2, 1, true],
+    ]);
+    expect(groupActivity(activityFor(owner, rows, new Set([other])))[0].people).toBe(1);
+  });
   it('uses the newest permitted inbox list, excluding write-only and unsolicited URLs', () => {
     const approved = ['wss://one.example', 'wss://two.example'];
     const latest = event({ kind: 10002, pubkey: owner, tags: [['r', approved[0], 'write'], ['r', `${approved[1]}/`, 'read'], ['r', 'wss://other.example']] });

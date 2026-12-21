@@ -5,7 +5,7 @@ import { useMyPubkey, useSessionGeneration } from '@/hooks/session/useSession';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
 import { useModerationStore } from '@/store/moderation';
 import { useNotificationsStore } from '@/store/notifications';
-import { activityFor, publicRoutes } from '@/utils/social/activity';
+import { activityFor, groupActivity, publicRoutes } from '@/utils/social/activity';
 import { ACTIVITY_KINDS } from '@/constants/social/activity';
 import { KIND_RELAY_LIST } from '@/constants/nostr/nip-kinds';
 import { querySocial, subscribeSocial } from '@/services/social/pool';
@@ -48,7 +48,7 @@ export function useSocialActivity(enabled = true) {
         if (closed || event.created_at > Date.now()/1000 + 60 || events.has(event.id) || !activityFor(account, [event], new Set()).length) return;
         events.set(event.id, event);
         if (events.size > 300) {
-          const oldest = [...events.values()].reduce((a,b) => a.created_at < b.created_at ? a : b);
+          const oldest = [...events.values()].reduce((a,b) => a.created_at < b.created_at || (a.created_at === b.created_at && a.id > b.id) ? a : b);
           events.delete(oldest.id);
         }
         timer ??= setTimeout(() => publish(), 100);
@@ -61,7 +61,8 @@ export function useSocialActivity(enabled = true) {
   }, [scope, owner, relays, attempt]);
   const items = useMemo(() => owner && state?.scope === scope
     ? activityFor(owner, state.events, new Set([...muted, ...blocked])) : [], [owner, scope, state, muted, blocked]);
-  const unread = items.filter(({event}) => !seen?.includes(event.id)).length;
-  return { scope, items, unread, seen, mark, loading: !!owner && !!relays.length && state?.scope !== scope,
+  const groups = useMemo(() => groupActivity(items, seen), [items, seen]);
+  const unread = groups.filter(group => !group.read).length;
+  return { scope, items, groups, unread, mark, loading: !!owner && !!relays.length && state?.scope !== scope,
     failed: state?.scope === scope && state.failed, retry, scroll };
 }

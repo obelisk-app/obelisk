@@ -10,7 +10,7 @@ export function useInboxActivity() {
   const [opened, setOpened] = useState<{ scope: string; ids: string[] }>();
   const ids = opened?.scope === activity.scope ? opened.ids : [];
   const setTarget = (note?: string) => setOpened({ scope: activity.scope, ids: note ? [...ids, note] : ids.slice(0, -1) });
-  const openSocial = (id: string, note: string) => { activity.mark([id]); setTarget(note); };
+  const openSocial = (eventIds: string[], note: string) => { activity.mark(eventIds); setTarget(note); };
   return { activity, target: ids.at(-1), depth: ids.length, setTarget, openSocial, resetTarget: () => setOpened(undefined) };
 }
 

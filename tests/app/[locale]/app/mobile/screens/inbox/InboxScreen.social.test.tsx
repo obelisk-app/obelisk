@@ -46,6 +46,27 @@ function Desktop() {
 }
 
 describe('shared social activity', () => {
+  it.each(['mobile','desktop'])('marks a grouped %s row together and reopens it for a new sender', async layout => {
+    const desktop = layout === 'desktop';
+    const second = { ...reaction, id: '1'.repeat(64), created_at: 110, pubkey: '2'.repeat(64) };
+    if (desktop) renderWithBridge(<SocialActivityProvider><Desktop /></SocialActivityProvider>, fakeBridge({ myPubkey: me }));
+    else mount();
+    const tab = desktop ? 'notif-tab-social' : 'inbox-tab-social';
+    fireEvent.click(screen.getByTestId(tab));
+    await screen.findByText('🔥');
+    const [, receive, options] = pool.subscribeSocial.mock.calls[0];
+    act(() => { receive(second); options.onEose(); });
+    expect(screen.getByText(/2 people/)).toBeVisible();
+    expect(screen.getAllByText('🔥')).toHaveLength(1);
+    fireEvent.click(screen.getByText('🔥'));
+    expect(await screen.findByText(target)).toBeVisible();
+    expect(new Set(useNotificationsStore.getState().socialSeen)).toEqual(new Set([reaction.id, second.id]));
+    fireEvent.click(screen.getByTestId('inline-reader-back'));
+    act(() => { receive({ ...second, id: '3'.repeat(64), pubkey: '4'.repeat(64) }); options.onEose(); });
+    expect(await screen.findByText(/3 people/)).toBeVisible();
+    expect(screen.getByTestId(desktop ? 'social-unread' : tab)).toHaveTextContent('2');
+    expect(useReadStateStore.getState().inboxLastReadAt).toBe(123);
+  });
   it('uses one subscription, opens the original, and keeps desktop history independent of read cursors', async () => {
     const bridge = fakeBridge({ myPubkey: me });
     renderWithBridge(<SocialActivityProvider><Desktop /></SocialActivityProvider>, bridge);

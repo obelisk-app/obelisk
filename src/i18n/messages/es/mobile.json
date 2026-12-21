@@ -40,6 +40,7 @@
     "zaps": "Zaps",
     "emptySocial": "No se encontró actividad pública en estos relays.",
     "community": "Comunidad",
+    "group": "{action} · {count} personas",
     "zapHint": "Solo recibos públicos con remitente identificado. Verificá el pago en tu billetera.",
     "mentions": "@menciones",
     "caughtUp": "Estás al día",

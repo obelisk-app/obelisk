@@ -70,11 +70,11 @@ export function InboxScreen({
         {vm.activity.loading && <Skeleton className="h-32 rounded-xl" />}
         {vm.activity.failed && <Button variant="bare" onClick={vm.activity.retry}>{t('common.retry')}</Button>}
         {!vm.activity.loading && !vm.activity.failed && !vm.activity.items.length && <div className="empty-state">{t('mobile.inbox.emptySocial')}</div>}
-        {vm.activity.items.map(({event, reason, target}) => (
+        {vm.activity.groups.map(({event, reason, target, ids, people, read}) => (
           <NotificationCard publicActivity key={event.id} senderPubkey={event.pubkey} createdAt={event.created_at * 1000}
-            label={t(`mobile.inbox.type.${reason}`)} typeClass="mention" isRead={!!vm.activity.seen?.includes(event.id)}
+            label={people > 1 ? t('mobile.inbox.group', { action: t(`mobile.inbox.type.${reason}`), count: people }) : t(`mobile.inbox.type.${reason}`)} typeClass="mention" isRead={read}
             preview={reason === 'repost' ? '' : event.content.slice(0, 240)}
-            onJump={() => vm.openSocial(event.id, target)} />
+            onJump={() => vm.openSocial(ids, target)} />
         ))}
       </div> : <div className="activity-list native-scroll-y">
         {vm.isEmpty && (
