@@ -1,6 +1,6 @@
 # Nostr WoT SDK development and releases
 
-Staging pins `nostr-wot-sdk@3.0.1` from the npm registry. The compatible `@nostr-wot/*` entry points share that implementation. The login UI comes from [Fabricio333/nostr-wot-sdk](https://github.com/Fabricio333/nostr-wot-sdk/tree/ui-v2.0.1-obelisk.9/packages/ui), tag `ui-v2.0.1-obelisk.9`. The reviewed archive `vendor/nostr-wot-ui-2.0.1-obelisk.9.tgz` has SHA-256 `b36dd388a660081b99e1058e99e5b14a18a5750a50b9b284407e2f57e6ec80f2`. Keep this file and its lockfile integrity together. A staging update leaves the production checkout and dependency selection unchanged.
+Staging pins `nostr-wot-sdk@3.0.2` from the npm registry. The compatible `@nostr-wot/*` entry points share that implementation. The login UI comes from [Fabricio333/nostr-wot-sdk](https://github.com/Fabricio333/nostr-wot-sdk/tree/ui-v2.0.1-obelisk.10/packages/ui), tag `ui-v2.0.1-obelisk.10`. The reviewed archive `vendor/nostr-wot-ui-2.0.1-obelisk.10.tgz` has SHA-256 `5a8d19aabc9b841463fee8f13ac354d803d202f46f6f2e1c2159af3352868474`. Keep this file and its lockfile integrity together. A staging update leaves the production checkout and dependency selection unchanged.
 
 ## Ownership
 
