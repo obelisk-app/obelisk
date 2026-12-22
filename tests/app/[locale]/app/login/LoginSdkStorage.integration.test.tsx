@@ -83,7 +83,7 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue with this key' }));
     await waitFor(() => expect(loginWithNsec).toHaveBeenCalledTimes(1));
     expect((loginWithNsec.mock.calls[0] as [string, string])[1]).toBe(getPublicKey(sk));
-    expect(await screen.findByRole('status')).toHaveTextContent('Signing in…');
+    expect(await screen.findByRole('status')).toHaveTextContent('Connecting your account…');
     expect(document.querySelectorAll('.nui-signing-emblem')).toHaveLength(1);
     expect(screen.queryByRole('button')).toBeNull();
     expect(document.body.textContent).not.toContain(nip19.nsecEncode(sk));

@@ -156,7 +156,7 @@ describe('LoginModal generated identity flow', () => {
     });
     const npub = screen.getByText(/^npub1/).textContent!;
     fireEvent.click(screen.getByRole('button', { name: 'Enter Obelisk' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Signing in…');
+    expect(await screen.findByRole('status')).toHaveTextContent('Connecting your account…');
     expect(screen.queryByRole('button')).toBeNull();
     await act(async () => { fail(new Error('unreachable')); });
     expect(await screen.findByRole('alert')).toBeVisible();
