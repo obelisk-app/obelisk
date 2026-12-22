@@ -491,7 +491,7 @@
     "finishFailed": "Não foi possível concluir a configuração da sua conta. Tente novamente.",
     "sdk": {
       "back": "← Voltar",
-      "signingIn": "Entrando…",
+      "signingIn": "Conectando sua conta…",
       "methods": {
         "extension": "Usar a extensão",
         "extensionHint": "Confirme na extensão do Nostr.",

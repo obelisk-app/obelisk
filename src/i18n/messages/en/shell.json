@@ -491,7 +491,7 @@
     "finishFailed": "Could not finish setting up your account. Try again.",
     "sdk": {
       "back": "← Back",
-      "signingIn": "Signing in…",
+      "signingIn": "Connecting your account…",
       "methods": {
         "extension": "Use browser extension",
         "extensionHint": "Approve in your installed Nostr extension.",
