@@ -43,6 +43,19 @@ afterEach(() => {
 });
 
 describe('RelayInviteCodeCard', () => {
+  it('shows and hides the original invitation as a QR on demand', async () => {
+    const user = userEvent.setup();
+    const toCanvas = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('qrcode', () => ({ toCanvas }));
+    try {
+      card();
+      expect(toCanvas).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId('relay-invite-qr'));
+      await vi.waitFor(() => expect(toCanvas).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), LINK, expect.objectContaining({ margin: 4 })));
+      await user.click(screen.getByTestId('relay-invite-qr'));
+      expect(screen.getByTestId('relay-invite-qr')).toHaveAttribute('aria-expanded', 'false');
+    } finally { vi.doUnmock('qrcode'); }
+  });
   it('shows the label, the link, uses, expiry and who joined, with removed people marked', () => {
     card();
     expect(screen.getByText('meetup')).toBeTruthy();
@@ -84,6 +97,7 @@ describe('RelayInviteCodeCard', () => {
     card({ status: 'exhausted', uses: 0, redemptions: [] });
     expect(screen.getByText('Used up')).toBeTruthy();
     expect(screen.queryByTestId('relay-invite-copy')).toBeNull();
+    expect(screen.queryByTestId('relay-invite-qr')).toBeNull();
     expect(screen.queryByTestId('relay-invite-revoke')).toBeNull();
     expect(screen.getByText(/Nobody has joined yet/)).toBeTruthy();
   });

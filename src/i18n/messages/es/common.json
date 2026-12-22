@@ -80,6 +80,13 @@
     "unset": "Desactivado por defecto."
   },
   "relayInvite": {
+    "androidTitle": "Te invitaron a Obelisk",
+    "androidHint": "Elegí dónde entrar. Podés crear una cuenta o usar la que ya tenés.",
+    "androidOpen": "Abrir en Obelisk",
+    "continueWeb": "Continuar en el navegador",
+    "androidFallback": "Si la app no se abre, instalala primero. Después copiá el enlace y pegalo en Usar una invitación en Obelisk.",
+    "copyLink": "Copiar enlace de invitación",
+    "copyFailed": "Copiá el enlace de la invitación original.",
     "joining": "Abriendo tu invitación…",
     "invalid": "Este enlace de invitación no es válido.",
     "deadTitle": "Enlace de invitación",

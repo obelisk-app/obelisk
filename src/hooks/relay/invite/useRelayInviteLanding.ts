@@ -1,10 +1,14 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { storeInvite } from '@/services/relay/relay-invite-storage';
-import { cleanInviteCode } from '@/utils/relay/relay-invite';
+import { androidInvite, cleanInviteCode } from '@/utils/relay/relay-invite';
 import { relayHostLabel } from '@/utils/relay-url/relay-host';
+import { useCopyToClipboard } from '@/hooks/common/useCopyToClipboard';
+
+const noSubscription = () => () => {};
+const browserOrigin = () => /Android/i.test(navigator.userAgent) ? location.origin : '';
 
 /**
  * The `/invite/<code>` landing: keep the code for `relay`, then open the app
@@ -15,13 +19,25 @@ import { relayHostLabel } from '@/utils/relay-url/relay-host';
  */
 export function useRelayInviteLanding(rawCode: string, relay: string) {
   const router = useRouter();
-  const code = useMemo(() => cleanInviteCode(rawCode), [rawCode]);
+  const code = cleanInviteCode(rawCode);
+  const origin = useSyncExternalStore(noSubscription, browserOrigin, () => null);
+  const android = code && origin ? androidInvite(code, relay, origin) : null;
+  const { copied, copy, error } = useCopyToClipboard();
 
-  useEffect(() => {
+  const continueWeb = useCallback(() => {
     if (!code) return;
     storeInvite(code, relay);
     router.replace(`/app?relay=${encodeURIComponent(relayHostLabel(relay))}`);
   }, [code, relay, router]);
 
-  return { valid: code !== null, goToApp: () => router.replace('/app') };
+  useEffect(() => {
+    if (origin !== null && !android) continueWeb();
+  }, [origin, android, continueWeb]);
+
+  return {
+    valid: code !== null, goToApp: () => router.replace('/app'), continueWeb,
+    androidHost: android?.host, copied, copyError: error,
+    copyInvite: () => { if (android) void copy(android.link); },
+    openAndroid: () => { if (android) window.location.assign(android.intent); },
+  };
 }

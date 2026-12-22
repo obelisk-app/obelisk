@@ -80,6 +80,13 @@
     "unset": "Desativado por padrão."
   },
   "relayInvite": {
+    "androidTitle": "Você recebeu um convite para o Obelisk",
+    "androidHint": "Escolha onde entrar. Você pode criar uma conta ou usar uma conta existente.",
+    "androidOpen": "Abrir no Obelisk",
+    "continueWeb": "Continuar no navegador",
+    "androidFallback": "Se o app não abrir, instale-o primeiro. Depois copie o link e cole em Usar um convite no Obelisk.",
+    "copyLink": "Copiar link do convite",
+    "copyFailed": "Copie o link do convite original.",
     "joining": "Abrindo seu convite…",
     "invalid": "Este link de convite não é válido.",
     "deadTitle": "Link de convite",

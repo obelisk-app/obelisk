@@ -80,6 +80,13 @@
     "unset": "Off by default."
   },
   "relayInvite": {
+    "androidTitle": "You’re invited to Obelisk",
+    "androidHint": "Choose where to join. You can create an account or use an existing one.",
+    "androidOpen": "Open in Obelisk",
+    "continueWeb": "Continue in the browser",
+    "androidFallback": "If the app doesn’t open, install it first. Then copy this link and paste it under Use an invitation in Obelisk.",
+    "copyLink": "Copy invitation link",
+    "copyFailed": "Copy the link from your original invitation instead.",
     "joining": "Opening your invite…",
     "invalid": "This invite link is not valid.",
     "deadTitle": "Invite link",

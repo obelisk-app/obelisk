@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  androidInvite,
   cleanInviteCode,
   inviteLinkRelay,
   inviteNeedsRedeem,
@@ -18,6 +19,18 @@ import { KIND_RELAY_INVITE_CLAIM } from '@/constants/nostr/nip-kinds';
 import { DEFAULT_RELAY } from '@/constants/nostr-bridge/relay';
 
 describe('relay invite utils', () => {
+  it('keeps Android handoff on the issuing built-in relay and the matching package', () => {
+    const code = 'DemoInvite1234567890';
+    const origin = 'https://obelisk.ar';
+    const relay = 'wss://lacrypta-relay.obelisk.ar';
+    const handoff = androidInvite(code, relay, origin);
+    expect(handoff?.link).toBe(`${origin}/invite/${code}?relay=lacrypta-relay.obelisk.ar`);
+    expect(handoff?.intent).toBe(`intent://invite/${code}?relay=lacrypta-relay.obelisk.ar#Intent;scheme=obelisk;package=ar.obelisk.communities;S.browser_fallback_url=${encodeURIComponent(`${handoff?.link}#android`)};end`);
+    expect(androidInvite(code, relay, 'https://test.obelisk.ar')).toBeNull();
+    expect(androidInvite(code, 'wss://test-relay.obelisk.ar', origin)).toBeNull();
+    expect(androidInvite(code, `${relay}/other`, origin)).toBeNull();
+    expect(androidInvite(`${code};end`, relay, origin)).toBeNull();
+  });
   it('accepts a real code and refuses anything that cannot be one', () => {
     expect(cleanInviteCode(' Xk3abcDEF0123456789z ')).toBe('Xk3abcDEF0123456789z');
     expect(cleanInviteCode('')).toBeNull();

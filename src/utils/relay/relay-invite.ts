@@ -76,6 +76,21 @@ export function relayInviteLink(origin: string, code: string, relayHost: string)
   return `${origin.replace(/\/+$/, '')}/invite/${encodeURIComponent(code)}?relay=${encodeURIComponent(relayHost)}`;
 }
 
+/** A package-scoped intent keeps a bearer code away from unrelated scheme handlers. */
+export function androidInvite(code: string, relay: string, origin: string) {
+  if (!/^[A-Za-z0-9]{20}$/.test(code) || !DEFAULT_RELAYS.includes(relay)) return null;
+  const staging = relay === 'wss://test-relay.obelisk.ar';
+  if (origin !== (staging ? 'https://test.obelisk.ar' : 'https://obelisk.ar')) return null;
+  const host = relay.slice('wss://'.length);
+  const scheme = staging ? 'obelisk-test' : 'obelisk';
+  const app = staging ? 'ar.obelisk.dev' : 'ar.obelisk.communities';
+  const link = relayInviteLink(origin, code, host);
+  // If the app is absent, stay on the choice screen. No automatic web redemption.
+  const fallback = encodeURIComponent(`${link}#android`);
+  const intent = `intent://invite/${code}?relay=${host}#Intent;scheme=${scheme};package=${app};S.browser_fallback_url=${fallback};end`;
+  return { host, link, intent };
+}
+
 /** Whether `pubkey` still needs the stored invite redeemed on `relay`. */
 export function inviteNeedsRedeem(invite: StoredRelayInvite | null, relay: string | null, pubkey: string | null): boolean {
   if (!invite || !relay || !pubkey) return false;

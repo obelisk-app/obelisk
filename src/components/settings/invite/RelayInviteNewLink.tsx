@@ -6,6 +6,7 @@ import Button from '@/components/ui/buttons/Button';
 import Text from '@/components/ui/layout/Text';
 import { useRelayInviteLinkActions } from '@/hooks/settings/invite/useRelayInviteLinkActions';
 import { CopyIcon, ShareIcon } from '@/assets/icons';
+import RelayInviteQr from './RelayInviteQr';
 
 /**
  * The link just made, on its own above the list, with Copy and Share. Nothing
@@ -30,6 +31,7 @@ export default function RelayInviteNewLink({ link, relayName }: { link: string; 
             {t('settings.invites.share')}
           </Button>
         )}
+        <RelayInviteQr link={link} />
       </div>
     </Card>
   );

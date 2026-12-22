@@ -21,7 +21,17 @@ https://obelisk.ar/invite/<code>?relay=<relay host>
 `relay` defaults to `public.obelisk.ar`. A code means nothing on any other
 relay.
 
-## Flow
+## From a QR code to Android
+
+In Settings > Invite people, choose **Show QR code** on a new link or an active invitation. The browser encodes the same HTTPS link locally. Keep it private: anyone who scans it can spend a place. Close the QR when the other person finishes scanning.
+
+Install Obelisk Communities build 29 or newer, then open **Use an invitation > Scan an invitation QR code**. You can also tap a link or scan with the phone camera. On Android the landing page for a supported link offers **Open in Obelisk**, **Continue in the browser**, and **Copy invitation link**. If the browser blocks app links, paste the link under **Use an invitation**. The browser only saves this invitation when the person chooses the browser. If they install later, reopen the original link.
+
+The app shows the destination. Create a key, save and confirm its backup, set up the optional public profile and enter. Check the account and tap **Sign and claim invitation**. An existing account can claim from Settings or the access-denied screen. Only an affirmative acknowledgement for the signed claim starts a new admission attempt. If the relay asks for authentication, approve it separately. If the connection times out, retry with the same account. See the [Android guide](https://github.com/obelisk-app/obelisk-android/blob/batch/2026-12-17-staging/docs/invite-onboarding.md).
+
+`androidInvite` restricts the destination to the deployment's built-ins and the 20-character alphanumeric codes minted by Obelisk relays. From `obelisk.ar` the intent selects `ar.obelisk.communities` (`obelisk://invite/<code>?relay=<host>`), and from `test.obelisk.ar` it selects `ar.obelisk.dev` (`obelisk-test://invite/<code>?relay=test-relay.obelisk.ar`). Its fallback is the same HTTPS invitation. Do not send the code to an app store, analytics or a QR service. Other browsers and older link formats retain the web flow below.
+
+## Web flow
 
 | Step | Where | What |
 |---|---|---|

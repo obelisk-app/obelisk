@@ -10,6 +10,7 @@ import { useFormat } from '@/hooks/common/useFormat';
 import { useRelayInviteCodeCard } from '@/hooks/settings/invite/useRelayInviteCodeCard';
 import type { RelayInviteCode } from '@/types/relay/relay-invite';
 import RelayInviteJoinedPerson from './RelayInviteJoinedPerson';
+import RelayInviteQr from './RelayInviteQr';
 import { CopyIcon, ShareIcon } from '@/assets/icons';
 
 interface Props {
@@ -58,6 +59,7 @@ export default function RelayInviteCodeCard({ relay, relayName, invite, link, at
               {t('settings.invites.share')}
             </Button>
           )}
+          <RelayInviteQr link={link} />
         </div>
       )}
 
