@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * Shared avatar primitive: picture-with-initial-fallback circle. The picture
  * is someone else's URL, so it goes through `RemoteImage` (no referrer, lazy).
@@ -12,9 +14,8 @@
  * maps it to inline width/height so callers can pass any value without
  * needing a Tailwind class for it.
  */
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { avatarInitials } from '@/utils/identity/display-name';
-import { hideBrokenImage } from '@/utils/media/remote/hide-broken-image';
 import RemoteImage from './RemoteImage';
 
 /**
@@ -58,14 +59,16 @@ export default function UserAvatar({
 }: UserAvatarProps) {
   const px = `${size * 4}px`;
   const style: CSSProperties = { width: px, height: px };
-  if (picture) {
+  const [failed, setFailed] = useState<string>();
+  if (picture && failed !== picture) {
     return (
       <RemoteImage
         src={picture}
         alt={alt}
         style={style}
         className={`shrink-0 rounded-full bg-lc-olive object-cover ${className}`}
-        onError={hideBrokenImage}
+        key={picture}
+        onError={() => setFailed(picture)}
       />
     );
   }

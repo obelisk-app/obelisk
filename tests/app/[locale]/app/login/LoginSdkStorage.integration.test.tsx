@@ -71,6 +71,7 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
   });
 
   it('the key file a new account saved logs back in, behind the same notice as a pasted key', async () => {
+    loginWithNsec.mockReturnValueOnce(new Promise<void>(() => {}));
     const sk = generateSecretKey();
     const file = new File([`Nostr private key (nsec)\n\n${nip19.nsecEncode(sk)}\n\nPublic key (npub)\n\n${nip19.npubEncode(getPublicKey(sk))}\n`], 'nostr-key.txt', { type: 'text/plain' });
     renderModal(['generate', 'import']);
@@ -82,6 +83,10 @@ describe('the SDK login widget in Obelisk (real SDK)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue with this key' }));
     await waitFor(() => expect(loginWithNsec).toHaveBeenCalledTimes(1));
     expect((loginWithNsec.mock.calls[0] as [string, string])[1]).toBe(getPublicKey(sk));
+    expect(await screen.findByRole('status')).toHaveTextContent('Signing in…');
+    expect(document.querySelectorAll('.nui-signing-emblem')).toHaveLength(1);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.body.textContent).not.toContain(nip19.nsecEncode(sk));
     expect(everyStoredString()).not.toContain(nip19.nsecEncode(sk));
   });
 

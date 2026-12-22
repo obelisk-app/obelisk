@@ -8,7 +8,7 @@ export function DmTabLabel({ tab, count, active }: { tab: DmListTab; count: numb
   const t = useTranslations();
   return (
     <>
-      <span>{tab === 'follows' ? t('dm.follows') : t('dm.others')}</span>
+      <span>{t(`dm.${tab}`)}</span>
       <span
         className={`rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums ${
           active ? 'bg-black/15 text-current' : 'bg-lc-border/60 text-lc-muted'

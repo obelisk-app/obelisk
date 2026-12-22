@@ -5,22 +5,28 @@ import type { JsDirectMessage } from '@/services/nostr-bridge';
 import { useDmListRow } from '@/hooks/shell/dm/useDmListRow';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import Text from '@/components/ui/layout/Text';
+import { useLocale, useTranslations } from 'next-intl';
+import { relativeTime } from '@/utils/format/relative-time';
 
 /** One conversation in the desktop DM list: avatar, name, unread count and the last message. */
 export function DmListRow({
   pubkey,
   last,
+  latestAt,
   youPrefix,
   active,
   onClick,
 }: {
   pubkey: string;
   last: JsDirectMessage | undefined;
+  latestAt: number;
   youPrefix: string;
   active: boolean;
   onClick: () => void;
 }) {
   const row = useDmListRow(pubkey, last, youPrefix);
+  const locale = useLocale();
+  const t = useTranslations();
   return (
     <Button
       variant="bare"
@@ -30,7 +36,7 @@ export function DmListRow({
         (active ? 'bg-lc-border/40' : 'hover:bg-lc-border/20')
       }
     >
-      <UserAvatar pubkey={pubkey} size={8} picture={row.picture} />
+      <UserAvatar pubkey={pubkey} size={10} picture={row.picture} name={row.name} initials="two" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <span
@@ -41,19 +47,18 @@ export function DmListRow({
           >
             {row.name}
           </span>
+          {latestAt > 0 && <span className="shrink-0 text-[11px] text-lc-muted">{relativeTime(latestAt, t, locale)}</span>}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <Text as="p" className={'truncate text-xs ' + (row.unread ? 'text-lc-white' : 'text-lc-muted')}>
+            {row.preview}
+          </Text>
           {row.unread && (
             <span className="shrink-0 rounded-full bg-lc-green px-1.5 py-px text-[10px] font-bold text-lc-black">
               {row.unreadLabel}
             </span>
           )}
         </div>
-        {row.preview && (
-          <Text as="p" className={
-              'truncate text-xs ' + (row.unread ? 'text-lc-white' : 'text-lc-muted')
-            }>
-            {row.preview}
-          </Text>
-        )}
       </div>
     </Button>
   );

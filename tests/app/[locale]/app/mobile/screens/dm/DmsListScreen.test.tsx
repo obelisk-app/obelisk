@@ -40,21 +40,43 @@ function mount() {
 }
 
 describe('DmsListScreen (phone)', () => {
-  it('shows the people you follow first, with the latest message and your prefix', () => {
+  it('shows both groups on first open, with the latest message and your prefix', () => {
     mount();
     const tabs = document.querySelectorAll('.filter-tab');
-    expect(tabs[0]).toHaveTextContent('Follows · 1');
+    expect(tabs[0]).toHaveTextContent('All · 2');
     expect(tabs[0]).toHaveClass('active');
-    expect(tabs[1]).toHaveTextContent('Others · 1');
+    expect(tabs[1]).toHaveTextContent('Follows · 1');
+    expect(tabs[2]).toHaveTextContent('Others · 1');
     const rows = document.querySelectorAll('.dm-row');
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Fran');
     expect(rows[0].querySelector('.dm-preview')).toHaveTextContent('You: latest');
+    expect(rows[1]).toHaveTextContent('msg 250');
+    fireEvent.click(tabs[1]);
+    expect(screen.queryByText('msg 250')).toBeNull();
+  });
+
+  it('shows a voice note from an unfollowed sender with a duration and no searchable object address', () => {
+    const url = 'https://media.example/ciphertext';
+    const note = dm(STRANGER, 10, { content: url, file: { url, mimeType: 'audio/mp4', algorithm: 'aes-gcm', key: 'k', nonce: 'n', x: 'hash', durationSeconds: 63 } });
+    renderWithBridge(<DmsListScreen go={vi.fn()} selectPeer={vi.fn()} myFollows={[]} />, fakeBridge({ dmsByPeer: { [STRANGER]: [note] } }));
+    expect(screen.getByText('Voice message · 1:03')).toBeVisible();
+    expect(document.body.textContent).not.toContain(url);
+    fireEvent.click(screen.getByTestId('dm-search'));
+    fireEvent.change(screen.getByTestId('dm-search-field'), { target: { value: 'ciphertext' } });
+    expect(document.querySelector('.dm-row')).toBeNull();
+  });
+
+  it('shows decryption progress without a contradictory empty state', () => {
+    const fake = fakeBridge({ dmLock: { status: 'unlocked', pendingDecryptions: 2, unopened: [] } });
+    renderWithBridge(<DmsListScreen go={vi.fn()} selectPeer={vi.fn()} myFollows={[]} />, fake);
+    expect(screen.getByTestId('dm-unlocking')).toBeVisible();
+    expect(screen.queryByText('No conversations yet')).toBeNull();
   });
 
   it('switches to everyone else and opens a conversation', () => {
     const { selectPeer } = mount();
-    fireEvent.click(document.querySelectorAll('.filter-tab')[1]);
+    fireEvent.click(document.querySelectorAll('.filter-tab')[2]);
     const rows = document.querySelectorAll('.dm-row');
     expect(rows).toHaveLength(1);
     expect(rows[0].querySelector('.dm-preview')).toHaveTextContent('msg 250');
@@ -72,6 +94,24 @@ describe('DmsListScreen (phone)', () => {
     const { go } = mount();
     fireEvent.click(screen.getByRole('button', { name: 'New message' }));
     expect(go).toHaveBeenCalledWith('compose-dm');
+  });
+
+  it('searches names and earlier opened messages across both tabs without starting a new DM', () => {
+    const { go, selectPeer } = mount();
+    fireEvent.click(screen.getByTestId('dm-search'));
+    const field = screen.getByTestId('dm-search-field');
+    fireEvent.change(field, { target: { value: 'FRAN' } });
+    expect(screen.getByText('Fran')).toBeVisible();
+    expect(screen.queryByText('msg 250')).toBeNull();
+    fireEvent.change(field, { target: { value: 'msg 100' } });
+    expect(screen.getByText('msg 100')).toBeVisible();
+    fireEvent.change(field, { target: { value: '250' } });
+    fireEvent.click(screen.getByText('msg 250'));
+    expect(selectPeer).toHaveBeenCalledWith(STRANGER);
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByTestId('dm-search-field')).toBeNull();
+    expect(screen.getByText('Fran')).toBeVisible();
   });
 });
 

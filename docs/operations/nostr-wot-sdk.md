@@ -1,6 +1,6 @@
 # Nostr WoT SDK development and releases
 
-Obelisk consumes published npm packages from [nostr-wot/nostr-wot-sdk](https://github.com/nostr-wot/nostr-wot-sdk). Production dependencies must resolve from the registry, not a sibling checkout or a local tarball.
+Obelisk pins `nostr-wot-sdk@3.0.2` from the npm registry. The compatible `@nostr-wot/*` entry points share that implementation. The login UI comes from [Fabricio333/nostr-wot-sdk](https://github.com/Fabricio333/nostr-wot-sdk/tree/ui-v2.0.1-obelisk.10/packages/ui), tag `ui-v2.0.1-obelisk.10`. The reviewed archive `vendor/nostr-wot-ui-2.0.1-obelisk.10.tgz` has SHA-256 `5a8d19aabc9b841463fee8f13ac354d803d202f46f6f2e1c2159af3352868474`. Keep this file and its lockfile integrity together.
 
 ## Ownership
 
@@ -26,7 +26,7 @@ For pre-release consumer verification, build the changed SDK packages, verify `c
 
 Add changesets for the packages whose public behavior changes. The SDK release workflow versions packages, rebuilds them, checks types and tests, verifies the packed distribution, and publishes to npm. Merging code is not proof of publication: verify the workflow result and the exact registry versions before updating Obelisk.
 
-Once published, install the registry versions in Obelisk and update its lockfile. Run the app integration tests and structural checks against those installed packages. Release-only production and browser checks remain governed by Obelisk's `AGENTS.md`.
+Before replacing the pinned UI, check the guide slots, backup download and acknowledgement, explicit import approval, pairing cancellation and signer ownership against the candidate. Verify that the forwarding packages still resolve one SDK version. Run the app integration tests and structural checks against those installed packages. Release-only production and browser checks remain governed by Obelisk's `AGENTS.md`.
 
 ## Login integration
 

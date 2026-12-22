@@ -4,6 +4,12 @@ Private 1:1 chat between Nostr identities. Like everything else in Obelisk, DMs 
 
 > **This document was rewritten on 2026-08-17.** The version before it described a local `src/services/chat/dm/` subsystem that commit `5cbcec0` deleted on 2026-05-10, listing modules (`dm.ts`, `dm-cache.ts`, `cache-key.ts`, `coalescer.ts`, `pool.ts`, a `components/dm/` folder, `feature-flags.ts`) that no longer exist. That staleness cost a full spec-and-plan cycle on the post-quantum work, which was written against a system that was not there. If you change how DMs work, change this file in the same commit.
 
+## Conversation lists and phone search
+
+Phone and desktop use `useDmInbox` to show All by default, with Follows and Others as filters. The list combines opened messages with the saved conversation index and identified encrypted senders. It excludes blocked accounts before counting rows or requesting profiles. When discovery, decryption or a retry is pending, the inbox keeps the action or progress visible and withholds the empty-state claim. Unknown timestamps stay blank. Voice notes show their duration; file previews and phone search omit encrypted object addresses.
+
+Search in the DMs header filters both Follows and Others. `useDmsListScreen` checks cached profile names, NIP-05 addresses, npub prefixes and opened messages. A text match previews the newest matching message in each conversation. Choosing a row opens the conversation. Blocked peers are excluded. The query stays in memory for this session and is never sent to a relay, signer or people search. The normal list still resolves peer profiles. New message (+) opens the separate recipient finder, which can perform network lookups.
+
 ## Where the code actually is
 
 DMs live **in the bridge**, delegating the wire format to `@nostr-wot/dm`. There is no separate DM subsystem.

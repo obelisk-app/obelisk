@@ -18,13 +18,12 @@ type Props = {
   onBack: () => void;
   shared: boolean;
   onShare: () => void;
-  finishing: boolean;
   finishError: string;
   onFinish: () => void;
 };
 
 /** After generating a key: show the new npub, offer to copy or share it, then enter. */
-export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pubkey, onClose, onBack, shared, onShare, finishing, finishError, onFinish }: Props) {
+export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pubkey, onClose, onBack, shared, onShare, finishError, onFinish }: Props) {
   const t = useTranslations();
   const npub = nip19.npubEncode(pubkey);
   const { copied, error, copy } = useCopyToClipboard();
@@ -32,13 +31,12 @@ export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pu
     <Modal
       open
       closeOnOverlay={false}
-      closeOnEscape={!finishing}
       showClose={false}
       onClose={onClose}
       aria-label={t('shell.login.shareProfile')}
       classes={{ modal: 'obelisk-login-modal obelisk-share-modal' }}
     >
-      <Button variant="bare" type="button" className="login-back" aria-label={t('common.back')} onClick={onBack} disabled={finishing}>
+      <Button variant="bare" type="button" className="login-back" aria-label={t('common.back')} onClick={onBack}>
         <ChevronLeftIcon size={22} />
       </Button>
       <div className="login-stack login-result" data-testid="generated-npub-step">
@@ -79,8 +77,8 @@ export function GeneratedNpubStep({ publishing, publishError, onRetryPublish, pu
         {publishError && <Text as="p" role="alert">{t('shell.loginRecovery.publishFailed')}</Text>}
         {publishError && <Button onClick={onRetryPublish}>{t('shell.loginRecovery.retryPublish')}</Button>}
         {finishError && <Text as="p" className="nui-error" role="alert">{finishError}</Text>}
-        <Button variant="bare" type="button" className="nui-login-button" disabled={finishing || publishing || publishError} onClick={onFinish}>
-          {finishing ? t('shell.login.connecting') : t('shell.login.enter')}
+        <Button variant="bare" type="button" className="nui-login-button" disabled={publishing || publishError} onClick={onFinish}>
+          {t('shell.login.enter')}
         </Button>
       </div>
     </Modal>

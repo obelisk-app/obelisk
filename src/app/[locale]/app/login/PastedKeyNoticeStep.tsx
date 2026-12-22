@@ -12,15 +12,14 @@ type Props = {
   /** Back to the method list, dropping the pasted key. */
   onBack: () => void;
   onContinue: () => void;
-  busy: boolean;
   error: string;
 };
 
 /** After pasting an nsec: one line on why that is the least safe way in, before the bridge sees the key. */
-export function PastedKeyNoticeStep({ onClose, onBack, onContinue, busy, error }: Props) {
+export function PastedKeyNoticeStep({ onClose, onBack, onContinue, error }: Props) {
   const t = useTranslations();
   return (
-    <Modal open onClose={onClose} closeLabel={t('common.close')} showClose={!busy} closeOnOverlay={false} closeOnEscape={!busy} aria-label={t('shell.login.pastedKey.title')} classes={{ modal: 'obelisk-login-modal' }}>
+    <Modal open onClose={onClose} closeLabel={t('common.close')} closeOnOverlay={false} aria-label={t('shell.login.pastedKey.title')} classes={{ modal: 'obelisk-login-modal' }}>
       <div className="login-stack login-result" data-testid="pasted-key-notice">
         <span className="login-medallion"><ShieldIcon size={32} /></span>
         <div className="nui-form-head">
@@ -28,10 +27,10 @@ export function PastedKeyNoticeStep({ onClose, onBack, onContinue, busy, error }
           <Text as="p" className="nui-form-sub">{t('shell.login.pastedKey.body')}</Text>
         </div>
         {error && <Text as="p" className="nui-error" role="alert">{error}</Text>}
-        <Button variant="bare" className="nui-login-button" disabled={busy} loading={busy} onClick={onContinue}>
+        <Button variant="bare" className="nui-login-button" onClick={onContinue}>
           {t('shell.login.pastedKey.continue')}
         </Button>
-        <Button variant="bare" className="login-secondary" disabled={busy} onClick={onBack}>
+        <Button variant="bare" className="login-secondary" onClick={onBack}>
           {t('shell.login.pastedKey.useSigner')}
         </Button>
       </div>

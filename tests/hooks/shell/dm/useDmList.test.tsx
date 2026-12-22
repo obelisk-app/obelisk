@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JsDirectMessage } from '@/services/nostr-bridge';
 
@@ -9,6 +9,7 @@ vi.mock('@/services/social/profiles', async (importOriginal) => ({
 }));
 
 import { useDMStore } from '@/store/chat/dm';
+import { useModerationStore } from '@/store/moderation';
 import { useDmList } from '@/hooks/shell/dm/useDmList';
 import { setDmOptInEnabled } from '@/services/chat/dm/opt-in';
 import { fakeBridge } from '@tests/support/fake-bridge';
@@ -29,7 +30,11 @@ function setup(onPick = vi.fn()) {
 
 describe('useDmList', () => {
   beforeEach(() => { setDmOptInEnabled(true); ensured.length = 0; });
-  afterEach(() => setDmOptInEnabled(false));
+  afterEach(() => {
+    cleanup();
+    setDmOptInEnabled(false);
+    useModerationStore.setState({ blockedPubkeys: [] });
+  });
 
   it('lists remembered chats before their message bodies are decrypted', () => {
     useDMStore.setState({ conversationIndex: { [ALICE]: 42 } });
@@ -41,16 +46,32 @@ describe('useDmList', () => {
     useDMStore.setState({ conversationIndex: {} });
   });
 
-  it('splits the conversations and opens on Follows', () => {
+  it('opens on All and counts conversations in each filter', () => {
     const { result } = setup();
-    expect(result.current.activeTab).toBe('follows');
+    expect(result.current.activeTab).toBe('all');
     expect(result.current.tabs).toEqual([
-      { id: 'follows', count: 1, active: true },
+      { id: 'all', count: 2, active: true },
+      { id: 'follows', count: 1, active: false },
       { id: 'others', count: 1, active: false },
     ]);
-    expect(result.current.visible.map((p) => p.pubkey)).toEqual([ALICE]);
+    expect(result.current.visible.map((p) => p.pubkey)).toEqual([BOB, ALICE]);
     act(() => result.current.setTab('others'));
     expect(result.current.visible.map((p) => p.pubkey)).toEqual([BOB]);
+  });
+
+  it('excludes blocked peers from rows, counts and profile requests', () => {
+    useModerationStore.setState({ blockedPubkeys: [BOB] });
+    const { result } = setup();
+    expect(result.current.visible.map(p => p.pubkey)).toEqual([ALICE]);
+    expect(result.current.tabs.map(t => t.count)).toEqual([1, 1, 0]);
+    expect(ensured).toEqual([[ALICE]]);
+  });
+
+  it('orders unopened legacy messages by the newest known time without revealing their bodies', () => {
+    const locked = (createdAt: number) => ({ id: String(createdAt), createdAt, outgoing: false, counterparty: BOB, status: 'locked', encryption: 'nip04' } as const);
+    const fake = fakeBridge({ dmsByPeer: { [ALICE]: [msg(5)] }, dmLock: { status: 'locked', unopened: [], encryptedMessages: [locked(1), locked(10)] } }, { disableDirectMessages: vi.fn() });
+    const { result } = renderHook(() => useDmList(vi.fn()), { wrapper: bridgeWrapper(fake) });
+    expect(result.current.visible[0]).toEqual({ pubkey: BOB, sortKey: 10, last: undefined });
   });
 
   it('resolves every peer in one batch', () => {
