@@ -21,11 +21,14 @@ describe('UserAvatar', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
   });
 
-  it('hides a picture that fails to load', () => {
-    const { container } = render(<UserAvatar pubkey={HEX} picture="https://x.example/broken.png" size={8} />);
+  it('keeps initials in place on failure and loads a replacement picture', () => {
+    const { container, rerender } = render(<UserAvatar pubkey={HEX} name="Ana Mar" picture="https://x.example/broken.png" size={8} />);
     const img = container.querySelector('img')!;
     fireEvent.error(img);
-    expect(img.style.display).toBe('none');
+    expect(img).not.toBeInTheDocument();
+    expect(screen.getByText('A')).toHaveStyle({ width: '32px', height: '32px' });
+    rerender(<UserAvatar pubkey={HEX} name="Ana Mar" picture="https://x.example/new.png" size={8} />);
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://x.example/new.png');
   });
 
   it('a named fallback shows the first letter of the name', () => {

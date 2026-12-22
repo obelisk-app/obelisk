@@ -18,7 +18,7 @@ export function useKnownDmConversations(): Readonly<Record<string, number>> {
       known[entry.senderPubkey] = Math.max(known[entry.senderPubkey] ?? 0, entry.createdAt / 1000);
     }
     for (const message of encryptedMessages ?? []) {
-      if (message.counterparty) known[message.counterparty] ??= message.createdAt ?? 0;
+      if (message.counterparty) known[message.counterparty] = Math.max(known[message.counterparty] ?? 0, message.createdAt ?? 0);
     }
     return known;
   }, [enabled, index, notifications, encryptedMessages]);

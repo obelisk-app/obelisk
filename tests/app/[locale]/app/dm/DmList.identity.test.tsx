@@ -88,6 +88,7 @@ describe('DM list identity', () => {
     renderList();
     await waitFor(() => expect(screen.getByText('Alice From Nostr')).toBeInTheDocument());
     expect(screen.getByText('Bob From Nostr')).toBeInTheDocument();
+    expect(screen.getByText('BF')).toBeInTheDocument();
   });
 
   it('never renders a raw hex pubkey as the name', async () => {

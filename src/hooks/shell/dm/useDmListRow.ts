@@ -22,7 +22,7 @@ export function useDmListRow(pubkey: string, last: JsDirectMessage | undefined, 
   return {
     name: displayNameFor(pubkey, meta),
     picture: meta?.picture ?? null,
-    preview: dmPreview(last, youPrefix) ?? t('dm.lock.preview'),
+    preview: dmPreview(last, youPrefix, t),
     unread: unread > 0,
     unreadLabel: unreadBadgeLabel(unread),
   };

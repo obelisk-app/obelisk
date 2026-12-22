@@ -41,22 +41,40 @@ describe('DmList', () => {
   beforeEach(() => setDmOptInEnabled(true));
   afterEach(() => setDmOptInEnabled(false));
 
-  it('opens on Follows when a follow has written, and counts both tabs', () => {
+  it('opens on All and can narrow the list to either group', () => {
     renderList({ [ALICE]: [dm(ALICE, 'hi alice', 10)], [BOB]: [dm(BOB, 'hi bob', 20)] }, [ALICE]);
-    expect(screen.getByTestId('dm-tab-follows')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('dm-tab-all')).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByTestId('dm-tab-all')).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-follows')).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-others')).getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('hi bob')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('dm-tab-follows'));
     expect(screen.getByText('hi alice')).toBeInTheDocument();
     expect(screen.queryByText('hi bob')).toBeNull();
     fireEvent.click(screen.getByTestId('dm-tab-others'));
     expect(screen.getByText('hi bob')).toBeInTheDocument();
   });
 
-  it('opens on Others when no follow has written', () => {
+  it('shows a first conversation even when no follow has written', () => {
     renderList({ [BOB]: [dm(BOB, 'hi bob', 20)] }, [ALICE]);
-    expect(screen.getByTestId('dm-tab-others')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('dm-tab-all')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('hi bob')).toBeVisible();
     fireEvent.click(screen.getByTestId('dm-tab-follows'));
     expect(screen.getByText('None of your follows have messaged you yet')).toBeInTheDocument();
+  });
+
+  it('offers discovery without claiming an undiscovered inbox is empty', () => {
+    const fake = fakeBridge({ dmLock: { status: 'locked', unopened: [100] } }, { disableDirectMessages: vi.fn() });
+    renderWithBridge(<DmList activePeer={null} onPick={vi.fn()} />, fake);
+    expect(screen.getByTestId('dm-discover')).toBeVisible();
+    expect(screen.queryByText('No conversations yet')).toBeNull();
+  });
+
+  it('keeps encrypted object addresses out of file previews', () => {
+    const url = 'https://media.example/1234';
+    renderList({ [ALICE]: [{ ...dm(ALICE, url, 42), file: { url, mimeType: 'image/png', algorithm: 'aes-gcm', key: 'k', nonce: 'n', x: 'hash' } }] });
+    expect(screen.getByText('Encrypted attachment')).toBeVisible();
+    expect(document.body.textContent).not.toContain(url);
   });
 
   it('says when everyone is in Follows', () => {
@@ -105,7 +123,7 @@ describe('DmList', () => {
   it('explains where the DM cache lives instead of clearing it', () => {
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     renderList({});
-    fireEvent.click(screen.getByRole('button', { name: 'Clear DM cache' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Where your direct messages are kept' }));
     expect(alert).toHaveBeenCalledWith(expect.stringContaining('Settings > Data on this device'));
     alert.mockRestore();
   });

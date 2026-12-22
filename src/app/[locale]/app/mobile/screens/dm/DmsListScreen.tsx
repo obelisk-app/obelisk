@@ -22,7 +22,7 @@ export function DmsListScreen({
   myFollows: ReadonlyArray<string>;
 }) {
   const t = useTranslations();
-  const { tab, setTab, shown, followsCount, othersCount, listRef, searching, query, setQuery, closeSearch, onSearchKey } = useDmsListScreen(myFollows);
+  const { tab, tabs, setTab, shown, ready, hasConversations, listRef, searching, query, setQuery, closeSearch, onSearchKey } = useDmsListScreen(myFollows);
 
   return (
     <div className="screen active" data-screen="dms-list">
@@ -46,24 +46,23 @@ export function DmsListScreen({
           onKeyDown={onSearchKey} data-testid="dm-search-field" />
         <Button variant="bare" className="shrink-0 text-sm text-lc-green" onClick={closeSearch}>{t('common.cancel')}</Button>
       </div> : <div className="dms-tabs native-scroll-x">
-        <Button variant="bare" aria-pressed={tab === 'follows'} className={`filter-tab ${tab === 'follows' ? 'active' : ''}`} onClick={() => setTab('follows')}>
-          {t('dm.follows')} · {followsCount}
-        </Button>
-        <Button variant="bare" aria-pressed={tab === 'others'} className={`filter-tab ${tab === 'others' ? 'active' : ''}`} onClick={() => setTab('others')}>
-          {t('dm.others')} · {othersCount}
-        </Button>
+        {tabs.map(({ id, count, active }) => (
+          <Button key={id} variant="bare" aria-pressed={active} className={`filter-tab ${active ? 'active' : ''}`} onClick={() => setTab(id)}>
+            {t(`dm.${id}`)} · {count}
+          </Button>
+        ))}
       </div>}
 
       <div className="dms-list-rows native-scroll-y" ref={listRef}>
-        {shown.length === 0 && (
+        {shown.length === 0 && (searching || ready) && (
           <div className="empty-state">
             <LockIcon size={null} strokeWidth={1.5} />
-            <div className="empty-state-title">{searching ? t('shell.search.noMatches') : t('dm.noConversations')}</div>
-            {!searching && <div className="empty-state-desc">{t('dm.emptyMobileDescription')}</div>}
+            <div className="empty-state-title">{searching ? t('shell.search.noMatches') : !hasConversations ? t('dm.noConversations') : tab === 'follows' ? t('dm.noFollows') : t('dm.everyoneInFollows')}</div>
+            {!searching && !hasConversations && <div className="empty-state-desc">{t('dm.emptyMobileDescription')}</div>}
           </div>
         )}
         {shown.map((p) => (
-          <DmRow key={p.peer} peer={p.peer} latest={p.latest} latestAt={p.latestAt} youPrefix={t('dm.youPrefix')} onClick={() => selectPeer(p.peer)} />
+          <DmRow key={p.pubkey} peer={p.pubkey} latest={p.last} latestAt={p.sortKey} youPrefix={t('dm.youPrefix')} onClick={() => selectPeer(p.pubkey)} />
         ))}
       </div>
     </div>

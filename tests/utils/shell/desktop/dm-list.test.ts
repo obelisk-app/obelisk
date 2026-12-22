@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsDirectMessage } from '@/services/nostr-bridge';
-import { defaultDmListTab, dmPeers, dmPreview, splitByFollows, unreadBadgeLabel } from '@/utils/shell/desktop/dm-list';
+import { dmPeers, dmPreview, splitByFollows, unreadBadgeLabel } from '@/utils/shell/desktop/dm-list';
 
 const msg = (createdAt: number, content = 'hi', outgoing = false) => ({ id: `${createdAt}`, content, createdAt, outgoing }) as JsDirectMessage;
 
@@ -15,20 +15,21 @@ describe('dm list helpers', () => {
   it('splits follows from the rest, keeping the order', () => {
     const peers = dmPeers({ a: [msg(1)], b: [msg(2)], c: [msg(3)] });
     const split = splitByFollows(peers, new Set(['a', 'c']));
+    expect(split.all.map(p => p.pubkey)).toEqual(['c', 'b', 'a']);
     expect(split.follows.map((p) => p.pubkey)).toEqual(['c', 'a']);
     expect(split.others.map((p) => p.pubkey)).toEqual(['b']);
   });
 
-  it('opens on Follows unless only Others has conversations', () => {
-    expect(defaultDmListTab(1, 3)).toBe('follows');
-    expect(defaultDmListTab(0, 0)).toBe('follows');
-    expect(defaultDmListTab(0, 2)).toBe('others');
+  it('does not show stale text under a newer locked timestamp', () => {
+    expect(dmPeers({ a: [msg(2)] }, { a: 4 })[0]).toEqual({ pubkey: 'a', sortKey: 4, last: undefined });
+    expect(dmPeers({ a: [msg(2, 'first'), msg(2, 'second')] })[0].last?.content).toBe('second');
   });
 
   it('previews the last message on one line, prefixed when it was sent', () => {
-    expect(dmPreview(undefined, 'You: ')).toBeNull();
-    expect(dmPreview(msg(1, 'a\n\n  b'), 'You: ')).toBe('a b');
-    expect(dmPreview(msg(1, 'x'.repeat(100), true), 'You: ')).toBe(`You: ${'x'.repeat(60)}`);
+    const t = (key: string) => key;
+    expect(dmPreview(undefined, 'You: ', t)).toBe('dm.lock.preview');
+    expect(dmPreview(msg(1, 'a\n\n  b'), 'You: ', t)).toBe('a b');
+    expect(dmPreview(msg(1, 'x'.repeat(100), true), 'You: ', t)).toBe(`You: ${'x'.repeat(60)}`);
   });
 
   it('caps the unread badge at 99+', () => {

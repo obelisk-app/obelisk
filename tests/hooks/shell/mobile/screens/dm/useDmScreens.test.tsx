@@ -20,12 +20,14 @@ beforeEach(() => setPreference('directMessagesEnabled', true));
 afterEach(() => setPreference('directMessagesEnabled', false));
 
 describe('useDmsListScreen', () => {
-  it('shows the followed conversations first, the others on the other tab', () => {
+  it('shows all peers by recency and lets the user filter by follows', () => {
     const { result } = renderHook(() => useDmsListScreen([A]), { wrapper: wrapper() });
-    expect(result.current).toMatchObject({ tab: 'follows', followsCount: 1, othersCount: 1 });
-    expect(result.current.shown.map((p) => p.peer)).toEqual([A]);
+    expect(result.current.tab).toBe('all');
+    expect(result.current.shown.map(p => p.pubkey)).toEqual([B, A]);
+    act(() => result.current.setTab('follows'));
+    expect(result.current.shown.map(p => p.pubkey)).toEqual([A]);
     act(() => result.current.setTab('others'));
-    expect(result.current.shown.map((p) => p.peer)).toEqual([B]);
+    expect(result.current.shown.map(p => p.pubkey)).toEqual([B]);
   });
 });
 

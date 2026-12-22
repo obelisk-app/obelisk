@@ -158,6 +158,9 @@ button:not(:disabled),
   color: var(--obelisk-button-ink);
 }
 
+.dm-list-filters.lc-segment { overflow-x: auto; scrollbar-width: none; }
+.dm-list-filters .lc-segment-item { flex: 1 0 auto; padding-inline: 5px; gap: 3px; }
+
 /*
  * Composer toolbar chips.
  *

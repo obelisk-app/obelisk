@@ -1,7 +1,8 @@
 import type { JsDirectMessage } from '@/services/nostr-bridge';
+import { formatElapsed } from '@/utils/format/format-elapsed';
+import type { Translate } from '@/i18n/keys';
 
-/** The DM list's two tabs. */
-export type DmListTab = 'follows' | 'others';
+export type DmListTab = 'all' | 'follows' | 'others';
 
 /** One conversation in the list: the peer and the last message. */
 export interface DmPeer {
@@ -16,29 +17,32 @@ export function dmPeers(dms: Readonly<Record<string, ReadonlyArray<JsDirectMessa
     .filter((pubkey) => (dms[pubkey]?.length ?? 0) > 0 || pubkey in known)
     .map((pubkey) => {
       const msgs = dms[pubkey] ?? [];
-      const last = msgs.reduce<JsDirectMessage | undefined>((latest, message) => !latest || message.createdAt > latest.createdAt ? message : latest, undefined);
-      return { pubkey, last, sortKey: Math.max(last?.createdAt ?? 0, known[pubkey] ?? 0) };
+      const last = msgs.reduce<JsDirectMessage | undefined>((latest, message) => !latest || message.createdAt >= latest.createdAt ? message : latest, undefined);
+      const sortKey = Math.max(last?.createdAt ?? 0, known[pubkey] ?? 0);
+      return { pubkey, last: last?.createdAt === sortKey ? last : undefined, sortKey };
     })
     .sort((a, b) => b.sortKey - a.sortKey);
 }
 
 /** The conversations with people the user follows, and the rest, each in order. */
-export function splitByFollows(peers: ReadonlyArray<DmPeer>, follows: ReadonlySet<string>): Record<DmListTab, DmPeer[]> {
+export function splitByFollows(peers: ReadonlyArray<DmPeer>, follows: ReadonlySet<string>): Record<DmListTab, ReadonlyArray<DmPeer>> {
   return {
+    all: peers,
     follows: peers.filter((p) => follows.has(p.pubkey)),
     others: peers.filter((p) => !follows.has(p.pubkey)),
   };
 }
 
-/** The tab the list opens on: Follows, unless only Others has anything in it. */
-export function defaultDmListTab(followsCount: number, othersCount: number): DmListTab {
-  return followsCount > 0 || othersCount === 0 ? 'follows' : 'others';
-}
-
-/** A row's one-line preview: whitespace runs collapsed, 60 characters, `youPrefix` on an outgoing one. */
-export function dmPreview(last: JsDirectMessage | undefined, youPrefix: string): string | null {
-  if (!last) return null;
-  return (last.outgoing ? youPrefix : '') + last.content.replace(/\s+/g, ' ').slice(0, 60);
+/** Attachment content is the encrypted object's address. Only show its type and voice duration. */
+export function dmPreview(last: JsDirectMessage | undefined, youPrefix: string, t: Translate): string {
+  if (!last) return t('dm.lock.preview');
+  const prefix = last.outgoing ? youPrefix : '';
+  if (!last.file) return prefix + last.content.replace(/\s+/g, ' ').slice(0, 60);
+  const { mimeType, durationSeconds } = last.file;
+  if (mimeType.startsWith('audio/') && typeof durationSeconds === 'number') {
+    return prefix + t('dm.file.voice', { duration: formatElapsed(durationSeconds * 1000) });
+  }
+  return prefix + t('dm.file.attachment');
 }
 
 /** An unread count as a badge shows it. */

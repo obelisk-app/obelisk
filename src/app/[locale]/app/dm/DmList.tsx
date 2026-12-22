@@ -17,7 +17,7 @@ import { DmUnlock } from '@/components/chat/dm/unlock/DmUnlock';
 import ComposeDm from './ComposeDm';
 import { DmListRow } from './DmListRow';
 import { DmTabLabel } from './DmTabLabel';
-import { SearchIcon, TrashIcon } from '@/assets/icons';
+import { HelpCircleIcon, PlusIcon } from '@/assets/icons';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
 
@@ -43,12 +43,11 @@ export default function DmList({
         <Row gap="1" align="center">
           <IconButton
             size="8"
-            tone="danger"
             onClick={vm.explainCache}
             title={t('dm.clearCacheTitle')}
-            aria-label={t('dm.clearCache')}
+            aria-label={t('dm.clearCacheTitle')}
           >
-            <TrashIcon strokeWidth={2} />
+            <HelpCircleIcon size={18} strokeWidth={2} />
           </IconButton>
           <IconButton
             size="8"
@@ -57,7 +56,7 @@ export default function DmList({
             aria-label={t('dm.new')}
             aria-pressed={vm.composing}
           >
-            <SearchIcon size={18} strokeWidth={2} />
+            <PlusIcon size={18} strokeWidth={2} />
           </IconButton>
         </Row>
       </div>
@@ -71,20 +70,10 @@ export default function DmList({
         />
       )}
 
-      {/*
-        A segmented control rather than an underlined tab strip.
-
-        The underline read as a page-level tab bar - the same affordance the
-        rail and the channel list use for navigation - when this only filters
-        the list underneath it. A filled pill inside a track says "one of
-        these two" and takes the same room. The count moves into its own
-        badge: parentheses next to a label are easy to read as part of the
-        label, and this is the number that tells you which side has anything
-        in it.
-      */}
       <div className="shrink-0 border-b border-lc-border p-2">
         <SegmentedControl<DmListTab>
           fit="fill"
+          className="dm-list-filters"
           aria-label={t('dm.title')}
           value={vm.activeTab}
           onChange={vm.setTab}
@@ -102,7 +91,7 @@ export default function DmList({
         the last conversation sat permanently behind the "You" pill.
       */}
       <div className="flex-1 overflow-y-auto pb-2 md:pb-[calc(var(--floating-user-panel-clearance,7rem)+0.5rem)]">
-        {!vm.hasConversations && vm.loading ? null : !vm.hasConversations ? (
+        {!vm.visible.length && !vm.ready ? null : !vm.hasConversations ? (
           <div className="p-4 text-center">
             <Text as="p" variant="muted">{t('dm.noConversations')}</Text>
             <TextButton
@@ -126,6 +115,7 @@ export default function DmList({
               key={p.pubkey}
               pubkey={p.pubkey}
               last={p.last}
+              latestAt={p.sortKey}
               youPrefix={t('dm.youPrefix')}
               active={activePeer === p.pubkey}
               onClick={() => onPick(p.pubkey)}
