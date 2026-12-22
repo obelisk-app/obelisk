@@ -48,9 +48,10 @@ vi.mock('@/app/[locale]/app/login/AccountSetup', () => ({
   },
 }));
 
-vi.mock('@nostr-wot/ui', async () => {
+vi.mock('@nostr-wot/ui', async (original) => {
   const React = await import('react');
   return {
+    SignInProgress: (await original<typeof import('@nostr-wot/ui')>()).SignInProgress,
     LoginModal: (props: Record<string, unknown>) => {
       sdkProps = props;
       return React.createElement('div', { className: 'nui-modal-overlay' },
@@ -142,6 +143,25 @@ describe('LoginModal generated identity flow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter Obelisk' }));
     await waitFor(() => expect(loginWithNsec).toHaveBeenCalledOnce());
+  });
+
+  it('uses the fork’s single signing status and restores the same npub on failure', async () => {
+    let fail!: (reason: Error) => void;
+    loginWithNsec.mockReturnValueOnce(new Promise<void>((_, reject) => { fail = reject; }));
+    renderLocalized(<LoginModal />);
+    await act(async () => {
+      await (sdkProps.onLogin as (args: unknown) => Promise<void>)({
+        method: 'generate', pubkey: '1'.repeat(64), nsec: nip19.nsecEncode(new Uint8Array(32).fill(1)),
+      });
+    });
+    const npub = screen.getByText(/^npub1/).textContent!;
+    fireEvent.click(screen.getByRole('button', { name: 'Enter Obelisk' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Signing in…');
+    expect(screen.queryByRole('button')).toBeNull();
+    await act(async () => { fail(new Error('unreachable')); });
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByText(npub)).toBeVisible();
+    expect(publish).toHaveBeenCalledOnce();
   });
 
   it('keeps a rejected profile draft for retry and does not enter prematurely', async () => {

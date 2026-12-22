@@ -38,6 +38,19 @@ describe('before an answer', () => {
 });
 
 describe('a stored answer, on the next page', () => {
+  it.each(['', '/es', '/pt', '/en'])('keeps the %s invitation link out of Analytics even with consent', (locale) => {
+    const previous = location.href;
+    try {
+      history.replaceState(null, '', `${locale}/invite/DemoInvite1234567890?relay=public.obelisk.ar#android`);
+      localStorage.setItem(ANALYTICS_CONSENT_KEY, 'granted');
+      applyStoredAnalyticsConsent();
+      expect(googleScripts()).toEqual([]);
+      expect(getAnalyticsConsent().choice).toBe('granted');
+    } finally {
+      history.replaceState(null, '', previous);
+    }
+  });
+
   it('declined: nothing from Google loads', () => {
     localStorage.setItem(ANALYTICS_CONSENT_KEY, 'denied');
     applyStoredAnalyticsConsent();

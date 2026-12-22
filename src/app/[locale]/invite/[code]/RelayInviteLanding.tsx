@@ -8,7 +8,7 @@ import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
 import { ShieldCheckIcon, CopyIcon } from '@/assets/icons';
 
-/** Keeps the invite and opens the app on its relay; the page around it (`page.tsx`) carries the card. */
+/** Supported Android links wait for a choice. Other links follow the web login flow. */
 export default function RelayInviteLanding({ code, relay }: { code: string; relay: string }) {
   const t = useTranslations();
   const vm = useRelayInviteLanding(code, relay);

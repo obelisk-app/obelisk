@@ -15,8 +15,8 @@ type Props = {
 };
 
 /**
- * A relay invitation link (`docs/features/relay-invites.md`): keeps the code
- * and forwards to the app on the relay it belongs to. A doorway, so
+ * A relay invitation link (`docs/features/relay-invites.md`): choose the
+ * Android app or continue to the web app on the issuing relay. A doorway, so
  * `noindex`; its card is the relay's live card, which is what a chat preview
  * of the link should show.
  */
@@ -26,13 +26,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const t = await getTranslations({ locale });
   const relay = inviteLinkRelay((await searchParams).relay);
   const title = t('seo.relayInvite.title');
-  return noindexMetadata({
+  const metadata = noindexMetadata({
     locale,
     path: `/invite/${encodeURIComponent(code)}`,
     title,
     description: t('seo.relayInvite.description'),
     image: ogImage(t, locale, { live: 'relay', id: encodeRelayShareCode(relay) }, renderedTitle(title)),
   });
+  return { ...metadata, referrer: 'no-referrer' };
 }
 
 export default async function Page({ params, searchParams }: Props) {

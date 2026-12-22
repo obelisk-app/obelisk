@@ -25,7 +25,7 @@ describe('relay invite utils', () => {
     const relay = 'wss://lacrypta-relay.obelisk.ar';
     const handoff = androidInvite(code, relay, origin);
     expect(handoff?.link).toBe(`${origin}/invite/${code}?relay=lacrypta-relay.obelisk.ar`);
-    expect(handoff?.intent).toBe(`intent://invite/${code}?relay=lacrypta-relay.obelisk.ar#Intent;scheme=obelisk;package=ar.obelisk.communities;S.browser_fallback_url=${encodeURIComponent(`${handoff?.link}#android`)};end`);
+    expect(handoff?.intent).toBe(`intent://invite/${code}?relay=lacrypta-relay.obelisk.ar#Intent;scheme=obelisk;package=ar.obelisk.communities;S.browser_fallback_url=${encodeURIComponent(handoff!.link)};end`);
     expect(androidInvite(code, relay, 'https://test.obelisk.ar')).toBeNull();
     expect(androidInvite(code, 'wss://test-relay.obelisk.ar', origin)).toBeNull();
     expect(androidInvite(code, `${relay}/other`, origin)).toBeNull();

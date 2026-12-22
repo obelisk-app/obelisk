@@ -2,7 +2,7 @@
 
 /**
  * Production login modal - thin wrapper around `@nostr-wot/ui`'s
- * `<LoginWidget>` from the published npm package.
+ * `<LoginWidget>` from the vendored Obelisk fork.
  *
  * The SDK builds its own `NostrSigner` and now hands the bridging
  * material directly through `onLogin` (`nsec` for generate/import,
@@ -26,7 +26,7 @@
  * from the DOM; the SDK retains the same account across setup steps.
  */
 
-import { LoginModal as SdkLoginModal, NostrSessionProvider, type LoginMethodId } from '@nostr-wot/ui';
+import { LoginModal as SdkLoginModal, Modal, NostrSessionProvider, SignInProgress, type LoginMethodId } from '@nostr-wot/ui';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePastedKeyStep } from '@/hooks/session/usePastedKeyStep';
@@ -79,6 +79,17 @@ export default function LoginModal({
   const flow = useLoginFlow({ onSuccess, onClose });
   const pasted = usePastedKeyStep(flow.onLogin);
 
+  // These two confirmations finish outside LoginWidget. Keep its single status
+  // during the bridge handshake and restore the same step if the relay fails.
+  if (flow.finishing || pasted.busy) {
+    return (
+      <Modal open showClose={false} closeOnEscape={false} closeOnOverlay={false} onClose={flow.closeLogin}
+        aria-label={t('shell.login.title')} classes={{ modal: 'obelisk-login-modal' }}>
+        <SignInProgress>{t('shell.login.sdk.signingIn')}</SignInProgress>
+      </Modal>
+    );
+  }
+
   if (flow.generatedLogin) {
     return (
       <GeneratedNpubStep
@@ -90,7 +101,6 @@ export default function LoginModal({
         onBack={flow.backFromGenerated}
         shared={flow.shared}
         onShare={() => void flow.shareProfile()}
-        finishing={flow.finishing}
         finishError={flow.finishError}
         onFinish={() => void flow.finish()}
       />
@@ -103,7 +113,6 @@ export default function LoginModal({
         onClose={onClose ?? pasted.back}
         onBack={pasted.back}
         onContinue={() => void pasted.confirm()}
-        busy={pasted.busy}
         error={pasted.error}
       />
     );

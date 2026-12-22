@@ -3,7 +3,7 @@
  * switches on or off.
  *
  * - No answer: off by default, with no automatic prompt.
- * - `granted`: gtag.js loads (`gtag.ts`), on this page and every later one.
+ * - `granted`: gtag.js loads (`gtag.ts`) except on invitation links.
  * - `denied`: nothing from Google loads. Changing to `denied` on a page
  *   where gtag.js already runs sets Google's opt-out flag and deletes the
  *   `_ga*` cookies, without a reload.
@@ -55,8 +55,11 @@ function update(choice: AnalyticsChoice | null): void {
 /** Turn gtag.js on or off to match an answer. No answer means off. */
 function apply(choice: AnalyticsChoice | null): void {
   if (typeof window === 'undefined') return;
-  if (choice === 'granted') startAnalytics();
-  else stopAnalytics();
+  if (choice !== 'granted') return stopAnalytics();
+  // An invite URL contains a bearer credential. Even an opted-in page view
+  // would disclose it through page_location, including on Android fallback.
+  if (/^\/(?:[a-z]{2}\/)?invite(?:\/|$)/i.test(window.location.pathname)) return;
+  startAnalytics();
 }
 
 /** The current state; reads this browser's answer on first use. */

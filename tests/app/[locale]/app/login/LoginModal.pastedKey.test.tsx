@@ -23,9 +23,10 @@ vi.mock('@nostr-wot/data', async (orig) => ({
   ...await orig<typeof import('@nostr-wot/data')>(),
   getPool: () => ({ publish: () => [Promise.resolve('ok')] }),
 }));
-vi.mock('@nostr-wot/ui', async () => {
+vi.mock('@nostr-wot/ui', async (original) => {
   const React = await import('react');
   return {
+    SignInProgress: (await original<typeof import('@nostr-wot/ui')>()).SignInProgress,
     LoginModal: (props: Record<string, unknown>) => {
       sdkProps = props;
       const slots = props.slots as { beforeMethods?: ReactNode } | undefined;

@@ -11,11 +11,9 @@ const noSubscription = () => () => {};
 const browserOrigin = () => /Android/i.test(navigator.userAgent) ? location.origin : '';
 
 /**
- * The `/invite/<code>` landing: keep the code for `relay`, then open the app
- * with `?relay=`, so the app's deep-link gate decides the switch (silently for
- * a relay the person already has or the default, with a question for a new
- * one). The redeeming, and the key if there is none, happen in the app
- * (`useRelayInviteRedeemer`).
+ * Wait for the browser environment before deciding whether to offer Android.
+ * Only the web path stores the code and opens `/app` for the relay trust check.
+ * The account chosen there redeems the invitation (`useRelayInviteRedeemer`).
  */
 export function useRelayInviteLanding(rawCode: string, relay: string) {
   const router = useRouter();

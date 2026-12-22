@@ -1,11 +1,9 @@
 # Relay invite links
 
-A person with a brand-new key is on no relay list and in no follow graph, so
-`public.obelisk.ar` refused them everything and the app showed an empty
-screen ([flow review](../operations/flow-review-2026-10-26.md)). An invite
-link is the front door: open it and you land in the app, with a key made for
-you, already let into the relay. You never see a code, a relay or the word
-"whitelist".
+An invitation lets a person join a restricted relay with a new or existing
+Nostr account. The person chooses the account. The relay admits its public
+key only after accepting a signed claim. The inviter never needs the private
+key or a copy of the backup.
 
 The relay side (the codes, the usage rules, who may create them, the
 referral tree in the relay console) is obelisk-relay's
@@ -49,9 +47,13 @@ logs in with or creates next is redeemed with the same code. Each distinct
 pubkey costs the code one use; the same pubkey again costs nothing. Old keys
 keep their access.
 
-**After logout, no automatic key.** A key is made silently only while the
-invite has not let any key in. Once it has, a logged-out person sees the
-login screen as usual, so they can import their own key.
+**After logout.** The login screen always offers account creation and recovery.
+The web app never creates a key automatically. Android discards pending
+invitations on logout or process exit. Reopen the link to use it again.
+
+**Privacy.** Invitation pages set a no-referrer policy and skip Analytics
+initialization even with prior consent. As with any link, the address may
+still appear in browser history, link previews and server access logs.
 
 ## Invite people (minters)
 

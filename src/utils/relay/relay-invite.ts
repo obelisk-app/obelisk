@@ -85,8 +85,8 @@ export function androidInvite(code: string, relay: string, origin: string) {
   const scheme = staging ? 'obelisk-test' : 'obelisk';
   const app = staging ? 'ar.obelisk.dev' : 'ar.obelisk.communities';
   const link = relayInviteLink(origin, code, host);
-  // If the app is absent, stay on the choice screen. No automatic web redemption.
-  const fallback = encodeURIComponent(`${link}#android`);
+  // Leave the canonical link in the address bar so it can also be pasted into Android.
+  const fallback = encodeURIComponent(link);
   const intent = `intent://invite/${code}?relay=${host}#Intent;scheme=${scheme};package=${app};S.browser_fallback_url=${fallback};end`;
   return { host, link, intent };
 }
