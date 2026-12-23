@@ -2,9 +2,9 @@ import ObeliskTwoToneMark from '@/assets/brand/ObeliskTwoToneMark';
 import { SITE_NAME } from '@/constants/seo/page';
 import type { ReactNode } from 'react';
 
-/** The profile and guide cards share the same 1200x630 frame and 330px portrait. */
-export default function PortraitOgCard({ label, portrait, detail, footer, children }: {
-  label: string; portrait: ReactNode; detail: string; footer: string; children: ReactNode;
+/** All previews share the 1200x630 frame, brand mark and 330px portrait. */
+export default function PortraitOgCard({ label, portrait, detail, compactDetail, footer, children }: {
+  label: string; portrait: ReactNode; detail: string; compactDetail?: boolean; footer: string; children: ReactNode;
 }) {
   return (
     <div style={{
@@ -30,7 +30,7 @@ export default function PortraitOgCard({ label, portrait, detail, footer, childr
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', borderTop: '2px solid #364033', paddingTop: 16, fontSize: 34, color: '#c2cbbf' }}>
-        <div style={{ display: 'block', fontSize: 44, color: '#e1e6df', maxWidth: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail}</div>
+        <div style={{ display: 'block', fontSize: compactDetail ? 34 : 44, color: '#e1e6df', maxWidth: compactDetail ? 610 : 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{detail}</div>
         <div style={{ flex: 1 }} />
         <div>{footer}</div>
       </div>

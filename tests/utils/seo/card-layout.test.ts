@@ -5,11 +5,12 @@ import { cardTitleSize, guideCardProps } from '@/utils/seo/card-layout';
 
 describe('page card title size', () => {
   it('steps down as the title grows', () => {
+    expect(cardTitleSize('x'.repeat(16))).toBe(86);
     expect(cardTitleSize('x'.repeat(32))).toBe(66);
     expect(cardTitleSize('x'.repeat(33))).toBe(56);
     expect(cardTitleSize('x'.repeat(52))).toBe(56);
     expect(cardTitleSize('x'.repeat(80))).toBe(48);
-    expect(cardTitleSize('x'.repeat(81))).toBe(40);
+    expect(cardTitleSize('x'.repeat(81))).toBe(44);
   });
 });
 

@@ -12,13 +12,14 @@ import path from 'node:path';
 import { getTranslations } from 'next-intl/server';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@/i18n';
 import { parseIdentifier } from '@/services/social/identifier';
+import { renderModeFor } from '@/services/social/kinds';
 import { displayNameFor, fetchAuthorForViewer, fetchEventForViewer, type ViewerProfile } from '@/services/server/viewer/nostr-fetch';
-import { buildNotePreview } from '@/services/server/viewer/note-preview';
+import { buildNotePreview, notePreviewLabels } from '@/services/server/viewer/note-preview';
 import { resolveProfileAddress } from '@/services/server/viewer/profile-address';
 import { NIP05_RE } from '@/constants/identity/user-search';
-import { cardFooter, type LiveCard, type OgCardProps, type ProfileCardProps, type RelayCardProps } from '@/utils/seo/cards';
+import { cardFooter, type LiveCard, type OgCardProps, type ProfileCardProps } from '@/utils/seo/cards';
 import { shortNpubLabel } from '@/utils/identity/short-npub';
-import { profilePicture } from './profile-picture';
+import { cardPicture } from './card-picture';
 import { BRANDED_RELAYS } from '@/constants/seo/relay';
 import { decodeRelayShareCode } from '@/utils/relay-url/relay-share-link';
 import { excerpt } from '@/utils/seo/og';
@@ -38,22 +39,31 @@ export async function noteCard(raw: string, id: string): Promise<LiveCard<OgCard
   const { locale, t } = await setup(raw);
   const target = parseIdentifier(id);
   const note = target ? await fetchEventForViewer(target).catch(() => null) : null;
-  const author = note ? await fetchAuthorForViewer(note.pubkey).catch(() => null) : null;
-  const preview = note
-    ? buildNotePreview(note, author ? displayNameFor(author) : '', {
-      noteTitle: (name) => t('seo.notes.title', { name }),
-      untitledArticle: t('seo.notes.untitledArticle'),
-      sharedMedia: t('seo.notes.sharedMedia'),
-    })
-    : null;
-  const props: OgCardProps = {
-    label: t('seo.card.label.note'),
-    title: excerpt(preview?.title ?? t('seo.notes.notFound'), 90),
-    subtitle: excerpt(preview?.description ?? '', 170),
-    footer: cardFooter(locale, '/notes'),
-    icon: 'note',
+  const footer = cardFooter(locale, '/notes');
+  if (!note) return {
+    props: { icon: 'note', label: t('seo.card.label.note'), title: t('seo.notes.notFound'), subtitle: '', detail: '', footer },
+    found: false,
   };
-  return { props, found: Boolean(note) && known(author) };
+
+  // The post supplies the headline. Author lookup and the single bounded
+  // image download can run together even on a cold preview request.
+  const fallback = shortNpubLabel(note.pubkey);
+  const preview = buildNotePreview(note, fallback, notePreviewLabels(t));
+  const [author, picture] = await Promise.all([
+    fetchAuthorForViewer(note.pubkey).catch(() => null),
+    preview.image ? cardPicture(preview.image) : null,
+  ]);
+  const byline = author?.displayName?.trim() || author?.name?.trim() || fallback;
+  const mode = renderModeFor(note.kind);
+  const label = mode === 'video' || mode === 'picture' ? mode : preview.isArticle ? 'article' : 'note';
+  const title = preview.isArticle ? preview.title : preview.description;
+  const summary = preview.isArticle && !preview.description.startsWith(title.replace(/…$/, '')) ? preview.description : '';
+  const props: OgCardProps = {
+    icon: 'note', picture, footer, detail: excerpt(byline, 32),
+    label: t(`seo.card.label.${label}`),
+    title: excerpt(title, 160), subtitle: excerpt(summary, 98),
+  };
+  return { props, found: known(author) && (!preview.image || !!picture) };
 }
 
 export async function profileCard(raw: string, id: string): Promise<LiveCard<ProfileCardProps>> {
@@ -66,7 +76,7 @@ export async function profileCard(raw: string, id: string): Promise<LiveCard<Pro
   const claim = profile?.nip05?.trim();
   const address = claim && !claim.includes('@') ? `_@${claim}` : claim;
   const [picture, binding] = await Promise.all([
-    source ? profilePicture(source) : null,
+    source ? cardPicture(source) : null,
     address && NIP05_RE.test(address) ? resolveProfileAddress(address, 3000) : null,
   ]);
   const pubkey = target?.kind === 'profile' ? target.pubkey : null;
@@ -89,28 +99,30 @@ export async function profileCard(raw: string, id: string): Promise<LiveCard<Pro
 /** A hashtag's card needs no relay: it is always complete. */
 export async function tagCard(raw: string, segment: string): Promise<LiveCard<OgCardProps>> {
   const { locale, t } = await setup(raw);
-  const tag = hashtagFromSegment(segment) ?? '';
+  const tag = hashtagFromSegment(segment);
   const props: OgCardProps = {
     label: t('seo.card.label.tag'),
-    title: `#${tag}`,
-    subtitle: t('seo.tag.description', { tag }),
-    footer: cardFooter(locale, `/t/${encodeURIComponent(tag)}`),
+    title: tag ? `#${tag}` : t('seo.tag.notFound'),
+    subtitle: tag ? t('seo.tag.subtitle') : '',
+    detail: t('marketing.hero.eyebrow'),
+    footer: cardFooter(locale, tag && tag.length <= 12 ? `/t/${tag}` : '/'),
     icon: 'tag',
   };
   return { props, found: true };
 }
 
 /** A relay share link's card: a branded relay's name, line and logo, else the generic relay card. */
-export async function relayCard(raw: string, code: string): Promise<LiveCard<RelayCardProps>> {
-  const { t } = await setup(raw);
+export async function relayCard(raw: string, code: string): Promise<LiveCard<OgCardProps>> {
+  const { locale, t } = await setup(raw);
   const relayUrl = decodeRelayShareCode(code);
   const brand = relayUrl ? BRANDED_RELAYS[relayUrl] : undefined;
   const logo = brand ? await logoDataUri(brand.logoFile) : null;
-  const props: RelayCardProps = {
+  const props: OgCardProps = {
+    icon: 'relay', picture: logo, label: t('seo.card.label.relay'),
     title: brand?.name ?? t('seo.relay.fallbackTitle'),
-    subtitle: brand ? t(`seo.relay.${brand.key}.ogSubtitle`) : t('seo.relay.fallbackSubtitle'),
-    tagline: t('seo.relay.ogTagline'),
-    logo,
+    subtitle: t('seo.relay.ogTagline'),
+    detail: brand ? t(`seo.relay.${brand.key}.ogSubtitle`) : t('seo.relay.fallbackSubtitle'),
+    footer: cardFooter(locale, '/'),
   };
   // A branded relay whose logo could not be read is not the finished card.
   return { props, found: !brand || logo !== null };

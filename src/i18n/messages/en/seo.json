@@ -89,13 +89,15 @@
     "laCrypta": {
       "title": "La Crypta on Obelisk: Nostr group chat",
       "description": "Join La Crypta on Obelisk: the La Crypta community's group chat on its own Nostr relay. Log in with your keys, no email and no password, and start talking.",
-      "ogSubtitle": "on Obelisk - Nostr group chat"
+      "ogSubtitle": "La Crypta community"
     }
   },
   "notes": {
     "notFound": "Note not found",
-    "title": "{name} on Obelisk",
+    "title": "Note by {name}",
+    "repost": "Reposted note",
     "untitledArticle": "Untitled article",
+    "sensitive": "Sensitive content",
     "sharedMedia": "Shared media"
   },
   "profile": {
@@ -104,6 +106,7 @@
   },
   "tag": {
     "notFound": "Tag not found",
+    "subtitle": "Recent notes on Nostr",
     "description": "Notes tagged #{tag} on Nostr, via Obelisk."
   },
   "manifest": {
@@ -126,6 +129,9 @@
       "guides": "Guides",
       "guide": "Guide",
       "note": "Note on Nostr",
+      "picture": "Photo on Nostr",
+      "video": "Video on Nostr",
+      "article": "Article on Nostr",
       "profile": "Nostr profile",
       "tag": "Hashtag",
       "relay": "Nostr relay",

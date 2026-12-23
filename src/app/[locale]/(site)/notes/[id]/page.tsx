@@ -38,7 +38,7 @@ import {
   fetchEventForViewer,
   fetchProfilesForViewer,
 } from '@/services/server/viewer/nostr-fetch';
-import { buildNotePreview } from '@/services/server/viewer/note-preview';
+import { buildNotePreview, notePreviewLabels } from '@/services/server/viewer/note-preview';
 import Card from '@/components/ui/layout/Card';
 import NoteViewerClient from './NoteViewerClient';
 import AuthorDetails from '@/components/social/viewer/AuthorDetails';
@@ -72,20 +72,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   }
 
   const author = await fetchAuthorForViewer(note.pubkey);
-  const preview = buildNotePreview(note, displayNameFor(author), {
-    noteTitle: (name) => t('seo.notes.title', { name }),
-    untitledArticle: t('seo.notes.untitledArticle'),
-    sharedMedia: t('seo.notes.sharedMedia'),
-  });
+  const preview = buildNotePreview(note, displayNameFor(author), notePreviewLabels(t));
   return noindexMetadata({
     locale,
     path,
     title: preview.title,
     description: preview.description,
     type: preview.isArticle ? 'article' : 'website',
-    // Its own card, drawn on request, not the note's picture: a picture in a
-    // note can be any size or format (WebP, a tall screenshot) and most
-    // previews drop it.
+    // The image route embeds the attachment in a consistently sized PNG.
     image: ogImage(t, locale, { live: 'note', id }, renderedTitle(preview.title)),
   });
 }

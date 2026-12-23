@@ -8,7 +8,6 @@
 import type { ReactElement } from 'react';
 import OgCard from '@/components/seo/OgCard';
 import ProfileOgCard from '@/components/seo/ProfileOgCard';
-import RelayOgCard from '@/components/seo/RelayOgCard';
 import { isLiveKind } from '@/utils/seo/og';
 import { OG_LIVE_CACHE, OG_LIVE_MISS_CACHE, type OgLiveKind } from '@/constants/seo/og';
 import { drawCard } from './draw';
@@ -21,7 +20,7 @@ async function liveCard(kind: OgLiveKind, locale: string, id: string): Promise<D
     case 'note': { const c = await noteCard(locale, id); return { element: OgCard(c.props), found: c.found }; }
     case 'profile': { const c = await profileCard(locale, id); return { element: ProfileOgCard(c.props), found: c.found }; }
     case 'tag': { const c = await tagCard(locale, id); return { element: OgCard(c.props), found: c.found }; }
-    case 'relay': { const c = await relayCard(locale, id); return { element: RelayOgCard(c.props), found: c.found }; }
+    case 'relay': { const c = await relayCard(locale, id); return { element: OgCard(c.props), found: c.found }; }
   }
 }
 

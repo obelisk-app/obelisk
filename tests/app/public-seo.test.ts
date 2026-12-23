@@ -142,7 +142,7 @@ describe('pages kept out of search: noindex, follow, and still a card', () => {
       const metadata = await relayShareMetadata({ params: Promise.resolve({ code: 'lacrypta' }) });
       expect(metadata.robots).toEqual({ index: false, follow: true });
       const [image] = og(metadata).images as Array<{ url: string }>;
-      expect(image.url).toBe(local(locale, '/og/relay/lacrypta'));
+      expect(image.url).toBe(local(locale, '/og/relay/lacrypta?v=2'));
       expect(image.url).not.toContain('/en/');
       expect(og(metadata).url).toBe(local(locale, '/r/lacrypta'));
     }

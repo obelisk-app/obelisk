@@ -9,27 +9,26 @@ import 'server-only';
  */
 
 import type { Event as NostrEvent } from 'nostr-tools';
+import { isIP } from 'node:net';
+import type { Translate } from '@/i18n/keys';
+import { parseImetaTag } from '@/services/social/imeta';
+import { renderModeFor } from '@/services/social/kinds';
+import { sensitiveInfo } from '@/services/social/sensitive';
+import { isAudioUrl, isVideoUrl } from '@/utils/attachments/attachments';
+import { extractUrls } from '@/utils/message-text/markdown';
+import { excerpt } from '@/utils/seo/og';
 
 const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 200;
 
 /** Media URLs that appear as bare links in content. */
-const IMAGE_URL_RE = /https?:\/\/\S+\.(?:png|jpe?g|gif|webp|avif)(?:\?\S*)?/i;
-const URL_RE = /https?:\/\/\S+/g;
+const IMAGE_PATH = /\.(?:png|jpe?g|gif|webp|avif)$/i;
+const URL_RE = /https?:\/\/\S+/gi;
 /** `nostr:` mentions are 60+ chars of bech32 and read as noise in a preview. */
 const NOSTR_URI_RE = /nostr:[a-z0-9]+/gi;
 
 function tagValue(note: Pick<NostrEvent, 'tags'>, name: string): string | null {
   return note.tags.find((tag) => tag[0] === name)?.[1]?.trim() || null;
-}
-
-function truncate(value: string, max: number): string {
-  const clean = value.trim();
-  if (clean.length <= max) return clean;
-  // Break on a word so the ellipsis doesn't land mid-word.
-  const cut = clean.slice(0, max);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /**
@@ -51,20 +50,56 @@ export function plainTextForPreview(content: string): string {
     .trim();
 }
 
-/** First image we can use as the preview card's picture. */
-export function previewImage(note: Pick<NostrEvent, 'content' | 'tags'>): string | null {
-  const fromTag = tagValue(note, 'image');
-  if (fromTag) return fromTag;
+type PreviewSource = Pick<NostrEvent, 'content' | 'tags'> & Partial<Pick<NostrEvent, 'kind'>>;
 
-  // NIP-92 imeta carries the canonical URL for attached media.
+/** Don't rediscover a warned attachment as an ordinary link later in the text. */
+function warned(note: PreviewSource): boolean {
+  return sensitiveInfo(note).sensitive || note.tags.some(tag => tag[0] === 'imeta' &&
+    tag.some(part => part === 'content-warning' || part.startsWith('content-warning ')));
+}
+
+/** Candidates still go through the pinned HTTPS downloader and raster decoder on the image route. */
+function candidate(value: string | null, mime?: string | null, explicit = false): string | null {
+  if (!value || value.length > 2048 || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      isIP(url.hostname) || url.hostname.startsWith('[') || !url.hostname.includes('.')) return null;
+  if (isVideoUrl(url.pathname) || isAudioUrl(url.pathname) || /\.svgz?$/i.test(url.pathname)) return null;
+  if (mime && !/^image\/(?:png|jpe?g|gif|webp|avif)(?:;|$)/i.test(mime)) return null;
+  return explicit || mime || IMAGE_PATH.test(url.pathname) ? url.href : null;
+}
+
+/** A cover or video poster, attached picture (NIP-92/94), then inline media. */
+function mediaForPreview(note: PreviewSource) {
+  const cover = candidate(tagValue(note, 'image'), null, true) ?? candidate(tagValue(note, 'thumb'), null, true);
+  const video = note.kind !== undefined && renderModeFor(note.kind) === 'video';
+  let alt: string | null = null;
   for (const tag of note.tags) {
     if (tag[0] !== 'imeta') continue;
-    for (const part of tag.slice(1)) {
-      if (typeof part === 'string' && part.startsWith('url ')) return part.slice(4).trim();
-    }
+    const item = parseImetaTag(tag);
+    if (!item) continue;
+    alt ??= item.alt;
+    // An extensionless URL on a video event is normally the movie itself.
+    const image = candidate(item.poster, null, true) ?? candidate(item.url, item.mimeType, !video);
+    if (image && (!cover || cover === image)) return { image, alt: item.alt };
   }
+  if (cover) return { image: cover, alt };
+  const file = candidate(tagValue(note, 'url'), tagValue(note, 'm'));
+  if (file) return { image: file };
+  // Image markup, unlike an ordinary link, can identify an extensionless CDN photo.
+  for (const match of note.content.matchAll(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)(?:\s+[^)]*)?\)/gi)) {
+    const image = candidate(match[2], null, true);
+    if (image) return { image, alt: match[1] };
+  }
+  for (const url of extractUrls(note.content)) {
+    const image = candidate(url.replace(/[.,;!]+$/, ''));
+    if (image) return { image };
+  }
+  return { image: null, alt };
+}
 
-  return note.content.match(IMAGE_URL_RE)?.[0] ?? null;
+export function previewImage(note: PreviewSource): string | null {
+  return warned(note) ? null : mediaForPreview(note).image;
 }
 
 export type NotePreview = {
@@ -76,38 +111,60 @@ export type NotePreview = {
 
 /** The preview's own words, in the reader's language (`seo.notes.*`). */
 export type NotePreviewLabels = {
-  /** A note's title: the author, `{name} on Obelisk`. */
+  /** The site title template adds the brand after the author's name. */
   noteTitle: (authorName: string) => string;
   untitledArticle: string;
   sharedMedia: string;
+  sensitive: string;
+  unsupported: string;
+  repost: string;
 };
+
+export function notePreviewLabels(t: Translate): NotePreviewLabels {
+  return {
+    noteTitle: name => t('seo.notes.title', { name }),
+    untitledArticle: t('seo.notes.untitledArticle'),
+    sharedMedia: t('seo.notes.sharedMedia'),
+    sensitive: t('seo.notes.sensitive'),
+    unsupported: t('social.unsupportedKind'),
+    repost: t('seo.notes.repost'),
+  };
+}
 
 export function buildNotePreview(
   note: Pick<NostrEvent, 'content' | 'tags' | 'kind'>,
   authorName: string,
   labels: NotePreviewLabels,
 ): NotePreview {
-  const isArticle = note.kind >= 30000 && note.kind < 40000;
-  const articleTitle = tagValue(note, 'title');
-  const summary = tagValue(note, 'summary');
+  const mode = renderModeFor(note.kind);
+  const title = labels.noteTitle(excerpt(authorName, 48));
+  // A raw event ID can name a non-post. Never print serialized events or
+  // encrypted payloads, or fetch images from their contents.
+  if (mode === 'unsupported' || mode === 'group' || mode === 'repost') {
+    return { title, description: mode === 'repost' ? labels.repost : labels.unsupported, image: null, isArticle: false };
+  }
+  if (warned(note)) return { title, description: labels.sensitive, image: null, isArticle: false };
+
+  const { image, alt } = mediaForPreview(note);
+  const headline = plainTextForPreview(tagValue(note, 'title') ?? '');
+  const summary = plainTextForPreview(tagValue(note, 'summary') ?? '');
   const body = plainTextForPreview(note.content);
 
-  if (isArticle) {
+  if (mode === 'article') {
     return {
-      title: truncate(articleTitle || body || labels.untitledArticle, MAX_TITLE),
-      description: truncate(summary || body, MAX_DESCRIPTION),
-      image: previewImage(note),
+      title: excerpt(headline || body || labels.untitledArticle, MAX_TITLE),
+      description: excerpt(summary || body, MAX_DESCRIPTION),
+      image,
       isArticle: true,
     };
   }
 
-  // A note has no title, so the author is the title and the note is the body,
-  // the shape every social preview card uses.
+  // The author names the page. The card can lead with the actual caption.
+  const caption = body || headline || summary || plainTextForPreview(alt || tagValue(note, 'alt') || '');
   return {
-    title: labels.noteTitle(authorName),
-    // An image-only post strips to nothing; say so rather than showing blank.
-    description: truncate(body || labels.sharedMedia, MAX_DESCRIPTION),
-    image: previewImage(note),
+    title,
+    description: excerpt(caption || labels.sharedMedia, MAX_DESCRIPTION),
+    image,
     isArticle: false,
   };
 }

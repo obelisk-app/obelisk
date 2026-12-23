@@ -89,13 +89,15 @@
     "laCrypta": {
       "title": "La Crypta en Obelisk: chat grupal Nostr",
       "description": "Sumate a La Crypta en Obelisk: el chat grupal de la comunidad de La Crypta en su propio relay Nostr. Entrá con tus claves, sin email ni contraseña.",
-      "ogSubtitle": "en Obelisk - chat grupal Nostr"
+      "ogSubtitle": "Comunidad La Crypta"
     }
   },
   "notes": {
     "notFound": "Nota no encontrada",
-    "title": "{name} en Obelisk",
+    "title": "Nota de {name}",
+    "repost": "Nota republicada",
     "untitledArticle": "Artículo sin título",
+    "sensitive": "Contenido sensible",
     "sharedMedia": "Contenido multimedia compartido"
   },
   "profile": {
@@ -104,6 +106,7 @@
   },
   "tag": {
     "notFound": "Etiqueta no encontrada",
+    "subtitle": "Notas recientes en Nostr",
     "description": "Notas con la etiqueta #{tag} en Nostr, vía Obelisk."
   },
   "manifest": {
@@ -126,6 +129,9 @@
       "guides": "Guías",
       "guide": "Guía",
       "note": "Nota en Nostr",
+      "picture": "Foto en Nostr",
+      "video": "Video en Nostr",
+      "article": "Artículo en Nostr",
       "profile": "Perfil de Nostr",
       "tag": "Hashtag",
       "relay": "Relay de Nostr",

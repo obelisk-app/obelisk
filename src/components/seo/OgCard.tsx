@@ -1,58 +1,27 @@
+import OgArt from '@/assets/illustrations/seo/OgArt';
 import type { OgCardProps } from '@/utils/seo/cards';
 import { cardTitleSize } from '@/utils/seo/card-layout';
-import OgArt from '@/assets/illustrations/seo/OgArt';
-import ObeliskOgMark from '@/assets/brand/ObeliskOgMark';
+import PortraitOgCard from './PortraitOgCard';
 
-/**
- * A page's 1200x630 preview card: the dark-to-olive gradient,
- * the green obelisk mark and wordmark, a green label, the page's title and
- * description, its address in the footer, and the page's own illustration.
- *
- * Called as a function, so the renderer (satori) receives finished
- * elements: by `npm run snap-og` for the static pages (PNGs under
- * `public/og/cards/`), and by the live-card route (`/og/<kind>/<id>`) for a
- * note, a profile or a hashtag.
- */
-
-export default function OgCard({ label, title, subtitle, footer, icon }: OgCardProps) {
+/** Live posts, tags, relay links and pre-rendered site cards share the profile and guide frame. */
+export default function OgCard({ label, title, subtitle, detail, footer, icon, picture }: OgCardProps) {
   return (
-    <div
-      style={{
-        width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        padding: 64, background: 'linear-gradient(135deg, #0a0a0a 0%, #171717 45%, #1e2812 100%)',
-        color: '#fafafa', fontFamily: 'sans-serif',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <ObeliskOgMark />
-        <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>Obelisk</div>
-        <div style={{ flex: 1 }} />
-        <div style={{ fontSize: 20, color: '#b4f953', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 700 }}>
-          {label}
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 48, flex: 1 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 22, flex: 1 }}>
-          <div style={{ fontSize: cardTitleSize(title), fontWeight: 800, letterSpacing: -1.2, lineHeight: 1.08 }}>{title}</div>
-          <div style={{ fontSize: 26, lineHeight: 1.38, color: '#a3a3a3' }}>{subtitle}</div>
-        </div>
-        <div
-          style={{
-            width: 260, height: 260, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            borderRadius: 36, border: '2px solid #2d3a1a', background: 'rgba(180,249,83,0.06)',
-          }}
-        >
-          {OgArt({ name: icon })}
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center' }}>
-        <div style={{ height: 4, width: 96, borderRadius: 2, background: '#b4f953' }} />
-        <div style={{ flex: 1 }} />
-        <div style={{ fontSize: 22, color: '#a3a3a3' }}>{footer}</div>
-      </div>
-    </div>
+    <PortraitOgCard label={label} detail={detail} compactDetail={detail.length > 24} footer={footer} portrait={
+      picture?.startsWith('data:image/png;base64,')
+        // Only a normalized raster or bundled logo goes into Satori's image loader.
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={picture} alt="" width={330} height={330} style={{ borderRadius: 165 }} />
+        : <OgArt name={icon} />
+    }>
+      <div style={{
+        display: 'block', fontSize: cardTitleSize(title), fontWeight: 800, letterSpacing: -1.2,
+        WebkitTextStroke: '1.6px #fafcf9', lineHeight: 1.13, wordBreak: 'break-word',
+        lineClamp: subtitle ? 3 : 5, textWrap: title.length <= 52 ? 'balance' : 'wrap',
+      }}>{title}</div>
+      {subtitle && <div style={{
+        display: 'block', fontSize: 42, lineHeight: 1.18, color: '#e1e6df',
+        lineClamp: 3, wordBreak: 'break-word', textWrap: subtitle.length <= 52 ? 'balance' : 'wrap',
+      }}>{subtitle}</div>}
+    </PortraitOgCard>
   );
 }
-

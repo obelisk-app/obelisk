@@ -169,8 +169,8 @@ Every picture the app draws lives in `src/assets/`, one folder per kind. A compo
 | Folder | Holds |
 |---|---|
 | `src/assets/icons/` | Every UI icon, one `<Name>Icon.tsx` per icon, each drawn on `IconSvg.tsx`, all re-exported by `index.ts` (`import { CloseIcon } from '@/assets/icons'`) |
-| `src/assets/brand/` | The Obelisk marks: `ObeliskIcon` (the app icon's silhouette), `ObeliskTwoToneMark` (the two-faced Obelisco on the phone login and the media-kit banners), `ObeliskOgMark` (the OG cards' corner mark), `GitHubMark`, and `embed-badge-mark.ts` (the glyph inside the media kit's copy-paste HTML badge, markup because other sites paste it) |
-| `src/assets/illustrations/` | Artwork that is not an icon, by feature: `guides/` (heroes, diagrams, marks and their parts, with the registry `npm run snap-guides` renders), `seo/OgArt.tsx` (the preview cards' art), `games/` (the new-game picker thumbnails), `marketing/` (`RelayPulse.tsx`, and `FeatureGlyph.tsx`, the moving scenes on the landing's feature cards) |
+| `src/assets/brand/` | The Obelisk marks: `ObeliskIcon` (the app icon's silhouette), `ObeliskTwoToneMark` (the two-faced Obelisco on the phone login, media-kit banners and preview cards), `GitHubMark`, and `embed-badge-mark.ts` (the glyph inside the media kit's copy-paste HTML badge, markup because other sites paste it) |
+| `src/assets/illustrations/` | Artwork by feature: `guides/` (heroes, diagrams, marks and their parts, with the registry `npm run snap-guides` renders), `seo/` (preview cards' `OgArt`, `GuideOgArt` and shared `OgArtFrame`), `games/` (the new-game picker thumbnails), `marketing/` (`RelayPulse.tsx`, and `FeatureGlyph.tsx`, the moving scenes on the landing's feature cards) |
 | `src/assets/textures/` | Image files a stylesheet references with `url()` (`noise.svg`, the background grain of the desktop and phone shells); webpack serves them from `/_next/static/media/` |
 | `public/` | Not an asset folder in this sense: only what must be served at a fixed URL stays there (favicon and manifest icons, the static pages' preview cards in `og/cards/` and the guide snapshots, fonts, `sw.js`, the media kit's downloadable files) |
 

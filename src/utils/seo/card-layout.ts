@@ -14,10 +14,11 @@ import { SITE_NAME } from '@/constants/seo/page';
 
 /** A page card's title size: smaller as the title grows. */
 export function cardTitleSize(title: string): number {
+  if (title.length <= 16) return 86;
   if (title.length <= 32) return 66;
   if (title.length <= 52) return 56;
   if (title.length <= 80) return 48;
-  return 40;
+  return 44;
 }
 
 export type GuideCardProps = {

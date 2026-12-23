@@ -18,9 +18,9 @@ describe('a static page names its card file', () => {
 
 describe('a live page names the one live-card route', () => {
   it('at its public address in the page language, the id escaped', () => {
-    expect(ogCardPath('en', { live: 'note', id: 'note1abc' })).toBe('/og/note/note1abc');
-    expect(ogCardPath('es', { live: 'tag', id: 'café y más' })).toBe('/es/og/tag/caf%C3%A9%20y%20m%C3%A1s');
-    expect(ogCardPath('pt', { live: 'relay', id: 'lacrypta' })).toBe('/pt/og/relay/lacrypta');
+    expect(ogCardPath('en', { live: 'note', id: 'note1abc' })).toBe('/og/note/note1abc?v=2');
+    expect(ogCardPath('es', { live: 'tag', id: 'café y más' })).toBe('/es/og/tag/caf%C3%A9%20y%20m%C3%A1s?v=2');
+    expect(ogCardPath('pt', { live: 'relay', id: 'lacrypta' })).toBe('/pt/og/relay/lacrypta?v=2');
   });
 
   it('knows its kinds', () => {
@@ -44,12 +44,13 @@ describe('ogImage', () => {
 });
 
 describe('a site page card', () => {
-  it('reads its label, title and description from seo, and its address as the footer', () => {
+  it('uses the page subject without repeating the label or putting the search paragraph on the card', () => {
     const t = translator('pt');
     expect(pageCardProps(t, 'pt', 'features')).toEqual({
       label: t('seo.card.label.features'),
-      title: t('seo.features.title'),
-      subtitle: t('seo.features.description'),
+      title: 'Chat em grupo Nostr, chamadas e jogos',
+      subtitle: '',
+      detail: t('marketing.hero.eyebrow'),
       footer: 'obelisk.ar/pt/features',
       icon: 'features',
     });
