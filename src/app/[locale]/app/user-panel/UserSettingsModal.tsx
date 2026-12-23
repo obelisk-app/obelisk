@@ -17,12 +17,14 @@ import {
   GearIcon,
   ShieldIcon,
   SmileIcon,
+  SparklesIcon,
   UserIcon,
   UserPlusIcon,
   WrenchIcon,
   ZapIcon,
 } from '@/assets/icons';
 import { EditProfileForm } from '../settings/EditProfileForm';
+import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import LocalDataPanel from '@/components/settings/privacy/LocalDataPanel';
 import type { SettingsSection } from '@/services/settings/open-settings';
 import { AdvancedSettingsSection } from '../settings/AdvancedSettingsSection';
@@ -54,6 +56,7 @@ const APP_NAV: SettingsNavGroup = {
   label: 'settings.group.app',
   items: [
     { id: 'general', Icon: GearIcon },
+    { id: 'releases', Icon: SparklesIcon },
     { id: 'appearance', Icon: PaletteIcon },
     { id: 'notifications', Icon: BellIcon },
     { id: 'relays', Icon: ServerIcon },
@@ -167,6 +170,7 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
               )}
               {settingsTab === 'invites' && <RelayInviteSettings />}
               {settingsTab === 'general' && <GeneralSettingsSection />}
+              {settingsTab === 'releases' && <ReleaseNotes />}
               {settingsTab === 'appearance' && <AppearancePreferenceControls />}
               {settingsTab === 'notifications' && <NotificationSettings />}
               {settingsTab === 'relays' && <SocialRelaySettings />}

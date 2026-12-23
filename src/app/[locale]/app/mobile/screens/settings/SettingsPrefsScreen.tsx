@@ -3,13 +3,14 @@
 import { useTranslations } from 'next-intl';
 import {
   BellIcon, ChatIcon, FileIcon, HelpCircleIcon, LogOutIcon, PaletteIcon, PhoneIcon,
-  ServerIcon, ShieldIcon, SmileIcon, TerminalIcon, UserPlusIcon, ZapIcon,
+  ServerIcon, ShieldIcon, SmileIcon, SparklesIcon, TerminalIcon, UserPlusIcon, ZapIcon,
 } from '@/assets/icons';
 import Section from '@/components/ui/layout/Section';
 import Heading from '@/components/ui/layout/Heading';
 import Button from '@/components/ui/buttons/Button';
 import BackButton from '@/components/ui/buttons/BackButton';
 import LanguagePreference from '@/components/settings/appearance/LanguagePreference';
+import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import LazyMediaLibraryModal from '@/components/media/library/LazyMediaLibraryModal';
 import AppearancePreferenceControls from '@/components/settings/appearance/AppearancePreferenceControls';
 import NotificationSettings from '@/components/settings/notifications/NotificationSettings';
@@ -31,6 +32,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
   const t = useTranslations();
   const { listRef, ...vm } = useSettingsPrefsScreen();
   const titles = {
+    releases: t('settings.section.releases.label'),
     appearance: t('settings.preferences.appearance.title'),
     invites: t('settings.section.invites.label'),
     data: t('settings.section.data.label'),
@@ -46,6 +48,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
     <SettingsSubScreen key={vm.view} screen={`settings-${vm.view}`} title={titles[vm.view]} onBack={vm.closeView}
       backTestId={vm.view === 'invites' ? 'relay-invites-back' : vm.view === 'data' ? 'local-data-back' : 'prefs-detail-back'}>
       {vm.view === 'appearance' && <AppearancePreferenceControls variant="mobile" />}
+      {vm.view === 'releases' && <ReleaseNotes />}
       {vm.view === 'invites' && <RelayInviteSettings mobile />}
       {vm.view === 'data' && <LocalDataPanel mobile />}
       {vm.view === 'notifications' && <NotificationSettings mobile />}
@@ -67,6 +70,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
         <div className="settings-body native-scroll-y" ref={listRef}>
           <Section variant="mobile" headingAs="h3" title={t('settings.preferences.mobile.app')} contentClassName="preference-group">
             <LanguagePreference variant="mobile" />
+            <PreferenceRow icon={<SparklesIcon />} label={titles.releases} onClick={() => vm.openView('releases')} testId="mobile-releases-submenu" />
             <PreferenceRow icon={<PaletteIcon />} label={titles.appearance} onClick={() => vm.openView('appearance')} testId="mobile-appearance-submenu" />
             <PreferenceRow icon={<SmileIcon />} label={t('mobile.settings.packs')} onClick={vm.openMediaLibrary} testId="mobile-media-library" />
             <PreferenceRow icon={<HelpCircleIcon />} label={t('shell.hints.replay')} onClick={vm.replayHints} testId="mobile-replay-hints" action />

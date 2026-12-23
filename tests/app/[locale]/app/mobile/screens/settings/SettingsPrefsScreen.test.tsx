@@ -31,6 +31,7 @@ describe('SettingsPrefsScreen (phone) actions', () => {
   });
 
   it.each([
+    ['releases', 'release-notes'],
     ['notifications', 'notification-settings'], ['calls', 'call-settings'], ['wallet', 'wallet-settings'],
     ['privacy', 'muted-and-blocked'], ['relays', 'social-relay-settings'],
   ])('mounts %s on demand and returns to preferences', (name, panel) => {

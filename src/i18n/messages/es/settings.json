@@ -168,7 +168,27 @@
     "user": "Ajustes de usuario",
     "app": "Ajustes de la app"
   },
+  "releases": {
+    "version": "Web · {version}",
+    "available": "Disponible",
+    "planned": "En preparación",
+    "next": "Próxima versión",
+    "channels": "Seguí la conversación",
+    "names": "Las menciones muestran el nombre del perfil en avisos, búsquedas y respuestas. Los mensajes conservan el formato junto a imágenes y bloques de código.",
+    "badges": "El contador @ suma cada mención o respuesta una sola vez. Al leer un mensaje anterior, los nuevos quedan pendientes.",
+    "speed": "Los canales con mucho movimiento abren más rápido y responden mejor mientras se cargan los perfiles.",
+    "searchJump": "La búsqueda resalta las coincidencias en contexto. Al abrir un resultado o una respuesta, el encabezado y el cuadro de escritura quedan en su lugar.",
+    "guest": "Iniciá sesión desde una publicación pública",
+    "login": "Elegí una acción en una publicación, un perfil o una etiqueta para iniciar sesión sin salir de la página.",
+    "confirm": "Después de entrar, volvé a elegir la acción cuando quieras realizarla.",
+    "guides": "Vistas previas de las guías",
+    "art": "Cada guía tiene su propia ilustración al compartir el enlace."
+  },
   "section": {
+    "releases": {
+      "label": "Novedades",
+      "desc": "Funciones y mejoras de cada versión web."
+    },
     "profile": {
       "label": "Perfil",
       "desc": "Tu nombre, foto, portada y enlaces, publicados en Nostr como tu perfil público."

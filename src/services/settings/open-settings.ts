@@ -22,6 +22,7 @@ export type SettingsSection =
   | 'profile'
   | 'invites'
   | 'general'
+  | 'releases'
   | 'appearance'
   | 'notifications'
   | 'relays'

@@ -31,6 +31,14 @@ function mount(onDone = vi.fn()) {
 }
 
 describe('UserSettingsModal', () => {
+  it('lists available builds separately from upcoming improvements', () => {
+    renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
+      setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
+    expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
+    expect(screen.getByText('Web · b670e94b').closest('article')).toHaveTextContent('Available');
+    expect(screen.getByText('Web · Next version').closest('article')).toHaveTextContent('In development');
+  });
+
   it('closes from a neutral ghost button, not a red one', () => {
     const { onDone } = mount();
     const close = screen.getByTestId('user-settings-close');

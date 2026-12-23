@@ -168,7 +168,27 @@
     "user": "User settings",
     "app": "App settings"
   },
+  "releases": {
+    "version": "Web · {version}",
+    "available": "Available",
+    "planned": "In development",
+    "next": "Next version",
+    "channels": "Following a conversation",
+    "names": "Mentions show profile names in notifications, search results and replies. Formatting stays intact around images and code.",
+    "badges": "The @ badge counts each mention or reply once. Reading an older message leaves newer ones unread.",
+    "speed": "Busy channels open faster and stay responsive while profiles load.",
+    "searchJump": "Search highlights matches in context. Opening a result or a reply keeps the header and composer in place.",
+    "guest": "Sign in from a public post",
+    "login": "Choose an action on a public post, profile or hashtag to sign in without leaving the page.",
+    "confirm": "After signing in, choose the action again when you’re ready.",
+    "guides": "Guide previews",
+    "art": "Each guide has its own illustration when you share a link."
+  },
   "section": {
+    "releases": {
+      "label": "What’s new",
+      "desc": "Features and improvements by web version."
+    },
     "profile": {
       "label": "Profile",
       "desc": "Your name, picture, banner and links, published to Nostr as your public profile."

@@ -8,11 +8,11 @@ import { useCanInvite } from '@/hooks/settings/invite/useCanInvite';
 import { acknowledgeSettingsSection, onOpenSettings, requestedSettingsSection, type SettingsSection } from '@/services/settings/open-settings';
 
 /** The preferences sub-screens that replace the list while open. */
-export type SettingsPrefsView = 'main' | 'appearance' | 'data' | 'invites' | 'notifications' | 'relays' | 'calls' | 'wallet' | 'privacy' | 'developer';
+export type SettingsPrefsView = 'main' | 'releases' | 'appearance' | 'data' | 'invites' | 'notifications' | 'relays' | 'calls' | 'wallet' | 'privacy' | 'developer';
 
 function requestedView(section: SettingsSection | null): SettingsPrefsView {
   switch (section) {
-    case 'appearance': case 'data': case 'invites': case 'notifications': case 'relays': case 'wallet': case 'privacy': return section;
+    case 'releases': case 'appearance': case 'data': case 'invites': case 'notifications': case 'relays': case 'wallet': case 'privacy': return section;
     default: return 'main';
   }
 }

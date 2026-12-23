@@ -15,6 +15,7 @@ Production deployment requires the user's explicit request. `npm run deploy` tar
 | Task | Reference |
 |---|---|
 | Expose local development over HTTPS | [Cloudflare tunnel](cloudflare-tunnel.md) |
+| Update Settings > What’s new for a web release | [Release notes](release-notes.md) |
 | Develop and release shared Nostr packages | [Nostr WoT SDK](nostr-wot-sdk.md) |
 | Export a Discord emoji set | [Emoji export](discord-emoji-export.md) |
 | Triage client issues and debt | [Known bugs](known-bugs.md) |

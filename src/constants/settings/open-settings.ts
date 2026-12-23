@@ -9,7 +9,7 @@ import type { SettingsSection } from '@/services/settings/open-settings';
 export const OPEN_SETTINGS_EVENT = 'obelisk:open-settings';
 
 export const SETTINGS_SECTIONS: ReadonlyArray<SettingsSection> = [
-  'profile', 'general', 'appearance', 'notifications', 'relays', 'privacy', 'wallet', 'media', 'data', 'advanced',
+  'profile', 'general', 'releases', 'appearance', 'notifications', 'relays', 'privacy', 'wallet', 'media', 'data', 'advanced',
 ];
 
 /**
