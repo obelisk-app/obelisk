@@ -239,6 +239,8 @@ dismiss just the list.
 
 The note and profile pages own their `viewer` translation scope and BridgeRoute directly; hashtag pages own the narrower `hashtag` scope. They remain dynamic documents with nonce-bearing framework scripts. Server-rendered content and metadata can be read before hydration, while signed-in interactions stay in client islands.
 
+`ViewerSidebar` keeps the author cards below the fixed navbar while the reader scrolls a profile or note in the desktop grid. A tall sidebar scrolls within the available height. On narrower screens it follows the content in normal document flow. The viewer documents request `no-transform` so the CDN preserves NIP-05 addresses in posts and author lists during hydration.
+
 `ViewerLogin` sits inside each page's bridge. For guests, Follow (people or hashtags), Reply, Repost, Like, Zap, Mute, Block and Pay on an embedded invoice open one lazily loaded `LoginModal`. Reading a note via its body or timestamp, viewing media and sharing or copying a public link stay available.
 
 A tap during session restoration opens the dialog only if restoration ends without an account. Closing the dialog or signing in keeps the page in place. The viewer never replays the tap. After sign-in, follows still wait for the account's contacts or interests to load, moderation uses that account's own lists, and invoice payments still require explicit confirmation.

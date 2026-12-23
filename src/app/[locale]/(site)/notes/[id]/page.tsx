@@ -17,6 +17,7 @@ import { topHashtags } from '@nostr-wot/data';
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
 import ViewerLogin from '../../viewer/ViewerLogin';
+import ViewerSidebar from '../../viewer/ViewerSidebar';
 import List from '@/components/ui/layout/List';
 import Link from '@/components/ui/navigation/Link';
 import Heading from '@/components/ui/layout/Heading';
@@ -143,11 +144,8 @@ export default async function NoteViewerPage({ params }: Params) {
             </Card>
 
             {note && (
-              <aside
-                className="min-w-0 px-4 sm:px-0"
-                data-testid="note-sidebar"
-              >
-                <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+              <ViewerSidebar testId="note-sidebar">
+                <div className="min-w-0 space-y-4">
                   <Card as="section" padding="xl" radius="2xl" data-testid="open-in-clients">
                     <Heading as="h2" variant="label" className="mb-3">
                       {t('social.note.openIn')}
@@ -187,7 +185,7 @@ export default async function NoteViewerPage({ params }: Params) {
                     />
                   )}
                 </div>
-              </aside>
+              </ViewerSidebar>
             )}
           </Container>
         </main>

@@ -118,6 +118,12 @@ describe('locale proxy', () => {
     },
   );
 
+  it.each(['/p/name@example.org', '/es/notes/note1x', '/pt/t/nostr'])('preserves public NIP-05 text through the CDN on %s', (path) => {
+    const res = proxy(new NextRequest('https://obelisk.test' + path));
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    expect(res.headers.get('cache-control')).toContain('no-transform');
+  });
+
   it('keeps locale redirects and dynamic documents private', () => {
     const redirect = proxy(new NextRequest('https://obelisk.test/og/tag/nostr', { headers: { 'accept-language': 'es' } }));
     expect(redirect.status).toBe(307);

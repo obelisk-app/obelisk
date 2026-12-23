@@ -38,6 +38,7 @@ const COUNTRY_HEADERS = [
 const PREFIXED = new RegExp(`^/(${LOCALES.join('|')})(?:/|$)`);
 
 const LIVE_CARD = new RegExp(`^/(?:(?:${LOCALES.join('|')})/)?og/(?:${OG_LIVE_KINDS.join('|')})/[^/]+$`);
+const PUBLIC_VIEWER = new RegExp(`^/(?:(?:${LOCALES.join('|')})/)?(?:p|notes|t)/[^/]+/?$`);
 
 /** Where an unprefixed URL should go for this visitor, or null to stay. */
 function preferredRedirect(request: NextRequest): URL | null {
@@ -96,6 +97,11 @@ export function proxy(request: NextRequest) {
     response.headers.delete('set-cookie');
   } else if (response.headers.has('location') || !policy.hashes) {
     response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
+    // Cloudflare's email obfuscation also rewrites NIP-05 names in the public
+    // feed and sidebar. React needs the same text on both sides of hydration.
+    if (!response.headers.has('location') && PUBLIC_VIEWER.test(request.nextUrl.pathname)) {
+      response.headers.append('Cache-Control', 'no-transform');
+    }
   }
   response.headers.set('Content-Security-Policy', csp);
   return response;

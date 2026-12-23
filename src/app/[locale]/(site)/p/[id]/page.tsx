@@ -17,6 +17,7 @@ import { topHashtags } from '@nostr-wot/data';
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
 import ViewerLogin from '../../viewer/ViewerLogin';
+import ViewerSidebar from '../../viewer/ViewerSidebar';
 import Container from '@/components/ui/layout/Container';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -117,11 +118,11 @@ export default async function ProfileViewerPage({ params }: Params) {
               initialMeta={profile}
             />
           </Card>
-          <aside className="min-w-0 px-4 [overflow-wrap:anywhere] sm:px-0" data-testid="profile-sidebar">
+          <ViewerSidebar testId="profile-sidebar">
             <Suspense fallback={<Skeleton className="h-60 rounded-2xl" />}>
               <ProfileSidebar author={profile} hashtags={topHashtags(notes)} />
             </Suspense>
-          </aside>
+          </ViewerSidebar>
         </Container>
       </ViewerLogin></BridgeRoute>
     </IntlScope>

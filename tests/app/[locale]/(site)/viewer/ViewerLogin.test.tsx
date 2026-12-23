@@ -96,6 +96,18 @@ async function show(route: 'p' | 'notes' | 't', { restoring = false, phone = fal
   return { bridge, setReader, dialog, prompt };
 }
 
+describe('public viewer sidebars', () => {
+  it.each([['p', 'profile-sidebar'], ['notes', 'note-sidebar']] as const)('keeps /%s author actions reachable while scrolling on desktop only', async (route, id) => {
+    await show(route);
+    const sidebar = screen.getByTestId(id);
+    expect(sidebar).toContainElement(screen.getByTestId('follow-button'));
+    expect(sidebar.parentElement).toHaveClass('items-start', 'grid-cols-1', 'lg:grid-cols-[minmax(0,1fr)_20rem]');
+    expect(sidebar).toHaveClass('lg:sticky', 'lg:top-20', 'lg:max-h-[calc(100dvh-6rem)]', 'lg:overflow-y-auto');
+    expect(sidebar).not.toHaveClass('sticky');
+    expect(sidebar).not.toHaveClass('overflow-y-auto');
+  });
+});
+
 describe('public social actions use the existing login modal', () => {
   it.each(['desktop', 'phone'])('prompts in place on %s profiles, without opening the thread, quote menu or composer', async (layout) => {
     const { prompt } = await show('p', { phone: layout === 'phone' });
