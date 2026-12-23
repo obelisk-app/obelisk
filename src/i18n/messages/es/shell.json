@@ -346,6 +346,8 @@
     "placeholderIn": "Buscar {server}",
     "messagesHeader": "Mensajes · {count}",
     "messagesSearching": "Buscando mensajes...",
+    "unavailable": "No se pudo abrir ese mensaje en el canal.",
+    "filterAuthor": "Filtrar por {name}",
     "messagesPrompt": "Escribí para buscar mensajes. Probá filtros (from:, in:, mentions:, has:, before:, after:).",
     "users": "Usuarios",
     "channels": "Canales",

@@ -11,6 +11,7 @@ import {
 } from '@/hooks/chat/message/useMessageActions';
 import { moderationLabelsFrom } from '@/utils/chat/message/moderation-labels';
 import { flashMobileMessage } from '@/services/shell/mobile/message-flash';
+import { useChatStore } from '@/store/chat';
 
 /** A touch held this long opens the message's action sheet. */
 const LONG_PRESS_MS = 500;
@@ -60,7 +61,8 @@ export function useChannelMessage({
     /** The reply quote's tap: scroll to the quoted message, without the tap reaching the tile. */
     jumpToParent: (e: MouseEvent) => {
       e.stopPropagation();
-      if (parent) flashMobileMessage(parent.id);
+      if (parent) flashMobileMessage(e.currentTarget, parent.id);
+      else if (msg.replyToId) useChatStore.getState().requestJump(groupId, msg.replyToId);
     },
     retry,
     dismissFailed,

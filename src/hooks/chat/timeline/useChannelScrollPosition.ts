@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import {
   getChannelScrollPosition,
   rememberChannelScrollPosition,
@@ -30,10 +30,11 @@ export function useChannelScrollPosition({
   ignoreSavedOnInitialRestore = false,
   nearBottomPx = CHANNEL_SCROLL_NEAR_BOTTOM_PX,
   onNearBottomChange,
-}: UseChannelScrollPositionOptions): void {
+}: UseChannelScrollPositionOptions) {
   const restoreRef = useRef<(() => void) | null>(null);
   const hasItems = itemCount > 0;
   const restoredKeyRef = useRef<string | null>(null);
+  const skippedEntry = useRef(false);
   const onNearBottomChangeRef = useRef(onNearBottomChange);
   const getInitialAnchorElementRef = useRef(getInitialAnchorElement);
   // Written at commit, before the restore layout effect below reads it;
@@ -67,10 +68,12 @@ export function useChannelScrollPosition({
     }
 
     if (disabled) {
+      if (restoredKeyRef.current !== scrollKey) skippedEntry.current = true;
       restoredKeyRef.current = scrollKey;
       return;
     }
 
+    skippedEntry.current = false;
     if (itemCount <= 0) return;
 
     const applyRestore = () => {
@@ -106,7 +109,11 @@ export function useChannelScrollPosition({
     if (!el || !scrollKey || disabled || !hasItems || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       const saved = getChannelScrollPosition(scrollKey);
-      if (!saved || saved.nearBottom) restoreRef.current?.();
+      // ResizeObserver reports an initial observation when a jump ends. A
+      // nearby result should stay centered until content actually resizes.
+      if (!saved || (saved.nearBottom && (saved.scrollHeight !== el.scrollHeight || saved.clientHeight !== el.clientHeight))) {
+        restoreRef.current?.();
+      }
     });
     observer.observe(el);
     for (const child of el.children) observer.observe(child);
@@ -142,4 +149,8 @@ export function useChannelScrollPosition({
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
   }, [nearBottomPx, scrollKey, scrollRef]);
+
+  // A missed jump on entry still needs the initial anchor. In an open chat
+  // leave the reader where they were when they clicked the missing reply.
+  return useCallback(() => { if (skippedEntry.current) restoredKeyRef.current = null; }, []);
 }

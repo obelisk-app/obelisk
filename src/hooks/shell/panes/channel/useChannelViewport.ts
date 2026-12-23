@@ -1,7 +1,7 @@
 'use client';
 
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
-import { landOnMessage } from '@/services/chat/timeline/message-flash';
+import { useMessageJump } from '@/hooks/chat/timeline/useMessageJump';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLoadEarlier, type JsMessage } from '@/services/nostr-bridge';
 import { useReadStateStore } from '@/store/read-state';
@@ -55,7 +55,7 @@ export function useChannelViewport({
     const cur = useChatStore.getState().isNearBottom;
     if (cur !== near) useChatStore.setState({ isNearBottom: near });
   }, []);
-  useChannelScrollPosition({
+  const retryRestore = useChannelScrollPosition({
     scrollKey,
     scrollRef,
     itemCount: messages.length,
@@ -88,28 +88,29 @@ export function useChannelViewport({
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
   }, [setNearBottom]);
-  // New messages: stick to bottom only if the user was already there.
+  // Finishing a lookup or prepending older history is not a new message.
+  // Keep the reader's exact offset even inside the near-bottom band.
+  const latest = messages.at(-1)?.id;
+  const previousLatest = useRef(latest);
   useEffect(() => {
-    if (pendingMessageId) return;
-    if (!stickToBottomRef.current) return;
+    const changed = previousLatest.current !== latest;
+    previousLatest.current = latest;
+    if (!changed || pendingMessageId || !stickToBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, pendingMessageId]);
+  }, [latest, pendingMessageId]);
 
-  useEffect(() => {
-    if (!pendingMessageId) return;
-    const exists = messages.some((m) => m.id === pendingMessageId);
-    if (!exists) return; // message not loaded yet, try again on next batch
-    stickToBottomRef.current = false;
-    if (!landOnMessage(scrollRef.current, pendingMessageId, scrollKey, 100)) return;
-    // Strip ?m= so a refresh doesn't re-trigger.
-    if (typeof window !== 'undefined') {
+  useMessageJump({
+    root: scrollRef, target: pendingMessageId, messages, relay, groupId, scrollKey, nearBottomPx: 100,
+    consume: landed => {
+      if (landed) setNearBottom(false);
+      else retryRestore();
       const url = new URL(window.location.href);
       url.searchParams.delete('m');
-      window.history.replaceState(window.history.state, '', url.pathname + url.search);
-    }
-    onConsumePendingMessageId();
-  }, [pendingMessageId, messages, onConsumePendingMessageId, scrollKey]);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      onConsumePendingMessageId();
+    },
+  });
 
   return { scrollRef, loadingEarlier, reachedStart, nearHistoryTop };
 }

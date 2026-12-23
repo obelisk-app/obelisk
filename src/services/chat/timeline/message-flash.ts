@@ -10,10 +10,18 @@
 import { rememberChannelScrollPosition } from '@/utils/chat/timeline/channel-scroll-position';
 import { FLASH_MS } from '@/constants/chat/timeline';
 
+const flashes = new WeakMap<Element, number>();
+
 /** A brief `ring-1 ring-lc-green` flash on the focused row. */
-export function flashElement(el: Element, ms: number = FLASH_MS): void {
-  el.classList.add('ring-1', 'ring-lc-green');
-  window.setTimeout(() => el.classList.remove('ring-1', 'ring-lc-green'), ms);
+export function flashElement(el: Element, ms: number = FLASH_MS, mobile = false): void {
+  const classes = mobile ? ['msg-flash'] : ['ring-1', 'ring-lc-green'];
+  window.clearTimeout(flashes.get(el));
+  el.classList.remove('msg-flash', 'ring-1', 'ring-lc-green');
+  el.classList.add(...classes);
+  flashes.set(el, window.setTimeout(() => {
+    el.classList.remove(...classes);
+    flashes.delete(el);
+  }, ms));
 }
 
 /**
@@ -21,12 +29,21 @@ export function flashElement(el: Element, ms: number = FLASH_MS): void {
  * middle of the view and flash it for `ms`. False when the root or the
  * message is not there.
  */
-export function scrollToId(scrollRoot: ParentNode | null, id: string, ms: number = FLASH_MS, behavior: ScrollBehavior = 'smooth'): boolean {
+export function scrollToId(scrollRoot: HTMLElement | null, id: string, ms: number = FLASH_MS, behavior: ScrollBehavior = 'smooth', mobile = false): boolean {
   if (!scrollRoot) return false;
   const el = scrollRoot.querySelector(`[data-msg-id="${CSS.escape(id)}"]`);
   if (!el) return false;
-  el.scrollIntoView({ behavior, block: 'center' });
-  flashElement(el, ms);
+  // scrollIntoView can also scroll overflow:hidden ancestors and the document,
+  // lifting the entire shell. Measure and move only the originating timeline.
+  const row = el.getBoundingClientRect();
+  const offset = row.top - scrollRoot.getBoundingClientRect().top - scrollRoot.clientTop;
+  const center = Math.max(0, (scrollRoot.clientHeight - row.height) / 2);
+  const limit = scrollRoot.scrollHeight - scrollRoot.clientHeight;
+  const top = Math.max(0, Math.min(limit, scrollRoot.scrollTop + offset - center));
+  if (behavior === 'smooth' && scrollRoot.scrollTo && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    scrollRoot.scrollTo({ top, behavior });
+  } else scrollRoot.scrollTop = top;
+  flashElement(el, ms, mobile);
   return true;
 }
 
@@ -37,9 +54,9 @@ export function landOnMessage(root: HTMLElement | null, id: string, scrollKey: s
   return true;
 }
 
-/** The same jump anywhere on the page: what a message link or a reply quote does. */
-export function flashMessage(messageId: string, ms: number): void {
-  scrollToId(document, messageId, ms);
+/** A reply belongs to the timeline enclosing the quote, even during a screen transition. */
+export function flashMessage(quote: Element, messageId: string, ms: number, mobile = false): boolean {
+  return scrollToId(quote.closest<HTMLElement>('[data-channel-scroll]'), messageId, ms, 'smooth', mobile);
 }
 
 /** True when a key press came from somewhere the user is typing. */

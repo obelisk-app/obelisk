@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { useChannelMessage } from '@/hooks/shell/mobile/screens/channel/useChannelMessage';
+import { useChatStore } from '@/store/chat';
 import { message } from '@tests/app/[locale]/app/mobile/mobile-fixtures';
 
 const MSG = message({ id: 'm2', pubkey: 'b'.repeat(64), replyToId: 'm1' });
@@ -19,6 +20,7 @@ function setup(over: Partial<Parameters<typeof useChannelMessage>[0]> = {}, meth
 }
 
 afterEach(() => {
+  useChatStore.getState().reset();
   vi.useRealTimers();
   document.body.innerHTML = '';
 });
@@ -50,14 +52,21 @@ describe('useChannelMessage', () => {
   });
 
   it('jumps to the quoted message without the tap reaching the tile', () => {
-    document.body.innerHTML = '<div data-msg-id="m1"></div>';
+    document.body.innerHTML = '<div data-channel-scroll><div data-msg-id="m1"></div></div>';
     const el = document.querySelector('[data-msg-id="m1"]')!;
     el.scrollIntoView = vi.fn();
     const { result } = setup();
-    const e = click();
+    const e = Object.assign(click(), { currentTarget: el });
     act(() => result.current.jumpToParent(e));
     expect(e.stopPropagation).toHaveBeenCalled();
     expect(el.classList.contains('msg-flash')).toBe(true);
+    expect(useChatStore.getState().pendingJump).toBeNull();
+  });
+
+  it('hands an unloaded reply to the current channel’s exact lookup', () => {
+    const { result } = setup({ parent: null });
+    act(() => result.current.jumpToParent(click()));
+    expect(useChatStore.getState().pendingJump).toEqual({ groupId: 'g', messageId: 'm1' });
   });
 
   it('lets an admin add their own reaction', async () => {

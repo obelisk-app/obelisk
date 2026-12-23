@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { useDismiss } from '@/hooks/common/useDismiss';
 import type { JsSearchHit } from '@/services/nostr-bridge';
 import { useRelaySearch } from '@/hooks/chat/search/useRelaySearch';
@@ -20,7 +20,7 @@ export function useSearchBar({ activeGroupId, onJump, inputRef, rootRef }: {
   inputRef: RefObject<HTMLInputElement | null>;
   rootRef: RefObject<HTMLDivElement | null>;
 }) {
-  const search = useRelaySearch({ activeGroupId });
+  const search = useRelaySearch({ activeGroupId, onJump });
   const [open, setOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
 
@@ -38,19 +38,30 @@ export function useSearchBar({ activeGroupId, onJump, inputRef, rootRef }: {
     onDismiss: closeAll,
   });
 
-  const focusInput = () => requestAnimationFrame(() => inputRef.current?.focus());
+  const focusInput = () => requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+
+  // Keep keyboard selection visible without scrolling the channel or page.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const pane = rootRef.current?.querySelector<HTMLElement>('#search-results-pane');
+    if (!pane) return;
+    if (search.activeIndex < 0) { pane.scrollTop = 0; return; }
+    const row = pane.querySelector(`#search-result-${search.activeIndex}`)?.getBoundingClientRect();
+    if (!row) return;
+    const bounds = pane.getBoundingClientRect();
+    if (row.top < bounds.top) pane.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) pane.scrollTop += row.bottom - bounds.bottom;
+  }, [open, rootRef, search.activeIndex, search.raw]);
 
   const jumpTo = (m: JsSearchHit) => {
-    // A host may override where a hit goes; by default the shell is asked to
-    // switch channel and scroll to the message. Without that fallback,
-    // clicking a result only closed the dropdown.
-    if (onJump) onJump(m);
-    else if (m.groupId) useChatStore.getState().requestJump(m.groupId, m.id);
+    if (!m.groupId && !onJump) return;
     search.jumpTo(m);
+    inputRef.current?.blur();
     closeAll();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent?.isComposing) return;
     const action = searchBarKeyAction(e.key, search.raw, search.results.length, search.activeIndex);
     if (!action) return;
     e.preventDefault();
@@ -66,7 +77,7 @@ export function useSearchBar({ activeGroupId, onJump, inputRef, rootRef }: {
     mobileExpanded,
     /** Nothing typed yet: the pane shows the filters and recent queries. */
     showFilters: !search.raw.trim(),
-    activeDescendant: search.activeIndex >= 0 ? `search-result-${search.activeIndex}` : undefined,
+    activeDescendant: open && search.activeIndex >= 0 ? `search-result-${search.activeIndex}` : undefined,
     openPane: () => setOpen(true),
     closeAll,
     expandMobile: () => {

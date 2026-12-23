@@ -27,6 +27,9 @@ import { OrderedMessageSnapshot } from './ordered-snapshot';
 
 export class MessageIngest {
   private readonly ordered = new OrderedMessageSnapshot();
+  // An exact lookup is not a contiguous page of history. Keep the normal
+  // pagination anchor until a history page catches up with the isolated hit.
+  private readonly isolated = new WeakSet<JsMessage>();
   constructor(
     private readonly s: MessagesState,
     private readonly ctx: MessagesContext,
@@ -34,7 +37,7 @@ export class MessageIngest {
     private readonly m: MessagesParts,
   ) {}
 
-  ingest(groupId: string, ev: NostrEvent): void {
+  ingest(groupId: string, ev: NostrEvent, exact = false): void {
     if (ev.kind !== KIND_GROUP_CHAT_MESSAGE) return;
     if (this.deps.isGroupDeleted?.(groupId)) return;
     if (this.deps.moderation.isModerated(groupId, ev.id)) return;
@@ -65,6 +68,7 @@ export class MessageIngest {
       const existing = prev[groupId] ?? [];
       const result = this.ordered.insert(existing, msg);
       if (result.messages === existing) return prev;
+      if (exact) this.isolated.add(msg);
       replacedClientTag = result.replacedClientTag;
       isNew = true;
       return { ...prev, [groupId]: result.messages };
@@ -188,7 +192,7 @@ export class MessageIngest {
   flushCache(groupId: string): void {
     if (!this.ctx.session()) return;
     const all = this.s.messagesByGroup.get()[groupId] ?? [];
-    const confirmed = all.filter((m) => !m.pending && !m.failed);
+    const confirmed = all.filter((m) => !m.pending && !m.failed && !this.isolated.has(m));
     if (confirmed.length === 0) {
       // Nothing worth caching (only optimistic placeholders, or store
       // emptied between schedule and flush). Drop any stale on-disk entry
@@ -203,9 +207,12 @@ export class MessageIngest {
     cacheSet(this.ctx.currentRelayUrl.get(), KIND_GROUP_CHAT_MESSAGE, groupId, trimmed);
   }
 
-  /** Resolve an exact notification target on the active relay, including old history. */
+  /** Resolve an exact reply, search or notification target on the active relay. */
   async ensureMessage(groupId: string, messageId: string): Promise<boolean> {
     if (this.s.messagesByGroup.get()[groupId]?.some(m => m.id === messageId)) return true;
+    // A reply tag is supplied by another client. Never send a partial ID or
+    // malformed deep link as a prefix query to the relay.
+    if (!groupId || !/^[a-f0-9]{64}$/.test(messageId)) return false;
     const epoch = this.s.epoch;
     const relay = this.ctx.currentRelayUrl.get();
     const access = this.ctx.relayAccess.get()[normalizeRelayUrl(relay)];
@@ -219,15 +226,14 @@ export class MessageIngest {
     if (epoch !== this.s.epoch || relay !== this.ctx.currentRelayUrl.get()) return false;
     for (const event of events) {
       if (event.id === messageId && event.kind === KIND_GROUP_CHAT_MESSAGE
-          && event.tags.some(tag => tag[0] === 'h' && tag[1] === groupId)) this.ingest(groupId, event);
+          && event.tags.some(tag => tag[0] === 'h' && tag[1] === groupId)) this.ingest(groupId, event, true);
     }
     return this.s.messagesByGroup.get()[groupId]?.some(m => m.id === messageId) ?? false;
   }
 
   async loadMore(groupId: string): Promise<LoadMoreMessagesResult> {
     // Page older messages on demand. Live REQ stays capped at
-    // BACKGROUND_MESSAGE_LIMIT; "Load earlier" calls this with the oldest
-    // currently-rendered message as the upper bound.
+    // BACKGROUND_MESSAGE_LIMIT; isolated hits do not move the page boundary.
     //
     // Result contract:
     // - 'added'      , at least one previously-unseen event was ingested.
@@ -242,7 +248,7 @@ export class MessageIngest {
     const epoch = this.s.epoch;
     const existing = this.s.messagesByGroup.get()[groupId] ?? [];
     if (existing.length === 0) return 'unavailable';
-    const oldest = existing.reduce((a, m) => (m.createdAt < a ? m.createdAt : a), existing[0].createdAt);
+    const oldest = (existing.find(m => !this.isolated.has(m)) ?? existing[0]).createdAt;
     const relayKey = normalizeRelayUrl(this.ctx.currentRelayUrl.get());
     const accessBefore = this.ctx.relayAccess.get()[relayKey] ?? 'unknown';
     if (accessBefore === 'authenticating') {
@@ -264,7 +270,10 @@ export class MessageIngest {
     const accessAfter = this.ctx.relayAccess.get()[relayKey] ?? 'unknown';
     if (events.length === 0) return complete && accessAfter === 'ok' ? 'end' : 'unavailable';
     let added = 0;
+    const hits = new Map(existing.filter(m => this.isolated.has(m)).map(m => [m.id, m]));
     for (const ev of events) {
+      const hit = hits.get(ev.id);
+      if (hit) this.isolated.delete(hit);
       const before = this.s.messagesByGroup.get()[groupId]?.length ?? 0;
       this.ingest(groupId, ev);
       const after = this.s.messagesByGroup.get()[groupId]?.length ?? 0;

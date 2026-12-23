@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
+import { ReplyIcon } from '@/assets/icons';
 import { displayNameFor } from '@/utils/identity/display-name';
 import { useUserMetadata as useProfile, type JsMessage } from '@/services/nostr-bridge';
 import { MentionText } from '@/components/chat/mentions/MentionText';
@@ -12,7 +13,7 @@ export function ReplyPreviewRow({
   onJump,
 }: {
   parent: JsMessage;
-  onJump: () => void;
+  onJump: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const t = useTranslations();
   const meta = useProfile(parent.pubkey);
@@ -25,7 +26,7 @@ export function ReplyPreviewRow({
       className="mb-1 flex max-w-full items-center gap-2 truncate text-xs text-lc-muted hover:text-lc-white"
       title={t('shell.desktop.message.jumpToReply')}
     >
-      <span className="text-lc-green">↩</span>
+      <ReplyIcon size={14} className="shrink-0 text-lc-green" />
       <span className="font-semibold text-lc-white/80">{name}</span>
       <span className="truncate text-lc-muted"><MentionText content={parent.content} max={120} /></span>
     </Button>

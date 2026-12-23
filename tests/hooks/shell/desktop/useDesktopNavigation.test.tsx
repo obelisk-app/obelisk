@@ -127,9 +127,12 @@ describe('responsive destination handoff', () => {
 it('drops a channel selection and remembered group when the relay changes', () => {
   const fake = fakeBridge({ currentRelayUrl: 'wss://a.example' }, { setActiveGroup: vi.fn() });
   const { result } = renderHook(() => useDesktopNavigation(useCurrentRelayUrl()), { wrapper: bridgeWrapper(fake) });
-  act(() => result.current.setView({ kind: 'group', groupId: 'same-id' }));
+  act(() => useChatStore.getState().requestJump('same-id', 'previous-hit'));
+  expect(result.current.pendingMessageId).toBe('previous-hit');
   act(() => fake.stores.currentRelayUrl.set('wss://b.example'));
   expect(result.current.view).toEqual({ kind: 'empty' });
+  expect(result.current.pendingMessageId).toBeNull();
+  expect(window.location.search).not.toContain('previous-hit');
   expect(window.location.search).not.toContain('c=same-id');
 });
 

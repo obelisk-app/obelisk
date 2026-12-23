@@ -9,6 +9,7 @@ import { useSearchScreen } from '@/hooks/shell/mobile/screens/search/useSearchSc
 import { useTranslations } from 'next-intl';
 import Input from '@/components/ui/forms/Input';
 import BackButton from '@/components/ui/buttons/BackButton';
+import { SearchResultRow } from '../../../search/SearchResultRow';
 import { CloseIcon, HashIcon, ImageIcon, SearchIcon, ServerIcon, UserIcon } from '@/assets/icons';
 
 /**
@@ -110,15 +111,8 @@ export function SearchScreen({
             </div>
             {search.error && <div className="search-empty" data-testid="mobile-search-error">{search.error}</div>}
             {search.results.map((h) => (
-              <Button
-                variant="bare"
-                key={h.id}
-                className="ch-row"
-                onClick={() => openHit(h)}
-                data-testid="mobile-search-message-row"
-              >
-                <span className="ch-name">{h.content.slice(0, 120)}</span>
-              </Button>
+              <SearchResultRow key={h.id} msg={h} terms={search.parsed.terms} t={t}
+                groupName={h.groupId ? search.groupById.get(h.groupId)?.name ?? null : null} onJump={() => openHit(h)} />
             ))}
             {!search.busy && !search.error && search.results.length === 0 && (
               <div className="search-empty" data-testid="mobile-search-no-matches">

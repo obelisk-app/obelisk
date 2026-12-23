@@ -30,8 +30,10 @@ export function useDesktopNavigation(relay: string) {
   const [view, setViewState] = useState<View>({ kind: 'empty' });
   const historyReplay = useRef(0);
   const [restored, setRestored] = useState(false);
+  const [pendingMessageId, setPendingMessageId] = useState<string | null>(null);
   const setView = useCallback((next: View) => {
     historyReplay.current += 1;
+    setPendingMessageId(null);
     setViewState(next);
     setRestored(true);
   }, []);
@@ -52,7 +54,6 @@ export function useDesktopNavigation(relay: string) {
   // status flip to a microtask, after the first paint had already
   // landed. The bridge comes from the provider and is null until it has
   // started, so the effect also runs again when it arrives.
-  const [pendingMessageId, setPendingMessageId] = useState<string | null>(null);
   const bridge = useBridge();
   useEffect(() => {
     if (!bridge) return;
@@ -63,7 +64,7 @@ export function useDesktopNavigation(relay: string) {
       setViewState((current) => current.kind === 'group' ? { kind: 'empty' } : current);
       setLastGroupId(null);
       setPendingMessageId(null);
-      useChatStore.setState({ activeChannelId: null });
+      useChatStore.setState({ activeChannelId: null, pendingJump: null });
     });
   }, [bridge]);
   useLayoutEffect(() => {
@@ -91,7 +92,7 @@ export function useDesktopNavigation(relay: string) {
   // the message to load before scrolling and flashing.
   const pendingJump = useChatStore((s) => s.pendingJump);
   useEffect(() => {
-    if (!pendingJump) return;
+    if (!pendingJump || useChatStore.getState().pendingJump !== pendingJump) return;
     // Navigate via `setView`, NOT `bridge.setActiveGroup`. What's on screen
     // is this component's `view` state; the bridge call only moves the relay
     // subscription, so calling it alone changes the data behind a panel the

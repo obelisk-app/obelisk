@@ -16,7 +16,7 @@ import RemoteImage from '@/components/ui/media/RemoteImage';
 import { useChannelMessage } from '@/hooks/shell/mobile/screens/channel/useChannelMessage';
 import { MobileReplyPreviewRow } from './MobileReplyPreviewRow';
 import { MobileReactionChip } from './MobileReactionChip';
-import { MoreIcon } from '@/assets/icons';
+import { MoreIcon, ReplyIcon } from '@/assets/icons';
 
 /**
  * One message tile. Memoized: `ChannelScreen` re-renders on every ingest and
@@ -67,7 +67,9 @@ export const ChannelMessage = memo(function ChannelMessage({
       <div className="msg-body">
         {parent && <MobileReplyPreviewRow parent={parent} onJump={vm.jumpToParent} />}
         {msg.replyToId && !parent && (
-          <div className="msg-reply-row msg-reply-row-missing">↩ {t('mobile.channel.replyingToMessage')}</div>
+          <Button variant="bare" type="button" className="msg-reply-row msg-reply-row-missing" onClick={vm.jumpToParent}>
+            <ReplyIcon size={14} />{t('shell.desktop.message.jumpToReply')}
+          </Button>
         )}
         <div className="msg-head">
           <span className="msg-name" onClick={() => onAvatar(msg.pubkey)} role="button">{vm.name}</span>

@@ -4,14 +4,11 @@
  * happens when the message is not on the page (not loaded yet).
  */
 
+import { flashMessage } from '@/services/chat/timeline/message-flash';
+
 /** How long the tint stays on the message a reply quote jumped to. */
 const REPLY_FLASH_MS = 1200;
 
-export function flashMobileMessage(messageId: string, ms: number = REPLY_FLASH_MS): boolean {
-  const el = document.querySelector(`[data-msg-id="${messageId}"]`);
-  if (!el) return false;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  el.classList.add('msg-flash');
-  setTimeout(() => el.classList.remove('msg-flash'), ms);
-  return true;
+export function flashMobileMessage(quote: Element, messageId: string, ms: number = REPLY_FLASH_MS): boolean {
+  return flashMessage(quote, messageId, ms, true);
 }

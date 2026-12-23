@@ -68,6 +68,7 @@ export function useMobileHistorySync({
       if (next === previous) return;
       previous = next;
       relayRef.current = next;
+      useChatStore.getState().consumeJump();
       const current = navRef.current;
       if (current.groupId || current.forumGroupId || current.msgContext) {
         navRef.current = initialNav;

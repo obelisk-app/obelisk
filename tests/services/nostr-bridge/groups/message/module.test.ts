@@ -171,6 +171,15 @@ describe('groups/messages', () => {
 });
 
 describe('exact message loading', () => {
+  const target = 'a'.repeat(64);
+  it('does not query a partial message ID or a missing channel from a reply or deep link', async () => {
+    const { ctx, m } = setup();
+    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence');
+    expect(await m.ingestor.ensureMessage('g', target.slice(0, 15))).toBe(false);
+    expect(await m.ingestor.ensureMessage('', target)).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it('retires an unloaded mention on a matching author deletion, scoped to the channel', () => {
     const { m } = setup();
     const notifications = useNotificationsStore.getState();
@@ -186,24 +195,24 @@ describe('exact message loading', () => {
 
   it('fetches old messages by id and channel from the active relay and ingests them', async () => {
     const { ctx, m, state } = setup();
-    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [msg('old', 1)], complete: true });
-    expect(await m.ingestor.ensureMessage('g', 'old')).toBe(true);
-    expect(query).toHaveBeenCalledWith([RELAY], { kinds: [9], ids: ['old'], '#h': ['g'], limit: 1 }, 5000, { cache: 'fresh' });
-    expect(state.messagesByGroup.get().g[0].id).toBe('old');
+    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [msg(target, 1)], complete: true });
+    expect(await m.ingestor.ensureMessage('g', target)).toBe(true);
+    expect(query).toHaveBeenCalledWith([RELAY], { kinds: [9], ids: [target], '#h': ['g'], limit: 1 }, 5000, { cache: 'fresh' });
+    expect(state.messagesByGroup.get().g[0].id).toBe(target);
     query.mockClear();
-    expect(await m.ingestor.ensureMessage('g', 'old')).toBe(true);
+    expect(await m.ingestor.ensureMessage('g', target)).toBe(true);
     expect(query).not.toHaveBeenCalled();
     m.lifecycle().clearFlushers();
   });
 
   it.each([
-    { ...msg('wrong'), id: 'other' },
-    { ...msg('wrong'), kind: 1 },
-    { ...msg('wrong'), tags: [['h', 'other-channel']] },
+    { ...msg(target), id: 'b'.repeat(64) },
+    { ...msg(target), kind: 1 },
+    { ...msg(target), tags: [['h', 'other-channel']] },
   ])('does not ingest a mismatched relay response: %j', async event => {
     const { ctx, m, state } = setup();
     vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [event], complete: true });
-    expect(await m.ingestor.ensureMessage('g', 'wrong')).toBe(false);
+    expect(await m.ingestor.ensureMessage('g', target)).toBe(false);
     expect(state.messagesByGroup.get()).toEqual({});
   });
 
@@ -212,16 +221,34 @@ describe('exact message loading', () => {
     vi.spyOn(ctx, 'queryRelaysWithConfidence').mockImplementation(async () => {
       state.epoch++;
       ctx.currentRelayUrl.set('wss://other.test');
-      return { events: [msg('old')], complete: true };
+      return { events: [msg(target)], complete: true };
     });
-    expect(await m.ingestor.ensureMessage('g', 'old')).toBe(false);
+    expect(await m.ingestor.ensureMessage('g', target)).toBe(false);
     expect(state.messagesByGroup.get()).toEqual({});
+  });
+
+  it('keeps paging from the live window after a search retrieves an isolated old message', async () => {
+    const { ctx, m, state } = setup();
+    m.ingestor.ingest('g', msg('live', 100));
+    const query = vi.spyOn(ctx, 'queryRelaysWithConfidence')
+      .mockResolvedValueOnce({ events: [msg(target, 10)], complete: true })
+      .mockResolvedValueOnce({ events: [msg('middle', 60)], complete: true })
+      .mockResolvedValueOnce({ events: [msg(target, 10), msg('nearby', 20)], complete: true })
+      .mockResolvedValueOnce({ events: [], complete: true });
+    await m.ingestor.ensureMessage('g', target);
+    expect(await m.ingestor.loadMore('g')).toBe('added');
+    expect(await m.ingestor.loadMore('g')).toBe('added');
+    expect(await m.ingestor.loadMore('g')).toBe('end');
+    expect(query.mock.calls.slice(1).map(call => call[1].until)).toEqual([99, 59, 9]);
+    expect(state.messagesByGroup.get().g.map(row => row.id)).toEqual([target, 'nearby', 'middle', 'live']);
+    m.lifecycle().clearFlushers();
   });
 });
 
 it.each([{ moderated: true }, { deleted: true }])('does not resurrect a removed notification target: %j', async options => {
   const { ctx, m, state } = setup(options);
-  vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [msg('removed')], complete: true });
-  expect(await m.ingestor.ensureMessage('g', 'removed')).toBe(false);
+  const removed = 'c'.repeat(64);
+  vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [msg(removed)], complete: true });
+  expect(await m.ingestor.ensureMessage('g', removed)).toBe(false);
   expect(state.messagesByGroup.get()).toEqual({});
 });

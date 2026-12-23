@@ -141,7 +141,10 @@ describe('mobile SearchScreen', () => {
     await type(input, 'hello');
 
     expect(mockSearchMessages).toHaveBeenCalled();
-    expect(await screen.findByText('HELLO FROM A MESSAGE')).toBeTruthy();
+    const row = await screen.findByTestId('mobile-search-message-row');
+    expect(row).toHaveTextContent('HELLO FROM A MESSAGE');
+    expect(row.querySelector('mark')).toHaveTextContent('HELLO');
+    expect(row).toHaveTextContent('#General');
   });
 
   it('sends multi-word queries as separate terms', async () => {

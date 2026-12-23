@@ -94,6 +94,7 @@ export function ResultsPane({
             key={m.id}
             id={`search-result-${i}`}
             active={i === activeIndex}
+            terms={parsed.terms}
             msg={m}
             groupName={vm.groupNameFor(m)}
             t={t}

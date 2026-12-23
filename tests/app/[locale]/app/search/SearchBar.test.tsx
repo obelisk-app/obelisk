@@ -249,11 +249,11 @@ describe('SearchBar', () => {
     renderSearchBar(<SearchBar serverName="test" activeGroupId={null} />);
     const input = screen.getByPlaceholderText(/Buscar test/);
     await typeAndSettle(input, 'first');
-    expect(screen.getByText('FIRST HIT')).toBeTruthy();
+    expect(screen.getByTestId('search-result-row')).toHaveTextContent('FIRST HIT');
 
     mockSearchMessages.mockResolvedValueOnce(ok([]));
     await typeAndSettle(input, 'second');
-    expect(screen.queryByText('FIRST HIT')).toBeNull();
+    expect(screen.queryByTestId('search-result-row')).toBeNull();
   });
 
   it('reports an unresolvable from: instead of silently showing nothing', async () => {
@@ -308,8 +308,40 @@ describe('SearchBar', () => {
     mockSearchMessages.mockResolvedValue(ok([hit('m1', 'JUMP TARGET')]));
     renderSearchBar(<SearchBar serverName="test" activeGroupId={null} />);
     await typeAndSettle(screen.getByPlaceholderText(/Buscar test/), 'jump');
-    fireEvent.click(screen.getByText('JUMP TARGET'));
+    const card = screen.getByTestId('search-result-row');
+    expect(card).toHaveTextContent('JUMP TARGET');
+    expect(card.querySelector('mark')).toHaveTextContent('JUMP');
+    fireEvent.click(card);
     expect(useChatStore.getState().pendingJump).toEqual({ groupId: 'rly/abc', messageId: 'm1' });
+    expect(screen.queryByTestId('search-result-row')).toBeNull();
+  });
+
+  it('shows the match late in a long message, and keeps the author filter separate', async () => {
+    mockSearchMessages.mockResolvedValue(ok([hit('late', `inicio ${'a'.repeat(320)} **Bitcoin** @nostr:npub1${'a'.repeat(64)}`)]));
+    renderSearchBar(<SearchBar serverName="test" activeGroupId={null} />);
+    const input = screen.getByRole('combobox');
+    await typeAndSettle(input, 'bitcoin');
+    const card = screen.getByTestId('search-result-row');
+    expect(card.querySelector('mark')).toHaveTextContent('Bitcoin');
+    expect(card).not.toHaveTextContent(/inicio|nostr:|@@|\*\*/);
+    fireEvent.click(screen.getByRole('button', { name: /Filtrar por/ }));
+    expect(useChatStore.getState().pendingJump).toBeNull();
+    expect(input).toHaveValue(`bitcoin from:${'f'.repeat(64)}`);
+  });
+
+  it('moves only the dropdown when keyboard selection goes below the fold', async () => {
+    mockSearchMessages.mockResolvedValue(ok([hit('m1', 'text')]));
+    renderSearchBar(<SearchBar serverName="test" activeGroupId={null} />);
+    const input = screen.getByRole('combobox');
+    await typeAndSettle(input, 'text');
+    const pane = document.getElementById('search-results-pane')!;
+    pane.getBoundingClientRect = () => new DOMRect(0, 80, 420, 400);
+    screen.getByTestId('search-result-row').getBoundingClientRect = () => new DOMRect(0, 600, 400, 80);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(pane.scrollTop).toBe(200);
+    expect(window.scrollY).toBe(0);
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(useChatStore.getState().pendingJump).toBeNull();
   });
 
   it('arrow keys move the active result and Enter jumps to it', async () => {
@@ -379,8 +411,10 @@ describe('SearchBar', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('search-load-more')); });
 
     expect(mockSearchMessages.mock.calls.at(-1)![0].until).toBe(499);
-    await waitFor(() => expect(screen.getByText('PAGE TWO')).toBeTruthy());
-    expect(screen.getAllByText('PAGE ONE')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByTestId('search-result-row')).toHaveLength(2));
+    const [first, second] = screen.getAllByTestId('search-result-row');
+    expect(first).toHaveTextContent('PAGE ONE');
+    expect(second).toHaveTextContent('PAGE TWO');
   });
 
   it('renders an npub, never a raw hex prefix, for an unresolved author', async () => {

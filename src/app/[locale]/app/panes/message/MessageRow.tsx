@@ -1,6 +1,7 @@
 'use client';
 
 import TextButton from '@/components/ui/buttons/TextButton';
+import { ReplyIcon } from '@/assets/icons';
 
 import Text from '@/components/ui/layout/Text';
 import { memo } from 'react';
@@ -91,9 +92,11 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         )}
-        {parent && <ReplyPreviewRow parent={parent} onJump={() => flashMessage(parent.id, 1200)} />}
+        {parent && <ReplyPreviewRow parent={parent} onJump={event => flashMessage(event.currentTarget, parent.id, 1200)} />}
         {msg.replyToId && !parent && (
-          <Text as="div" variant="caption" className="mb-1 italic">↩ {t('shell.desktop.message.replyingToMessage')}</Text>
+          <Button variant="bare" type="button" className="mb-1 flex items-center gap-2 text-xs text-lc-green hover:underline" onClick={vm.loadReply}>
+            <ReplyIcon size={14} />{t('shell.desktop.message.jumpToReply')}
+          </Button>
         )}
         <div
           className="break-words text-sm text-lc-white cursor-pointer"

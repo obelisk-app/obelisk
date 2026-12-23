@@ -1,10 +1,11 @@
 import { clearChannelScrollPositions, getChannelScrollPosition } from '@/utils/chat/timeline/channel-scroll-position';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { useCallback, useState } from 'react';
 import { useChannelViewport } from '@/hooks/shell/panes/channel/useChannelViewport';
 import { usePhoneChannelViewport } from '@/hooks/shell/mobile/screens/channel/usePhoneChannel';
 import { useChatStore } from '@/store/chat';
+import { useToastStore } from '@/store/feedback/toast';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import type { JsMessage } from '@/services/nostr-bridge';
@@ -15,11 +16,16 @@ function attachMetrics(node: HTMLDivElement | null) {
   Object.defineProperty(node, 'scrollHeight', { configurable: true, value: 2400 });
   Object.defineProperty(node, 'clientHeight', { configurable: true, value: 400 });
 }
-function Desktop() {
+function Desktop({ rows = messages, mounted = true }: { rows?: JsMessage[]; mounted?: boolean }) {
   const [pendingMessageId, setPending] = useState<string | null>('target');
   const consume = useCallback(() => setPending(null), []);
-  const { scrollRef } = useChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages, pendingMessageId, onConsumePendingMessageId: consume });
-  return <div ref={node => { attachMetrics(node); scrollRef.current = node; }}><div data-testid="target" data-msg-id="target" /><output>{pendingMessageId ?? 'consumed'}</output></div>;
+  const { scrollRef } = useChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages: rows, pendingMessageId, onConsumePendingMessageId: consume });
+  if (!mounted) return null;
+  return <div ref={node => { attachMetrics(node); scrollRef.current = node; }}>
+    {rows.map(row => <div key={row.id} data-testid={row.id} data-msg-id={row.id} />)}
+    <button type="button" data-testid="older-reply" onClick={() => setPending('older')}>Older reply</button>
+    <output>{pendingMessageId ?? 'consumed'}</output>
+  </div>;
 }
 function Phone() {
   const { messagesRef } = usePhoneChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages });
@@ -27,6 +33,7 @@ function Phone() {
 }
 beforeEach(() => {
   useChatStore.getState().reset();
+  useToastStore.getState().clearToasts();
   clearChannelScrollPositions();
   vi.stubGlobal('ResizeObserver', class {
     constructor(private callback: ResizeObserverCallback) {}
@@ -39,6 +46,80 @@ beforeEach(() => {
   window.history.replaceState({ nav: { screen: 'channel' }, custom: true }, '', '/app?c=room&m=target');
 });
 afterEach(() => { vi.unstubAllGlobals(); useChatStore.getState().reset(); });
+it('fetches an older hit once on its channel and waits for the actual row before consuming', async () => {
+  const ensureGroupMessage = vi.fn().mockResolvedValue(true);
+  const view = render(<Desktop rows={[]} />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });
+  await waitFor(() => expect(ensureGroupMessage).toHaveBeenCalledWith('room', 'target'));
+  view.rerender(<Desktop rows={[{ ...messages[0], id: 'other' }]} />);
+  expect(screen.getByRole('status')).toHaveTextContent('target');
+  view.rerender(<Desktop />);
+  expect(screen.getByTestId('target')).toHaveClass('ring-lc-green');
+  expect(screen.getByRole('status')).toHaveTextContent('consumed');
+  expect(ensureGroupMessage).toHaveBeenCalledTimes(1);
+});
+
+it('releases a missing jump and removes the stale deep link after an unsuccessful lookup', async () => {
+  const ensureGroupMessage = vi.fn().mockResolvedValue(false);
+  await act(async () => { render(<Desktop rows={[{ ...messages[0], id: 'other' }]} />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) }); });
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('consumed'));
+  expect(window.location.search).not.toContain('m=');
+  expect(ensureGroupMessage).toHaveBeenCalledTimes(1);
+  expect(useToastStore.getState().toasts).toHaveLength(1);
+  expect(getChannelScrollPosition('wss://relay.test::room')?.nearBottom).toBe(true);
+});
+
+it('waits for a lazy-mounted scroller without requesting an already loaded row', async () => {
+  const ensureGroupMessage = vi.fn();
+  const view = render(<Desktop mounted={false} />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });
+  view.rerender(<Desktop />);
+  await waitFor(() => expect(screen.getByTestId('target')).toHaveClass('ring-lc-green'));
+  expect(ensureGroupMessage).not.toHaveBeenCalled();
+});
+
+it('preserves a phone reader’s position when an older quoted message is unavailable', async () => {
+  const ensureGroupMessage = vi.fn().mockResolvedValue(false);
+  render(<Phone />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });
+  const list = screen.getByTestId('target').parentElement!;
+  await waitFor(() => expect(list.scrollTop).toBeGreaterThan(0));
+  await act(async () => {
+    list.scrollTop = 350;
+    list.dispatchEvent(new Event('scroll'));
+    useChatStore.getState().requestJump('room', 'older');
+  });
+  await waitFor(() => expect(useChatStore.getState().pendingJump).toBeNull());
+  expect(ensureGroupMessage).toHaveBeenCalledWith('room', 'older');
+  expect(list.scrollTop).toBe(350);
+  expect(useToastStore.getState().toasts).toHaveLength(1);
+});
+
+it('keeps the offset after a missing reply near the bottom and still follows new messages', async () => {
+  const ensureGroupMessage = vi.fn().mockResolvedValue(false);
+  const view = render(<Desktop />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });
+  const list = screen.getByTestId('target').parentElement!;
+  await act(async () => {
+    list.scrollTop = 1950;
+    list.dispatchEvent(new Event('scroll'));
+    screen.getByTestId('older-reply').click();
+  });
+  expect(ensureGroupMessage).toHaveBeenCalledWith('room', 'older');
+  expect(screen.getByRole('status')).toHaveTextContent('consumed');
+  expect(list.scrollTop).toBe(1950);
+  view.rerender(<Desktop rows={[{ ...messages[0], id: 'earlier', createdAt: 0 }, ...messages]} />);
+  expect(list.scrollTop).toBe(1950);
+  view.rerender(<Desktop rows={[...messages, { ...messages[0], id: 'new', createdAt: 2 }]} />);
+  expect(list.scrollTop).toBeGreaterThanOrEqual(list.scrollHeight - list.clientHeight);
+});
+
+it('ignores a stale response after the reader leaves for another conversation', async () => {
+  let finish!: (found: boolean) => void;
+  const ensureGroupMessage = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const view = render(<Desktop rows={[]} />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });
+  view.unmount();
+  window.history.replaceState({}, '', '/app?c=other&m=new');
+  await act(async () => { finish(false); });
+  expect(window.location.search).toBe('?c=other&m=new');
+  expect(useToastStore.getState().toasts).toHaveLength(0);
+});
 it.each(['desktop', 'phone'])('scopes the %s flash to its own scroller and only consumes after scrolling', async mode => {
   const outside = document.createElement('div');
   outside.dataset.msgId = 'target';

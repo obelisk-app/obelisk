@@ -4,6 +4,7 @@ import type { ParsedQuery } from '@/utils/chat/search/search-query';
 export interface RelaySearchOptions {
   /** The open channel, for the "this channel only" scope. `null` disables the scope. */
   readonly activeGroupId?: string | null;
+  readonly onJump?: (hit: JsSearchHit) => void;
 }
 
 export interface RelaySearch {

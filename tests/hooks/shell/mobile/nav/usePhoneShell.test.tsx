@@ -73,6 +73,17 @@ describe('usePhoneShell', () => {
     act(() => result.current.screenProps.openVoiceChat());
     expect(result.current.nav.screen).toBe('channel');
   });
+
+  it('cancels a pending message lookup when navigating elsewhere', () => {
+    useChatStore.getState().reset();
+    const { result } = run({ groups: [groupFixture({ id: 'general' })] });
+    act(() => useChatStore.getState().requestJump('general', 'older'));
+    expect(result.current.nav.screen).toBe('channel');
+    expect(useChatStore.getState().pendingJump?.messageId).toBe('older');
+    act(() => result.current.screenProps.go('server'));
+    expect(useChatStore.getState().pendingJump).toBeNull();
+    expect(result.current.nav.screen).toBe('server');
+  });
 });
 
 it('opens the notification transcript and retains its exact message for the viewport', async () => {

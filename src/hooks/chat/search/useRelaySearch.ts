@@ -56,7 +56,7 @@ export type { RelaySearch, RelaySearchOptions } from '@/types/chat/search';
 
 const PAGE_SIZE = 30;
 
-export function useRelaySearch({ activeGroupId = null }: RelaySearchOptions = {}): RelaySearch {
+export function useRelaySearch({ activeGroupId = null, onJump }: RelaySearchOptions = {}): RelaySearch {
   const t = useTranslations();
   const [raw, setRaw] = useState('');
   const [thisChannelOnly, setThisChannelOnly] = useState(false);
@@ -154,7 +154,7 @@ export function useRelaySearch({ activeGroupId = null }: RelaySearchOptions = {}
   const queryKey = JSON.stringify([
     parsed.terms, parsed.authors, parsed.mentions, parsed.groupIds,
     parsed.has, parsed.since, parsed.until, thisChannelOnly,
-    activeGroupId, relaySearchable,
+    activeGroupId, relaySearchable, relayUrl,
   ]);
   // Every change invalidates what is on screen in the render that first
   // sees it (the previous-value pattern): results and errors clear
@@ -165,6 +165,7 @@ export function useRelaySearch({ activeGroupId = null }: RelaySearchOptions = {}
     setResults([]);
     setError(null);
     setPartial(false);
+    setLoadingMore(false);
     setActiveIndex(-1);
     setBusy(!isEmptyQuery(parsed));
   }
@@ -181,9 +182,10 @@ export function useRelaySearch({ activeGroupId = null }: RelaySearchOptions = {}
   const jumpTo = useCallback((hit: JsSearchHit) => {
     // Through the shell, never `setActiveGroup`: that only moves the relay
     // subscription, and what is on screen is the shell's own view state.
-    if (hit.groupId) useChatStore.getState().requestJump(hit.groupId, hit.id);
+    if (onJump) onJump(hit);
+    else if (hit.groupId) useChatStore.getState().requestJump(hit.groupId, hit.id);
     commit(raw);
-  }, [raw, commit]);
+  }, [raw, commit, onJump]);
 
   const submit = useCallback(() => {
     commit(raw);

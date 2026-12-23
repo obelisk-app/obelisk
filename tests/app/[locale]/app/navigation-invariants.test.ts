@@ -45,7 +45,10 @@ describe('desktop navigation invariants', () => {
   it('SearchBar hands navigation to the shell instead', () => {
     // The bar's handlers live in its view model.
     expect(read('search/SearchBar.tsx')).toContain('useSearchBar(');
-    expect(read('../../../hooks/shell/search/useSearchBar.ts')).toContain('requestJump');
+    const bar = read('../../../hooks/shell/search/useSearchBar.ts');
+    expect(bar).toContain('search.jumpTo(');
+    expect(bar).not.toContain('requestJump(');
+    expect(read('../../../hooks/chat/search/useRelaySearch.ts')).toContain('requestJump(');
   });
 
   it('the search panes and the shared search hook never navigate via the bridge either', () => {

@@ -79,9 +79,19 @@ export function usePhoneShell() {
   useExternalNavigation(actions.go, pushNav, currentRelayUrl);
   const selectJumpGroup = actions.selectGroup;
   const pendingJump = useChatStore(s => s.pendingJump);
+  const jumpDestination = useRef<typeof pendingJump>(null);
   useEffect(() => {
-    if (pendingJump) selectJumpGroup(pendingJump.groupId, 'text');
-  }, [pendingJump, selectJumpGroup]);
+    if (!pendingJump || useChatStore.getState().pendingJump !== pendingJump) return;
+    const previous = jumpDestination.current;
+    jumpDestination.current = pendingJump;
+    if (navRef.current.screen === 'channel' && navRef.current.groupId === pendingJump.groupId) return;
+    if (pendingJump === previous) {
+      // Back or a different channel cancels an outstanding search lookup.
+      useChatStore.getState().consumeJump();
+      return;
+    }
+    selectJumpGroup(pendingJump.groupId, 'text');
+  }, [pendingJump, selectJumpGroup, navRef, nav.groupId, nav.screen]);
 
   useMobileHistorySync({
     isLoggedIn, dmOptInEnabled, currentRelayUrl, nav, navRef, relayRef, setNav, setSlideDir, suppressSlideRef,

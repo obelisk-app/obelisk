@@ -80,12 +80,16 @@ describe('useSearchBar', () => {
     const onJump = vi.fn();
     const hosted = setup(onJump);
     act(() => hosted.result.current.jumpTo(hit));
-    expect(onJump).toHaveBeenCalledWith(hit);
+    expect(onJump).toHaveBeenCalledExactlyOnceWith(hit);
+    expect(useChatStore.getState().pendingJump).toBeNull();
     useChatStore.getState().reset();
     const plain = setup();
+    const jump = vi.spyOn(useChatStore.getState(), 'requestJump');
     act(() => plain.result.current.openPane());
     act(() => plain.result.current.jumpTo(hit));
     expect(useChatStore.getState().pendingJump).toEqual({ groupId: 'g1', messageId: 'm1' });
+    expect(jump).toHaveBeenCalledTimes(1);
+    jump.mockRestore();
     expect(plain.result.current.open).toBe(false);
   });
 

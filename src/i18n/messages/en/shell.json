@@ -346,6 +346,8 @@
     "placeholderIn": "Search {server}",
     "messagesHeader": "Messages · {count}",
     "messagesSearching": "Searching messages...",
+    "unavailable": "Couldn’t open this message in the channel.",
+    "filterAuthor": "Filter by {name}",
     "messagesPrompt": "Type to search messages. Try filters (from:, in:, mentions:, has:, before:, after:).",
     "users": "Users",
     "channels": "Channels",

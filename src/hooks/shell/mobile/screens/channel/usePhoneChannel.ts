@@ -1,7 +1,7 @@
 'use client';
 
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
-import { landOnMessage } from '@/services/chat/timeline/message-flash';
+import { useMessageJump } from '@/hooks/chat/timeline/useMessageJump';
 import { useChannelReplyDraft } from '@/hooks/chat/composer/useConversationDraft';
 import type { ComposerHandle } from '@/types/chat/composer';
 
@@ -82,9 +82,10 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
   }, [initialAnchorMessageId]);
 
   const pendingJump = useChatStore((s) => s.pendingJump);
-  useChannelScrollPosition({
+  const target = pendingJump?.groupId === groupId ? pendingJump.messageId : null;
+  const retryRestore = useChannelScrollPosition({
     scrollKey,
-    disabled: pendingJump?.groupId === groupId,
+    disabled: !!target,
     scrollRef: messagesRef,
     itemCount: messages.length,
     initialAnchorKey: initialAnchorMessageId,
@@ -97,19 +98,17 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
     },
   });
 
-  // A search result asked to jump here. The message may not be loaded yet,
-  // so this re-runs as batches arrive and only consumes the request once it
-  // actually scrolled, same contract as the desktop `pendingMessageId`.
+  useMessageJump({
+    root: messagesRef, target, messages, relay, groupId, scrollKey, nearBottomPx: 200,
+    consume: landed => {
+      if (useChatStore.getState().pendingJump !== pendingJump) return;
+      if (!landed) retryRestore();
+      useChatStore.getState().consumeJump();
+    },
+  });
   useEffect(() => {
-    if (!pendingJump || pendingJump.groupId !== groupId) return;
-    const target = pendingJump.messageId;
-    // No message id → the request was "just open this channel", and
-    // navigating here has already satisfied it.
-    if (!target) { useChatStore.getState().consumeJump(); return; }
-    if (!messages.some((m) => m.id === target)) return;
-    if (!landOnMessage(messagesRef.current, target, scrollKey, 200)) return;
-    useChatStore.getState().consumeJump();
-  }, [pendingJump, groupId, messages, scrollKey]);
+    if (pendingJump?.groupId === groupId && !pendingJump.messageId) useChatStore.getState().consumeJump();
+  }, [pendingJump, groupId]);
 
   // Auto-scroll to bottom when new messages arrive (only if already near).
   useEffect(() => {
@@ -120,9 +119,10 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
     if (pendingJump && pendingJump.groupId === groupId) return;
     const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
     if (isNearBottom) {
-      requestAnimationFrame(() => {
-        el.scrollTop = el.scrollHeight;
+      const frame = requestAnimationFrame(() => {
+        if (!useChatStore.getState().pendingJump) el.scrollTop = el.scrollHeight;
       });
+      return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);

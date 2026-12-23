@@ -58,6 +58,7 @@ vi.mock('@/services/nostr-bridge', async (orig) => {
 import { MessageRow } from '@/app/[locale]/app/panes/message/MessageRow';
 import { __resetRecentEmojiSnapshotForTests, pushRecentEmoji } from '@/services/chat/picker/recent-emojis';
 import { useMessageZapStore } from '@/store/chat/message-zap';
+import { useChatStore } from '@/store/chat';
 import { useToastStore } from '@/store/feedback/toast';
 
 const msg = {
@@ -139,6 +140,16 @@ describe('message hover toolbar', () => {
     renderRow(onReply);
     fireEvent.click(screen.getByTestId('message-reply'));
     expect(onReply).toHaveBeenCalledWith(msg);
+  });
+
+  it('opens an unloaded reply by ID in the same channel', () => {
+    const replyToId = 'c'.repeat(64);
+    render(<LocaleProvider>
+      <MessageRow msg={{ ...msg, replyToId }} parent={null} reactions={[]} zapTotal={null} groupId="here" grouped={false} isAdmin={false} onReply={vi.fn()} />
+    </LocaleProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /jump to replied message/i }));
+    expect(useChatStore.getState().pendingJump).toEqual({ groupId: 'here', messageId: replyToId });
+    useChatStore.getState().consumeJump();
   });
 
   it('⋯ opens a menu with zap presets, recent reactions, and icon rows', () => {

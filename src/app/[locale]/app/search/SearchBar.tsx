@@ -64,6 +64,7 @@ export default function SearchBar({
           value={search.raw}
           onChange={(e) => search.setRaw(e.target.value)}
           onFocus={vm.openPane}
+          onClick={vm.openPane}
           onKeyDown={vm.onKeyDown}
           placeholder={t('shell.search.placeholderIn', { server: serverName })}
           aria-label={t('shell.search.placeholderIn', { server: serverName })}
@@ -92,7 +93,7 @@ export default function SearchBar({
           // anchoring to the (hidden) trigger button detached it from the
           // input and overflowed narrow screens.
           className={
-            'overflow-y-auto rounded-xl border border-lc-border bg-lc-dark shadow-2xl z-50 ' +
+            'overflow-y-auto overscroll-contain rounded-xl border border-lc-border bg-lc-dark shadow-2xl z-50 ' +
             'max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:max-h-[70vh] ' +
             'sm:absolute sm:right-0 sm:top-full sm:mt-1 sm:w-[420px] sm:max-h-[70vh]'
           }

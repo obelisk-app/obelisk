@@ -1512,7 +1512,7 @@
   white-space: nowrap;
 }
 .obelisk-mobile .msg-reply-row .msg-reply-arrow {
-  color: #b4f953;
+  color: var(--app-accent);
   flex-shrink: 0;
 }
 .obelisk-mobile .msg-reply-row .msg-reply-name {
@@ -1533,12 +1533,11 @@
   white-space: nowrap;
 }
 .obelisk-mobile .msg-reply-row-missing {
-  display: block;
+  display: flex;
   width: 100%;
   min-height: 0;
   font-size: 12px;
-  color: var(--app-text-dim);
-  font-style: italic;
+  color: var(--app-accent);
   margin-bottom: 2px;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -31,6 +31,7 @@ export function useMessageRow({ msg, groupId, isAdmin, reactions }: {
     displayName: displayNameFor(msg.pubkey, meta),
     /** The toolbar stays visible while the menu, the pinned panel or the picker is open. */
     toolbarPinned: menus.menuOpen || menus.panelPinned || menus.pickerOpen,
+    loadReply: () => { if (msg.replyToId) useChatStore.getState().requestJump(groupId, msg.replyToId); },
     openProfile: (event: MouseEvent<HTMLElement>) =>
       useChatStore.getState().openProfilePopup(msg.pubkey, { x: event.clientX, y: event.clientY }),
     /** A click on the body pins the toolbar, unless it landed on a link or control inside the message. */
