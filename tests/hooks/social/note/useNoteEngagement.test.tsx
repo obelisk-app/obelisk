@@ -33,6 +33,7 @@ vi.mock('@/store/feedback/toast', () => ({
 import { useNoteEngagement } from '@/hooks/social/note/useNoteEngagement';
 
 const NOTE = { id: 'a'.repeat(64), pubkey: 'b'.repeat(64), kind: 1, content: 'hi', tags: [], created_at: 1, sig: '' } as NostrEvent;
+const READER = 'c'.repeat(64);
 
 const wrapper = ({ children }: { children: ReactNode }) => <LocaleProvider initialLocale="en">{children}</LocaleProvider>;
 
@@ -48,14 +49,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('useNoteEngagement', () => {
   it('starts from the cached counts and follows live updates', () => {
-    const { result } = renderHook(() => useNoteEngagement(NOTE, true), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
     expect(result.current.counts.replyCount).toBe(3);
     act(() => mocks.listeners.get(NOTE.id)!({ reactionCount: 9, repostCount: 0, zapTotalSats: 0, replyCount: 0 }));
     expect(result.current.counts.reactionCount).toBe(9);
   });
 
   it('likes once and bumps the count', async () => {
-    const { result } = renderHook(() => useNoteEngagement(NOTE, true), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
     await act(() => result.current.react());
     await act(() => result.current.react());
     expect(mocks.publishReaction).toHaveBeenCalledTimes(1);
@@ -64,7 +65,7 @@ describe('useNoteEngagement', () => {
   });
 
   it('reposts once and bumps the count', async () => {
-    const { result } = renderHook(() => useNoteEngagement(NOTE, true), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
     await act(() => result.current.repost());
     await act(() => result.current.repost());
     expect(mocks.publishRepost).toHaveBeenCalledTimes(1);
@@ -73,7 +74,7 @@ describe('useNoteEngagement', () => {
   });
 
   it('does nothing for a signed-out reader', async () => {
-    const { result } = renderHook(() => useNoteEngagement(NOTE, false), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, null), { wrapper });
     await act(() => result.current.react());
     await act(() => result.current.repost());
     expect(mocks.publishReaction).not.toHaveBeenCalled();
@@ -82,7 +83,7 @@ describe('useNoteEngagement', () => {
 
   it('toasts a failed publish and leaves the action available', async () => {
     mocks.publishReaction.mockRejectedValueOnce(new Error('relay said no'));
-    const { result } = renderHook(() => useNoteEngagement(NOTE, true), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
     await act(() => result.current.react());
     expect(mocks.pushToast).toHaveBeenCalledTimes(1);
     expect(result.current.reacted).toBe(false);
@@ -92,7 +93,7 @@ describe('useNoteEngagement', () => {
   it('copies an Obelisk link when there is no share sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const { result } = renderHook(() => useNoteEngagement(NOTE, true), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
     await act(() => result.current.share());
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(String(writeText.mock.calls[0][0])).toContain('/notes/');

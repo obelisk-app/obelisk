@@ -1,5 +1,6 @@
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
+import ViewerLogin from '../../viewer/ViewerLogin';
 import List from '@/components/ui/layout/List';
 /**
  * Public hashtag page - `/t/<tag>`.
@@ -81,7 +82,7 @@ export default async function HashtagPage({ params }: Params) {
 
   return (
     <IntlScope scope="hashtag">
-      <BridgeRoute>
+      <BridgeRoute><ViewerLogin>
         <HashtagShell>
           <div className="px-5 pb-4 pt-6">
             <Row gap="3" align="center">
@@ -106,7 +107,7 @@ export default async function HashtagPage({ params }: Params) {
             ))}
           </List>
         </HashtagShell>
-      </BridgeRoute>
+      </ViewerLogin></BridgeRoute>
     </IntlScope>
   );
 }

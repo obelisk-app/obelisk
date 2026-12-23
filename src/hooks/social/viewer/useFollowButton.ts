@@ -1,64 +1,27 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
-import { useBridge, useMyContactList, useMyContactListReady } from '@/services/nostr-bridge';
-import { useMyPubkey } from '@/hooks/session/useSession';
-import { toggledFollowTags } from '@/services/social/profile-feed';
+import type { MouseEvent } from 'react';
+import { useProfileFollow } from '@/hooks/chat/profile/useProfileFollow';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { KIND_CONTACT_LIST } from '@/constants/nostr/nip-kinds';
 import type { MessageKey } from '@/i18n/keys';
 
-/**
- * The note page's follow button (`src/components/social/viewer/FollowButton.tsx`):
- * whether there is anyone to follow as, whether `pubkey` is already
- * followed, and the click that republishes the contact list with them
- * added or removed.
- */
+/** Compact follow control for a person in a clickable list. */
 export function useFollowButton(pubkey: string) {
-  const bridge = useBridge();
-  const myPubkey = useMyPubkey();
-  const contactEvent = useMyContactList();
-  const ready = useMyContactListReady();
   const relays = usePreferences().socialRelays;
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const following = !!contactEvent?.tags.some((tag) => tag[0] === 'p' && tag[1] === pubkey);
-
-  const toggle = async () => {
-    // Without the contact list loaded, publishing would replace it with a
-    // one-entry list - i.e. silently unfollow everyone.
-    if (!bridge || busy || !ready) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await bridge.publishEvent({
-        kind: KIND_CONTACT_LIST,
-        content: contactEvent?.content ?? '',
-        tags: toggledFollowTags(contactEvent?.tags ?? [], pubkey, !following),
-        created_at: Math.max(Math.floor(Date.now() / 1000), (contactEvent?.created_at ?? 0) + 1),
-      }, { extraRelays: relays, mode: 'replace' });
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const labelKey: MessageKey = failed ? 'social.viewer.retry' : following ? 'social.viewer.following' : 'social.viewer.follow';
+  const follow = useProfileFollow(pubkey, relays);
+  const labelKey: MessageKey = follow.followError ? 'social.viewer.retry' : follow.following ? 'social.viewer.following' : 'social.viewer.follow';
 
   return {
-    /** Nobody to publish as, or it is your own key: no button at all. */
-    hidden: !myPubkey || myPubkey === pubkey,
-    following,
-    busy,
-    disabled: busy || !ready,
+    hidden: !follow.visible || follow.isMe,
+    following: follow.following,
+    busy: follow.followBusy,
+    disabled: follow.followBusy || !follow.ready,
     labelKey,
     onClick: (event: MouseEvent) => {
       // The row is a link to the profile; the button is not.
       event.preventDefault();
       event.stopPropagation();
-      void toggle();
+      void follow.toggleFollow();
     },
   };
 }

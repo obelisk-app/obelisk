@@ -35,8 +35,7 @@ export function usePlainNoteCard({
   const warning = useMemo(() => sensitiveInfo(note), [note]);
   const imeta = useMemo(() => parseImeta(note), [note]);
   const replyParent = useMemo(() => replyParentOf(note), [note]);
-  const canInteract = !!myPubkey;
-  const engagement = useNoteEngagement(note, canInteract);
+  const engagement = useNoteEngagement(note, myPubkey);
 
   return {
     meta,
@@ -47,7 +46,7 @@ export function usePlainNoteCard({
     reveal: () => setRevealed(true),
     imetaCount: imeta.size,
     replyParent,
-    canInteract,
+    canInteract: !!myPubkey,
     isMine: myPubkey === note.pubkey,
     isFollowed: followSet.has(note.pubkey),
     engagement,

@@ -29,13 +29,17 @@ export interface NoteEngagement {
   repost: () => Promise<void>;
 }
 
-export function useNoteEngagement(note: NostrEvent, canInteract: boolean): NoteEngagement {
+export function useNoteEngagement(note: NostrEvent, myPubkey: string | null): NoteEngagement {
   const t = useTranslations();
   const relays = usePreferences().socialRelays;
   const [counts, setCounts] = useState<NoteCounts>(() => getCounts(note.id));
   const [busy, setBusy] = useState(false);
-  const [reacted, setReacted] = useState(false);
-  const [reposted, setReposted] = useState(false);
+  // A public card stays mounted across sign-in and logout. Its counts are
+  // public, but the pressed buttons belong to the reader who acted.
+  const [reactedBy, setReactedBy] = useState<string | null>(null);
+  const [repostedBy, setRepostedBy] = useState<string | null>(null);
+  const reacted = !!myPubkey && reactedBy === myPubkey;
+  const reposted = !!myPubkey && repostedBy === myPubkey;
 
   useEffect(() => subscribeCounts(note.id, setCounts), [note.id]);
 
@@ -53,13 +57,13 @@ export function useNoteEngagement(note: NostrEvent, canInteract: boolean): NoteE
   };
 
   const react = async () => {
-    if (!canInteract || busy || reacted) return;
+    if (!myPubkey || busy || reacted) return;
     setBusy(true);
     try {
       // "+": NIP-25 says an emoji is explicitly NOT a like, so a heart
       // would undercount this note in every other client.
       await publishReaction(note);
-      setReacted(true);
+      setReactedBy(myPubkey);
       bumpCounts(note.id, { reactionCount: 1 });
     } catch {
       useToastStore.getState().pushToast({ title: t('social.actionFailed'), body: '' });
@@ -69,11 +73,11 @@ export function useNoteEngagement(note: NostrEvent, canInteract: boolean): NoteE
   };
 
   const repost = async () => {
-    if (!canInteract || busy || reposted) return;
+    if (!myPubkey || busy || reposted) return;
     setBusy(true);
     try {
       await publishRepost(note);
-      setReposted(true);
+      setRepostedBy(myPubkey);
       bumpCounts(note.id, { repostCount: 1 });
     } catch {
       useToastStore.getState().pushToast({ title: t('social.actionFailed'), body: '' });
@@ -82,5 +86,5 @@ export function useNoteEngagement(note: NostrEvent, canInteract: boolean): NoteE
     }
   };
 
-  return { counts, busy, reacted, reposted, share, react, repost };
+  return { counts, busy: !!myPubkey && busy, reacted, reposted, share, react, repost };
 }

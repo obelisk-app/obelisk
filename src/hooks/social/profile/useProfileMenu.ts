@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { ViewerLoginContext } from '@/contexts/social/viewer-login';
 import { copyWithToast } from '@/services/common/clipboard';
 import { profileUrl } from '@/services/social/note-links';
 import { shareOrCopyLink } from '@/services/social/share-link';
@@ -27,6 +28,7 @@ export function useProfileMenu({
   address?: string | null;
 }) {
   const t = useTranslations();
+  const requestLogin = useContext(ViewerLoginContext);
   const relays = usePreferences().socialRelays;
   const [open, setOpen] = useState(false);
   const muted = useModerationStore((state) => state.mutedPubkeys.includes(pubkey));
@@ -51,8 +53,8 @@ export function useProfileMenu({
     close,
     url,
     npub: safeNpub(pubkey),
-    muted,
-    blocked,
+    muted: !requestLogin && muted,
+    blocked: !requestLogin && blocked,
     share: () => void share(),
     copy: (value: string, message: string) => {
       copyWithToast(value, message);
@@ -60,16 +62,19 @@ export function useProfileMenu({
     },
     zap: () => {
       close();
+      if (requestLogin) return requestLogin();
       onBeforeAction?.();
       onZap?.();
     },
     mute: () => {
-      toggleMute(pubkey);
       close();
+      if (requestLogin) return requestLogin();
+      toggleMute(pubkey);
     },
     block: () => {
-      toggleBlock(pubkey);
       close();
+      if (requestLogin) return requestLogin();
+      toggleBlock(pubkey);
     },
   };
 }

@@ -37,28 +37,23 @@ export default function NoteActionRow({
   const t = useTranslations();
   const { counts, busy, reacted, reposted } = engagement;
   const act = useNoteActionRow({ note, engagement, onOpenNote, onReply, onQuote, onZap });
+  const unavailable = !canInteract && !act.canSignIn;
 
   return (
     <div className="mt-2 flex items-center justify-between gap-1 pt-1 text-xs sm:justify-start">
-      {/*
-        Opens the conversation rather than a composer. The count says
-        how many replies there are: tapping it and getting a blank
-        compose box answers a question nobody asked. The thread has its
-        own reply box, right at the top.
-      */}
       <ActionButton
         kind="reply"
         label={t('social.replyAction')}
         icon={<ChatIcon size={18} />}
         count={counts.replyCount}
         testId="note-reply"
-        disabled={!canInteract && !onOpenNote}
+        disabled={unavailable && !onOpenNote}
         onClick={act.reply}
       />
       <RepostButton
         count={counts.repostCount}
         active={reposted}
-        disabled={!canInteract || busy}
+        disabled={unavailable || busy}
         onRepost={act.repost}
         onQuote={act.quote}
       />
@@ -69,7 +64,7 @@ export default function NoteActionRow({
         count={counts.reactionCount}
         testId="note-react"
         active={reacted}
-        disabled={!canInteract || busy || reacted}
+        disabled={unavailable || busy || reacted}
         onClick={act.react}
       />
       <ActionButton
@@ -78,7 +73,7 @@ export default function NoteActionRow({
         icon={<ZapIcon size={18} fill={counts.zapTotalSats > 0 ? 'currentColor' : 'none'} />}
         count={counts.zapTotalSats}
         testId="note-zap"
-        disabled={!canInteract}
+        disabled={unavailable}
         onClick={act.zap}
       />
       {/*

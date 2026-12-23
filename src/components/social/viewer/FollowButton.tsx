@@ -9,9 +9,7 @@
  * server-rendered context, because following needs a signer and the rest of
  * that page is static HTML a crawler can read.
  *
- * Renders nothing when there's nobody to publish as, rather than a button
- * that asks you to log in from a page that has no login: the link to the
- * profile is already there, and Obelisk's own surfaces do have one.
+ * On public viewers, the same control lets a guest open the login dialog.
  */
 
 import Button from '@/components/ui/buttons/Button';

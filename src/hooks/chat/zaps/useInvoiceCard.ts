@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { ViewerLoginContext } from '@/contexts/social/viewer-login';
 import { useUserMetadata } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { useFormat } from '@/hooks/common/useFormat';
@@ -39,6 +40,7 @@ export function useInvoiceCard(invoice: string) {
   const t = useTranslations();
   const { formatNumber } = useFormat();
   const myPubkey = useMyPubkey();
+  const requestLogin = useContext(ViewerLoginContext);
   const parsed = useMemo<ParsedInvoice | null>(() => {
     try { return parseBolt11(invoice); } catch { return null; }
   }, [invoice]);
@@ -48,6 +50,10 @@ export function useInvoiceCard(invoice: string) {
   const payerMeta = useUserMetadata(paidBy);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Public notes can stay mounted through logout. Drop the old review so
+  // the next reader must start with Pay and check their own wallet.
+  if (requestLogin && confirming) setConfirming(false);
 
   const view: InvoiceCardView = !parsed ? 'invalid'
     : record?.status === 'paid' ? 'paid'
@@ -60,6 +66,7 @@ export function useInvoiceCard(invoice: string) {
   /** Pay: check what can be checked without the wallet, then ask for one confirm click. */
   const requestPay = () => {
     if (!parsed || view !== 'ready') return;
+    if (requestLogin) return requestLogin();
     const refusal = invoiceRefusal(parsed, myPubkey);
     setError(refusal ? t(REFUSAL_KEY[refusal]) : null);
     setConfirming(!refusal);

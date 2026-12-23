@@ -239,4 +239,8 @@ dismiss just the list.
 
 The note and profile pages own their `viewer` translation scope and BridgeRoute directly; hashtag pages own the narrower `hashtag` scope. They remain dynamic documents with nonce-bearing framework scripts. Server-rendered content and metadata can be read before hydration, while signed-in interactions stay in client islands.
 
+`ViewerLogin` sits inside each page's bridge. For guests, Follow (people or hashtags), Reply, Repost, Like, Zap, Mute, Block and Pay on an embedded invoice open one lazily loaded `LoginModal`. Reading a note via its body or timestamp, viewing media and sharing or copying a public link stay available.
+
+A tap during session restoration opens the dialog only if restoration ends without an account. Closing the dialog or signing in keeps the page in place. The viewer never replays the tap. After sign-in, follows still wait for the account's contacts or interests to load, moderation uses that account's own lists, and invoice payments still require explicit confirmation.
+
 Shared author sections live in `src/components/social/viewer/AuthorDetails.tsx` and `AuthorDetailsSection.tsx`, with the reusable client `FollowButton.tsx` beside them. AuthorDetails is display content, not a React context or provider. The notes route retains its route-specific `NoteViewerClient.tsx`; it does not export author UI for other routes to import. See [route ownership](../architecture/README.md#documents-scopes-and-providers) and [UI conventions](../ui/conventions.md#component-files).

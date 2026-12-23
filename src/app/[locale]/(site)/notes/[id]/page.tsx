@@ -16,6 +16,7 @@ import { topHashtags } from '@nostr-wot/data';
 
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
+import ViewerLogin from '../../viewer/ViewerLogin';
 import List from '@/components/ui/layout/List';
 import Link from '@/components/ui/navigation/Link';
 import Heading from '@/components/ui/layout/Heading';
@@ -114,7 +115,7 @@ export default async function NoteViewerPage({ params }: Params) {
 
   return (
     <IntlScope scope="viewer">
-      <BridgeRoute>
+      <BridgeRoute><ViewerLogin>
         <main className="min-h-[70vh] pb-14 pt-16 text-lc-white sm:pt-24">
 
           {/*
@@ -190,7 +191,7 @@ export default async function NoteViewerPage({ params }: Params) {
             )}
           </Container>
         </main>
-      </BridgeRoute>
+      </ViewerLogin></BridgeRoute>
     </IntlScope>
   );
 }

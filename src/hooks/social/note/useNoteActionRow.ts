@@ -1,11 +1,11 @@
+import { useContext } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
+import { ViewerLoginContext } from '@/contexts/social/viewer-login';
 import type { NoteEngagement } from '@/hooks/social/note/useNoteEngagement';
 
 /**
- * The action row's handlers. Reply opens the conversation when the host can
- * show one, rather than a composer: the count says how many replies there
- * are, and tapping it to get a blank compose box answers a question nobody
- * asked. Only a host with no thread view falls back to the composer.
+ * Guests can read via the card or timestamp. Reply asks them to sign in.
+ * For signed-in readers it opens the thread or falls back to the composer.
  */
 export function useNoteActionRow({
   note,
@@ -22,13 +22,15 @@ export function useNoteActionRow({
   onQuote?: (note: NostrEvent) => void;
   onZap?: (note: NostrEvent) => void;
 }) {
+  const requestLogin = useContext(ViewerLoginContext);
   return {
-    reply: () => (onOpenNote ? onOpenNote(note.id) : onReply?.(note)),
-    repost: () => void engagement.repost(),
-    /** Absent when the host can't compose a quote: the repost button then stays one tap. */
-    quote: onQuote ? () => onQuote(note) : undefined,
-    react: () => void engagement.react(),
-    zap: () => onZap?.(note),
+    canSignIn: !!requestLogin,
+    reply: requestLogin ?? (() => (onOpenNote ? onOpenNote(note.id) : onReply?.(note))),
+    repost: requestLogin ?? (() => void engagement.repost()),
+    // Without a quote handler the repost button acts on the first tap.
+    quote: !requestLogin && onQuote ? () => onQuote(note) : undefined,
+    react: requestLogin ?? (() => void engagement.react()),
+    zap: requestLogin ?? (() => onZap?.(note)),
     share: () => void engagement.share(),
   };
 }

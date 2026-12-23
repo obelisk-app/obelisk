@@ -35,16 +35,16 @@ export const SCOPES = {
   /** `/media-kit`. */
   mediaKit: ['common', 'mediaKit'],
   /**
-   * `/notes/<id>`, `/p/<id>`, `/t/<tag>`: note cards embed media, packs and
+   * `/notes/<id>` and `/p/<id>`: note cards embed media, packs and
    * games, and the profile header carries its menus. `errors` because the
    * reply composer names a failed publish by its code.
    */
-  viewer: ['common', 'social', 'chat', 'media', 'games', 'mobile', 'settings', 'errors'],
+  viewer: ['common', 'social', 'chat', 'media', 'games', 'mobile', 'settings', 'errors', 'shell'],
   /** Standalone flows never need the complete app dictionary. */
   voiceJoin: ['common', 'voice', 'errors'],
   voiceRoom: ['common', 'voice'],
   relayShare: ['common', 'settings', 'errors'],
-  hashtag: ['common', 'social'],
+  hashtag: ['common', 'social', 'shell', 'errors'],
   /**
    * `/app`: everything but the public-page modules.
    * `help` is the help popover's topics (and the category copy of Settings >
@@ -70,19 +70,24 @@ export function pickModules<T extends Record<string, unknown>>(
 
 /** Subtrees needed by public client islands; server-rendered body copy is never serialized. */
 const NAVIGATION_PATHS = ['marketing.nav', 'marketing.learn.card', 'marketing.footer'] as const;
+const VIEWER_LOGIN_PATHS = ['shell.login', 'shell.loginRecovery'] as const;
 const CLIENT_PATHS: Partial<Record<Scope, readonly string[]>> = {
   public: ['common', ...NAVIGATION_PATHS, 'marketing.landing.video'],
   guides: ['common', 'guides.clip'],
   mediaKit: ['common', 'mediaKit.copy', 'mediaKit.copied', 'mediaKit.rendering', 'mediaKit.downloadPng'],
   voiceJoin: ['common', 'voice.voicePage', 'errors'],
   relayShare: ['common', 'settings.relayShare', 'errors'],
-  hashtag: ['common', 'social.viewer', 'social.followTag', 'social.unfollowTag', 'social.actionFailed'],
+  hashtag: [
+    'common', 'social.viewer', 'social.followTag', 'social.unfollowTag', 'social.actionFailed',
+    ...VIEWER_LOGIN_PATHS, 'errors.codes', 'errors.generic',
+  ],
   viewer: [
     'common', 'social', 'media', 'errors', 'settings.preferencesTitle',
     'mobile.twitter', 'mobile.field', 'mobile.settings', 'mobile.profile',
     'chat.youtubeTitle', 'chat.invoice', 'chat.composer', 'chat.wallet', 'chat.voiceNote',
     'chat.sticker', 'chat.spoilerReveal', 'chat.channelLink', 'chat.profilePopover', 'chat.profile',
     'games.join', 'games.card', 'games.inProgress', 'games.draw', 'games.cancelled',
+    ...VIEWER_LOGIN_PATHS,
   ],
 };
 

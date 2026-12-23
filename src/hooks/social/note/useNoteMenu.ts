@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
+import { ViewerLoginContext } from '@/contexts/social/viewer-login';
 import { useCurrentRelayUrl } from '@/services/nostr-bridge';
 import { copyWithToast } from '@/services/common/clipboard';
 import { groupNoteUrl, noteIdentifier, noteShareUrl, profileUrl } from '@/services/social/note-links';
@@ -17,6 +18,7 @@ import { safeNpub } from '@/utils/identity/short-npub';
  */
 export function useNoteMenu({ note, onDeleted }: { note: NostrEvent; onDeleted?: () => void }) {
   const t = useTranslations();
+  const requestLogin = useContext(ViewerLoginContext);
   const relays = usePreferences().socialRelays;
   const activeRelay = useCurrentRelayUrl();
   const [open, setOpen] = useState(false);
@@ -53,18 +55,20 @@ export function useNoteMenu({ note, onDeleted }: { note: NostrEvent; onDeleted?:
     identifier: noteIdentifier(note, relays),
     npub: safeNpub(note.pubkey),
     authorUrl: profileUrl(note.pubkey, relays),
-    muted,
+    muted: !requestLogin && muted,
     share: () => void share(),
     copy: (value: string, message: string) => {
       copyWithToast(value, message);
       close();
     },
     mute: () => {
-      toggleMute(note.pubkey);
       close();
+      if (requestLogin) return requestLogin();
+      toggleMute(note.pubkey);
     },
     remove: () => {
       close();
+      if (requestLogin) return requestLogin();
       void deleteNoteWithToast(note, t, onDeleted);
     },
   };

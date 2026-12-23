@@ -135,11 +135,11 @@ export default function NostrProfile({
       <ProfileLinks about={vm.meta?.about} website={vm.meta?.website} lud16={vm.meta?.lud16} />
       {(publicProfile || mainView) && <ProfileCounts key={pubkey} pubkey={pubkey} onOpenProfile={onOpenProfile} />}
 
-      {(!publicProfile || vm.follow.signedIn) && <ProfileActions
+      {vm.follow.visible && <ProfileActions
         pubkey={pubkey}
         isMe={vm.isMe}
         following={vm.follow.following}
-        contactsReady={vm.follow.contactsReady}
+        contactsReady={vm.follow.ready}
         followBusy={vm.follow.followBusy}
         followError={vm.follow.followError}
         onToggleFollow={() => void vm.follow.toggleFollow()}

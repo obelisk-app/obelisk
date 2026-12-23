@@ -16,6 +16,7 @@ import { topHashtags } from '@nostr-wot/data';
 
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
+import ViewerLogin from '../../viewer/ViewerLogin';
 import Container from '@/components/ui/layout/Container';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -103,7 +104,7 @@ export default async function ProfileViewerPage({ params }: Params) {
 
   return (
     <IntlScope scope="viewer">
-      <BridgeRoute>
+      <BridgeRoute><ViewerLogin>
         <div aria-hidden="true" className="profile-sky pointer-events-none fixed inset-0">
           <ShootingStars contained />
         </div>
@@ -122,7 +123,7 @@ export default async function ProfileViewerPage({ params }: Params) {
             </Suspense>
           </aside>
         </Container>
-      </BridgeRoute>
+      </ViewerLogin></BridgeRoute>
     </IntlScope>
   );
 }

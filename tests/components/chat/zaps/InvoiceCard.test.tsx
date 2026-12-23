@@ -11,6 +11,7 @@ vi.mock('@/utils/wallet/bolt11', () => ({
 }));
 
 import InvoiceCard from '@/components/chat/zaps/InvoiceCard';
+import { ViewerLoginContext } from '@/contexts/social/viewer-login';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { useInvoicePaymentsStore } from '@/store/wallet/invoice-payments';
@@ -67,6 +68,34 @@ afterEach(() => {
 });
 
 describe('InvoiceCard paying', () => {
+  it('asks a guest to sign in before reviewing an invoice embedded in a public note', () => {
+    const login = vi.fn();
+    const card = (guest: boolean) => (
+      <ViewerLoginContext.Provider value={guest ? login : null}>
+        <InvoiceCard invoice={RAW} />
+      </ViewerLoginContext.Provider>
+    );
+    const bridge = fakeBridge({ isLoggedIn: false, myPubkey: null, myLoginMethod: null });
+    const { rerender } = renderWithBridge(card(true), bridge);
+    fireEvent.click(screen.getByTestId('invoice-pay-btn'));
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('invoice-confirm')).toBeNull();
+    expect(screen.queryByTestId('invoice-error')).toBeNull();
+    act(() => {
+      bridge.stores.myPubkey.set('c'.repeat(64));
+      bridge.stores.myLoginMethod.set('nip07');
+      bridge.stores.isLoggedIn.set(true);
+    });
+    rerender(card(false));
+    expect(screen.queryByTestId('invoice-confirm')).toBeNull();
+    fireEvent.click(screen.getByTestId('invoice-pay-btn'));
+    expect(screen.getByTestId('invoice-confirm')).toBeInTheDocument();
+    rerender(card(true));
+    expect(screen.queryByTestId('invoice-confirm')).toBeNull();
+    expect(webln.enable).not.toHaveBeenCalled();
+    expect(webln.sendPayment).not.toHaveBeenCalled();
+  });
+
   it('shows the amount and description and pays only after one confirm click', async () => {
     renderCard();
     fireEvent.click(screen.getByTestId('invoice-pay-btn'));
