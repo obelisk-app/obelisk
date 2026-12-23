@@ -9,10 +9,10 @@ import { useEffect, useState } from 'react';
 import { loadedMarkdownBody, preloadMarkdownBody, type RenderMarkdownBody } from '@/services/chat/message/markdown-body';
 
 /** The markdown renderer once loaded, else null (and the load is started). */
-export function useMarkdownBody(): RenderMarkdownBody | null {
+export function useMarkdownBody(enabled: boolean): RenderMarkdownBody | null {
   const [component, setComponent] = useState<RenderMarkdownBody | null>(() => loadedMarkdownBody());
   useEffect(() => {
-    if (component) return;
+    if (!enabled || component) return;
     let alive = true;
     void preloadMarkdownBody().then((c) => {
       if (alive) setComponent(() => c);
@@ -20,6 +20,6 @@ export function useMarkdownBody(): RenderMarkdownBody | null {
     return () => {
       alive = false;
     };
-  }, [component]);
+  }, [component, enabled]);
   return component;
 }

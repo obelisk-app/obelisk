@@ -1,6 +1,7 @@
 'use client';
 
 import Text from '@/components/ui/layout/Text';
+import { MentionText } from '@/components/chat/mentions/MentionText';
 
 import Card from '@/components/ui/layout/Card';
 import Stack from '@/components/ui/layout/Stack';
@@ -72,7 +73,7 @@ export function ThreadGalleryCard({
           <Text as="div" size="sm" weight="semibold" tone="default" truncate="truncate">
             {thread.name || t('chat.forum.untitled')}
           </Text>
-          <div className="text-xs text-lc-muted line-clamp-3 break-words">{op.content}</div>
+          <div className="text-xs text-lc-muted line-clamp-3 break-words"><MentionText content={op.content} /></div>
           <div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-lc-muted pt-1">
             <span className="truncate">{t('chat.forum.op', { name: opName })}</span>
             <span className="shrink-0">

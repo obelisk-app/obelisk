@@ -15,6 +15,7 @@ import List from '@/components/ui/layout/List';
 import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 import type { MentionMap } from '@/utils/message-text/placeholder-segments';
+import { MarkdownLinkContext } from '@/contexts/chat/markdown-link';
 import SpoilerText from './SpoilerText';
 import { MarkdownCode } from './MarkdownCode';
 import { MarkdownImage } from './MarkdownImage';
@@ -43,7 +44,13 @@ export function buildMarkdownComponents({
     pre: ({ children }) => <>{children}</>,
     img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} mediaShow={mediaShow} mediaReveal={mediaReveal} />,
     // Links: images, uploads, in-app links and regular links
-    a: ({ href, children }) => <MarkdownLink href={href} mediaShow={mediaShow}>{children}</MarkdownLink>,
+    a: ({ href, children }) => (
+      <MarkdownLinkContext value={!!href}>
+        <MarkdownLink href={href} mediaShow={mediaShow}>
+          {children === href ? children : <MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline>}
+        </MarkdownLink>
+      </MarkdownLinkContext>
+    ),
     blockquote: ({ children }) => (
       <blockquote className="border-l-2 border-lc-green/40 pl-3 my-1 text-lc-muted italic">
         {children}
@@ -54,6 +61,12 @@ export function buildMarkdownComponents({
     h1: ({ children }) => <Text as="p" size="2xl" tone="default" weight="bold" className="mt-2 mb-1 leading-tight"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></Text>,
     h2: ({ children }) => <Text as="p" size="xl" tone="default" weight="bold" className="mt-2 mb-1 leading-tight"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></Text>,
     h3: ({ children }) => <Text as="p" size="lg" tone="default" weight="bold" className="mt-1 mb-0.5 leading-snug"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></Text>,
+    h4: ({ children }) => <strong className="block"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></strong>,
+    h5: ({ children }) => <strong className="block"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></strong>,
+    h6: ({ children }) => <strong className="block"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></strong>,
+    table: ({ children }) => <div className="my-2 max-w-full overflow-x-auto"><table className="border-collapse text-sm">{children}</table></div>,
+    th: ({ children }) => <th className="border border-lc-border bg-lc-dark px-3 py-1 text-left"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></th>,
+    td: ({ children }) => <td className="border border-lc-border px-3 py-1"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></td>,
     // Text formatting
     strong: ({ children }) => <strong className="font-bold text-lc-white"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></strong>,
     em: ({ children }) => <em className="italic text-lc-white/80"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></em>,
@@ -67,6 +80,6 @@ export function buildMarkdownComponents({
     // break instead of collapsing it into a space.
     p: ({ children }) => <Text as="p" className="my-0 whitespace-pre-line"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></Text>,
     // Spoiler nodes (from our remark plugin)
-    spoiler: ({ children }: { children?: ReactNode }) => <SpoilerText>{children}</SpoilerText>,
+    spoiler: ({ children }: { children?: ReactNode }) => <SpoilerText><MarkdownInline mentions={mentions} emojis={renderEmojis}>{children}</MarkdownInline></SpoilerText>,
   } as Components;
 }

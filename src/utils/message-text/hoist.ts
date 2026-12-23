@@ -4,7 +4,7 @@
  * finder is pure; `useMessageBody` memoises them and strips what they found
  * from the markdown body.
  */
-import { isImageUrl, extractYouTubeId, extractUrls } from '@/utils/message-text/markdown';
+import { isImageUrl, extractYouTubeId, extractUrls, markdownProse, mapMarkdownProse } from '@/utils/message-text/markdown';
 import { isVideoUrl, isAudioUrl } from '@/utils/attachments/attachments';
 import { isSameOriginMediaUrl } from '@/utils/url/same-origin';
 import { INVOICE_REGEX } from '@/constants/wallet/bolt11';
@@ -31,7 +31,7 @@ export interface WelcomeBannerMatch {
  * same link posted twice unfurls once. A voice note hoists nothing.
  */
 export function hoistUrls(content: string, hasVoiceNote: boolean): HoistedUrls {
-  const urls = hasVoiceNote ? [] : extractUrls(content);
+  const urls = hasVoiceNote ? [] : extractUrls(markdownProse(content));
   const images = urls.filter(isImageUrl);
   const videos = urls.filter(isVideoUrl);
   const audio = urls.filter(isAudioUrl);
@@ -60,7 +60,7 @@ const WELCOME_BANNER_MD_REGEX = /!\[([^\]]*)\]\(([^)\s]*\/api\/welcome-banner[^)
  * it is parsed out here.
  */
 export function findWelcomeBanner(content: string): WelcomeBannerMatch | null {
-  const m = content.match(WELCOME_BANNER_MD_REGEX);
+  const m = content.replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, ' ').match(WELCOME_BANNER_MD_REGEX);
   if (!m) return null;
   // Only our own route gets the banner treatment. A remote URL that merely
   // contains `/api/welcome-banner` is sender-chosen media like any other
@@ -88,13 +88,12 @@ export function stripHoisted(
 ): string {
   let stripped = content;
   if (hoisted.welcomeBanner) stripped = stripped.split(hoisted.welcomeBanner.raw).join('');
-  for (const url of hoisted.urls) {
-    stripped = stripped.split(url).join('');
-  }
-  for (const inv of hoisted.invoices) {
-    stripped = stripped.split(inv).join('');
-  }
-  if (hoisted.hasGames) stripped = stripped.replace(GAME_MARKER_REGEX, '');
-  // collapse stray whitespace/newlines left behind
-  return stripped.replace(/\n{3,}/g, '\n\n').trim();
+  if (!hoisted.urls.length && !hoisted.invoices.length && !hoisted.hasGames) return stripped.trimEnd().replace(/^\n+/, '');
+  const urls = new Set(hoisted.urls);
+  return mapMarkdownProse(stripped, part => {
+    let body = part.replace(/https?:\/\/[^\s<>)"'\]]+/g, url => urls.has(url) ? '' : url);
+    if (hoisted.invoices.length) body = body.replace(INVOICE_REGEX, '');
+    if (hoisted.hasGames) body = body.replace(GAME_MARKER_REGEX, '');
+    return body.replace(/\n{3,}/g, '\n\n');
+  }).trim();
 }

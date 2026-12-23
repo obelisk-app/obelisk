@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
+import { MentionText } from '@/components/chat/mentions/MentionText';
 import EmojiPicker from '@/components/chat/picker/EmojiPicker';
 import { useTranslations } from 'next-intl';
 import { useMessageActionsSheet, type MobileActionMessage } from '@/hooks/shell/mobile/sheets/message/useMessageActionsSheet';
@@ -24,7 +25,7 @@ export function MessageActionsSheet({
       <div className="ma-context">
         <div className="ma-context-msg">
           <div className="ma-context-msg-name">{vm.name}</div>
-          <div className="ma-context-msg-text">{msg.content}</div>
+          <div className="ma-context-msg-text"><MentionText content={msg.content} /></div>
         </div>
       </div>
       <div className="sheet-backdrop" onClick={close} />

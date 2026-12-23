@@ -95,6 +95,7 @@ export const ChannelMessage = memo(function ChannelMessage({
         >
           <MessageContent
             content={msg.content}
+            authorPubkey={msg.pubkey}
             messageId={msg.id}
             channelId={groupId}
             customEmojis={msg.customEmojis as CustomEmojiMap | undefined}

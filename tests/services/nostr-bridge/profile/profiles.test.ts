@@ -11,6 +11,7 @@ import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { OTHER_PROFILE_LOOKUP_TTL_MS } from '@/constants/nostr-bridge/profile';
 import { ProfilesModule, type ProfilesContext } from '@/services/nostr-bridge/profile/profiles';
 import { StateStore } from '@/services/nostr-bridge/common/state-store';
+import { setCachedKind0 } from '@/services/nostr-bridge/profile/profile-sync-cache';
 import type { TrackedSub } from '@/services/nostr-bridge/facade/context';
 
 const pk = (i: number) => i.toString(16).padStart(64, '0');
@@ -70,6 +71,17 @@ describe('ProfilesModule', () => {
     window.localStorage.clear();
   });
   afterEach(() => vi.useRealTimers());
+
+  it('uses the cached session name for a notification before live metadata arrives', () => {
+    const { profiles, query } = makeProfiles();
+    const owner = pk(999_999);
+    setCachedKind0({ ...kind0(owner), content: JSON.stringify({ display_name: 'Fabricio' }) });
+    setCachedKind0({ ...kind0(pk(4)), content: JSON.stringify({ display_name: 'Other account' }) });
+    expect(profiles.displayNameFor(owner)).toBe('Fabricio');
+    expect(profiles.displayNameFor(pk(4))).not.toBe('Other account');
+    expect(query).not.toHaveBeenCalled();
+    profiles.dispose();
+  });
 
   it('stays at 5,000 profiles under 6,000 ingests, and the userMetadata view shrinks with the cache', async () => {
     const { profiles } = makeProfiles();

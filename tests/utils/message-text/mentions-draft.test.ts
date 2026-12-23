@@ -14,6 +14,10 @@ describe('mentions-draft', () => {
     expect(draft.resolveDraftMentions(next, [mention!, mention!])).toBe(`hi nostr:${hexToNpub(ALICE)} `);
   });
 
+  it('does not prepend another @ to a handle', () => {
+    expect(draft.applyMentionToDraft('hi @al', 6, ALICE, { displayName: '@Alice' }).next).toBe('hi @Alice ');
+  });
+
   it('resolves the longer of two overlapping names first', () => {
     const out = draft.resolveDraftMentions('@Al and @Alice', [
       { token: '@Al', pubkey: BOB },

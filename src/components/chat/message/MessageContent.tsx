@@ -24,8 +24,11 @@ import { VideoMedia } from './VideoMedia';
 import { StickerImg } from './StickerImg';
 import { WelcomeBanner } from './WelcomeBanner';
 import { useMessageContent } from '@/hooks/chat/message/useMessageContent';
+import { memo } from 'react';
+import Text from '@/components/ui/layout/Text';
+import { MarkdownInline } from './MarkdownInline';
 
-export default function MessageContent({
+export default memo(function MessageContent({
   content,
   messageId,
   channelId,
@@ -59,8 +62,8 @@ export default function MessageContent({
 }) {
   const {
     imageUrls, videoUrls, audioUrls, youtube, linkUrls,
-    welcomeBanner, invoices, gameIds, text, media, components, renderMarkdown,
-  } = useMessageContent({ content, channelId, customEmojis, sticker, voiceNote, authorPubkey });
+    welcomeBanner, invoices, gameIds, text, media, components, renderMarkdown, renderEmojis, mentions, plain,
+  } = useMessageContent({ content, customEmojis, sticker, voiceNote, authorPubkey });
 
   // Link-preview cards ARE rendered, via <LinkPreview> below: fetching
   // OpenGraph needs a server to make the outbound request, and
@@ -78,9 +81,9 @@ export default function MessageContent({
     <span data-testid="message-content">
       {sticker && media.show && <StickerImg sticker={sticker} />}
       {voiceNote && <VoiceMessage note={voiceNote} authorPicture={voiceAuthorPicture} timestamp={voiceTimestamp} autoLoad={media.show} />}
-      {text && (renderMarkdown
+      {text && (plain ? <Text as="p" className="my-0 whitespace-pre-line">{text}</Text> : renderMarkdown
         ? renderMarkdown(text, components)
-        : <span data-testid="message-text-loading" className="whitespace-pre-line">{text}</span>)}
+        : <span data-testid="message-text-loading" className="whitespace-pre-line"><MarkdownInline mentions={mentions} emojis={renderEmojis}>{text}</MarkdownInline></span>)}
       {/* Welcome bot banner: hoisted so it renders with animated stars
           instead of as a generic markdown <img>. */}
       {welcomeBanner && (
@@ -130,4 +133,4 @@ export default function MessageContent({
       ))}
     </span>
   );
-}
+});

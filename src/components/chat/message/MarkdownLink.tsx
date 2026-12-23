@@ -42,7 +42,7 @@ export function MarkdownLink({ href, children, mediaShow }: { href?: string; chi
 
   // Image URL: render only the image, suppress raw URL text. While the
   // remote-media gate is closed it falls through to a plain link.
-  if (isImageUrl(href) && mediaShow) {
+  if (isImageUrl(href) && mediaShow && children === href) {
     return (
       <Link native href={href} target="_blank" rel="noopener noreferrer" className="block">
         <RemoteImage

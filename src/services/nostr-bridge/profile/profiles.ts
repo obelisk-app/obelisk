@@ -1,5 +1,7 @@
 import { ProfileRefresh } from './profile-refresh';
 import { parseProfileContent } from '@/schemas/identity/profile';
+import { displayNameFor } from '@/utils/identity/display-name';
+import { getCachedKind0 } from './profile-sync-cache';
 import type { ProfileEditOptions } from '@/types/session/profile';
 /**
  * Profiles (kind 0): the batched lookup queue, the active-relay one-shot
@@ -169,7 +171,13 @@ export class ProfilesModule {
   /** Best-effort display name for OS popups; never blocks on a fetch. */
   displayNameFor(pubkey: string): string {
     const meta = this.cache.peek(pubkey)?.meta;
-    return meta?.displayName || meta?.name || `${pubkey.slice(0, 8)}…`;
+    // During restore the account's own profile may precede the live metadata map.
+    if (!meta && pubkey === this.ctx.session()?.pubKeyHex) {
+      const own = getCachedKind0(pubkey);
+      const fields = own?.pubkey === pubkey && parseProfileContent(own.content);
+      if (fields) return displayNameFor(pubkey, { displayName: fields.display_name || fields.displayName, name: fields.name });
+    }
+    return displayNameFor(pubkey, meta);
   }
 
   /**

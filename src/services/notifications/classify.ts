@@ -63,5 +63,9 @@ export function previewText(content: string, max = 140, nameFor?: (pubkey: strin
   return messagePreviewSegments(content, {
     image: translate('common.preview.image'), video: translate('common.preview.video'),
     audio: translate('common.preview.audio'), file: translate('common.preview.file'),
-  }, max).map((segment) => segment.type === 'text' ? segment.text.replace(/nostr:(npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]+/gi, '@…') : `@${nameFor?.(segment.pubkey) ?? segment.displayName}`).join('');
+  }, max).map((segment) => {
+    if (segment.type === 'text') return segment.text.replace(/nostr:(note|nevent|naddr)1[02-9ac-hj-np-z]+/gi, '@…');
+    const name = nameFor?.(segment.pubkey)?.trim().replace(/^@+/, '') || segment.displayName;
+    return `@${name}`;
+  }).join('');
 }

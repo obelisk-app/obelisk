@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type FocusEvent } from 'react';
 import { useMenuFocus } from '@/hooks/common/useMenuFocus';
 import { useDismiss } from '@/hooks/common/useDismiss';
 
@@ -14,6 +14,8 @@ export function useMessageRowMenus() {
   const [panelPinned, setPanelPinned] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [forwarding, setForwarding] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   // The ⋯ menu and the picker render in portals (`FloatingPanel`) so they
   // can't be clipped by, or scroll away inside, the message list.
@@ -29,6 +31,15 @@ export function useMessageRowMenus() {
   });
 
   return {
+    toolbarVisible: hovered || focused || menuOpen || panelPinned || pickerOpen,
+    rowEvents: {
+      onMouseEnter: () => setHovered(true),
+      onMouseLeave: () => setHovered(false),
+      onFocus: () => setFocused(true),
+      onBlur: (e: FocusEvent<HTMLDivElement>) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      },
+    },
     menuOpen, setMenuOpen,
     panelPinned, setPanelPinned,
     pickerOpen, setPickerOpen,

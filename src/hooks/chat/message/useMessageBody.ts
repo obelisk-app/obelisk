@@ -1,11 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { preprocessForMarkdown } from '@/utils/message-text/markdown';
-import { replaceShortcodes } from '@/utils/message-text/emoji-shortcodes';
+import { markdownProse, preprocessForMarkdown } from '@/utils/message-text/markdown';
 import { extractGameMarkers } from '@/lib/games/protocol/protocol';
-import type { MemberInfo } from '@/utils/message-text/mentions';
-import type { JsMemberInfo } from '@/services/nostr-bridge';
 import type { MessageSticker } from '@/utils/media/tags/sticker-tags';
 import type { MessageVoiceNote } from '@/utils/media/tags/voice-note-tags';
 import { findInvoices, findWelcomeBanner, hoistUrls, stripHoisted } from '@/utils/message-text/hoist';
@@ -20,20 +17,19 @@ export function useMessageBody({
   sticker,
   voiceNote,
   mergedEmojis,
-  memberList,
 }: {
   content: string;
   sticker?: MessageSticker;
   voiceNote?: MessageVoiceNote;
   mergedEmojis: Record<string, string>;
-  memberList: ReadonlyArray<JsMemberInfo>;
 }) {
   // Hoist image + video + audio URLs out of the message body so we can
   // render them as a gallery / inline player below the text. Without this,
   // each URL would render inline wherever it appears in the markdown.
+  const prose = useMemo(() => markdownProse(content), [content]);
   const { imageUrls, videoUrls, audioUrls, youtubeUrls, linkUrls } = useMemo(
-    () => hoistUrls(content, Boolean(voiceNote)),
-    [content, voiceNote],
+    () => hoistUrls(prose, Boolean(voiceNote)),
+    [prose, voiceNote],
   );
 
   // Detect and hoist the welcome banner markdown image.
@@ -41,12 +37,12 @@ export function useMessageBody({
 
   // Hoist BOLT11 invoices out of the body so each renders as an InvoiceCard
   // below the text instead of a raw lnbc… blob inline.
-  const invoices = useMemo(() => findInvoices(content), [content]);
+  const invoices = useMemo(() => findInvoices(prose), [prose]);
 
   // Hoist `[[game:<id>]]` markers out of the body: the host posts one when
   // they open a table, and it renders as a card whose status is replayed from
   // the table's own event log rather than frozen into this message.
-  const gameIds = useMemo(() => extractGameMarkers(content), [content]);
+  const gameIds = useMemo(() => extractGameMarkers(prose), [prose]);
 
   const bodyContent = useMemo(() => {
     if (sticker || voiceNote) return '';
@@ -62,14 +58,10 @@ export function useMessageBody({
   // are replaced inline (no placeholder: the char is just a char), while
   // custom server emojis are replaced with placeholder tokens that
   // `MarkdownInline` swaps for <img> elements, mirroring mentions.
-  const shortcodeResolved = useMemo(
-    () => replaceShortcodes(bodyContent, mergedEmojis),
-    [bodyContent, mergedEmojis],
-  );
-
+  // Only a rendered chip subscribes to the mentioned key. A row never needs the roster.
   const { text, mentions } = useMemo(
-    () => preprocessForMarkdown(shortcodeResolved, memberList as MemberInfo[]),
-    [shortcodeResolved, memberList],
+    () => preprocessForMarkdown(bodyContent, [], mergedEmojis),
+    [bodyContent, mergedEmojis],
   );
 
   return {

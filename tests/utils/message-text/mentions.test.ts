@@ -253,6 +253,15 @@ describe('contentToDisplayTokens / displayTokensToContent', () => {
     expect(map.get('@Alice')).toBe(serializeMention('a'.repeat(64)));
   });
 
+  it('shows just one @ for a prefixed name and a pasted mention, including while editing', () => {
+    const pubkey = 'a'.repeat(64);
+    const token = serializeMention(pubkey);
+    const { display, map } = contentToDisplayTokens(`hola @@${token}`, [{ pubkey, displayName: '@Alice' }]);
+    expect(display).toBe('hola @Alice');
+    expect(displayTokensToContent(display, map)).toBe(`hola ${token}`);
+    expect(parseMentions(`@@${token}`, members)).toHaveLength(1);
+  });
+
   it('round-trips a hex mention back to canonical form', () => {
     const canonical = `hi ${serializeMention('a'.repeat(64))} welcome`;
     const { display, map } = contentToDisplayTokens(canonical, members);

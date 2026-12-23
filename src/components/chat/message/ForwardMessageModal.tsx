@@ -11,6 +11,7 @@
  */
 
 import List from '@/components/ui/layout/List';
+import { MentionText } from '@/components/chat/mentions/MentionText';
 import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import Input from '@/components/ui/forms/Input';
@@ -41,7 +42,7 @@ export default function ForwardMessageModal({
       <ModalHeader title={t('chat.message.forwardTitle')} icon={<ForwardIcon size={18} />} onClose={onClose} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         <blockquote className="mb-3 line-clamp-3 border-l-2 border-lc-green/40 pl-3 text-sm text-lc-white/80">
-          {message.content}
+          <MentionText content={message.content} />
         </blockquote>
         <Input
           autoFocus

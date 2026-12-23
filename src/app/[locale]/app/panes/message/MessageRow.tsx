@@ -61,7 +61,7 @@ export const MessageRow = memo(function MessageRow({
   const { meta, menus, actions } = vm;
 
   return (
-    <div data-msg-id={msg.id} className={'group relative flex gap-3 rounded px-2 py-0.5 hover:bg-lc-card/40 ' + (grouped ? 'mt-0' : 'mt-3') + (msg.pending ? ' opacity-60' : '')}>
+    <div data-msg-id={msg.id} tabIndex={0} {...menus.rowEvents} className={'group relative flex gap-3 rounded px-2 py-0.5 hover:bg-lc-card/40 focus-visible:ring-1 focus-visible:ring-lc-green ' + (grouped ? 'mt-0' : 'mt-3') + (msg.pending ? ' opacity-60' : '')}>
       <div className="w-10 shrink-0">
         {!grouped && (
           <Button variant="bare" onClick={vm.openProfile} className="rounded-full transition hover:opacity-80">
@@ -101,6 +101,7 @@ export const MessageRow = memo(function MessageRow({
         >
           <MessageContent
             content={msg.content}
+            authorPubkey={msg.pubkey}
             messageId={msg.id}
             channelId={groupId}
             customEmojis={msg.customEmojis as CustomEmojiMap | undefined}
@@ -135,7 +136,7 @@ export const MessageRow = memo(function MessageRow({
         <ReactionPills actions={actions} zapTotal={zapTotal} isAdmin={isAdmin} />
       </div>
       <div ref={menus.menuRef} className="absolute right-3 -top-3 flex items-start gap-1" data-no-msg-menu>
-        <MessageToolbar
+        {menus.toolbarVisible && <MessageToolbar
           msg={msg}
           actions={actions}
           pinned={vm.toolbarPinned}
@@ -146,7 +147,7 @@ export const MessageRow = memo(function MessageRow({
           toggleMenu={menus.toggleMenu}
           onForward={() => menus.setForwarding(true)}
           onReply={onReply}
-        />
+        />}
         {menus.menuOpen && (
           <MessageMenu msg={msg} actions={actions} menus={menus} isAdmin={isAdmin} onReply={onReply} />
         )}

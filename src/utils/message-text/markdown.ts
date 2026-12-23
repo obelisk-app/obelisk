@@ -1,5 +1,24 @@
 import { parseMentions, MemberInfo, EVERYONE_REGEX_GLOBAL } from './mentions';
 import { EVERYONE_PLACEHOLDER } from '@/constants/message-text/markdown';
+import { replaceShortcodes } from './emoji-shortcodes';
+
+// Literal code and link destinations belong to Markdown. Never expand chips,
+// shortcodes, previews or attachment cards inside them.
+const LITERAL = /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`+[^`\n]+`+|\]\([^\n)]*\)|<https?:\/\/[^<>\s]+>/g;
+
+export function markdownProse(source: string): string {
+  return source.replace(LITERAL, ' ');
+}
+
+export function mapMarkdownProse(source: string, map: (part: string) => string): string {
+  let out = '';
+  let offset = 0;
+  for (const match of source.matchAll(LITERAL)) {
+    out += map(source.slice(offset, match.index)) + match[0];
+    offset = match.index + match[0].length;
+  }
+  return out + map(source.slice(offset));
+}
 
 const PLACEHOLDER_PREFIX = '\u3008MENTION:';
 const PLACEHOLDER_SUFFIX = '\u3009';
@@ -18,22 +37,17 @@ export interface PreprocessResult {
  * Replace mention tokens with placeholders so markdown parsing doesn't mangle them.
  * After markdown renders, swap placeholders back to React mention chips.
  */
-export function preprocessForMarkdown(content: string, members: MemberInfo[]): PreprocessResult {
-  const segments = parseMentions(content, members);
+export function preprocessForMarkdown(content: string, members: MemberInfo[], emojis?: Record<string, string>): PreprocessResult {
   const mentions = new Map<string, MentionData>();
-  let text = '';
-  let idx = 0;
-
-  for (const seg of segments) {
-    if (seg.type === 'mention') {
-      const key = `${idx}`;
+  const text = mapMarkdownProse(content, (part) => {
+    const segments = parseMentions(emojis ? replaceShortcodes(part, emojis) : part, members);
+    return segments.map(seg => {
+      if (seg.type === 'text') return seg.text.replace(EVERYONE_REGEX_GLOBAL, EVERYONE_PLACEHOLDER);
+      const key = String(mentions.size);
       mentions.set(key, { pubkey: seg.pubkey, displayName: seg.displayName });
-      text += `${PLACEHOLDER_PREFIX}${key}${PLACEHOLDER_SUFFIX}`;
-      idx++;
-    } else {
-      text += seg.text.replace(EVERYONE_REGEX_GLOBAL, EVERYONE_PLACEHOLDER);
-    }
-  }
+      return `${PLACEHOLDER_PREFIX}${key}${PLACEHOLDER_SUFFIX}`;
+    }).join('');
+  });
 
   return { text, mentions };
 }
@@ -76,5 +90,5 @@ export function youtubeEmbeds(urls: ReadonlyArray<string>): Array<{ url: string;
 export function markdownCode(className: string | undefined, children: unknown, hasPosition: boolean) {
   const match = /language-(\w+)/.exec(className || '');
   const code = String(children).replace(/\n$/, '');
-  return { block: Boolean(match || (hasPosition && code.includes('\n'))), code, language: match?.[1] };
+  return { block: Boolean(match || (hasPosition && String(children).includes('\n'))), code, language: match?.[1] };
 }

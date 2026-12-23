@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { registerTranslator } from '@/i18n/runtime';
 import { translator } from '@tests/support/intl';
+import { nip19 } from 'nostr-tools';
+import { extractMentionPubkeysFromMessage } from '@/utils/message-text/mentions';
 import { classifyGroupPing, groupPingTitle, previewText, replyTargetId } from '@/services/notifications/classify';
 
 const ME = 'a'.repeat(64);
@@ -67,5 +69,12 @@ describe('alert text', () => {
   it('collapses nostr URIs and whitespace, and truncates', () => {
     expect(previewText('hi  nostr:npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\nthere')).toBe('hi @… there');
     expect(previewText('x'.repeat(200), 10)).toHaveLength(10);
+  });
+
+  it('resolves legacy, npub and nprofile mentions before clipping, including Markdown and redundant @ signs', () => {
+    const ref = nip19.nprofileEncode({ pubkey: THEM, relays: ['wss://relay.example'] });
+    const content = `**@nostr:npub1${ME}** y nostr:${ref} o nostr:${nip19.npubEncode(ME)}`;
+    expect(extractMentionPubkeysFromMessage(content, [['p', ME]])).toEqual([ME, THEM]);
+    expect(previewText(content, 140, pk => pk === ME ? '@Fabricio' : 'Ana')).toBe('@Fabricio y @Ana o @Fabricio');
   });
 });

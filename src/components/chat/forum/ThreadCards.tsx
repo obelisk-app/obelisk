@@ -1,6 +1,7 @@
 'use client';
 
 import Text from '@/components/ui/layout/Text';
+import { MentionText } from '@/components/chat/mentions/MentionText';
 
 /**
  * The publication cards and the list's loading, empty and no-match states.
@@ -80,7 +81,7 @@ export function ThreadCard({
               {thread.name || t('chat.forum.untitled')}
             </Text>
             <div className="text-xs text-lc-muted line-clamp-2 mt-0.5 break-words">
-              {op.content}
+              <MentionText content={op.content} />
             </div>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1.5">

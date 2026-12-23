@@ -5,6 +5,7 @@ import { fakeBridge } from '@tests/support/fake-bridge';
 import MarkdownBody from '@/components/chat/message/MarkdownBody';
 import { buildMarkdownComponents } from '@/components/chat/message/markdown-components';
 import { EVERYONE_PLACEHOLDER } from '@/constants/message-text/markdown';
+import { userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 
 const mentions = new Map([['0', { pubkey: 'a'.repeat(64), displayName: 'Alice' }]]);
 const emojis = { party: 'https://x/party.png' };
@@ -13,7 +14,10 @@ function show(text: string, opts: { mediaShow?: boolean; reveal?: () => void } =
   const components = buildMarkdownComponents({
     mentions, renderEmojis: emojis, mediaShow: opts.mediaShow ?? true, mediaReveal: opts.reveal ?? (() => {}),
   });
-  return renderWithBridge(<MarkdownBody text={text} components={components} />, fakeBridge());
+  const pubkey = 'a'.repeat(64);
+  return renderWithBridge(<MarkdownBody text={text} components={components} />, fakeBridge({
+    userMetadata: { [pubkey]: userMetadataFixture({ pubkey, displayName: '@Alice' }) },
+  }));
 }
 
 describe('markdown renderers', () => {
@@ -69,8 +73,22 @@ describe('markdown renderers', () => {
     expect(container.textContent).toContain('a.pdf');
   });
 
-  it('an image link shows the image while the gate is open, and hides it when it fails', () => {
+  it('an explicitly labelled image link keeps its label even with the gate open', () => {
     const { container } = show('[pic](https://example.com/a.png)');
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText('pic').closest('a')).toHaveAttribute('href', 'https://example.com/a.png');
+  });
+
+  it('renders linked, bold and table mentions without leaking placeholders or nesting buttons', () => {
+    const { container } = show('[〈MENTION:0〉 and **〈MENTION:0〉**](https://example.com)\n\n|who|\n|---|\n|*〈MENTION:0〉*|');
+    expect(container.querySelector('a')).toHaveTextContent('@Alice and @Alice');
+    expect(container.querySelector('a button')).toBeNull();
+    expect(container.querySelector('td em button')).toHaveTextContent('@Alice');
+    expect(container).not.toHaveTextContent(/@@|〈MENTION:/);
+  });
+
+  it('a bare image autolink shows the image when allowed, and hides it when it fails', () => {
+    const { container } = show('<https://example.com/a.png>');
     const img = container.querySelector('a img') as HTMLImageElement;
     expect(img).not.toBeNull();
     fireEvent.error(img);

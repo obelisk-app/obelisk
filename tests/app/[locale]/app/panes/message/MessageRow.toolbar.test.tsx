@@ -70,7 +70,7 @@ const msg = {
   mentions: [],
 };
 
-function renderRow(onReply = vi.fn()) {
+function renderRow(onReply = vi.fn(), hover = true) {
   render(
     <LocaleProvider initialLocale="en">
       <div className="group">
@@ -78,6 +78,9 @@ function renderRow(onReply = vi.fn()) {
       </div>
     </LocaleProvider>,
   );
+  const row = document.querySelector<HTMLElement>('[data-msg-id]')!;
+  if (hover) fireEvent.mouseEnter(row);
+  return row;
 }
 
 describe('message hover toolbar', () => {
@@ -107,7 +110,9 @@ describe('message hover toolbar', () => {
   });
 
   it('keeps toolbar controls keyboard reachable and returns focus after Escape', () => {
-    renderRow();
+    const row = renderRow(vi.fn(), false);
+    expect(screen.queryByTestId('message-toolbar')).toBeNull();
+    fireEvent.focus(row);
     const more = screen.getByTestId('message-more');
     const bar = screen.getByTestId('message-toolbar');
     expect(bar.classList.contains('hidden')).toBe(false);

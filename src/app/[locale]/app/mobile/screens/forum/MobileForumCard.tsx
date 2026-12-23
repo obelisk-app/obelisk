@@ -1,6 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
+import { MentionText } from '@/components/chat/mentions/MentionText';
 import { avatarInitials } from '@/utils/identity/display-name';
 import { type JsForumTag, type JsGroup } from '@/services/nostr-bridge';
 import { useMobileForumCard } from '@/hooks/shell/mobile/screens/forum/useMobileForumCard';
@@ -61,7 +62,7 @@ export function MobileForumCard({
         </div>
         <div className="forum-card-body">
           <div className="forum-card-title">{card.title}</div>
-          <div className="forum-card-preview">{card.op.content}</div>
+          <div className="forum-card-preview"><MentionText content={card.op.content} /></div>
           {card.tags.length > 0 && (
             <div className="forum-card-tags">
               {card.tags.map((t) => (

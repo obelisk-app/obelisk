@@ -62,7 +62,7 @@ export function applyMentionToDraft(
   },
 ): { next: string; cursor: number; mention: DraftMention | null } {
   const slotRange = opts?.slotRange ?? null;
-  const displayName = opts?.displayName ?? null;
+  const displayName = opts?.displayName?.trim().replace(/^@+/, '') ?? null;
   // Slash slots must stay machine-readable; prose gets the readable form.
   const useProse = !slotRange && !!displayName;
   const bare = useProse ? `@${displayName}` : `nostr:${hexToNpub(pubkey)}`;

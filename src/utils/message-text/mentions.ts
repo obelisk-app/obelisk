@@ -1,12 +1,11 @@
 import {
   shortNpub,
-  extractMentionPubkeys,
   findNpubMentions,
 } from '@nostr-wot/data';
 import { nip19 } from 'nostr-tools';
 
 // Re-export so existing call sites keep working.
-export { shortNpub, extractMentionPubkeys };
+export { shortNpub };
 
 export interface MemberCustomRoleInfo {
   id: string;
@@ -39,8 +38,9 @@ export type MentionSegment =
   | { type: 'text'; text: string }
   | { type: 'mention'; pubkey: string; displayName: string };
 
-function findNprofileMentions(content: string) {
-  const matches: Array<{ pubkey: string; raw: string; start: number; end: number }> = [];
+/** Share the exact same token boundaries between rendering, ping detection and editing. */
+function findMentions(content: string) {
+  const matches = findNpubMentions(content);
   const pattern = /(?:nostr:)?nprofile1[023456789acdefghjklmnpqrstuvwxyz]+/gi;
   for (const match of content.matchAll(pattern)) {
     try {
@@ -50,7 +50,11 @@ function findNprofileMentions(content: string) {
       }
     } catch {}
   }
-  return matches;
+  return matches.sort((a, b) => a.start - b.start);
+}
+
+export function extractMentionPubkeys(content: string): string[] {
+  return [...new Set(findMentions(content).map(m => m.pubkey))];
 }
 
 /**
@@ -66,14 +70,17 @@ export function serializeMention(pubkey: string): string {
  * Parse message content into segments of text and mentions.
  */
 export function parseMentions(content: string, members: MemberInfo[]): MentionSegment[] {
+  const matches = findMentions(content);
+  if (!matches.length) return [{ type: 'text', text: content }];
   const memberMap = new Map(members.map(m => [m.pubkey, m]));
   const segments: MentionSegment[] = [];
-  const matches = [...findNpubMentions(content), ...findNprofileMentions(content)].sort((a, b) => a.start - b.start);
   let lastIndex = 0;
 
   for (const m of matches) {
-    if (m.start > lastIndex) {
-      segments.push({ type: 'text', text: content.slice(lastIndex, m.start) });
+    let start = m.start;
+    while (start > lastIndex && content[start - 1] === '@') start--;
+    if (start > lastIndex) {
+      segments.push({ type: 'text', text: content.slice(lastIndex, start) });
     }
     const member = memberMap.get(m.pubkey);
     segments.push({
@@ -86,10 +93,6 @@ export function parseMentions(content: string, members: MemberInfo[]): MentionSe
 
   if (lastIndex < content.length) {
     segments.push({ type: 'text', text: content.slice(lastIndex) });
-  }
-
-  if (segments.length === 0) {
-    segments.push({ type: 'text', text: content });
   }
 
   return segments;
@@ -159,11 +162,13 @@ export function contentToDisplayTokens(
 
   let display = '';
   let lastIndex = 0;
-  for (const m of findNpubMentions(content)) {
-    display += content.slice(lastIndex, m.start);
+  for (const m of findMentions(content)) {
+    let start = m.start;
+    while (start > lastIndex && content[start - 1] === '@') start--;
+    display += content.slice(lastIndex, start);
 
     const member = memberMap.get(m.pubkey);
-    const baseName = member?.displayName || shortNpub(m.pubkey);
+    const baseName = member?.displayName?.trim().replace(/^@+/, '') || shortNpub(m.pubkey);
     const count = (nameUsage.get(baseName) || 0) + 1;
     nameUsage.set(baseName, count);
     const displayToken = count === 1 ? `@${baseName}` : `@${baseName}#${count}`;

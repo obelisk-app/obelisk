@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { findInvoices, findWelcomeBanner, hoistUrls, stripHoisted } from '@/utils/message-text/hoist';
 
 describe('hoistUrls', () => {
+  it('only hoists the bare occurrence when a link, an image and code use the same URL', () => {
+    const url = 'https://example.com/test.png';
+    const markdown = `[site](${url}) ![photo](${url}) \`${url}\`\n\n\`\`\`txt\n${url}\n\`\`\``;
+    const content = `${markdown}\n${url}`;
+    expect(hoistUrls(markdown, false).imageUrls).toEqual([]);
+    expect(hoistUrls(content, false).imageUrls).toEqual([url]);
+    expect(stripHoisted(content, { urls: [url], invoices: [], hasGames: false, welcomeBanner: null })).toBe(markdown);
+  });
+
   it('keeps same-origin links inline without spending the external preview limit', () => {
     const local = ['/app?c=intro', '/es/app?c=bugs', '/pt/app?c=help'].map(path => window.location.origin + path);
     const welcome = local.map(url => '[channel](' + url + ')').join(' ');
