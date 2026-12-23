@@ -24,7 +24,7 @@ describe('note route composition', () => {
   it('shares the caption and the same versioned Obelisk image on Open Graph and X', async () => {
     setRootLocale('es');
     const metadata = await generateMetadata({ params: Promise.resolve({ id: note.id }) });
-    const url = `${SITE_URL}/es/og/note/${note.id}?v=2`;
+    const url = `${SITE_URL}/es/og/note/${note.id}?v=4`;
     const text = { title: 'Nota de Author · Obelisk', description: 'Public note' };
     expect(metadata.openGraph).toMatchObject({
       ...text, url: `${SITE_URL}/es/notes/${note.id}`, images: [{ url, width: 1200, height: 630, type: 'image/png' }],

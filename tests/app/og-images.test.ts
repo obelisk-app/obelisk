@@ -86,6 +86,6 @@ describe('preview cards', () => {
   it('a page drawn from live data names the one live-card route, in its language', async () => {
     expect(existsSync(join(APP, '[locale]/og/[kind]/[id]/route.ts'))).toBe(true);
     expect(cardOf(await metadataOf('/r/[code]', 'es', { code: 'lacrypta' })).url).toBe(`${SITE_URL}/es/og/relay/lacrypta?v=2`);
-    expect(cardOf(await metadataOf('/t/[tag]', 'en', { tag: 'nostr' })).url).toBe(`${SITE_URL}/og/tag/nostr?v=2`);
+    expect(cardOf(await metadataOf('/t/[tag]', 'en', { tag: 'nostr' })).url).toBe(`${SITE_URL}/og/tag/nostr?v=4`);
   });
 });

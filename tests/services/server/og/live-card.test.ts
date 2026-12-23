@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
+import { nip19 } from 'nostr-tools';
 import { liveCardResponse } from '@/services/server/og/live-card';
 import { noteCard, relayCard, tagCard } from '@/services/server/og/og-cards';
 import { OG_LIVE_CACHE, OG_LIVE_MISS_CACHE, OG_SIZE } from '@/constants/seo/og';
@@ -33,6 +34,22 @@ beforeEach(() => {
 });
 
 afterEach(() => { vi.unstubAllGlobals(); });
+
+it('draws the Bitcoin glyph locally in bios and posts, with the two separate strokes above the B', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  mocks.author.mockResolvedValue({ displayName: 'Satoshi', about: '₿itcoin' });
+  mocks.event.mockResolvedValue({ ...note, content: '₿itcoin' });
+  const response = await liveCardResponse('es', 'profile', nip19.npubEncode(note.pubkey));
+  const png = sharp(Buffer.from(await response.arrayBuffer()));
+  // The first 24px of the subtitle contain only the leading glyph.
+  const pixels = await png.extract({ left: 460, top: 345, width: 24, height: 66 }).greyscale().raw().toBuffer();
+  const first = Math.floor(pixels.findIndex(value => value > 120) / 24);
+  expect(first).toBeGreaterThanOrEqual(0);
+  const row = pixels.subarray(24 * (first + 1), 24 * (first + 2));
+  expect(Array.from(row, value => value > 110 ? '1' : '0').join('')).toMatch(/^0+1+0+1+0+$/);
+  await (await liveCardResponse('es', 'note', note.id)).arrayBuffer();
+  expect(fetch.mock.calls.filter(([url]) => !String(url).startsWith('data:'))).toEqual([]);
+});
 
 describe('live note cards', () => {
   it('places the post photo in the final PNG, alongside the caption and the author', async () => {

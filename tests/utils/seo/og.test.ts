@@ -18,8 +18,8 @@ describe('a static page names its card file', () => {
 
 describe('a live page names the one live-card route', () => {
   it('at its public address in the page language, the id escaped', () => {
-    expect(ogCardPath('en', { live: 'note', id: 'note1abc' })).toBe('/og/note/note1abc?v=2');
-    expect(ogCardPath('es', { live: 'tag', id: 'café y más' })).toBe('/es/og/tag/caf%C3%A9%20y%20m%C3%A1s?v=2');
+    expect(ogCardPath('en', { live: 'note', id: 'note1abc' })).toBe('/og/note/note1abc?v=4');
+    expect(ogCardPath('es', { live: 'tag', id: 'café y más' })).toBe('/es/og/tag/caf%C3%A9%20y%20m%C3%A1s?v=4');
     expect(ogCardPath('pt', { live: 'relay', id: 'lacrypta' })).toBe('/pt/og/relay/lacrypta?v=2');
   });
 
@@ -39,7 +39,7 @@ describe('ogImage', () => {
       type: 'image/png',
       alt: t('seo.card.alt', { title: 'Ayuda · Obelisk' }),
     });
-    expect(ogImage(t, 'en', { live: 'profile', id: 'npub1x' }, 'x').url).toBe('https://obelisk.ar/og/profile/npub1x?v=3');
+    expect(ogImage(t, 'en', { live: 'profile', id: 'npub1x' }, 'x').url).toBe('https://obelisk.ar/og/profile/npub1x?v=4');
   });
 });
 

@@ -48,7 +48,7 @@ export function ogCardPath(locale: Locale, ref: OgCardRef): string {
   if ('live' in ref) {
     const route = localizedPath(locale, `${OG_LIVE_ROUTE}/${ref.live}/${encodeURIComponent(ref.id)}`);
     // Refresh cached previews when a live template changes, keeping the shared page URL stable.
-    return `${route}?v=${ref.live === 'profile' ? 3 : 2}`;
+    return `${route}?v=${ref.live === 'relay' ? 2 : 4}`;
   }
   const file = staticCardFile(locale, ref);
   const version = OG_CARD_VERSIONS[file];
