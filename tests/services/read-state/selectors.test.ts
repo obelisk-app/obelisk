@@ -5,6 +5,7 @@ import {
   countChannelUnread,
   channelHasMention,
   computeChannelHighlights,
+  channelAttention,
 } from '@/services/read-state/selectors';
 
 const dm = (overrides: Partial<JsDirectMessage>): JsDirectMessage => ({
@@ -25,6 +26,30 @@ const msg = (overrides: Partial<JsMessage>): JsMessage => ({
   replyToId: null,
   mentions: [],
   ...overrides,
+});
+
+describe('channelAttention', () => {
+  it('unions cards and loaded replies by ID, separates ordinary traffic and respects seen cards', () => {
+    const rows = [msg({ id: 'mine', pubkey: 'me' }), msg({ id: 'both', replyToId: 'mine', mentions: ['me'], createdAt: 3 }),
+      msg({ id: 'loaded', mentions: ['me'], createdAt: 4 }), msg({ id: 'normal', createdAt: 5 })];
+    const card = { id: 'both', senderPubkey: 'pk', channelId: 'g', relay: 'r', createdAt: 3000, preview: '' };
+    const cards = [card, { ...card, id: 'elsewhere', channelId: 'other' }, { ...card, id: 'unloaded' }];
+    expect(channelAttention(rows, 'g', 'me', 1, {}, cards, 0)).toMatchObject({ unread: 1, mentionsOrReplies: 3, eventIds: ['both', 'loaded'] });
+    expect(channelAttention(rows, 'g', 'me', 1, {}, [{ ...card, seen: true }], 0)).toMatchObject({ unread: 1, mentionsOrReplies: 1, eventIds: ['loaded'] });
+    expect(channelAttention(rows, 'g', 'me', 5000, {}, cards, 0).eventIds).toEqual(['both']);
+  });
+  it('keeps old cursors inclusive but does not swallow a new event in the same second', () => {
+    const rows = [msg({ id: 'seen', createdAt: 4 }), msg({ id: 'late', createdAt: 4 })];
+    expect(countChannelUnread(rows, 4000, 'me')).toBe(0);
+    expect(countChannelUnread(rows, 4000, 'me', { seen: 4000 })).toBe(1);
+  });
+  it('keeps cleared mentions dismissed when the cards are gone and leaves ordinary traffic alone', () => {
+    const old = msg({ id: 'old', mentions: ['me'], createdAt: 4 });
+    const next = msg({ id: 'new', mentions: ['me'], createdAt: 7 });
+    const normal = msg({ id: 'ordinary', createdAt: 4 });
+    expect(channelAttention([old, normal, normal, next, next], 'g', 'me', 1, {}, [], 4000))
+      .toEqual({ unread: 1, mentions: 1, replies: 0, mentionsOrReplies: 1, eventIds: ['new'] });
+  });
 });
 
 describe('countDMUnread', () => {

@@ -28,20 +28,19 @@ export function useChannelViewport({
   onConsumePendingMessageId: () => void;
 }) {
   const readCursorMs = useReadStateStore((s) => s.groupCursors[relayChannelKey(relay, groupId)]);
+  const seen = useReadStateStore(s => s.channelReads[relayChannelKey(relay, groupId)]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollKey = useMemo(() => channelScrollPositionKey(relay, groupId), [relay, groupId]);
   const initialAnchor = useMemo(
-    () => channelInitialAnchorFromCursor(messages, readCursorMs, myPubkey),
-    [messages, myPubkey, readCursorMs],
+    () => channelInitialAnchorFromCursor(messages, readCursorMs, myPubkey, seen),
+    [messages, myPubkey, readCursorMs, seen],
   );
   const initialAnchorMessageId = initialAnchor.kind === 'message' ? initialAnchor.messageId : null;
   const getInitialAnchorElement = useCallback(() => {
     if (!initialAnchorMessageId) return null;
     const scroller = scrollRef.current;
     if (!scroller) return null;
-    const target = document.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(initialAnchorMessageId)}"]`);
-    if (!target || !scroller.contains(target)) return null;
-    return target;
+    return scroller.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(initialAnchorMessageId)}"]`);
   }, [initialAnchorMessageId]);
 
   // "Stick to bottom", auto-scroll on new messages only when the user is

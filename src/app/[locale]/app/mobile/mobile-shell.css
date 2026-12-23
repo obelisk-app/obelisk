@@ -1226,8 +1226,14 @@
   border-radius: 2px;
 }
 .obelisk-mobile .ch-row .ch-meta {
-  font-size: 10px;
-  color: var(--app-text-mute);
+  font-size: 12px;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-radius: 999px;
+  text-align: center;
+  min-width: 22px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
   font-family: 'JetBrains Mono', monospace;
   flex-shrink: 0;
 }
@@ -1286,16 +1292,18 @@
 }
 
 .obelisk-mobile .mention-pill {
-  background: var(--app-accent-bg);
-  color: var(--app-accent);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 8px;
-  margin-left: 6px;
+  display: inline-flex;
+  gap: 2px;
+  background: var(--app-accent);
+  color: var(--app-bg);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
   align-self: center;
   flex-shrink: 0;
-  border: 1px solid rgba(180, 249, 83, 0.25);
 }
 
 /* ===== chat / channel ===== */

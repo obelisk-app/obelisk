@@ -14,8 +14,9 @@ data-loading tiers (P0 / P2).
 The bridge's `messagesByGroup` and `dmsByPeer` are the source of truth
 for message data; `useNotificationsStore` holds the notification card
 logs. Pure selectors derive unread counts and highlights from the
-persisted cursor stores. An auto-mark hook advances
-cursors when the user is watching a channel/DM. A relay-sync engine
+persisted cursors, per-message receipts and notification cards. Each active
+channel observes its own rendered rows. The DM auto-mark hook stays at the
+app root. A relay-sync engine
 publishes cursor snapshots in one-minute batches (a replaceable
 `kind:30078` for groups scope, a NIP-59 gift wrap for DM scope) and
 subscribes on each device so cursors converge via monotonic `max()` merge.
@@ -29,7 +30,8 @@ subscribes on each device so cursors converge via monotonic `max()` merge.
             ┌────────────▼────────────────┐    ┌──────────────────────────┐
             │ pure derived selectors      │◀───│ useReadStateStore        │
             │ useChannelHighlights        │    │ groupCursors, dmCursors, │
-            │ useChannelUnreadCount       │    │ inboxLastReadAt          │
+            │ channelAttention            │    │ channelReads,            │
+            │                             │    │ inboxLastReadAt          │
             │ useHasAnyHighlights         │    │ (persisted localStorage) │
             └────────────┬────────────────┘    └──────────▲──────────────┘
                          │                                │
@@ -37,7 +39,7 @@ subscribes on each device so cursors converge via monotonic `max()` merge.
        │                                  │               │
    ┌───▼────────────┐               ┌─────▼──────┐    ┌───┴──────────────┐
    │ ServerRail @   │               │ Channel row│    │ useAutoMarkRead  │
-   │ overlay        │               │ badges     │    │ + ReadStateRoot  │
+   │ overlay        │               │ badges     │    │ + useMentionSeen │
    │ MentionNav     │               │            │    │                  │
    └────────────────┘               └────────────┘    └──────────▲───────┘
                                                                  │
@@ -55,23 +57,34 @@ subscribes on each device so cursors converge via monotonic `max()` merge.
 interface ReadStateStore {
   dmCursors: Record<peerHex, tsMs>;      // unix ms; only advances
   groupCursors: Record<relayAndGroupId, tsMs>;   // unix ms; only advances
+  channelReads: Record<relayAndGroupId, Record<eventId, tsMs>>;
+  channelMarkedAt: Record<relayAndGroupId, tsMs>; // explicit channel dismissals
   inboxLastReadAt: number;               // DM-notification cursor, unix ms
   // ...
   applyRemoteState(remote: RemoteReadState): void;
 }
 ```
 
-- **Single cursor per channel/peer**: Discord-style. Mentions and replies
-  are derived views of unread messages, not separate cursors. The
-  auto-mark hook advances `lastReadAt`; all three badges (unread count,
-  mention bubble, reply bubble) clear together.
+- **Channel reads (saved shape v3)**: `relayChannelKey` serializes the normalized
+  relay URL and channel ID as a JSON pair. Older snapshots keep their cursors
+  and sync checkpoints and start with empty receipt and dismissal maps.
+  `readChannelRows` batches visible incoming IDs. Reaching the bottom can also
+  advance the channel cursor to the latest witnessed incoming timestamp. A
+  jump into history records just the rows in view. Outgoing rows never count.
+- `channelReadTest` keeps the inclusive legacy cursor. At a cursor with exact
+  local receipts, an unseen ID in the same second remains unread. Retain up to
+  256 recent IDs per channel in 64 channels, including IDs below the cursor:
+  a late card needs to know whether its own row was actually visible.
+  A manual channel dismissal also records `channelMarkedAt`, so older cards
+  arriving later stay dismissed. The per-ID and manual maps are local to the
+  account and browser. Relay payloads retain the existing timestamp format.
 - **Monotonicity**: `setDmCursor` / `setGroupCursor` / `applyRemoteState`
   only ever advance forward. Cursors are a CRDT under `max()`: two
   devices (or two tabs) advance independently and converge by taking the
   larger value per key.
 - **Bootstrap fallback**: first paint with no cursor for a key falls
   back to `Date.now() − 24h`. Matches the legacy heuristic; converges to
-  a real cursor as soon as the user opens the conversation.
+  a real cursor once the reader reaches the end or explicitly marks it read.
 - **Multi-account isolation**: persist key `obelisk-read-state:{myPubkey}`
   via `ensureReadStateStoreForAccount`. Mounted from
   `ReadStateRoot` on every login change.
@@ -141,17 +154,20 @@ Rules:
   reload path turned every historical mention into an unread card that
   could never be seen. A relay whose cursor already exists keeps
   it, so a reconnect never silences cards the user hasn't read.
-- **A mention clears only when it has actually been seen**, or the bell
-  is dismissed (relay mention cursor). `isMentionRead(m, relayCursor)` is
-  `m.seen || m.createdAt <= relayCursor`; the channel cursor is deliberately
-  NOT consulted, because it jumps to the newest message the moment a
-  channel opens at the bottom and used to clear mentions the user never
-  laid eyes on. `useMentionSeen` (`src/hooks/read-state/useMentionSeen.ts`, mounted in
-  `ReadStateRoot`) sets `seen` once the `[data-msg-id]` row is ≥60% visible
-  (IntersectionObserver, so scroll-container clipping counts) for 1s with
-  the tab visible and focused. A mention in the channel you're watching
-  still gets a card (no chime); the observer clears it once it's really on
-  screen. `seen` is per device; only the relay mention cursor syncs.
+- **Visible messages**: `useMentionSeen` runs in `ChannelTextBody` and
+  `ChannelScreen`. An IntersectionObserver rooted at the timeline requires
+  60% of a row or 40% of the viewport for **600 ms** in the active channel
+  with the window focused and tab visible. A MutationObserver attaches new
+  rows without restarting existing timers. Losing focus or scrolling away
+  interrupts the dwell. Staying within 24 px of the end for 600 ms advances
+  the cursor through the latest incoming row if it has been seen. A tall row
+  can be read before its bottom comes into view. A card off screen stays
+  pending even after reaching the bottom.
+- `isMentionRead(m, relayCursor)` checks `m.seen || m.createdAt <= relayCursor`.
+  `seen` is shared between tabs. A verified deletion retires the matching
+  card in the same channel, with an author check for NIP-09. A gap in loaded
+  history gives no evidence of deletion. A card received while watching a
+  channel is still recorded; watching suppresses its chime.
 - **DM notifications follow conversation reads.** DM notification cards and badge counts use the later of `inboxLastReadAt` and the sender’s `dmCursors` entry. Reading a conversation clears its existing notifications through that cursor without dismissing other conversations or newer messages. Both local reads and remotely merged cursors update the desktop and mobile inbox immediately; the existing batched DM-scope sync carries these cursors without an extra publish per notification. Unknown encrypted envelopes remain pending until discovery identifies their sender.
 - **Per-channel preferences** (`src/store/chat/channel-prefs.ts`, set from the
   channel right-click / long-press menu, `ChannelContextMenu.tsx`), keyed
@@ -159,18 +175,19 @@ Rules:
   bridge's `deliverGroupPing`:
   - *Notification settings* `nothing` → no card, no sound; `all` → ordinary
     messages chime too (no card); `mentions` (default).
-  - *Mute* (15 min … forever) → cards and badges kept, no sound or popup.
+  - *Mute* (15 min … forever) → keep cards; suppress channel and server indicators, sounds and popups.
   - *Stop following* → no unread count, dimmed row, no `all` pings, but
     @mentions and replies still card and chime.
   - *Mark as read* → channel cursor to now + every card for the channel
     marked seen. The escape hatch for any card the seen-detection can't
     reach.
-- **Channel rows read the cards too.** The row's `@` pill is
-  `max(loaded-message highlights, unread cards for that channel)`
-  (`useUnreadMentionCardsForChannel`). Right after a relay switch the
-  message store is empty and most channels never get a live stream, so a
-  row built from loaded messages alone showed nothing for a mention the
-  rail tile had just badged.
+- **Channel rows read the cards too.** `channelAttention` unions loaded
+  highlights and unread cards by event ID, including cards outside the
+  loaded window. A seen card removes its event from both counts. A reply
+  that also mentions the reader contributes exactly one `@` and zero ordinary
+  unread messages. Clearing the bell also covers highlights still in the
+  channel via the relay mention cursor. Only mounted history supplies
+  navigator targets.
 
 The DM cursor deliberately stays in the read-state store: it is already
 the wire field in the DM-scope gift wrap, so multi-device convergence
@@ -181,8 +198,9 @@ works untouched. One source of truth per value, two stores.
 `extractMentionPubkeysFromMessage(content, tags)` (`src/utils/message-text/mentions.ts`)
 unions:
 
-- Content tokens: `nostr:npub1<hex>` and `nostr:npub1<bech32>` and bare
-  `npub1<bech32>`. Both legacy hex and real NIP-19 bech32 work.
+- Content tokens: legacy `nostr:npub1<hex>` and NIP-19 `npub` or `nprofile`
+  references with or without `nostr:`. Previews resolve names before
+  clipping. A display name never changes the signed message.
 - `["p", <64 hex>]` event tags (NIP-29 messages routinely carry these).
 
 Precomputed once at ingest (`client.ts:ingestMessage`) and stored on
@@ -208,11 +226,12 @@ also produce a notification card with `reason: 'reply'`. See §2b.
 
 ## 5. Highlights selector
 
-`useChannelHighlights(groupId, myPubkey): ChannelHighlights`:
+`useChannelHighlights(groupId, myPubkey)` returns the merged channel view:
 
 ```ts
 interface ChannelHighlights {
-  unread: number;
+  unread: number; // ordinary messages only
+  mentionsOrReplies: number; // unique events including off-window cards
   mentions: number;
   replies: number;
   /** mention OR reply event ids, oldest→newest, for ↑↓ navigation. */
@@ -228,8 +247,8 @@ ServerRail relay-tile `@` overlay on the active relay.
 
 | Surface | File | Behaviour |
 |---|---|---|
-| Relay-tile `@` overlay | `src/app/[locale]/app/rail/ServerRail.tsx` (RelayTile) | Tiny green `@` badge when the active relay has unread mentions or replies in any channel. Cross-relay surveillance is a follow-up. |
-| Channel row badges | desktop `DesktopShell.tsx` (`GroupNode`), mobile `PhoneShell.tsx` (channel list) | Gray unread count + green pill for `mentions + replies`. Bold name when unread > 0. |
+| Relay-tile `@` overlay | `useRelayTile` | Active relay: visible, unmuted highlights and cards. Other relays: unacknowledged pings from the existing background watch. |
+| Channel row badges | desktop `GroupNode`, mobile `ChannelRowCounts` | Ordinary unread count and a separate green `@` count. Both use `groupBadges`. |
 | MentionNavigator | `src/components/chat/mentions/MentionNavigator.tsx` | Floating bottom-right of the message viewport. `↑ N / total ↓` when there are highlights; `F7` / `Shift+F7` keyboard shortcuts. Plus a `⌄` jump-to-latest button when scrolled away from the bottom. |
 | Inbox bell | desktop `RelayTopBar`, mobile `MobileServerBanner` | **Mentions** (active relay) and **DMs** have independent counts and mark-read actions. Desktop shows their sum. The mobile bell marks active-server mentions and replies. |
 | Mobile bottom bar | `useMobileBadges` | Servers counts unread loaded channel events and mention cards once per event, plus unacknowledged background pings. DMs counts unread conversations' messages and unopened envelopes when enabled. See [mobile navigation](../ui/mobile-navigation.md#server-controls-and-attention). |
@@ -354,7 +373,7 @@ its scope. On any change:
 1. Update and persist local cursors immediately, but only advance automatic cursors for incoming messages actually being viewed. Outgoing messages already do not count as unread and cannot advance the automatic cursor. Explicit “mark read” actions still work.
 2. Start a fixed 60-second batching window for unsynced changes. New arrivals join that batch without resetting its deadline. Only one operation per account and scope may await signer approval, including across watcher remounts; subsequent writes wait at least 60 seconds after completion.
 3. Publish the newest combined snapshot: groups use self-encrypted NIP-44 content in a signed, replaceable kind-30078 event on their relay; DMs use `wrapForSelf` and `publishSignedEvent` on the configured DM relays.
-4. Persist monotonic acknowledged cursors, retry timing and failure count in `syncProgress` inside the account's existing read-state store (saved-shape version 2). Local cursors newer than those checkpoints are the pending payload. Startup checks for them even without a new message. Version-1 data keeps its cursors and starts with empty checkpoints; cached relay snapshots seed the checkpoints before scheduling.
+4. Persist monotonic acknowledged cursors, retry timing and failure count in `syncProgress` inside the account's existing read-state store (introduced in version 2, retained in version 3). Local cursors newer than those checkpoints are the pending payload. Startup checks for them even without a new message. Version-1 data keeps its cursors and starts with empty checkpoints; cached relay snapshots seed the checkpoints before scheduling.
 5. A failed encryption, signing or publish attempt retains the pending cursors and backs off for 5, 10, 20, 40, then at most 60 minutes. New messages, refreshes and watcher remounts do not bypass that persisted backoff. Success resets it.
 
 Hiding the page cancels the scheduled timer. Returning to the page schedules another batch. Page-hide and teardown never initiate signer requests; they rely on the already-persisted local cursors. An operation already awaiting approval may finish. Cross-device updates normally lag local reads by about a minute, plus signer and relay latency; a closed or hidden page waits until a later visible visit.
@@ -409,8 +428,8 @@ src/app/[locale]/app/AppGate.tsx
         ├── [no gate] startGroupsRelaySync(activeRelay, groupIds)
         ├── [useReadyToSync] startAccountDmSync(myPubkey, relays, activeRelay)
         │   └── NIP-65 lookup + startDMRelaySync, cancelled together on account/relay change
-        ├── useAutoMarkRead()
-        ├── useMentionSeen()
+        ├── useAutoMarkRead()  (DMs)
+        ├── startLocalCursorSync(myPubkey)
         └── useFaviconBadge()
 ```
 
@@ -431,7 +450,8 @@ cursor or overwrite a newer snapshot, and matching IDs on different relays
 shared a cursor.
 
 The account-scoped IndexedDB mirror transactionally merges cursor advances,
-mention dismissals and recent per-card seen markers. A BroadcastChannel
+channel row IDs, manual channel dismissals, relay mention cursors and
+per-card seen markers from the last 30 days. A BroadcastChannel
 notification tells other tabs to re-read the committed values. Login and
 restore hydrate the local cursors before opening the chat shell, and tabs
 reconcile with disk when foregrounded. The localStorage snapshot remains
@@ -488,7 +508,9 @@ The active relay supplies group mentions; the background watcher supplies DMs. A
 | `tests/hooks/read-state/useReadyToSync.test.tsx` | `useReadyToSync` gate: false before connect, flips on EOSE, flips after 1000ms grace, no flip if connection drops mid-grace |
 | `tests/services/read-state/gift-wrap.test.ts` | wrap/unwrap roundtrip, null-on-junk, recipient mismatch, ephemeral pubkey privacy |
 | `tests/utils/message-text/mentions.test.ts` | content-only and `#p`-tag mention extraction |
-| `tests/components/chat/mentions/MentionNavigator.test.tsx` | ↑↓ clamping, F7 / Shift+F7 keys, scrollIntoView, hidden when no highlights |
+| `tests/components/chat/mentions/MentionNavigator.test.tsx` | ↑↓ clamping, F7 / Shift+F7 keys, timeline-only scrolling, hidden when no highlights |
+| `tests/hooks/read-state/useMentionSeen.test.tsx` | individual dwell, focus, partial history, other channels and the bottom cursor |
+| `tests/services/read-state/local-cursors.test.ts` | account isolation and transactional cross-tab receipt merges |
 | `tests/hooks/read-state/useAutoMarkRead.test.tsx` | cursor advances on watching, halts on hidden, monotonic on backfill |
 | `tests/hooks/notifications/useFaviconBadge.test.tsx` | tab title + favicon count DMs + active-relay mentions only, ignore ordinary traffic and other relays' mentions |
 

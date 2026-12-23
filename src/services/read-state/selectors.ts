@@ -3,8 +3,8 @@
  *
  * Counts are pure functions over the bridge's `dmsByPeer` / `messagesByGroup`
  * stores filtered by the persisted cursor in `useReadStateStore`. There is
- * no separate counter to keep in sync: every value here is recomputed on
- * read, so the only write site is `setDmCursor` / `setGroupCursor`.
+ * no separate counter to keep in sync. The channel badges reconcile
+ * the visible row receipts and notification cards with that cursor.
  *
  * Cursors are stored in unix **milliseconds**; relay messages carry
  * `createdAt` in unix **seconds**. The comparison is `msg.createdAt * 1000`.
@@ -18,6 +18,8 @@
 import type { JsDirectMessage, JsMessage } from '@/services/nostr-bridge';
 import { buildAuthorIndex, isReplyToMe } from './replies';
 import { EMPTY_HIGHLIGHTS } from '@/constants/read-state/selectors';
+import { channelReadTest, type ChannelSeen } from '@/utils/chat/channel/channel-reads';
+import { isMentionRead, type MentionNotification } from '@/store/notifications';
 
 const FALLBACK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -54,11 +56,14 @@ export function countChannelUnread(
   messages: ReadonlyArray<JsMessage>,
   cursor: number,
   ownPubkey: string | null,
+  seen?: ChannelSeen,
 ): number {
   let n = 0;
+  const read = channelReadTest(cursor, seen);
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (m.createdAt * 1000 <= cursor) break;
+    if (m.createdAt * 1000 < cursor) break;
+    if (read(m)) continue;
     if (ownPubkey && m.pubkey === ownPubkey) continue;
     n++;
   }
@@ -107,25 +112,47 @@ export function computeChannelHighlights(
   messages: ReadonlyArray<JsMessage>,
   cursor: number,
   ownPubkey: string | null,
+  seen?: ChannelSeen,
 ): ChannelHighlights {
   if (messages.length === 0) return EMPTY_HIGHLIGHTS;
-  const authorById = buildAuthorIndex(messages);
-  const eventIds: string[] = [];
-  let unread = 0;
+  const { unread, mentionsOrReplies, mentions, replies, eventIds } = channelAttention(messages, '', ownPubkey, cursor, seen, [], 0);
+  return { unread: unread + mentionsOrReplies, mentions, replies, eventIds };
+}
+
+/** A card is authoritative for its own event, even outside loaded history.
+ * The two channel pills have disjoint counts. Navigation only targets rows
+ * available to scroll to. */
+export function channelAttention(messages: readonly JsMessage[], group: string, owner: string | null,
+  cursor: number, seen: ChannelSeen | undefined, cards: readonly MentionNotification[], mentionCursor: number) {
+  const cardIds = new Set<string>();
+  const pending = new Set<string>();
+  for (const card of cards) {
+    if (card.channelId !== group || card.senderPubkey === owner) continue;
+    cardIds.add(card.id);
+    if (!isMentionRead(card, mentionCursor) && seen?.[card.id] !== card.createdAt) pending.add(card.id);
+  }
+  const ordinary = new Set<string>();
+  const targets = new Set<string>();
+  const read = channelReadTest(cursor, seen);
+  let authorById: ReturnType<typeof buildAuthorIndex> | undefined;
   let mentions = 0;
   let replies = 0;
-  for (let i = 0; i < messages.length; i++) {
-    const m = messages[i];
-    if (m.createdAt * 1000 <= cursor) continue;
-    if (ownPubkey && m.pubkey === ownPubkey) continue;
-    unread++;
-    const mentioned = !!ownPubkey && m.mentions.includes(ownPubkey);
-    const replied = isReplyToMe(m, authorById, ownPubkey);
+  for (const m of messages) {
+    if (m.pubkey === owner || targets.has(m.id)) continue;
+    const card = cardIds.has(m.id);
+    if (card ? !pending.has(m.id) : read(m)) continue;
+    const mentioned = !!owner && m.mentions.includes(owner);
+    const replied = !!m.replyToId && isReplyToMe(m, authorById ??= buildAuthorIndex(messages), owner);
+    if (!card && !mentioned && !replied) { ordinary.add(m.id); continue; }
+    // Clearing the bell removes the cards. Its cursor must still cover the
+    // matching highlights if their messages remain in the timeline.
+    if (m.createdAt * 1000 <= mentionCursor) continue;
     if (mentioned) mentions++;
     if (replied) replies++;
-    if (mentioned || replied) eventIds.push(m.id);
+    pending.add(m.id);
+    targets.add(m.id);
   }
-  return { unread, mentions, replies, eventIds };
+  return { unread: ordinary.size, mentions, replies, mentionsOrReplies: pending.size, eventIds: [...targets] };
 }
 
 // Notification counts live in `src/hooks/notifications/useNotificationSelectors.ts`

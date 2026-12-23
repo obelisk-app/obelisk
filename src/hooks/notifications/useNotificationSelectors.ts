@@ -15,6 +15,7 @@ import {
   type MentionNotification,
 } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
+import { channelPrefKey, isChannelMuted, useChannelPrefsStore } from '@/store/chat/channel-prefs';
 import { useDmLock } from '@/services/nostr-bridge';
 
 const EMPTY_MENTIONS: ReadonlyArray<MentionNotification> = [];
@@ -25,19 +26,19 @@ export function useBackgroundPings(relay: string, active: boolean): number {
   const cursor = useMentionCursor(relay);
   const visited = useNotificationsStore(s => s.railVisitedAt?.[relay] ?? 0);
   const visit = useNotificationsStore(s => s.visitRail);
+  const prefs = useChannelPrefsStore(s => s.prefs);
   useEffect(() => {
     if (active) visit(relay);
   }, [active, relay, visit, mentions]);
   if (active) return 0;
-  return mentions.filter(m => !isMentionRead(m, cursor) && m.createdAt > visited).length;
+  return mentions.filter(m => !isMentionRead(m, cursor) && m.createdAt > visited && !isChannelMuted(prefs[channelPrefKey(relay, m.channelId)] ?? {})).length;
 }
 
 /** Mention cards for `relay`, newest first. */
 export function useMentionNotifications(
   relay: string | null | undefined,
 ): ReadonlyArray<MentionNotification> {
-  const byRelay = useNotificationsStore((s) => s.mentionsByRelay);
-  return relay ? (byRelay[relay] ?? EMPTY_MENTIONS) : EMPTY_MENTIONS;
+  return useNotificationsStore(s => relay ? (s.mentionsByRelay[relay] ?? EMPTY_MENTIONS) : EMPTY_MENTIONS);
 }
 
 /** Read cursor for `relay`'s mentions (0 when the relay is unseen). */
@@ -60,10 +61,8 @@ export function useUnreadMentionCount(relay: string | null | undefined, visible?
 /**
  * Unread mention/reply cards for one channel on `relay`.
  *
- * The channel list's own highlight is derived from *loaded* messages, and
- * most channels have none loaded right after a relay switch (the message
- * store resets and only a handful of channels get a live stream). The
- * card is the durable record: a row shows `max(derived, cards)`.
+ * This selector only counts cards. Channel rows use channelAttention to
+ * reconcile the same records with messages currently loaded in the bridge.
  */
 export function useUnreadMentionCardsForChannel(
   relay: string | null | undefined,

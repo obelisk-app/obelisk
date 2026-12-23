@@ -83,16 +83,16 @@ export function GroupNode({
           {vm.unread > 0 && (
             <Text variant="caption"
               aria-label={t('shell.desktop.channels.unread', { count: vm.unread })}
-              className="tabular-nums">
+              className="inline-flex min-w-5 shrink-0 justify-center rounded-full bg-lc-border px-1.5 py-0.5 font-medium tabular-nums">
               {vm.unread > 99 ? '99+' : vm.unread}
             </Text>
           )}
           {vm.mentionsOrReplies > 0 && (
             <span
               aria-label={t('shell.desktop.channels.mentions', { count: vm.mentionsOrReplies })}
-              className="rounded-full bg-lc-green px-1.5 py-px text-[10px] font-bold text-lc-black"
+              className="inline-flex min-w-7 shrink-0 justify-center gap-0.5 rounded-full bg-lc-green px-2 py-0.5 text-xs font-bold tabular-nums text-lc-black"
             >
-              {vm.mentionsOrReplies > 99 ? '99+' : vm.mentionsOrReplies}
+              <span aria-hidden="true">@</span>{vm.mentionsOrReplies > 99 ? '99+' : vm.mentionsOrReplies}
             </span>
           )}
         </Button>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { quotaSafeLocalStorage } from '@/services/common/quota-safe-storage';
+import { mergeChannelReads, type ChannelReads, type ChannelSeen } from '@/utils/chat/channel/channel-reads';
 import { createEnsureForAccount } from '../common/multi-account';
 import { asRecord, finiteOrUndefined, recordOf, versionedPersist } from '../common/persist-version';
 
@@ -17,6 +18,9 @@ interface ReadStatePersisted {
   dmCursors: Record<string, number>;
   /** Per-channel read cursor in unix milliseconds. Monotonic. */
   groupCursors: Record<string, number>;
+  channelReads: ChannelReads;
+  /** Explicit channel dismissals also cover late cards. An automatic bottom read never does. */
+  channelMarkedAt: Record<string, number>;
   /**
    * Read cursor for the **DM notification stream** (unix ms). A DM card
    * older than this is read.
@@ -44,6 +48,9 @@ interface ReadStatePersisted {
  * converge regardless of arrival order.
  */
 export interface RemoteReadState {
+  /** Only supplied by local cross-tab sync. Never sent to relays. */
+  readonly channelReads?: ChannelReads;
+  readonly channelMarkedAt?: Readonly<Record<string, number>>;
   readonly dmCursors?: Readonly<Record<string, number>>;
   readonly groupCursors?: Readonly<Record<string, number>>;
   readonly inboxLastReadAt?: number;
@@ -57,6 +64,7 @@ interface ReadStateActions {
   setDmCursor: (peer: string, tsMs: number) => void;
   /** Advance the channel cursor. No-op if `tsMs` <= existing. */
   setGroupCursor: (groupId: string, tsMs: number) => void;
+  readChannelRows: (groupId: string, seen: ChannelSeen, through: number) => void;
   /** Mark the DM notification stream as read at `Date.now()`. */
   advanceInboxRead: () => void;
   /**
@@ -85,11 +93,13 @@ export const READ_STATE_INITIAL: ReadStatePersisted = {
   syncProgress: {},
   dmCursors: {},
   groupCursors: {},
+  channelReads: {},
+  channelMarkedAt: {},
   inboxLastReadAt: 0,
 };
 
 /** Saved-shape version. 0: before versioning, same fields. */
-export const READ_STATE_STORE_VERSION = 2;
+export const READ_STATE_STORE_VERSION = 3;
 
 /** Cursors that are not finite numbers are dropped; a missing one reads as "never read". */
 export function sanitizeReadStatePersisted(raw: Record<string, unknown>): ReadStatePersisted {
@@ -104,6 +114,8 @@ export function sanitizeReadStatePersisted(raw: Record<string, unknown>): ReadSt
     }),
     dmCursors: recordOf(raw.dmCursors, finiteOrUndefined),
     groupCursors: recordOf(raw.groupCursors, finiteOrUndefined),
+    channelReads: mergeChannelReads({}, recordOf(raw.channelReads, value => recordOf(value, finiteOrUndefined))),
+    channelMarkedAt: recordOf(raw.channelMarkedAt, finiteOrUndefined),
     inboxLastReadAt: finiteOrUndefined(raw.inboxLastReadAt) ?? 0,
   };
 }
@@ -147,6 +159,14 @@ export const useReadStateStore = create<ReadStateStore>()(
         return { groupCursors: { ...state.groupCursors, [groupId]: tsMs } };
       }),
 
+      readChannelRows: (key, seen, through) => set(state => {
+        const cursor = state.groupCursors[key] ?? 0;
+        const groupCursors = through > cursor ? { ...state.groupCursors, [key]: through } : state.groupCursors;
+        const channelReads = mergeChannelReads(state.channelReads, { [key]: seen });
+        if (groupCursors === state.groupCursors && channelReads === state.channelReads) return state;
+        return { groupCursors, channelReads };
+      }),
+
       advanceInboxRead: () => set((s) => ({ inboxLastReadAt: Math.max(s.inboxLastReadAt, Date.now()) })),
 
       markAllAsRead: (peers, groupIds, includeInbox = true) => set((state) => {
@@ -160,8 +180,10 @@ export const useReadStateStore = create<ReadStateStore>()(
           }
         }
         const groupCursors = { ...state.groupCursors };
+        const channelMarkedAt = { ...state.channelMarkedAt };
         let gTouched = false;
         for (const gid of groupIds) {
+          channelMarkedAt[gid] = Math.max(channelMarkedAt[gid] ?? 0, now);
           if ((groupCursors[gid] ?? 0) < now) {
             groupCursors[gid] = now;
             gTouched = true;
@@ -170,6 +192,7 @@ export const useReadStateStore = create<ReadStateStore>()(
         return {
           ...(dmTouched ? { dmCursors } : {}),
           ...(gTouched ? { groupCursors } : {}),
+          ...(groupIds.length && { channelMarkedAt }),
           ...(includeInbox && { inboxLastReadAt: Math.max(state.inboxLastReadAt, now) }),
         };
       }),
@@ -200,6 +223,14 @@ export const useReadStateStore = create<ReadStateStore>()(
           }
           if (touched) next.groupCursors = merged;
         }
+        if (remote.channelReads) {
+          const merged = mergeChannelReads(state.channelReads, remote.channelReads);
+          if (merged !== state.channelReads) next.channelReads = merged;
+        }
+        if (remote.channelMarkedAt) {
+          const advanced = Object.entries(remote.channelMarkedAt).filter(([key, at]) => at > (state.channelMarkedAt[key] ?? 0));
+          if (advanced.length) next.channelMarkedAt = { ...state.channelMarkedAt, ...Object.fromEntries(advanced) };
+        }
         if (
           typeof remote.inboxLastReadAt === 'number' &&
           remote.inboxLastReadAt > state.inboxLastReadAt
@@ -218,6 +249,8 @@ export const useReadStateStore = create<ReadStateStore>()(
         syncProgress: state.syncProgress,
         dmCursors: state.dmCursors,
         groupCursors: state.groupCursors,
+        channelReads: state.channelReads,
+        channelMarkedAt: state.channelMarkedAt,
         inboxLastReadAt: state.inboxLastReadAt,
       }),
       ...versionedPersist<ReadStateStore, ReadStatePersisted>({

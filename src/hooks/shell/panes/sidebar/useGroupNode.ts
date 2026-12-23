@@ -4,7 +4,6 @@ import { useState, type MouseEvent } from 'react';
 import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { wotColorClass } from '@/services/wot/colors';
-import { useUnreadMentionCardsForChannel } from '@/hooks/notifications/useNotificationSelectors';
 import { useCachedChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
 import { isChannelMuted, useChannelPref } from '@/store/chat/channel-prefs';
 import type { View } from '@/utils/shell/desktop/view';
@@ -33,13 +32,7 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
   const relay = useCurrentRelayUrl();
   const pref = useChannelPref(relay, group.id);
   const muted = isChannelMuted(pref);
-  // Mention cards stay until the message has actually been on screen
-  // (`useMentionSeen`), so they show even on the active row.
-  const mentionCards = useUnreadMentionCardsForChannel(relay, group.id);
-  // When the user is actively viewing the channel, the auto-mark hook is
-  // about to advance the cursor: suppress the badges to avoid a brief count
-  // flash (the favicon badge subtracts the same way, useFaviconBadge.ts).
-  const badges = groupBadges({ active, unfollowed: !!pref.unfollowed, mentionCards, ...highlights });
+  const badges = groupBadges({ muted, unfollowed: pref.unfollowed, ...highlights });
   // Right-click: the channel menu (mark read, follow, mute, notify, copy link).
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   // The sidebar starts with recent subchannels. Standalone trees keep their publication fold.
@@ -77,7 +70,7 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
       channelId: group.id,
       name: groupLabel(group),
       canFollow: !recentSubchannelIds || depth > 0 || !!pref.unfollowed,
-      hasUnread: highlights.unread > 0 || mentionCards > 0,
+      hasUnread: highlights.unread > 0 || highlights.mentionsOrReplies > 0,
     } : null,
     openMenu: (e: MouseEvent) => {
       if (!relay) return;

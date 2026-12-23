@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { channelRowClass, isVoiceKind, rowAttention, rowCount } from '@/utils/shell/mobile/channel-row';
+import { channelRowClass, isVoiceKind, rowCount } from '@/utils/shell/mobile/channel-row';
+import { groupBadges } from '@/utils/shell/panes/sidebar/group-node';
 
 const NL = String.fromCharCode(10);
 
@@ -19,11 +20,11 @@ describe('rowCount', () => {
 
 describe('rowAttention', () => {
   it('silences an unfollowed channel traffic but not its mentions', () => {
-    expect(rowAttention({ unread: 5, mentions: 1, replies: 1 }, 0, true)).toEqual({ unread: 0, mentionsOrReplies: 2 });
+    expect(groupBadges({ unread: 5, mentionsOrReplies: 2, muted: false, unfollowed: true })).toEqual({ unread: 0, mentionsOrReplies: 2 });
   });
 
-  it('takes the larger of the loaded highlights and the mention cards', () => {
-    expect(rowAttention({ unread: 5, mentions: 0, replies: 0 }, 3, false)).toEqual({ unread: 5, mentionsOrReplies: 3 });
+  it('keeps quiet channels quiet', () => {
+    expect(groupBadges({ unread: 5, mentionsOrReplies: 3, muted: true })).toEqual({ unread: 0, mentionsOrReplies: 0 });
   });
 });
 

@@ -32,6 +32,16 @@ function Harness({ eventIds }: { eventIds: ReadonlyArray<string> }) {
 }
 
 describe('MentionNavigator', () => {
+  it('jumps to a single pending reply through the count button', () => {
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    try {
+      const { container } = renderLocalized(<Harness eventIds={['only']} />);
+      fireEvent.click(screen.getByRole('button', { name: '1 mention or reply' }));
+      expect(container.querySelector('[data-msg-id="only"]')).toHaveClass('ring-lc-green');
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+  });
+
   it('renders nothing when there are no highlights and user is at the bottom', () => {
     renderLocalized(<Harness eventIds={[]} />);
     expect(screen.queryByLabelText(/Mention navigation/i)).toBeNull();
@@ -45,7 +55,7 @@ describe('MentionNavigator', () => {
     // Format: "1 / 3 mentions"
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText(/mentions/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3 mentions or replies' })).toBeInTheDocument();
   });
 
   it('disables prev at the start and next at the end', () => {
@@ -59,13 +69,14 @@ describe('MentionNavigator', () => {
     expect(next.disabled).toBe(true);
   });
 
-  it('clicking next advances and calls scrollIntoView on the next id', () => {
+  it('clicking next advances and highlights the next id within the timeline', () => {
     const spy = vi.spyOn(Element.prototype, 'scrollIntoView')
       .mockImplementation(() => {});
     try {
-      renderLocalized(<Harness eventIds={['a', 'b', 'c']} />);
+      const { container } = renderLocalized(<Harness eventIds={['a', 'b', 'c']} />);
       fireEvent.click(screen.getByLabelText(/Next mention/i));
-      expect(spy).toHaveBeenCalled();
+      expect(container.querySelector('[data-msg-id="b"]')).toHaveClass('ring-lc-green');
+      expect(spy).not.toHaveBeenCalled();
       // Index should have advanced from 1/3 to 2/3.
       expect(screen.getByText('2')).toBeInTheDocument();
     } finally {
@@ -86,7 +97,7 @@ describe('MentionNavigator', () => {
       expect(positionEl()).toBe('3');
       fireEvent.keyDown(window, { key: 'F7', shiftKey: true });
       expect(positionEl()).toBe('2');
-      expect(spy.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }

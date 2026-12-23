@@ -9,10 +9,10 @@ export function ChannelRowCounts({ muted, unread, mentionsOrReplies }: { muted: 
   return (
     <>
       {muted && <span aria-label={t('mobile.channel.muted')} title={t('mobile.channel.muted')} style={{ fontSize: 11 }}>🔕</span>}
-      {unread > 0 && <span className="ch-meta">{rowCount(unread)}</span>}
+      {unread > 0 && <span className="ch-meta" aria-label={t('shell.desktop.channels.unread', { count: unread })}>{rowCount(unread)}</span>}
       {mentionsOrReplies > 0 && (
         <span className="mention-pill" aria-label={t('mobile.channel.mentionsOrReplies', { count: mentionsOrReplies })}>
-          {rowCount(mentionsOrReplies)}
+          <span aria-hidden="true">@</span>{rowCount(mentionsOrReplies)}
         </span>
       )}
     </>

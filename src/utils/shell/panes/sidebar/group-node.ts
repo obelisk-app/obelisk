@@ -15,23 +15,18 @@ export function groupLabel(group: Pick<JsGroup, 'id' | 'name'>): string {
 }
 
 export interface GroupBadgeInput {
-  /** The row is the open channel: its own unread and mention counts are about to be cleared. */
-  readonly active: boolean;
   /** The person stopped following the channel: its traffic no longer asks for attention. */
-  readonly unfollowed: boolean;
+  readonly unfollowed?: boolean;
+  readonly muted: boolean;
   readonly unread: number;
-  readonly mentions: number;
-  readonly replies: number;
-  /** Mention cards still waiting to be seen; they show even on the open row. */
-  readonly mentionCards: number;
+  readonly mentionsOrReplies: number;
 }
 
 /** The two badges of a row: plain unread, and mentions-or-replies. */
 export function groupBadges(input: GroupBadgeInput): { unread: number; mentionsOrReplies: number } {
-  const showBadges = !input.active;
   return {
-    unread: showBadges && !input.unfollowed ? input.unread : 0,
-    mentionsOrReplies: Math.max(showBadges ? input.mentions + input.replies : 0, input.mentionCards),
+    unread: input.muted || input.unfollowed ? 0 : input.unread,
+    mentionsOrReplies: input.muted ? 0 : input.mentionsOrReplies,
   };
 }
 

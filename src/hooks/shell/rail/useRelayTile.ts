@@ -5,6 +5,7 @@ import { useMenuFocus } from '@/hooks/common/useMenuFocus';
 import { useBridge, useGroups } from '@/services/nostr-bridge';
 import { useNotificationsStore } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
+import { channelPrefKey, useChannelPrefsStore, isChannelMuted } from '@/store/chat/channel-prefs';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { faviconFor } from '@/services/relay/relay-info';
@@ -38,12 +39,12 @@ export function useRelayTile(
   const { copied, copy } = useCopyToClipboard();
   const myPubkey = useMyPubkey();
   // The bridge only has message data for the currently-active relay, so the
-  // highlights signal is meaningful on the active tile only. Cross-relay
-  // mention surveillance ships in a follow-up, see docs/architecture/read-state.md.
+  // highlights signal is meaningful on the active tile only.
   const bridge = useBridge();
   const relay = normalizeRelayUrl(url);
   const groups = useGroups(active);
-  const visible = useMemo(() => new Set(groups.map((g) => g.id)), [groups]);
+  const prefs = useChannelPrefsStore(s => s.prefs);
+  const visible = useMemo(() => new Set(groups.filter(g => !isChannelMuted(prefs[channelPrefKey(relay, g.id)] ?? {})).map(g => g.id)), [groups, prefs, relay]);
   const hasHighlights = useHasAnyHighlights(myPubkey, visible);
   const activeCards = useUnreadMentionCount(active ? relay : null, visible);
   const showHighlight = active && (hasHighlights || activeCards > 0);

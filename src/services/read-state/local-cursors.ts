@@ -3,6 +3,8 @@ import { LOCAL_READ_CURSOR_DB } from '@/constants/read-state/sync-options';
 import { useNotificationsStore } from '@/store/notifications';
 import { getRecord, openStore } from '@/lib/crypto/vault-idb';
 import { useReadStateStore, type RemoteReadState } from '@/store/read-state';
+import { mergeChannelReads } from '@/utils/chat/channel/channel-reads';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 
 const STORE = 'accounts';
 const SEEN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -31,12 +33,15 @@ function mergeCursors(stored: LocalReadState, incoming: LocalReadState): LocalRe
     }
     return result;
   };
+  const groupCursors = merge(stored.groupCursors, incoming.groupCursors);
   return {
+    channelReads: mergeChannelReads(stored.channelReads ?? {}, incoming.channelReads ?? {}),
+    channelMarkedAt: merge(stored.channelMarkedAt, incoming.channelMarkedAt),
     mentionCursors: merge(stored.mentionCursors, incoming.mentionCursors),
     seenMentions: Object.fromEntries(Object.entries(merge(stored.seenMentions, incoming.seenMentions))
       .filter(([, at]) => at > Date.now() - SEEN_RETENTION_MS)),
     dmCursors: merge(stored.dmCursors, incoming.dmCursors),
-    groupCursors: merge(stored.groupCursors, incoming.groupCursors),
+    groupCursors,
     inboxLastReadAt: Math.max(stored.inboxLastReadAt ?? 0, incoming.inboxLastReadAt ?? 0),
   };
 }
@@ -63,11 +68,17 @@ function applyReadState(value: LocalReadState): void {
     notifications.applyRemoteMentionCursor(relay, cursor);
   }
   for (const [relay, cards] of Object.entries(notifications.mentionsByRelay)) {
+    const byChannel = new Map<string, Set<string>>();
     for (const card of cards) {
-      if (!card.seen && value.seenMentions?.[JSON.stringify([relay, card.id])]) {
-        notifications.markMentionSeen(relay, card.id);
+      const key = relayChannelKey(relay, card.channelId);
+      if (!card.seen && (value.seenMentions?.[JSON.stringify([relay, card.id])]
+        || card.createdAt <= (value.channelMarkedAt?.[key] ?? 0) || value.channelReads?.[key]?.[card.id] === card.createdAt)) {
+        const ids = byChannel.get(card.channelId) ?? new Set<string>();
+        ids.add(card.id);
+        byChannel.set(card.channelId, ids);
       }
     }
+    for (const [channel, ids] of byChannel) notifications.markMentionsSeen(relay, channel, ids);
   }
 }
 
@@ -112,9 +123,9 @@ export function startLocalCursorSync(owner: string): () => void {
     void db.then((connection) => isCurrent() ? getRecord<LocalReadState>(connection, STORE, owner) : undefined)
       .then(apply).catch(() => {});
   };
-  const persist = ({ dmCursors, groupCursors, inboxLastReadAt }: RemoteReadState) => {
+  const persist = ({ dmCursors, groupCursors, channelReads, channelMarkedAt, inboxLastReadAt }: RemoteReadState) => {
     if (!isCurrent()) return;
-    const snapshot = { dmCursors, groupCursors, inboxLastReadAt, ...notificationReads() };
+    const snapshot = { dmCursors, groupCursors, channelReads, channelMarkedAt, inboxLastReadAt, ...notificationReads() };
     void db.then((connection) => commit(connection, owner, snapshot))
       .then((value) => {
         if (!isCurrent() || !value) return;
@@ -129,6 +140,7 @@ export function startLocalCursorSync(owner: string): () => void {
   const unsub = useReadStateStore.subscribe((next, previous) => {
     if (applying) return;
     if (next.dmCursors !== previous.dmCursors || next.groupCursors !== previous.groupCursors
+      || next.channelReads !== previous.channelReads || next.channelMarkedAt !== previous.channelMarkedAt
       || next.inboxLastReadAt !== previous.inboxLastReadAt) persist(next);
   });
   const unsubNotifications = useNotificationsStore.subscribe((next, previous) => {

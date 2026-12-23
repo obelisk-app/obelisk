@@ -40,7 +40,7 @@ export function useChannelActions(target: ChannelActionsTarget) {
     following,
     copied: copied !== null,
     markRead: () => {
-      useReadStateStore.getState().setGroupCursor(relayChannelKey(relay, channelId), Date.now());
+      useReadStateStore.getState().markAllAsRead([], [relayChannelKey(relay, channelId)], false);
       useNotificationsStore.getState().markChannelMentionsSeen(relay, channelId);
     },
     toggleFollow: () => store().setFollowing(relay, channelId, !following),

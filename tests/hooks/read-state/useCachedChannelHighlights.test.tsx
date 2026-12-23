@@ -14,6 +14,7 @@ import { act, render, screen } from '@testing-library/react';
 import { StateStore } from '@/services/nostr-bridge/common/state-store';
 import { BridgeProvider, type JsMessage } from '@/services/nostr-bridge';
 import { fakeBridge } from '@tests/support/fake-bridge';
+import { useNotificationsStore } from '@/store/notifications';
 
 const byGroup = new StateStore<Record<string, JsMessage[]>>({});
 const bridgeSubs = { opened: 0, closed: 0 };
@@ -41,7 +42,7 @@ function msg(id: string, createdAt: number, mentions: string[] = []): JsMessage 
 function Row({ groupId }: { groupId: string }) {
   renders.set(groupId, (renders.get(groupId) ?? 0) + 1);
   const h = useCachedChannelHighlights(groupId, ME);
-  return <span data-testid={groupId}>{`${h.unread}/${h.mentions}`}</span>;
+  return <span data-testid={groupId}>{`${h.unread}/${h.mentionsOrReplies}`}</span>;
 }
 
 function Sidebar() {
@@ -55,6 +56,7 @@ async function mountSidebar() {
 }
 
 beforeEach(() => {
+  useNotificationsStore.getState().reset();
   renders.clear();
   bridgeSubs.opened = 0;
   bridgeSubs.closed = 0;
@@ -64,6 +66,17 @@ beforeEach(() => {
 });
 
 describe('useCachedChannelHighlights render fan-out', () => {
+  it('only updates the affected row when a card arrives or is read', async () => {
+    await mountSidebar();
+    renders.clear();
+    const relay = 'wss://relay.test';
+    act(() => { useNotificationsStore.getState().pushMention({ id: 'new', relay, channelId: 'group-7', createdAt: 200000, senderPubkey: 's', preview: '' }); });
+    expect(screen.getByTestId('group-7')).toHaveTextContent('1/1');
+    act(() => useNotificationsStore.getState().markMentionSeen(relay, 'new'));
+    expect(screen.getByTestId('group-7')).toHaveTextContent('1/0');
+    expect(Object.fromEntries(renders)).toEqual({ 'group-7': 2 });
+  });
+
   it(`one new message re-renders exactly one of ${ROWS} rows`, async () => {
     await mountSidebar();
     expect(screen.getByTestId('group-7')).toHaveTextContent('1/0');
@@ -73,7 +86,7 @@ describe('useCachedChannelHighlights render fan-out', () => {
       byGroup.update((prev) => ({ ...prev, 'group-7': [...prev['group-7'], msg('new', 200, [ME])] }));
     });
 
-    expect(screen.getByTestId('group-7')).toHaveTextContent('2/1');
+    expect(screen.getByTestId('group-7')).toHaveTextContent('1/1');
     expect(Object.fromEntries(renders)).toEqual({ 'group-7': 1 });
   });
 

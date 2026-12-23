@@ -12,6 +12,7 @@ import { ChannelSettingsSheet } from '../../sheets/channel/ChannelSettingsSheet'
 import { ChannelComposer } from './ChannelComposer';
 import { ChannelHeaderBar } from './ChannelHeaderBar';
 import { ChannelTimeline } from './ChannelTimeline';
+import { useMentionSeen } from '@/hooks/read-state/useMentionSeen';
 
 /**
  * The phone channel: header, the timeline with history paging and the
@@ -36,6 +37,7 @@ export function ChannelScreen({
 }) {
   const t = useTranslations();
   const { composerRef, messagesRef, ...vm } = useChannelScreen({ groupId, openMsgActions, openProfile });
+  useMentionSeen(messagesRef, groupId, vm.messages);
 
   return (
     <FileDropZone
@@ -60,7 +62,7 @@ export function ChannelScreen({
       />
       <PublicCallPreview groupId={groupId} />
       <div className="messages-wrap relative flex min-h-0 flex-1 flex-col">
-        <div className="messages native-scroll-y" ref={messagesRef}>
+        <div className="messages native-scroll-y" data-channel-scroll={groupId} ref={messagesRef}>
           <ChannelTimeline
             items={vm.timeline}
             messagesStatus={vm.messagesStatus}

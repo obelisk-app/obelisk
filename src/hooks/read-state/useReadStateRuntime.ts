@@ -5,7 +5,6 @@ import { useConfiguredRelays, useCurrentRelayUrl, useGroups } from '@/services/n
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { useKeyedValue } from '@/hooks/common/useKeyedValue';
 import { useAutoMarkRead } from './useAutoMarkRead';
-import { useMentionSeen } from './useMentionSeen';
 import { useReadyToSync } from './useReadyToSync';
 import { useFaviconBadge } from '@/hooks/notifications/useFaviconBadge';
 import { armNotificationPermissionPrompt } from '@/services/notifications/permission-prompt';
@@ -50,6 +49,5 @@ export function useReadStateRuntime(): void {
   }, [readyToSync, myPubkey, relays, activeRelay]);
 
   useAutoMarkRead();
-  useMentionSeen();
   useFaviconBadge();
 }

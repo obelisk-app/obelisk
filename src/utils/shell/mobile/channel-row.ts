@@ -24,22 +24,6 @@ export function rowCount(n: number): string | number {
   return n > 99 ? '99+' : n;
 }
 
-/**
- * What a row asks attention for. An unfollowed channel's traffic stops
- * counting; its mentions still do. The mention cards survive a relay
- * switch, the loaded-message highlights do not, so the larger one wins.
- */
-export function rowAttention(
-  highlights: { unread: number; mentions: number; replies: number },
-  mentionCards: number,
-  unfollowed: boolean | undefined,
-): { unread: number; mentionsOrReplies: number } {
-  return {
-    unread: unfollowed ? 0 : highlights.unread,
-    mentionsOrReplies: Math.max(highlights.mentions + highlights.replies, mentionCards),
-  };
-}
-
 export function isVoiceKind(kind: string): boolean {
   return kind === 'voice' || kind === 'voice-sfu';
 }

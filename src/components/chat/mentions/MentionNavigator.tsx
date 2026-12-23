@@ -34,7 +34,7 @@ export interface MentionNavigatorProps {
 
 export default function MentionNavigator({ scrollRef, eventIds }: MentionNavigatorProps) {
   const t = useTranslations();
-  const { index, showJumpToLatest, goNext, goPrev, jumpToLatest } = useMentionNavigation(scrollRef, eventIds);
+  const { index, showJumpToLatest, goCurrent, goNext, goPrev, jumpToLatest } = useMentionNavigation(scrollRef, eventIds);
 
   const hasHighlights = eventIds.length > 0;
 
@@ -58,12 +58,12 @@ export default function MentionNavigator({ scrollRef, eventIds }: MentionNavigat
           >
             <ChevronUpIcon size={14} strokeWidth={2.5} />
           </Button>
-          <span className="px-1 tabular-nums">
+          <Button variant="bare" onClick={goCurrent} className="px-1 tabular-nums" aria-label={t('mobile.channel.mentionsOrReplies', { count: eventIds.length })}>
+            <span className="mr-1">@</span>
             <span className="font-semibold text-lc-green">{index + 1}</span>
             <span className="mx-1 text-lc-muted">/</span>
             <span>{eventIds.length}</span>
-            <span className="ml-1 text-lc-muted">{eventIds.length === 1 ? 'mention' : 'mentions'}</span>
-          </span>
+          </Button>
           <Button
             variant="ghost"
             size="icon"

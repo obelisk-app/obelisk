@@ -12,6 +12,7 @@ import { MessagesState } from '@/services/nostr-bridge/groups/message/state';
 import { groupFixture } from '@tests/support/mocks/nostr-bridge';
 import { MAX_BACKGROUND_MESSAGE_STREAMS } from '@/constants/nostr-bridge/groups';
 import { StateStore } from '@/services/nostr-bridge/common/state-store';
+import { getUnreadMentionCount, useNotificationsStore } from '@/store/notifications';
 import type { TrackedSub } from '@/services/nostr-bridge/facade/context';
 import type { JsGroup, RelayAccessState } from '@/services/nostr-bridge/common/types';
 
@@ -170,6 +171,19 @@ describe('groups/messages', () => {
 });
 
 describe('exact message loading', () => {
+  it('retires an unloaded mention on a matching author deletion, scoped to the channel', () => {
+    const { m } = setup();
+    const notifications = useNotificationsStore.getState();
+    notifications.reset();
+    notifications.pushMention({ relay: RELAY, id: 'old', channelId: 'g', createdAt: 2000, senderPubkey: 'author', preview: 'hi' });
+    m.removeDeleted('g', new Set(['old']), 'other');
+    m.removeDeleted('other', new Set(['old']), null);
+    expect(getUnreadMentionCount(RELAY)).toBe(1);
+    m.removeDeleted('g', new Set(['old']), 'author');
+    expect(getUnreadMentionCount(RELAY)).toBe(0);
+    notifications.reset();
+  });
+
   it('fetches old messages by id and channel from the active relay and ingests them', async () => {
     const { ctx, m, state } = setup();
     const query = vi.spyOn(ctx, 'queryRelaysWithConfidence').mockResolvedValue({ events: [msg('old', 1)], complete: true });

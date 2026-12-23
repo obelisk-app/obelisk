@@ -17,13 +17,17 @@ vi.mock('@/services/nostr-bridge', async () => {
   });
 });
 
-import { useMentionSeen } from '@/hooks/read-state/useMentionSeen';
-import { MENTION_MISSING_DWELL_MS, MENTION_SEEN_DWELL_MS } from '@/constants/read-state/mention-seen';
+import { useMentionSeen as useVisibleRows } from '@/hooks/read-state/useMentionSeen';
+import { useReadStateStore, READ_STATE_INITIAL } from '@/store/read-state';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
+import { MENTION_SEEN_DWELL_MS } from '@/constants/read-state/mention-seen';
 import { useChatStore } from '@/store/chat';
 import { NOTIFICATIONS_INITIAL, getUnreadMentionCount, useNotificationsStore } from '@/store/notifications';
 
 const ID = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
+const KEY = relayChannelKey(RELAY, 'ch1');
+const useMentionSeen = () => useVisibleRows({ current: document.body }, 'ch1', loaded.current);
 
 /** IntersectionObserver whose visibility the test drives. */
 class FakeIO {
@@ -63,6 +67,7 @@ describe('useMentionSeen', () => {
     vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
     document.body.innerHTML = '';
     useNotificationsStore.setState({ ...NOTIFICATIONS_INITIAL });
+    useReadStateStore.setState({ ...READ_STATE_INITIAL });
     useChatStore.setState({ activeChannelId: 'ch1', isNearBottom: true });
     loaded.current = [];
     for (const id of [ID, OTHER]) {
@@ -110,14 +115,15 @@ describe('useMentionSeen', () => {
     act(() => { showAll(el, 1); vi.advanceTimersByTime(5_000); });
     expect(getUnreadMentionCount(RELAY)).toBe(2);
     focused = true;
-    act(() => { vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS + 300); });
+    act(() => { window.dispatchEvent(new Event('focus')); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS + 300); });
     expect(getUnreadMentionCount(RELAY)).toBe(1);
   });
 
-  it('finds rows that render after the channel opened', () => {
+  it('finds rows that render after the channel opened', async () => {
     renderHook(() => useMentionSeen());
     act(() => { vi.advanceTimersByTime(1_000); });
     const el = row(ID);
+    await act(async () => {});
     act(() => { vi.advanceTimersByTime(300); });
     act(() => { showAll(el, 1); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS + 300); });
     expect(getUnreadMentionCount(RELAY)).toBe(1);
@@ -138,18 +144,68 @@ describe('useMentionSeen', () => {
     expect(getUnreadMentionCount(RELAY)).toBe(1);
   });
 
-  it('a card whose message is not in the loaded channel clears once the user watches the channel', () => {
-    // Channel loaded from t=1s onward; the mention (t=5s) should be there but isn't (deleted).
+  it('requires an uninterrupted dwell at the end of a tall row, separately from seeing the row', () => {
+    const ref = { current: row('scroller') };
+    const tall = row(ID);
+    ref.current.append(tall);
+    Object.defineProperties(ref.current, { scrollHeight: { value: 1700 }, clientHeight: { value: 800 } });
+    loaded.current = [messageFixture({ id: ID, createdAt: 5, pubkey: 'p' })];
+    renderHook(() => useVisibleRows(ref, 'ch1', loaded.current));
+    act(() => { showAll(tall, 0.35, 600); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS); });
+    expect(useReadStateStore.getState().channelReads[KEY][ID]).toBe(5000);
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBeUndefined();
+    const scroll = (top: number) => { ref.current.scrollTop = top; ref.current.dispatchEvent(new Event('scroll')); };
+    act(() => { scroll(900); vi.advanceTimersByTime(400); scroll(500); vi.advanceTimersByTime(100); scroll(900); vi.advanceTimersByTime(200); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBeUndefined();
+    act(() => { vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS - 200); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBe(5000);
+  });
+
+  it('keeps the original dwell through appends, then advances only to the witnessed incoming row', async () => {
+    const ref = { current: document.body };
+    const first = row(ID);
+    loaded.current = [messageFixture({ id: ID, pubkey: 'p', createdAt: 5 })];
+    const view = renderHook(() => useVisibleRows(ref, 'ch1', loaded.current));
+    act(() => { showAll(first, 1); vi.advanceTimersByTime(400); });
+    const own = row('own');
+    loaded.current = [...loaded.current, messageFixture({ id: 'own', pubkey: 'f'.repeat(64), createdAt: 10 })];
+    view.rerender();
+    await act(async () => {});
+    act(() => { showAll(own, 1); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS - 400); });
+    expect(useReadStateStore.getState().channelReads[KEY]).toEqual({ [ID]: 5000 });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBeUndefined();
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBe(5000);
+  });
+
+  it('restarts the row and bottom dwell when focus returns', () => {
+    const ref = { current: document.body };
+    const last = row(ID);
+    loaded.current = [messageFixture({ id: ID, pubkey: 'p', createdAt: 5 })];
+    renderHook(() => useVisibleRows(ref, 'ch1', loaded.current));
+    act(() => {
+      showAll(last, 1); vi.advanceTimersByTime(400);
+      focused = false; window.dispatchEvent(new Event('blur')); vi.advanceTimersByTime(2000);
+      focused = true; window.dispatchEvent(new Event('focus')); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS - 1);
+    });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBeUndefined();
+    expect(getUnreadMentionCount(RELAY)).toBe(2);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBe(5000);
+    expect(getUnreadMentionCount(RELAY)).toBe(1);
+  });
+
+  it('does not infer deletion from a gap between a search hit and the live timeline', () => {
     loaded.current = [messageFixture({ id: 'x'.repeat(64), createdAt: 1 }), messageFixture({ id: 'y'.repeat(64), createdAt: 9 })];
     renderHook(() => useMentionSeen());
-    act(() => { vi.advanceTimersByTime(MENTION_MISSING_DWELL_MS + 300); });
-    expect(useNotificationsStore.getState().mentionsByRelay[RELAY].find((m) => m.id === ID)?.seen).toBe(true);
+    act(() => { vi.advanceTimersByTime(6_000); });
+    expect(useNotificationsStore.getState().mentionsByRelay[RELAY].find((m) => m.id === ID)?.seen).toBeUndefined();
   });
 
   it('keeps a card whose message is older than the loaded window (scroll up / click the card to see it)', () => {
     loaded.current = [messageFixture({ id: 'x'.repeat(64), createdAt: 10 })];
     renderHook(() => useMentionSeen());
-    act(() => { vi.advanceTimersByTime(MENTION_MISSING_DWELL_MS * 3); });
+    act(() => { vi.advanceTimersByTime(6_000); });
     expect(useNotificationsStore.getState().mentionsByRelay[RELAY].find((m) => m.id === ID)?.seen).toBeUndefined();
   });
 
@@ -157,7 +213,30 @@ describe('useMentionSeen', () => {
     loaded.current = [messageFixture({ id: 'x'.repeat(64), createdAt: 1 })];
     focused = false;
     renderHook(() => useMentionSeen());
-    act(() => { vi.advanceTimersByTime(MENTION_MISSING_DWELL_MS * 3); });
+    act(() => { vi.advanceTimersByTime(6_000); });
     expect(useNotificationsStore.getState().mentionsByRelay[RELAY].find((m) => m.id === ID)?.seen).toBeUndefined();
+  });
+
+  it('records an individual read mid-history, and advances only when the last row is visible', () => {
+    const first = row(ID);
+    const last = row(OTHER);
+    loaded.current = [messageFixture({ id: ID, pubkey: 'p', createdAt: 5 }), messageFixture({ id: OTHER, pubkey: 'p', createdAt: 10 })];
+    const ref = { current: document.body };
+    renderHook(() => useVisibleRows(ref, 'ch1', loaded.current));
+    act(() => { showAll(first, 1); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBeUndefined();
+    expect(useReadStateStore.getState().channelReads[KEY][ID]).toBe(5000);
+    act(() => { showAll(last, 1); vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS); });
+    expect(useReadStateStore.getState().groupCursors[KEY]).toBe(10000);
+    expect(getUnreadMentionCount(RELAY)).toBe(1);
+  });
+
+  it('does not dismiss newer alerts outside a partial window, or a row in another scroller', () => {
+    const outside = row(ID);
+    const ref = { current: row('scroller') };
+    loaded.current = [messageFixture({ id: 'x', createdAt: 1 })];
+    renderHook(() => useVisibleRows(ref, 'ch1', loaded.current));
+    act(() => { showAll(outside, 1); vi.advanceTimersByTime(5000); });
+    expect(getUnreadMentionCount(RELAY)).toBe(2);
   });
 });

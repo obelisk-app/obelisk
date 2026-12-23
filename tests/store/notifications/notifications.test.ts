@@ -13,6 +13,7 @@ import {
 } from '@/store/notifications';
 import { NOTIFICATIONS_STORE_VERSION } from '@/store/notifications/notifications-persist';
 import { READ_STATE_INITIAL, useReadStateStore } from '@/store/read-state';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { CORRUPT_STATES, freshPubkey, readBlob, seedBlob } from '../persist-blob';
 
 const RELAY_A = 'wss://a.example';
@@ -34,6 +35,16 @@ describe('useNotificationsStore', () => {
   beforeEach(() => {
     useNotificationsStore.setState({ ...NOTIFICATIONS_INITIAL });
     useReadStateStore.setState({ ...READ_STATE_INITIAL });
+  });
+
+  it('keeps a late card quiet only for the exact witnessed event on that channel and relay', () => {
+    useReadStateStore.getState().readChannelRows(relayChannelKey(RELAY_A, 'ch1'), { m1: 2000, last: 5000 }, 5000);
+    const { pushMention } = useNotificationsStore.getState();
+    expect(pushMention(mention())).toBe(false);
+    expect(getUnreadMentionCount(RELAY_A)).toBe(0);
+    expect(pushMention(mention({ id: 'unseen' }))).toBe(true);
+    expect(pushMention(mention({ relay: RELAY_B }))).toBe(true);
+    expect(getUnreadMentionCount(RELAY_A)).toBe(1);
   });
 
   describe('registerRelay (first-connect floor)', () => {

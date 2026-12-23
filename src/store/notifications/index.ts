@@ -32,6 +32,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { quotaSafeLocalStorage } from '@/services/common/quota-safe-storage';
 import { createEnsureForAccount } from '../common/multi-account';
 import { useReadStateStore } from '../read-state';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { versionedPersist } from '../common/persist-version';
 import {
   NOTIFICATIONS_STORE_VERSION,
@@ -124,6 +125,7 @@ interface NotificationsActions {
   fillDmPreview: (id: string, preview: string) => boolean;
   /** The user actually saw mention `id` on `relay`. */
   markMentionSeen: (relay: string, id: string) => void;
+  markMentionsSeen: (relay: string, channel: string, ids: ReadonlySet<string>) => void;
   /** Channel right-click → "Mark as read": every card for that channel. */
   markChannelMentionsSeen: (relay: string, channelId: string) => void;
   /** Mark every mention on `relay` read (cursor := now). */
@@ -172,11 +174,14 @@ export const useNotificationsStore = create<NotificationsStore>()(
         if (n.createdAt <= (state.mentionCursorByRelay[n.relay] ?? 0)) return false;
         const existing = state.mentionsByRelay[n.relay] ?? [];
         if (existing.some((m) => m.id === n.id)) return false;
-        const next = [n, ...existing]
+        const key = relayChannelKey(n.relay, n.channelId);
+        const reads = useReadStateStore.getState();
+        const witnessed = reads.channelReads[key]?.[n.id] === n.createdAt || n.createdAt <= (reads.channelMarkedAt[key] ?? 0);
+        const next = [witnessed ? { ...n, seen: true } : n, ...existing]
           .sort((a, b) => b.createdAt - a.createdAt)
           .slice(0, MENTION_CAP_PER_RELAY);
         set({ mentionsByRelay: { ...state.mentionsByRelay, [n.relay]: next } });
-        return next.some((m) => m.id === n.id);
+        return !witnessed && next.some((m) => m.id === n.id);
       },
 
       pushDmNotification: (n) => {
@@ -221,6 +226,16 @@ export const useNotificationsStore = create<NotificationsStore>()(
           },
         };
       }),
+
+      markMentionsSeen: (relay, channel, ids) => {
+        const state = get();
+        const cards = state.mentionsByRelay[relay];
+        const matches = (card: MentionNotification) => card.channelId === channel && !card.seen && ids.has(card.id);
+        if (!cards?.some(matches)) return;
+        set({ mentionsByRelay: { ...state.mentionsByRelay,
+          [relay]: cards.map(card => matches(card) ? { ...card, seen: true } : card),
+        } });
+      },
 
       visitRail: (relay) => set((state) => ({
         railVisitedAt: { ...state.railVisitedAt, [relay]: Date.now() },

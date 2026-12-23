@@ -17,22 +17,22 @@ describe('groupLabel', () => {
 });
 
 describe('groupBadges', () => {
-  const base = { active: false, unfollowed: false, unread: 4, mentions: 1, replies: 2, mentionCards: 0 };
+  const base = { muted: false, unfollowed: false, unread: 4, mentionsOrReplies: 3 };
 
   it('counts unread and mentions plus replies on a row that is not open', () => {
     expect(groupBadges(base)).toEqual({ unread: 4, mentionsOrReplies: 3 });
   });
 
-  it('the open row shows only mention cards still unseen', () => {
-    expect(groupBadges({ ...base, active: true, mentionCards: 2 })).toEqual({ unread: 0, mentionsOrReplies: 2 });
+  it('the open row retains highlights while reading history', () => {
+    expect(groupBadges({ ...base, unread: 0 })).toEqual({ unread: 0, mentionsOrReplies: 3 });
   });
 
   it('an unfollowed channel drops its unread count but keeps mentions', () => {
     expect(groupBadges({ ...base, unfollowed: true })).toEqual({ unread: 0, mentionsOrReplies: 3 });
   });
 
-  it('takes the larger of the counted mentions and the cards', () => {
-    expect(groupBadges({ ...base, mentionCards: 9 }).mentionsOrReplies).toBe(9);
+  it('a muted channel suppresses its two badges', () => {
+    expect(groupBadges({ ...base, muted: true })).toEqual({ unread: 0, mentionsOrReplies: 0 });
   });
 });
 

@@ -84,5 +84,6 @@ export function useMentionNavigation(
     return () => window.removeEventListener('keydown', onKey);
   }, [goNext, goPrev]);
 
-  return { index, showJumpToLatest, goNext, goPrev, jumpToLatest };
+  const goCurrent = () => { if (eventIds[index]) scrollToId(scrollRef.current, eventIds[index]); };
+  return { index, showJumpToLatest, goCurrent, goNext, goPrev, jumpToLatest };
 }

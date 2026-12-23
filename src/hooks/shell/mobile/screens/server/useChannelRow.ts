@@ -2,9 +2,9 @@ import { useRef, useState, type MouseEvent } from 'react';
 import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { isChannelMuted, useChannelPref } from '@/store/chat/channel-prefs';
-import { useUnreadMentionCardsForChannel } from '@/hooks/notifications/useNotificationSelectors';
+import { groupBadges } from '@/utils/shell/panes/sidebar/group-node';
 import { useCachedChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
-import { isVoiceKind, rowAttention } from '@/utils/shell/mobile/channel-row';
+import { isVoiceKind } from '@/utils/shell/mobile/channel-row';
 
 /** A touch held this long opens the channel menu. */
 const LONG_PRESS_MS = 500;
@@ -20,7 +20,6 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
   const pref = useChannelPref(relay, group.id);
   const myPubkey = useMyPubkey();
   const highlights = useCachedChannelHighlights(group.id, myPubkey);
-  const mentionCards = useUnreadMentionCardsForChannel(relay, group.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressFired = useRef(false);
@@ -35,7 +34,7 @@ export function useChannelRow(group: JsGroup, subchannel?: boolean) {
       channelId: group.id,
       name: group.name ?? group.id.slice(0, 8),
       canFollow: !!subchannel || !!pref.unfollowed,
-      hasUnread: highlights.unread > 0 || mentionCards > 0,
+      hasUnread: highlights.unread > 0 || highlights.mentionsOrReplies > 0,
     },
     menuOpen,
     closeMenu: () => setMenuOpen(false),
@@ -68,13 +67,12 @@ export function useChannelRowBody(group: JsGroup) {
   const relay = useCurrentRelayUrl();
   const highlights = useCachedChannelHighlights(group.id, myPubkey);
   const pref = useChannelPref(relay, group.id);
-  const mentionCards = useUnreadMentionCardsForChannel(relay, group.id);
   const muted = isChannelMuted(pref);
   return {
     name: group.name ?? group.id.slice(0, 8),
     muted,
     // Unfollowed or muted: its traffic stops asking for attention.
     quietStyle: pref.unfollowed || muted ? { opacity: 0.55 } : undefined,
-    ...rowAttention(highlights, mentionCards, pref.unfollowed),
+    ...groupBadges({ ...highlights, muted, unfollowed: pref.unfollowed }),
   };
 }

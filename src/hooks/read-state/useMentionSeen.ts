@@ -1,166 +1,127 @@
 'use client';
 
-/**
- * Mark a mention card read only once the user has actually SEEN the message.
- *
- * The channel read cursor is the wrong signal for this: opening a channel
- * lands you at the bottom, the cursor jumps to the newest message, and a
- * mention twenty messages up counts as "read" without ever being on screen.
- * So a mention card carries its own `seen` flag, and this hook is the only
- * thing that sets it (besides the bell's explicit "mark read").
- *
- * "Seen" means: the message row (`[data-msg-id]`, rendered by both shells)
- * is at least {@link MENTION_SEEN_THRESHOLD} visible - or, for a message
- * taller than the viewport (image, long post), fills at least
- * {@link MENTION_SEEN_VIEWPORT_SHARE} of it - continuously for
- * {@link MENTION_SEEN_DWELL_MS}, while the tab is visible and focused.
- * IntersectionObserver accounts for clipping by the scroll container. A row
- * scrolled past in a flick, or on screen in a background tab, doesn't count.
- *
- * A card whose message doesn't exist in the channel (deleted, moderated,
- * never delivered) can never be seen; once the user has been watching the
- * channel at the bottom for {@link MENTION_MISSING_DWELL_MS} and the card
- * falls inside the loaded window, it's cleared - otherwise it would pin the
- * channel's `@` forever.
- *
- * Mounted once in `ReadStateRoot`; watches only the unseen mentions of the
- * channel currently open on the active relay.
- */
-
-import { useEffect, useMemo, useRef } from 'react';
-import { useCurrentRelayUrl, useMessages } from '@/services/nostr-bridge';
-import { isUserWatchingChannel } from '@/services/read-state/read-gates';
+import { useEffect, useRef, type RefObject } from 'react';
+import { useCurrentRelayUrl, type JsMessage } from '@/services/nostr-bridge';
+import { useMyPubkey } from '@/hooks/session/useSession';
 import { useChatStore } from '@/store/chat';
+import { useReadStateStore } from '@/store/read-state';
 import { useNotificationsStore } from '@/store/notifications';
-import { useMentionNotifications } from '@/hooks/notifications/useNotificationSelectors';
-import {
-  MENTION_SEEN_THRESHOLD,
-  MENTION_SEEN_VIEWPORT_SHARE,
-  MENTION_SEEN_DWELL_MS,
-  MENTION_MISSING_DWELL_MS,
-} from '@/constants/read-state/mention-seen';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
+import { MENTION_SEEN_THRESHOLD, MENTION_SEEN_VIEWPORT_SHARE, MENTION_SEEN_DWELL_MS } from '@/constants/read-state/mention-seen';
 
 const THRESHOLDS = Array.from({ length: 21 }, (_, i) => i / 20);
-const TICK_MS = 250;
-const HEX_ID = /^[0-9a-f]{64}$/i;
 
-function pageActive(): boolean {
-  if (typeof document === 'undefined') return false;
-  if (document.visibilityState !== 'visible') return false;
-  return typeof document.hasFocus !== 'function' || document.hasFocus();
+function watching(group: string) {
+  return document.visibilityState === 'visible' && document.hasFocus() && useChatStore.getState().activeChannelId === group;
 }
 
-export function useMentionSeen(): void {
+/** A visible row acknowledges just its ID. Reaching the actual end also
+ * advances the shared cursor. Live appends never reset another row's dwell. */
+export function useMentionSeen(ref: RefObject<HTMLElement | null>, group: string, messages: readonly JsMessage[]) {
   const relay = useCurrentRelayUrl();
-  const activeChannel = useChatStore((s) => s.activeChannelId);
-  const mentions = useMentionNotifications(relay);
-  // Loaded messages of the open channel - to tell "not rendered yet" from
-  // "doesn't exist". Read through a ref so a new message doesn't restart
-  // the observer.
-  const messages = useMessages(activeChannel ?? null);
-  const messagesRef = useRef(messages);
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
-  const pendingKey = useMemo(
-    () => mentions
-      .filter((m) => !m.seen && m.channelId === activeChannel && HEX_ID.test(m.id))
-      .map((m) => m.id)
-      .join(','),
-    [mentions, activeChannel],
-  );
+  const owner = useMyPubkey();
+  const active = useChatStore(s => s.activeChannelId === group);
+  const latest = useRef(messages);
+  useEffect(() => { latest.current = messages; }, [messages]);
 
   useEffect(() => {
-    if (!relay || !activeChannel || !pendingKey) return;
-    if (typeof IntersectionObserver === 'undefined') return;
-    const pending = new Set(pendingKey.split(','));
-    const createdAtById = new Map(
-      mentions.filter((m) => pending.has(m.id)).map((m) => [m.id, m.createdAt]),
-    );
-    const missingDwell = new Map<string, number>();
-    const elements = new Map<string, Element>();
-    const intersecting = new Set<string>();
-    const dwell = new Map<string, number>();
-
-    const io = new IntersectionObserver((entries) => {
+    const root = ref.current;
+    if (!root || !owner || !active || !relay || typeof IntersectionObserver === 'undefined') return;
+    const key = relayChannelKey(relay, group);
+    const visible = new Map<Element, number>();
+    // A tall row can be readable for a long time before its end comes into
+    // view. Give the bottom its own dwell, independent of that row's receipt.
+    let endId: string | undefined;
+    let endDue = Infinity;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    function updateEnd() {
+      const id = latest.current.at(-1)?.id;
+      const bottom = id && [...visible.keys()].some(row => row.getAttribute('data-msg-id') === id)
+        && root && root.scrollHeight - root.scrollTop - root.clientHeight <= 24;
+      const next = bottom ? id : undefined;
+      if (endId === next) return;
+      endId = next;
+      endDue = next ? Date.now() + MENTION_SEEN_DWELL_MS : Infinity;
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (stopped || !watching(group)) return;
+      updateEnd();
+      const due = Math.min(endDue, ...visible.values());
+      if (Number.isFinite(due)) timer = setTimeout(commit, Math.max(0, due - Date.now()));
+    }
+    function commit() {
+      if (stopped || !root?.isConnected || !watching(group) || !relay) return;
+      const ids = new Set<string>();
+      for (const [row, due] of visible) {
+        if (!root.contains(row)) { visible.delete(row); continue; }
+        if (due > Date.now()) continue;
+        ids.add((row as HTMLElement).dataset.msgId!);
+        visible.set(row, Infinity);
+      }
+      updateEnd();
+      const list = latest.current;
+      const state = useReadStateStore.getState();
+      const receipts = state.channelReads[key];
+      const seen = Object.fromEntries(list.filter(m => ids.has(m.id) && m.pubkey !== owner && receipts?.[m.id] !== m.createdAt * 1000)
+        .map(m => [m.id, m.createdAt * 1000]));
+      // An outgoing final row may have appeared after the incoming one was
+      // seen. It cannot acknowledge an incoming message we never witnessed.
+      const atEnd = endId && (endDue <= Date.now() || endDue === Infinity);
+      if (atEnd) endDue = Infinity;
+      const incoming = atEnd && list.findLast(m => m.pubkey !== owner);
+      const through = incoming && (ids.has(incoming.id) || receipts?.[incoming.id] === incoming.createdAt * 1000)
+        ? Math.min(Date.now(), incoming.createdAt * 1000) : 0;
+      if (through > (state.groupCursors[key] ?? 0) || Object.keys(seen).length) state.readChannelRows(key, seen, through);
+      useNotificationsStore.getState().markMentionsSeen(relay, group, ids);
+      schedule();
+    }
+    const io = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset?.msgId;
-        if (!id) continue;
-        const viewport = entry.rootBounds?.height
-          ?? (typeof window !== 'undefined' ? window.innerHeight : 0);
-        const coversViewport = viewport > 0
-          && entry.intersectionRect.height >= viewport * MENTION_SEEN_VIEWPORT_SHARE;
-        if (entry.isIntersecting && (entry.intersectionRatio >= MENTION_SEEN_THRESHOLD || coversViewport)) {
-          intersecting.add(id);
-        } else {
-          intersecting.delete(id);
-        }
+        const height = entry.rootBounds?.height ?? root.clientHeight;
+        const tall = height > 0 && entry.intersectionRect.height >= height * MENTION_SEEN_VIEWPORT_SHARE;
+        if (entry.isIntersecting && (entry.intersectionRatio >= MENTION_SEEN_THRESHOLD || tall)) {
+          if (!visible.has(entry.target)) visible.set(entry.target, Date.now() + MENTION_SEEN_DWELL_MS);
+        } else visible.delete(entry.target);
       }
-    }, { threshold: THRESHOLDS });
-
-    // Rows mount after messages load and can re-mount; re-resolve every tick.
-    const attach = () => {
-      for (const id of pending) {
-        const el = document.querySelector(`[data-msg-id="${id}"]`);
-        const prev = elements.get(id);
-        if (el === prev) continue;
-        if (prev) io.unobserve(prev);
-        intersecting.delete(id);
-        dwell.delete(id);
-        if (el) {
-          elements.set(id, el);
-          io.observe(el);
-        } else {
-          elements.delete(id);
-        }
+      schedule();
+    }, { root, threshold: THRESHOLDS });
+    const observe = (node: Node) => {
+      if (node instanceof HTMLElement && node.dataset.msgId) io.observe(node);
+    };
+    root.querySelectorAll('[data-msg-id]').forEach(observe);
+    const rows = new MutationObserver(records => {
+      for (const record of records) {
+        record.removedNodes.forEach(node => {
+          if (node instanceof HTMLElement && node.dataset.msgId) { visible.delete(node); io.unobserve(node); }
+        });
+        record.addedNodes.forEach(observe);
       }
+      schedule();
+    });
+    rows.observe(root, { childList: true });
+    const reset = () => {
+      endId = undefined;
+      endDue = Infinity;
+      for (const row of visible.keys()) visible.set(row, Date.now() + MENTION_SEEN_DWELL_MS);
+      schedule();
     };
-
-    const markSeen = (id: string) => {
-      pending.delete(id);
-      const el = elements.get(id);
-      if (el) io.unobserve(el);
-      useNotificationsStore.getState().markMentionSeen(relay, id);
+    const scrollEnd = () => {
+      if (endId || root.scrollHeight - root.scrollTop - root.clientHeight <= 24) schedule();
     };
-
-    const tick = () => {
-      attach();
-      const active = pageActive();
-      const watching = isUserWatchingChannel(activeChannel);
-      const loaded = messagesRef.current ?? [];
-      const oldestMs = loaded.length > 0 ? loaded[0].createdAt * 1000 : Infinity;
-      for (const id of Array.from(pending)) {
-        // Nothing on screen for it, and nothing that could be: the channel is
-        // loaded past its timestamp and the message isn't there.
-        const absent = !elements.has(id)
-          && (createdAtById.get(id) ?? 0) >= oldestMs
-          && !loaded.some((m) => m.id === id);
-        if (absent && watching) {
-          const total = (missingDwell.get(id) ?? 0) + TICK_MS;
-          if (total >= MENTION_MISSING_DWELL_MS) {
-            markSeen(id);
-            continue;
-          }
-          missingDwell.set(id, total);
-        } else {
-          missingDwell.delete(id);
-        }
-        if (!active || !intersecting.has(id)) {
-          dwell.delete(id);
-          continue;
-        }
-        const total = (dwell.get(id) ?? 0) + TICK_MS;
-        if (total >= MENTION_SEEN_DWELL_MS) markSeen(id);
-        else dwell.set(id, total);
-      }
-    };
-
-    attach();
-    const timer = setInterval(tick, TICK_MS);
+    root.addEventListener('scroll', scrollEnd, { passive: true });
+    window.addEventListener('focus', reset);
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', reset);
     return () => {
-      clearInterval(timer);
-      io.disconnect();
+      stopped = true;
+      clearTimeout(timer);
+      io.disconnect(); rows.disconnect();
+      root.removeEventListener('scroll', scrollEnd);
+      window.removeEventListener('focus', reset);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', reset);
     };
-    // `mentions` is read only for the pending cards' timestamps, which are
-    // immutable per id; `pendingKey` already captures which ids matter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relay, activeChannel, pendingKey]);
+  }, [ref, active, group, owner, relay]);
 }

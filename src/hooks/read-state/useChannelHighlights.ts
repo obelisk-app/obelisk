@@ -7,45 +7,44 @@
  */
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useNotificationsStore } from '@/store/notifications';
 import { useCurrentRelayUrl, useMessages, useMessagesByGroup } from '@/services/nostr-bridge';
 import { useReadStateStore } from '@/store/read-state';
 import {
-  channelHasMention,
-  computeChannelHighlights,
+  channelAttention,
   effectiveCursor,
-  type ChannelHighlights,
 } from '@/services/read-state/selectors';
-import { EMPTY_HIGHLIGHTS } from '@/constants/read-state/selectors';
+import { useMentionCursor, useMentionNotifications } from '@/hooks/notifications/useNotificationSelectors';
+import type { JsMessage } from '@/services/nostr-bridge';
 import { useCachedGroupMessages } from './useCachedGroupMessages';
 
 export function useChannelHasMention(
   groupId: string | null | undefined,
   ownPubkey: string | null,
 ): boolean {
+  return useChannelHighlights(groupId, ownPubkey).eventIds.length > 0;
+}
+
+function useAttention(groupId: string | null | undefined, owner: string | null, messages?: readonly JsMessage[]) {
   const relay = useCurrentRelayUrl();
-  const messages = useMessages(groupId ?? null);
-  const stored = useReadStateStore((s) =>
-    relay && groupId ? s.groupCursors[relayChannelKey(relay, groupId)] : undefined,
-  );
-  return useMemo(() => {
-    if (!groupId || !messages || messages.length === 0) return false;
-    return channelHasMention(messages, effectiveCursor(stored), ownPubkey);
-  }, [groupId, messages, stored, ownPubkey]);
+  const key = relay && groupId ? relayChannelKey(relay, groupId) : '';
+  const stored = useReadStateStore(s => s.groupCursors[key]);
+  const seen = useReadStateStore(s => s.channelReads[key]);
+  // A card arriving in a busy channel should not wake every sidebar row.
+  const cards = useNotificationsStore(useShallow(s =>
+    relay ? s.mentionsByRelay[relay]?.filter(card => card.channelId === groupId) ?? [] : []));
+  const cursor = useMentionCursor(relay);
+  return useMemo(() => channelAttention(messages ?? [], groupId ?? '', owner, effectiveCursor(stored), seen, cards, cursor),
+    [messages, groupId, owner, stored, seen, cards, cursor]);
 }
 
 export function useChannelHighlights(
   groupId: string | null | undefined,
   ownPubkey: string | null,
-): ChannelHighlights {
-  const relay = useCurrentRelayUrl();
+) {
   const messages = useMessages(groupId ?? null);
-  const stored = useReadStateStore((s) =>
-    relay && groupId ? s.groupCursors[relayChannelKey(relay, groupId)] : undefined,
-  );
-  return useMemo(() => {
-    if (!groupId || !messages || messages.length === 0) return EMPTY_HIGHLIGHTS;
-    return computeChannelHighlights(messages, effectiveCursor(stored), ownPubkey);
-  }, [groupId, messages, stored, ownPubkey]);
+  return useAttention(groupId, ownPubkey, messages);
 }
 
 /**
@@ -60,38 +59,32 @@ export function useChannelHighlights(
 export function useCachedChannelHighlights(
   groupId: string | null | undefined,
   ownPubkey: string | null,
-): ChannelHighlights {
-  const relay = useCurrentRelayUrl();
+) {
   const messages = useCachedGroupMessages(groupId);
-  const stored = useReadStateStore((s) =>
-    relay && groupId ? s.groupCursors[relayChannelKey(relay, groupId)] : undefined,
-  );
-  return useMemo(() => {
-    if (!groupId || !messages || messages.length === 0) return EMPTY_HIGHLIGHTS;
-    return computeChannelHighlights(messages, effectiveCursor(stored), ownPubkey);
-  }, [groupId, messages, stored, ownPubkey]);
+  return useAttention(groupId, ownPubkey, messages);
 }
 
 /**
  * `true` when ANY currently-loaded channel has unread mentions or replies.
  * Used by the ServerRail to overlay an `@`-icon on the active relay tile.
  *
- * Limitation: only reflects channels the bridge has messages for, i.e.
- * the active relay. Inactive relays don't get a badge until cross-relay
- * mention-watch ships in a follow-up PR.
+ * The tile checks cards outside loaded history and inactive relays separately.
  */
 export function useHasAnyHighlights(ownPubkey: string | null, visible?: ReadonlySet<string>): boolean {
   const relay = useCurrentRelayUrl();
   const byGroup = useMessagesByGroup();
   const cursors = useReadStateStore((s) => s.groupCursors);
+  const reads = useReadStateStore(s => s.channelReads);
+  const cards = useMentionNotifications(relay);
+  const cursor = useMentionCursor(relay);
   return useMemo(() => {
     for (const groupId of Object.keys(byGroup)) {
       if (visible && !visible.has(groupId)) continue;
       const list = byGroup[groupId];
       if (!list || list.length === 0) continue;
-      const h = computeChannelHighlights(list, effectiveCursor(relay ? cursors[relayChannelKey(relay, groupId)] : undefined), ownPubkey);
-      if (h.mentions > 0 || h.replies > 0) return true;
+      const key = relay ? relayChannelKey(relay, groupId) : '';
+      if (channelAttention(list, groupId, ownPubkey, effectiveCursor(cursors[key]), reads[key], cards, cursor).mentionsOrReplies) return true;
     }
     return false;
-  }, [byGroup, cursors, ownPubkey, relay, visible]);
+  }, [byGroup, cursors, ownPubkey, relay, visible, reads, cards, cursor]);
 }

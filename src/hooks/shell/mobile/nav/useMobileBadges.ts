@@ -2,10 +2,10 @@ import { useEffect, useMemo } from 'react';
 import { useConfiguredRelays, useGroups, useMessagesByGroup } from '@/services/nostr-bridge';
 import { useTotalDMUnread } from '@/hooks/read-state/useUnreadCounts';
 import { useLockedDmCount, useMentionNotifications } from '@/hooks/notifications/useNotificationSelectors';
-import { effectiveCursor } from '@/services/read-state/selectors';
+import { channelAttention, effectiveCursor } from '@/services/read-state/selectors';
 import { isMentionRead, useNotificationsStore } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
-import { channelPrefKey, useChannelPrefsStore } from '@/store/chat/channel-prefs';
+import { channelPrefKey, useChannelPrefsStore, isChannelMuted } from '@/store/chat/channel-prefs';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 
@@ -17,6 +17,7 @@ export function useMobileBadges(current: string | null, ownPubkey: string | null
   const groups = useGroups();
   const messages = useMessagesByGroup();
   const cursors = useReadStateStore(s => s.groupCursors);
+  const seen = useReadStateStore(s => s.channelReads);
   const prefs = useChannelPrefsStore(s => s.prefs);
   const cards = useNotificationsStore(s => s.mentionsByRelay);
   const read = useNotificationsStore(s => s.mentionCursorByRelay);
@@ -32,26 +33,27 @@ export function useMobileBadges(current: string | null, ownPubkey: string | null
     for (const url of new Set(configured.map(normalizeRelayUrl))) {
       if (url === relay) continue;
       const after = Math.max(visited?.[url] ?? 0, read[url] ?? 0);
-      for (const card of cards[url] ?? []) if (!isMentionRead(card, after)) total++;
+      for (const card of cards[url] ?? []) {
+        if (!isMentionRead(card, after) && !isChannelMuted(prefs[channelPrefKey(url, card.channelId)] ?? {})) total++;
+      }
     }
     return total;
-  }, [configured, relay, visited, cards, read]);
+  }, [configured, relay, visited, cards, read, prefs]);
 
   const activeUnread = useMemo(() => {
     if (!relay || !ownPubkey) return 0;
-    // A reply may be both a persisted notification and a loaded message.
-    const ids = new Set<string>();
-    for (const card of activeCards) if (!isMentionRead(card, read[relay] ?? 0)) ids.add(card.id);
-    for (const { id } of groups) {
-      const list = messages[id];
-      if (!list?.length || prefs[channelPrefKey(relay, id)]?.unfollowed) continue;
-      const cursor = effectiveCursor(cursors[relayChannelKey(relay, id)]);
-      for (let i = list.length - 1; i >= 0 && list[i].createdAt * 1000 > cursor; i--) {
-        if (list[i].pubkey !== ownPubkey) ids.add(list[i].id);
-      }
+    const channels = new Set(groups.map(g => g.id));
+    for (const card of activeCards) channels.add(card.channelId);
+    let total = 0;
+    for (const id of channels) {
+      const pref = prefs[channelPrefKey(relay, id)];
+      if (isChannelMuted(pref ?? {})) continue;
+      const key = relayChannelKey(relay, id);
+      const counts = channelAttention(messages[id] ?? [], id, ownPubkey, effectiveCursor(cursors[key]), seen[key], activeCards, read[relay] ?? 0);
+      total += counts.mentionsOrReplies + (pref?.unfollowed ? 0 : counts.unread);
     }
-    return ids.size;
-  }, [relay, ownPubkey, groups, messages, cursors, prefs, activeCards, read]);
+    return total;
+  }, [relay, ownPubkey, groups, messages, cursors, seen, prefs, activeCards, read]);
 
   const dmBadge = useTotalDMUnread() + useLockedDmCount();
   return { dmBadge, serverBadge: activeUnread + backgroundPings, backgroundPings };

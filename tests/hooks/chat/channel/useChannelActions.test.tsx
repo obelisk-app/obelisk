@@ -46,6 +46,18 @@ describe('useChannelActions', () => {
     expect(result.current.following).toBe(true);
   });
 
+  it('keeps a delayed card dismissed only when that specific channel was explicitly marked read', () => {
+    const { result } = renderHook(() => useChannelActions(target));
+    act(() => result.current.markRead());
+    const { pushMention } = useNotificationsStore.getState();
+    const card = { id: 'late', relay: R, channelId: target.channelId, senderPubkey: 'p', preview: '', createdAt: 5_000 };
+    expect(pushMention(card)).toBe(false);
+    expect(pushMention({ ...card, id: 'other', channelId: 'other' })).toBe(true);
+    expect(pushMention({ ...card, relay: 'wss://other.test' })).toBe(true);
+    expect(pushMention({ ...card, id: 'new', createdAt: Date.now() + 1_000 })).toBe(true);
+    expect(useReadStateStore.getState().inboxLastReadAt).toBe(0);
+  });
+
   it('mute(ms) arms a deadline from now, mute(MUTED_FOREVER) is the sentinel, unmute clears it', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-05T12:00:00Z'));

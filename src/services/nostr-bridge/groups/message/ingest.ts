@@ -1,4 +1,5 @@
 import { useChannelPrefsStore } from '@/store/chat/channel-prefs';
+import { useNotificationsStore } from '@/store/notifications';
 /**
  * Kind 9 into a channel's store (round 4 plan, step 14): dedupe, the
  * optimistic placeholder replaced in place, the debounced cache flush, the
@@ -143,6 +144,15 @@ export class MessageIngest {
       return { ...all, [groupId]: next };
     });
     if (removed.size > 0) this.scheduleCacheFlush(groupId);
+    // A single old search hit can leave a gap in a partial timeline. Only
+    // retire a missing card on a deletion validated by the moderation path.
+    const relay = this.ctx.currentRelayUrl.get();
+    const notifications = useNotificationsStore.getState();
+    const cards = notifications.mentionsByRelay[relay];
+    if (cards?.length) {
+      const deleted = cards.filter(c => c.channelId === groupId && ids.has(c.id) && (author === null || c.senderPubkey === author));
+      if (deleted.length) notifications.markMentionsSeen(relay, groupId, new Set(deleted.map(c => c.id)));
+    }
     return removed;
   }
 

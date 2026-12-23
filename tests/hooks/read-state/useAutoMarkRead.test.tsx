@@ -142,7 +142,7 @@ describe('useAutoMarkRead', () => {
     expect(useReadStateStore.getState().dmCursors['alice']).toBe(500_000);
   });
 
-  it('advances the channel cursor when watching + nearBottom', () => {
+  it('keeps the channel cursor until a timeline actually renders the messages', () => {
     mockState.channelMessages = {
       g1: [
         { id: 'a', pubkey: 'someone', content: 'hi', createdAt: 50, kind: 9, replyToId: null, mentions: [] },
@@ -153,7 +153,7 @@ describe('useAutoMarkRead', () => {
 
     renderHook(() => useAutoMarkRead());
 
-    expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(150_000);
+    expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBeUndefined();
   });
 
   it('does not advance the channel cursor when scrolled up', () => {

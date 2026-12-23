@@ -42,13 +42,14 @@ export function useChannelUnreadCount(
 ): number {
   const relay = useCurrentRelayUrl();
   const messages = useMessages(groupId ?? null);
+  const seen = useReadStateStore(s => relay && groupId ? s.channelReads[relayChannelKey(relay, groupId)] : undefined);
   const stored = useReadStateStore((s) =>
     relay && groupId ? s.groupCursors[relayChannelKey(relay, groupId)] : undefined,
   );
   return useMemo(() => {
     if (!groupId || !messages || messages.length === 0) return 0;
-    return countChannelUnread(messages, effectiveCursor(stored), ownPubkey);
-  }, [groupId, messages, stored, ownPubkey]);
+    return countChannelUnread(messages, effectiveCursor(stored), ownPubkey, seen);
+  }, [groupId, messages, stored, ownPubkey, seen]);
 }
 
 /**
@@ -60,13 +61,15 @@ export function useTotalChannelUnread(ownPubkey: string | null): number {
   const relay = useCurrentRelayUrl();
   const byGroup = useMessagesByGroup();
   const cursors = useReadStateStore((s) => s.groupCursors);
+  const seen = useReadStateStore(s => s.channelReads);
   return useMemo(() => {
     let total = 0;
     for (const groupId of Object.keys(byGroup)) {
       const list = byGroup[groupId];
       if (!list || list.length === 0) continue;
-      total += countChannelUnread(list, effectiveCursor(relay ? cursors[relayChannelKey(relay, groupId)] : undefined), ownPubkey);
+      const key = relay ? relayChannelKey(relay, groupId) : '';
+      total += countChannelUnread(list, effectiveCursor(cursors[key]), ownPubkey, seen[key]);
     }
     return total;
-  }, [byGroup, cursors, ownPubkey, relay]);
+  }, [byGroup, cursors, ownPubkey, relay, seen]);
 }

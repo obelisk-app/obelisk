@@ -9,6 +9,11 @@ const messages = [
 ];
 
 describe('channelInitialAnchorFromCursor', () => {
+  it('skips witnessed rows but still lands on a late event from the cursor second', () => {
+    expect(channelInitialAnchorFromCursor(messages, 150_000, 'me', { m3: 300_000 })).toEqual({ kind: 'message', messageId: 'm4' });
+    expect(channelInitialAnchorFromCursor(messages, 300_000, 'me', { sibling: 300_000 })).toEqual({ kind: 'message', messageId: 'm3' });
+  });
+
   it('defaults fresh channels without a cursor to the latest messages', () => {
     expect(channelInitialAnchorFromCursor(messages, undefined, 'me')).toEqual({ kind: 'bottom' });
     expect(channelInitialAnchorFromCursor(messages, 0, 'me')).toEqual({ kind: 'bottom' });

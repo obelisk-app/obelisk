@@ -10,6 +10,7 @@ import type { ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
 import { LazyNewGameModal } from '../../mounts/lazy-mounts';
 import { ChannelMessageList } from './ChannelMessageList';
 import { ChatComposer } from './ChatComposer';
+import { useMentionSeen } from '@/hooks/read-state/useMentionSeen';
 
 /**
  * A channel's text: the scrolling message list with its history status and
@@ -24,6 +25,7 @@ export function ChannelTextBody({ vm, scrollRef, composerRef }: {
   composerRef: RefObject<ComposerHandle | null>;
 }) {
   const t = useTranslations();
+  useMentionSeen(scrollRef, vm.groupId, vm.messages);
   return (
     <>
       <PublicCallPreview groupId={vm.groupId} />
@@ -32,7 +34,7 @@ export function ChannelTextBody({ vm, scrollRef, composerRef }: {
           `pt-14`: the history pill below floats over the top of this list
           (top 12px, at least 32px tall), so the first message starts under it.
         */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 pt-14 pb-4" data-testid={vm.messagesVisible ? undefined : 'messages-gated-by-auth'}>
+        <div ref={scrollRef} data-channel-scroll={vm.groupId} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-14 pb-4" data-testid={vm.messagesVisible ? undefined : 'messages-gated-by-auth'}>
           <ChannelMessageList
             groupId={vm.groupId}
             group={vm.group}
