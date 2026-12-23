@@ -1,6 +1,14 @@
+import type { Messages } from 'next-intl';
+
+type ReleaseKey = Exclude<keyof Messages['settings']['releases'], 'version' | 'available' | 'planned' | 'next'>;
+type WebRelease = {
+  readonly title: ReleaseKey;
+  readonly changes: readonly ReleaseKey[];
+} & ({ readonly version: 'next'; readonly status: 'planned' } | { readonly version: string; readonly status: 'available' });
+
 /** Newest first. Published identifiers are immutable. See docs/operations/release-notes.md. */
-export const WEB_RELEASES = [
-  { version: 'next', status: 'planned', title: 'channels', changes: ['names', 'badges', 'speed', 'searchJump'] },
+export const WEB_RELEASES: readonly WebRelease[] = [
+  { version: 'c998f31f', status: 'available', title: 'channels', changes: ['names', 'badges', 'speed', 'searchJump', 'previews'] },
   { version: 'b670e94b', status: 'available', title: 'guest', changes: ['login', 'confirm'] },
   { version: '6cf9d10b', status: 'available', title: 'guides', changes: ['art'] },
 ] as const;

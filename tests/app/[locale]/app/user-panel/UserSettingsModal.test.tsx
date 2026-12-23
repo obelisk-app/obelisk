@@ -31,12 +31,14 @@ function mount(onDone = vi.fn()) {
 }
 
 describe('UserSettingsModal', () => {
-  it('lists available builds separately from upcoming improvements', () => {
+  it('shows the shipped channel changes alongside earlier releases', () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
       setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
     expect(screen.getByText('Web · b670e94b').closest('article')).toHaveTextContent('Available');
-    expect(screen.getByText('Web · Next version').closest('article')).toHaveTextContent('In development');
+    const channels = screen.getByText('Web · c998f31f').closest('article');
+    expect(channels).toHaveTextContent('Available');
+    expect(channels).toHaveTextContent('Search highlights matches in context');
   });
 
   it('closes from a neutral ghost button, not a red one', () => {

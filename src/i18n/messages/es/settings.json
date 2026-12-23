@@ -178,6 +178,7 @@
     "badges": "El contador @ suma cada mención o respuesta una sola vez. Al leer un mensaje anterior, los nuevos quedan pendientes.",
     "speed": "Los canales con mucho movimiento abren más rápido y responden mejor mientras se cargan los perfiles.",
     "searchJump": "La búsqueda resalta las coincidencias en contexto. Al abrir un resultado o una respuesta, el encabezado y el cuadro de escritura quedan en su lugar.",
+    "previews": "Los enlaces compartidos muestran una vista previa con el autor, el texto y las imágenes disponibles. El símbolo de Bitcoin (₿) ya se ve correctamente.",
     "guest": "Iniciá sesión desde una publicación pública",
     "login": "Elegí una acción en una publicación, un perfil o una etiqueta para iniciar sesión sin salir de la página.",
     "confirm": "Después de entrar, volvé a elegir la acción cuando quieras realizarla.",

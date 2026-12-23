@@ -6,7 +6,7 @@ Open **Settings > Whatâ€™s new** on desktop or **Settings > Preferences > Whatâ€
 
 - [WEB_RELEASES](../../src/constants/settings/releases.ts) sets display order, identifiers, status and translation keys. The first published entry is the latest published version. A single optional draft goes above it.
 - `src/i18n/messages/{en,es,pt}/settings.json` contains `releases` (headings, status, version format and bullets) and `section.releases` (navigation). The same keys and ICU arguments must exist in each locale.
-- Published identifiers are the first eight hexadecimal characters of the Git commit deployed to production. Confirm the full revision against the deployment record before shortening it. `next` is reserved for the draft. Android uses its own `versionCode` and release list in the native repository.
+- Published identifiers are the first eight hexadecimal characters of the Git revision containing the shipped changes. For a release that ends with a notes-only commit, use its parent on `main`. For example, `c998f31f` contains the channel changes. Keep the full deployed revision in the deployment record. `next` is reserved for the draft. Android uses its own `versionCode` and release list in the native repository.
 
 ## Record a change
 
@@ -18,7 +18,7 @@ Open **Settings > Whatâ€™s new** on desktop or **Settings > Preferences > Whatâ€
    { version: 'next', status: 'planned', title: 'channels', changes: ['names', 'badges', 'speed', 'searchJump'] },
    ```
 
-4. After verifying a production deployment, move **only the shipped bullets** to an `available` entry with that deployment's identifier. Leave unfinished work in `next`; remove an empty draft. This records a known deployment in the next web build and avoids guessing the hash of a commit that contains its own notes. Never label a branch or a staging build as available.
+4. When cutting the production release on `main`, verify the feature revision and move **only the shipped bullets** to an `available` entry in a final notes-only commit. Leave unfinished work in `next`; remove an empty draft. Check the parent with `git rev-parse HEAD^` and check that `git diff --name-only HEAD^ HEAD` contains only notes, their tests and documentation. Never promote a staging-only change. Verify the deployed `main` revision and the bundled notes together.
 5. Preserve older entries in newest-first order. On rollback, correct the availability claim and move any withdrawn feature back to the draft. Keep published identifiers attached to their original changes. Updating these files does not deploy anything.
 
 ## Check before publishing
