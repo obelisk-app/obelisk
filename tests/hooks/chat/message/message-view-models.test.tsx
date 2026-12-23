@@ -93,13 +93,18 @@ describe('useForwardMessageModal', () => {
 });
 
 describe('useMessageContent', () => {
-  it('hoists YouTube links into embeds, and loads the markdown renderer', async () => {
-    const { result } = renderHook(
-      () => useMessageContent({ content: 'see https://youtu.be/dQw4w9WgXcQ' }),
-      { wrapper: bridgeWrapper(fakeBridge()) },
+  it('hoists YouTube links and loads the renderer when the remaining caption uses Markdown', async () => {
+    const url = 'https://youtu.be/dQw4w9WgXcQ';
+    const { result, rerender } = renderHook(
+      (caption: string) => useMessageContent({ content: `${caption} ${url}` }),
+      { wrapper: bridgeWrapper(fakeBridge()), initialProps: 'see' },
     );
-    expect(result.current.youtube).toEqual([{ url: 'https://youtu.be/dQw4w9WgXcQ', id: 'dQw4w9WgXcQ' }]);
+    expect(result.current.youtube).toEqual([{ url, id: 'dQw4w9WgXcQ' }]);
     expect(result.current.media.show).toBe(true);
+    expect(result.current).toMatchObject({ text: 'see', plain: true, renderMarkdown: null });
+    rerender('**see**');
+    expect(result.current).toMatchObject({ text: '**see**', plain: false });
+    expect(result.current.youtube).toEqual([{ url, id: 'dQw4w9WgXcQ' }]);
     await waitFor(() => expect(result.current.renderMarkdown).not.toBeNull());
   });
 });

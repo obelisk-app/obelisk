@@ -48,7 +48,7 @@ function mount({
 beforeEach(() => {
   localStorage.clear();
   useChannelPrefsStore.getState().reset();
-  useReadStateStore.setState({ groupCursors: {} });
+  useReadStateStore.setState({ groupCursors: {}, channelReads: {} });
 });
 
 describe('ChannelTree categories', () => {
@@ -115,16 +115,28 @@ describe('ChannelTree rows', () => {
     expect(within(screen.getByTestId('channel-row-v1')).getByTitle('Live call in progress').textContent).toBe('Live');
   });
 
-  it('counts unread messages and mentions on a channel that is not open, but not on the open one', async () => {
-    // Cursor 1 ms: every message counts as unread, with no clock involved.
-    useReadStateStore.setState({ groupCursors: { [relayChannelKey(BRIDGE_MOCK_RELAY, 'g1')]: 1, [relayChannelKey(BRIDGE_MOCK_RELAY, 'g2')]: 1 } });
-    const messages = Array.from({ length: 3 }, (_, i) => messageFixture({ id: `u${i}`, pubkey: OTHER, createdAt: 100 + i, mentions: i === 0 ? [BRIDGE_MOCK_PUBKEY] : [] }));
-    mount({ seed: { messagesByGroup: { g1: messages, g2: messages } } });
+  it('counts each event once and keeps badges on the open channel until messages are read', async () => {
+    const open = relayChannelKey(BRIDGE_MOCK_RELAY, 'g1');
+    const other = relayChannelKey(BRIDGE_MOCK_RELAY, 'g2');
+    useReadStateStore.setState({ groupCursors: { [open]: 1, [other]: 1 } });
+    const messages = (groupId: string) => Array.from({ length: 3 }, (_, i) => messageFixture({
+      id: `${groupId}-${i}`, pubkey: OTHER, createdAt: 100 + i, mentions: i === 0 ? [BRIDGE_MOCK_PUBKEY] : [],
+    }));
+    mount({ seed: { messagesByGroup: { g1: messages('g1'), g2: messages('g2') } } });
     await act(async () => {});
-    const row = screen.getByTestId('channel-row-g2');
-    expect(within(row).getByLabelText('3 unread messages').textContent).toBe('3');
-    expect(within(row).getByLabelText('1 mention or reply').textContent).toBe('1');
-    expect(within(screen.getByTestId('channel-row-g1')).queryByLabelText(/unread/)).toBeNull();
+    const active = within(screen.getByTestId('channel-row-g1'));
+    const inactive = within(screen.getByTestId('channel-row-g2'));
+    for (const row of [active, inactive]) {
+      expect(row.getByLabelText('2 unread messages')).toHaveTextContent(/^2$/);
+      expect(row.getByLabelText('1 mention or reply')).toHaveTextContent(/^@1$/);
+    }
+    act(() => useReadStateStore.getState().readChannelRows(open, { 'g1-0': 100_000 }, 0));
+    expect(active.queryByLabelText(/mention or reply/)).toBeNull();
+    expect(active.getByLabelText('2 unread messages')).toBeInTheDocument();
+    act(() => useReadStateStore.getState().readChannelRows(open, { 'g1-2': 102_000 }, 102_000));
+    expect(active.queryByLabelText(/unread/)).toBeNull();
+    expect(inactive.getByLabelText('1 mention or reply')).toBeInTheDocument();
+    expect(inactive.getByLabelText('2 unread messages')).toBeInTheDocument();
   });
 
   it('opens the channel menu on right-click', () => {

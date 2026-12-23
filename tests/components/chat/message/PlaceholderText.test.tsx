@@ -1,19 +1,27 @@
+import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { PlaceholderText } from '@/components/chat/message/PlaceholderText';
 import { MarkdownInline } from '@/components/chat/message/MarkdownInline';
 import { EVERYONE_PLACEHOLDER } from '@/constants/message-text/markdown';
+import { shortNpub } from '@/utils/message-text/mentions';
 
-const mentions = new Map([['0', { pubkey: 'a'.repeat(64), displayName: 'Alice' }]]);
+const pubkey = 'a'.repeat(64);
+const mentions = new Map([['0', { pubkey, displayName: shortNpub(pubkey) }]]);
 const emojis = { party: 'https://x/party.png' };
 const show = (ui: React.ReactElement) => renderWithBridge(ui, fakeBridge());
 
 describe('PlaceholderText', () => {
   it('swaps every placeholder kind in one pass', () => {
     const text = `hi 〈MENTION:0〉 ${EVERYONE_PLACEHOLDER} 〈EMOJI:party〉 〈EMOJI:gone〉 〈`;
-    const { container, getByTestId } = show(<PlaceholderText text={text} mentions={mentions} emojis={emojis} />);
-    expect(getByTestId('mention-highlight')).toHaveTextContent('@Alice');
+    const bridge = fakeBridge();
+    const { container, getByTestId } = renderWithBridge(<PlaceholderText text={text} mentions={mentions} emojis={emojis} />, bridge);
+    const mention = getByTestId('mention-highlight');
+    expect(mention.textContent).toBe(`@${shortNpub(pubkey)}`);
+    act(() => bridge.stores.userMetadata.set({ [pubkey]: userMetadataFixture({ pubkey, displayName: '@Alice' }) }));
+    expect(mention.textContent).toBe('@Alice');
     expect(getByTestId('everyone-mention')).toBeInTheDocument();
     expect(getByTestId('custom-emoji')).toHaveAttribute('src', 'https://x/party.png');
     expect(container.textContent).toContain(':gone:');
