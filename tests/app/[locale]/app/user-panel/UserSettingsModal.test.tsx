@@ -35,6 +35,10 @@ describe('UserSettingsModal', () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
       setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
+    const reads = screen.getByText('Web · e2802e08').closest('article');
+    expect(reads).toHaveTextContent('Available');
+    expect(reads).toHaveTextContent('Communities for Android');
+    expect(reads).toHaveTextContent('Sync channel reads now');
     expect(screen.getByText('Web · b670e94b').closest('article')).toHaveTextContent('Available');
     const channels = screen.getByText('Web · c998f31f').closest('article');
     expect(channels).toHaveTextContent('Available');
