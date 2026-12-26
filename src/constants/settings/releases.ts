@@ -8,6 +8,7 @@ type WebRelease = {
 
 /** Newest first. Published identifiers are immutable. See docs/operations/release-notes.md. */
 export const WEB_RELEASES: readonly WebRelease[] = [
+  { version: '425f3aa1', status: 'available', title: 'autoReads', changes: ['autoSetup', 'autoSigner'] },
   { version: 'e2802e08', status: 'available', title: 'readSync', changes: ['readSetup', 'readSigners', 'readMentions'] },
   { version: 'c998f31f', status: 'available', title: 'channels', changes: ['names', 'badges', 'speed', 'searchJump', 'previews'] },
   { version: 'b670e94b', status: 'available', title: 'guest', changes: ['login', 'confirm'] },
