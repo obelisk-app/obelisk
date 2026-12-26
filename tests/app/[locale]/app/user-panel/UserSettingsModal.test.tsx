@@ -35,6 +35,12 @@ describe('UserSettingsModal', () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
       setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
+    const reactions = screen.getByText('Web · 44e214cf').closest('article');
+    expect(reactions).toHaveTextContent('Every emoji is free');
+    expect(reactions).toHaveTextContent('confirm the amount');
+    expect(reactions).toHaveTextContent('Signing out clears drafts');
+    expect(reactions).toHaveTextContent('hold Servers');
+    expect(reactions).toHaveTextContent('1500 × 500');
     const pings = screen.getByText('Web · b0fc4cab').closest('article');
     expect(pings).toHaveTextContent('Mentions in busy channels');
     expect(pings).toHaveTextContent('Mentions you skipped stay unread');
