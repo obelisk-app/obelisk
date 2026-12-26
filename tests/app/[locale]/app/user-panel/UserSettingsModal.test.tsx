@@ -35,6 +35,10 @@ describe('UserSettingsModal', () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
       setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
+    const pings = screen.getByText('Web · b0fc4cab').closest('article');
+    expect(pings).toHaveTextContent('Mentions in busy channels');
+    expect(pings).toHaveTextContent('Mentions you skipped stay unread');
+    expect(pings).toHaveTextContent('before the count appears');
     const automatic = screen.getByText('Web · 425f3aa1').closest('article');
     expect(automatic).toHaveTextContent('Reads sync by default');
     expect(automatic).toHaveTextContent('sync pauses');
