@@ -7,10 +7,11 @@ import type { BridgeImpl } from '@/services/nostr-bridge/facade/client';
 import { startGroupReads } from '@/services/read-state/group-sync';
 import { ensureReadStateAccount } from '@/services/read-state/account-stores';
 import { applyGroupReads, localGroupReads, reserveReadSlot } from '@/services/read-state/group-snapshot';
-import { parseGroupReads, joinReads, validReadEvent, type GroupReads } from '@/schemas/read-state/group-reads';
+import { parseGroupReads, joinReads, pingReadIds, validReadEvent, type GroupReads } from '@/schemas/read-state/group-reads';
 import { useGroupSync } from '@/store/read-state/group-sync';
 import { useReadStateStore } from '@/store/read-state';
 import { useNotificationsStore, getUnreadMentionCount } from '@/store/notifications';
+import { channelAttention } from '@/services/read-state/selectors';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { channelReadTest } from '@/utils/chat/channel/channel-reads';
 import { READ_SLOT, READ_TAG } from '@/constants/read-state/group-reads';
@@ -31,21 +32,34 @@ const signer: NipSigner = {
 };
 const publish = vi.fn(async (event: Event, relays: string[]) => { expect(relays).toEqual([relay]); return event; });
 const subscribe = vi.fn((_filter: unknown, _receive: (event: Event) => void, _options: { onEose: () => void }) => vi.fn());
-const start = (native = true) => { stop = startGroupReads(owner, relay + '/', [group], native); };
+const start = (native = true) => { stop = startGroupReads(owner, relay + '/', native); };
+type GroupListener = (groups: Array<{ id: string }>) => void;
+const listeners = new Set<GroupListener>();
+let groups: string[];
+function discover(...ids: string[]) {
+  groups = ids;
+  for (const listener of listeners) listener(ids.map(id => ({ id })));
+}
 let stop: (() => void) | undefined;
 let url = relay;
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   url = relay;
+  groups = [group];
   ensureReadStateAccount(owner);
   useReadStateStore.getState().reset();
   useNotificationsStore.getState().reset();
   registerBridge({ currentRelayUrl: { get: () => url }, getNipSigner: () => signer,
+    subscribeGroups(listener: GroupListener) {
+      listeners.add(listener);listener(groups.map(id => ({ id })));
+      return () => listeners.delete(listener);
+    },
     subscribeFilterWatched: subscribe, publishSignedEvent: publish } as unknown as BridgeImpl);
 });
 afterEach(() => {
   stop?.(); unregisterBridge(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals();
+  expect(listeners.size).toBe(0);
 });
 async function reschedule() {
   await vi.advanceTimersByTimeAsync(3600);
@@ -55,6 +69,120 @@ function fromPhone(value = base) {
   return finalizeEvent({ kind: KIND_NIP78_APP_DATA, tags: [['d', READ_SLOT + 'a'.repeat(32)], ['t', READ_TAG]],
     content: nip44.encrypt(JSON.stringify(value), secret), created_at: 122 }, sk);
 }
+
+it('holds the first number only until receipts are applied, for at most half a second', async () => {
+  start();
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(true);
+  const [, receive, opts] = subscribe.mock.calls[0];
+  receive(fromPhone());opts.onEose();
+  await vi.advanceTimersByTimeAsync(5);
+  expect(useReadStateStore.getState().channelReads[key]).toEqual({ [a]: 120000 });
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(false);
+  stop?.();start(false);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(false);
+  stop?.();start();
+  useReadStateStore.getState().setGroupSync(relay, false);
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(false);
+});
+
+it('keeps the subscription and signer while discovering groups and applies only known channels', async () => {
+  const decrypt = vi.spyOn(signer, 'nip44Decrypt');
+  start(false);
+  const [, legacy, legacyOpts] = subscribe.mock.calls[0];
+  const [, receive, options] = subscribe.mock.calls[1];
+  legacy(finalizeEvent({ kind: KIND_NIP78_APP_DATA, tags: [['d', 'obelisk:readstate:v1']], created_at: 220,
+    content: nip44.encrypt(JSON.stringify({ v: 1, groups: { later: { lastReadAt: 120000 } }, follows: { later: 1 } }), secret) }, sk));
+  receive(fromPhone({ ...base, group: 'later', pings: [0] }));
+  receive(fromPhone({ ...base, group: 'missing' }));
+  legacyOpts.onEose();options.onEose();await reschedule();
+  expect(useReadStateStore.getState().channelReads).toEqual({});
+  expect(useReadStateStore.getState().groupCursors).toEqual({});
+  discover(group, 'other');discover('later', group, 'other');discover(group, 'later');
+  const later = relayChannelKey(relay, 'later');
+  expect(useReadStateStore.getState().channelPings).toEqual({ [later]: [a] });
+  expect(useReadStateStore.getState().channelReads).toEqual({ [later]: { [a]: 120000 } });
+  expect(useReadStateStore.getState().groupCursors).toEqual({ [later]: 119999 });
+  discover(group);
+  useReadStateStore.getState().setGroupCursor(later, 150000);
+  await reschedule();
+  expect(subscribe).toHaveBeenCalledTimes(2);expect(decrypt).toHaveBeenCalledTimes(3);
+  expect(publish).not.toHaveBeenCalled();
+});
+
+it('sends a witnessed mention ahead of ordinary migration without bypassing the initial snapshot', async () => {
+  groups = ['earlier', group];
+  useReadStateStore.getState().setGroupCursor(relayChannelKey(relay, 'earlier'), 119000);
+  start();
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 0, [a]);
+  await reschedule();expect(publish).not.toHaveBeenCalled();
+  subscribe.mock.calls[0][2].onEose();
+  await vi.advanceTimersByTimeAsync(450);
+  for (let n = 0; n < 15; n++) await new Promise<void>(resolve => setImmediate(resolve));
+  expect(publish).toHaveBeenCalledOnce();
+  expect(JSON.parse(nip44.decrypt(publish.mock.calls[0][0].content, secret))).toMatchObject({ group, pings: [0] });
+  await reschedule();expect(publish).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])('a fresh account view restores just the skipped mention after 300 later reads (cards first: %s)', async cardsFirst => {
+  const incoming = () => {
+    for (const id of [a, b]) useNotificationsStore.getState().pushMention({ id, createdAt: 120000, channelId: group, relay, senderPubkey: b, preview: '' });
+  };
+  incoming();
+  useNotificationsStore.getState().markMentionSeen(relay, a);
+  const newer = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [i.toString(16).padStart(64,'0'), 121000 + i * 1000]));
+  useReadStateStore.getState().readChannelRows(key, newer, 420000);
+  expect(getUnreadMentionCount(relay)).toBe(1);
+  const saved = localGroupReads(relay, group, 421)!;
+  const event = fromPhone(saved);
+  useReadStateStore.getState().reset();useNotificationsStore.getState().reset();
+  start();
+  const [, receive, opts] = subscribe.mock.calls[0];
+  if (cardsFirst) incoming();
+  receive(event);opts.onEose();await reschedule();
+  if (!cardsFirst) incoming();
+  expect(getUnreadMentionCount(relay)).toBe(1);
+  const cards = useNotificationsStore.getState().mentionsByRelay[relay];
+  expect(cards.filter(c => !c.seen).map(c => c.id)).toEqual([b]);
+  const s = useReadStateStore.getState();
+  expect(channelAttention([], group, owner, s.groupCursors[key], s.channelReads[key], cards, 0).mentionsOrReplies).toBe(1);
+  expect(Object.keys(saved.seen)).toHaveLength(256);
+  expect(saved.pings).toEqual([255]);
+  expect(s.channelPings?.[key]).toEqual([a]);
+  await reschedule();
+  expect(publish).not.toHaveBeenCalled();
+});
+
+it('protects up to 200 witnessed pings and fills the other 56 positions by time then ID', () => {
+  const ids = Array.from({ length: 500 }, (_, i) => (i + 1).toString(16).padStart(64, '0'));
+  const seen = Object.fromEntries(ids.map((id, i) => [id, i + 1]));
+  const value = joinReads(undefined, { ...base, seen }, [...ids.slice(0, 270), a]);
+  expect(pingReadIds(value)).toEqual(ids.slice(70, 270));
+  expect(Object.keys(value.seen).sort()).toEqual([...ids.slice(70, 270), ...ids.slice(-56)]);
+  expect(parseGroupReads(JSON.stringify(value), relay, new Set([group]), 500)).toEqual(value);
+  const tied = { ...base, seen: Object.fromEntries(ids.map(id => [id, 120])) };
+  const reverse = { ...tied, seen: Object.fromEntries(Object.entries(tied.seen).reverse()) };
+  expect(joinReads(undefined, tied, ids)).toEqual(joinReads(undefined, reverse, ids.toReversed()));
+  expect(pingReadIds(joinReads(undefined, tied, ids))).toEqual(ids.slice(0, 200));
+});
+
+it('decodes sorted hints independently of JSON key order and rejects invalid references', () => {
+  const parse = (pings: unknown) => parseGroupReads(JSON.stringify({ ...base, seen: { [b]: 120, [a]: 121 }, pings }), relay, new Set([group]), 122);
+  expect(pingReadIds(parse([0])!)).toEqual([a]);
+  expect(pingReadIds(parse([1])!)).toEqual([b]);
+  expect(parse(undefined)?.pings).toBeUndefined();
+  for (const bad of [null, '0', {}, [2], [-1], [1, 0], [0, 0], [0.25], ['1'], [true]]) expect(parse(bad)).toBeNull();
+});
+
+it('learns that a legacy receipt is a mention without asking the signer to reissue it', async () => {
+  start();
+  const [, receive, options] = subscribe.mock.calls[0];
+  receive(fromPhone());options.onEose();await reschedule();
+  useNotificationsStore.getState().pushMention({ id: a, createdAt: 120000, channelId: group, relay, senderPubkey: b, preview: '' });
+  await reschedule();
+  expect(localGroupReads(relay, group, 122)?.pings).toEqual([0]);
+  expect(publish).not.toHaveBeenCalled();
+});
 
 it('starts by default, waits for decryption and EOSE and sends a single encrypted per-group union', async () => {
   useReadStateStore.getState().readChannelRows(key, { [b]: 120000 }, 120000);

@@ -10,7 +10,62 @@ const QUERY_LIMIT = 200;
 const QUERY_TIMEOUT_MS = 4000;
 const QUERY_CONCURRENCY = 4;
 
-export async function catchUpChannelActivity(ctx: PingsContext, relay: string, active = () => true, onMention?: (ev: Event) => void): Promise<void> {
+/** Stream old direct tags independently of bulk history and subchannel migration.
+ * The live REQ owns the adjacent 30s, so a historical hit cannot silence a live alert. */
+export function startMentionHistory(ctx: PingsContext, relay: string, liveSince: number, recover: (event: Event) => void) {
+  const session = ctx.session();
+  const owner = session?.pubKeyHex;
+  if (!owner || !relay) return () => {};
+  const filter = { kinds: [KIND_GROUP_CHAT_MESSAGE], '#p': [owner], limit: QUERY_LIMIT,
+    since: Math.floor(Date.now() / 1000) - RECENT_CHANNEL_WINDOW_SECONDS, until: liveSince - 1 };
+  const delivered = new Set<string>();
+  const pending = new Map<string, Event>();
+  let stopped = false;
+  let finished = false;
+  let release: (() => void) | undefined;
+  const current = () => !stopped && ctx.session() === session && ctx.currentRelayUrl.get() === relay;
+  const receive = (ev: Event) => {
+    if (!current() || delivered.size >= QUERY_LIMIT || delivered.has(ev.id) || ev.kind !== KIND_GROUP_CHAT_MESSAGE
+      || ev.pubkey === owner || ev.created_at < filter.since || ev.created_at > filter.until || ev.content.length > 65536
+      || !ev.tags.some(([key, value]) => key === 'p' && value === owner)) return;
+    const group = getTag(ev, 'h');
+    if (!group || ev.tags.filter(tag => tag[0] === 'h').length !== 1) return;
+    delivered.add(ev.id);
+    if (ctx.groups.get().some(g => g.id === group)) recover(ev);
+    else pending.set(ev.id, ev);
+  };
+  // Channel metadata is a separate stream. EOSE here says nothing about it.
+  const unsubscribe = ctx.groups.subscribe(groups => {
+    if (!current() || !pending.size) return;
+    const known = new Set(groups.map(g => g.id));
+    for (const [id, ev] of pending) {
+      if (!known.has(getTag(ev, 'h')!)) continue;
+      pending.delete(id);
+      recover(ev);
+    }
+  });
+  const finish = (fallback = false) => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    release?.();
+    if (fallback && current() && ctx.queryRelaysWithConfidence) {
+      void ctx.queryRelaysWithConfidence([relay], filter, QUERY_TIMEOUT_MS, { cache: 'fresh' })
+        .then(({ events }) => events.forEach(receive)).catch(() => {});
+    }
+  };
+  const timer = setTimeout(() => finish(true), QUERY_TIMEOUT_MS * 2);
+  const sub = ctx.subscribeWatched([relay], filter, ev => { if (!finished) receive(ev); }, () => finish(),
+    { priority: 'active', affectsRelayAccess: false, onQuotaOrRateLimitClose: () => finish(true) });
+  if (finished) sub.close();
+  else {
+    ctx.track(sub);
+    release = () => ctx.closeTracked(sub);
+  }
+  return () => { stopped = true; finish(); unsubscribe(); pending.clear(); };
+}
+
+export async function catchUpChannelActivity(ctx: PingsContext, relay: string, active = () => true): Promise<void> {
   const session = ctx.session();
   const owner = session?.pubKeyHex;
   if (!owner || !relay || !ctx.queryRelaysWithConfidence) return;
@@ -28,7 +83,6 @@ export async function catchUpChannelActivity(ctx: PingsContext, relay: string, a
         if (!id || event.kind !== KIND_GROUP_CHAT_MESSAGE || (filter['#h'] && !filter['#h'].includes(id))) continue;
         const participated = event.pubkey === owner;
         if (filter.authors && !participated) continue;
-        if (filter['#p'] && !participated && event.tags.some(([name, value]) => name === 'p' && value === owner)) onMention?.(event);
         useChannelPrefsStore.getState().recordActivity(relay, id, event.created_at, participated);
         matched ||= participated;
       }
@@ -48,10 +102,7 @@ export async function catchUpChannelActivity(ctx: PingsContext, relay: string, a
     if (latest) useChannelPrefsStore.getState().recordActivity(relay, id, latest.createdAt, false);
   }
 
-  await Promise.all([
-    query({ ...base, authors: [owner], limit: QUERY_LIMIT }),
-    query({ ...base, '#p': [owner], limit: QUERY_LIMIT }),
-  ]);
+  await query({ ...base, authors: [owner], limit: QUERY_LIMIT });
 
   const { childrenByParent } = channelHierarchy(ctx.groups.get());
   const subchannels = Object.values(childrenByParent).flat();

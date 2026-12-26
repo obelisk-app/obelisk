@@ -47,6 +47,7 @@ export function useGroupNode({ group, view, depth, childrenByParent, groupsById,
     /** Unfollowed or muted: drawn faded unless it is the open channel. */
     dimmed: (!!pref.unfollowed || muted) && !active,
     ...badges,
+    pendingCount: highlights.pendingCount,
     label: groupLabel(group),
     indent: groupNodeIndent(depth),
     wotClass: distanceById ? wotColorClass(distanceById[group.id] ?? null) : '',

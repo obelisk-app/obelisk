@@ -139,7 +139,7 @@ Channel moderation v1: [permission guide](docs/features/channel-permissions.md).
 | Traffic | Relays |
 |---|---|
 | Group metadata, messages, reactions, admins, members (kinds 9, 7, 9007, 39000-39002), group read-state | Active relay only |
-| Mention pings | Active relay (per-channel streams for the active channel plus at most 8 others, and one relay-wide live kind 9 REQ), plus the background watch below |
+| Mention pings | Active relay (per-channel streams for the active channel plus at most 8 others, one relay-wide live kind 9 REQ and bounded `#p` history), plus the background watch below |
 | DMs (kind 1059 gift wraps, kind 4) and DM read-state | The user's NIP-65 relays and kind-10050 inbox |
 | Gift wrap publish | The recipient's kind-10050 inbox, else their NIP-65 read relays, else the active relay; never a union. Gift wraps publish with `authMode: 'last-resort'`. See [docs/features/dm-metadata-privacy.md](docs/features/dm-metadata-privacy.md) |
 | Voice signalling (kinds 20078, 25050, 31313, 31314) | Mesh: pinned to the relay the call was joined on, while you browse elsewhere. SFU RPC: the SFU's trusted relays as well. See [docs/features/voice/mesh-protocol.md](docs/features/voice/mesh-protocol.md) |

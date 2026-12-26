@@ -21,7 +21,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
 
   ensureReadStateStoreForAccount('reader');
   const stopFirst = startLocalCursorSync('reader');
-  useReadStateStore.getState().readChannelRows(first, { a: 200 }, 200);
+  useReadStateStore.getState().readChannelRows(first, { a: 200 }, 200, ['a']);
   useReadStateStore.getState().markAllAsRead([], ['manual'], false);
   const marked = useReadStateStore.getState().groupCursors.manual;
   stopFirst();
@@ -29,12 +29,13 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
   useReadStateStore.getState().reset();
   const stopSecond = startLocalCursorSync('reader');
   try {
-    useReadStateStore.getState().readChannelRows(first, { b: 200 }, 0);
+    useReadStateStore.getState().readChannelRows(first, { b: 200 }, 0, ['b']);
     useReadStateStore.getState().readChannelRows(second, { c: 300 }, 300);
     await waitFor(() => {
       expect(useReadStateStore.getState().groupCursors).toEqual({ [first]: 200, [second]: 300, manual: marked });
       expect(useReadStateStore.getState().channelMarkedAt).toEqual({ manual: marked });
       expect(useReadStateStore.getState().channelReads).toEqual({ [first]: { a: 200, b: 200 }, [second]: { c: 300 } });
+      expect(useReadStateStore.getState().channelPings).toEqual({ [first]: ['a', 'b'] });
     });
   } finally {
     stopSecond();
@@ -47,6 +48,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
     await waitFor(() => expect(useReadStateStore.getState().dmCursors['some-peer']).toBe(123));
     expect(useReadStateStore.getState().groupCursors).toEqual({});
     expect(useReadStateStore.getState().channelReads).toEqual({});
+    expect(useReadStateStore.getState().channelPings).toBeUndefined();
     expect(useReadStateStore.getState().channelMarkedAt).toEqual({});
   } finally {
     stopOther();

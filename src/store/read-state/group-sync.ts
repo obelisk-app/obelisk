@@ -7,5 +7,6 @@ export const useGroupSync = create<{
   owner?: string;
   relay?: string;
   status: GroupSyncStatus;
+  awaitingInitialReads: boolean;
   run?: () => void;
-}>(() => ({ status: 'local' }));
+}>(() => ({ status: 'local', awaitingInitialReads: false }));

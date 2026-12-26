@@ -15,6 +15,7 @@ import { StateStore } from '@/services/nostr-bridge/common/state-store';
 import { BridgeProvider, type JsMessage } from '@/services/nostr-bridge';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { useNotificationsStore } from '@/store/notifications';
+import { useGroupSync } from '@/store/read-state/group-sync';
 
 const byGroup = new StateStore<Record<string, JsMessage[]>>({});
 const bridgeSubs = { opened: 0, closed: 0 };
@@ -42,7 +43,7 @@ function msg(id: string, createdAt: number, mentions: string[] = []): JsMessage 
 function Row({ groupId }: { groupId: string }) {
   renders.set(groupId, (renders.get(groupId) ?? 0) + 1);
   const h = useCachedChannelHighlights(groupId, ME);
-  return <span data-testid={groupId}>{`${h.unread}/${h.mentionsOrReplies}`}</span>;
+  return <span data-testid={groupId} aria-busy={h.pendingCount}>{`${h.unread}/${h.mentionsOrReplies}`}</span>;
 }
 
 function Sidebar() {
@@ -66,6 +67,20 @@ beforeEach(() => {
 });
 
 describe('useCachedChannelHighlights render fan-out', () => {
+  it('marks only a pending channel on this account and relay while waiting for receipts', async () => {
+    const relay = 'wss://relay.test';
+    await mountSidebar();
+    act(() => useNotificationsStore.getState().pushMention({ id: 'tag', relay, channelId: 'group-7', createdAt: 200000, senderPubkey: 's', preview: '' }));
+    renders.clear();
+    act(() => useGroupSync.setState({ owner: 'other', relay, awaitingInitialReads: true }));
+    act(() => useGroupSync.setState({ owner: ME, relay: 'wss://other.test' }));
+    expect(renders.size).toBe(0);
+    act(() => useGroupSync.setState({ relay }));
+    expect(screen.getByTestId('group-7')).toHaveAttribute('aria-busy', 'true');
+    act(() => useGroupSync.setState(useGroupSync.getInitialState(), true));
+    expect(screen.getByTestId('group-7')).toHaveAttribute('aria-busy', 'false');
+    expect(Object.fromEntries(renders)).toEqual({ 'group-7': 2 });
+  });
   it('only updates the affected row when a card arrives or is read', async () => {
     await mountSidebar();
     renders.clear();

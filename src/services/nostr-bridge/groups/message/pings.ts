@@ -1,4 +1,4 @@
-import { catchUpChannelActivity } from './recent-activity';
+import { catchUpChannelActivity, startMentionHistory } from './recent-activity';
 /**
  * Group pings: the relay-wide live kind 9 REQ on the active relay, the
  * background watch of recently used relays, and the one place a kind 9
@@ -17,6 +17,7 @@ import { classifyGroupPing, groupPingTitle, previewText, replyTargetId } from '@
 import { useNotificationsStore, type MentionReason } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
 import { useModerationStore } from '@/store/moderation';
+import { wotEngine } from '@/services/wot/engine';
 import { getChannelPref, isChannelMuted, notifyLevel, useChannelPrefsStore } from '@/store/chat/channel-prefs';
 import {
   BackgroundRelayWatcher,
@@ -34,7 +35,7 @@ import type { JsGroup, JsMessage } from '../../common/types';
 
 export type PingsContext = Pick<
   BridgeContext,
-  'session' | 'relays' | 'currentRelayUrl' | 'configuredRelays' | 'isLoggedIn' | 'groups' | 'messagesByGroup' | 'subscribeWatched' | 'track' | 'queryRelaysWithConfidence'
+  'session' | 'relays' | 'currentRelayUrl' | 'configuredRelays' | 'isLoggedIn' | 'groups' | 'messagesByGroup' | 'subscribeWatched' | 'track' | 'closeTracked' | 'queryRelaysWithConfidence'
 >;
 
 export interface PingsDeps {
@@ -125,21 +126,23 @@ export class PingsModule {
     let rerun = false;
     let recent = false;
     const session = this.ctx.session();
+    const current = () => active && this.ctx.session() === session && this.ctx.currentRelayUrl.get() === relay;
     const enabled = () => useReadStateStore.getState().groupSync?.[normalizeRelayUrl(relay)] !== 0;
     const recover = (ev: NostrEvent) => {
       const group = getTag(ev, 'h');
       const moderation = useModerationStore.getState();
-      if (!group || !active || this.ctx.session() !== session || this.ctx.currentRelayUrl.get() !== relay || this.deps.isMuted(ev.pubkey)
+      if (!group || !current() || !wotEngine.isAllowed(ev.pubkey, ev.kind) || this.deps.isMuted(ev.pubkey)
         || moderation.isMuted(ev.pubkey) || moderation.isBlocked(ev.pubkey) || ev.tags.filter(tag => tag[0] === 'h').length !== 1
         || !this.ctx.groups.get().some(g => g.id === group)) return;
       this.deps.ingestMessage(group, ev, true);
     };
     const refresh = () => {
-      if (!active) return;
+      if (!current()) return;
       if (running) { rerun = true; return; }
       if (timer) return;
       timer = setTimeout(() => {
         timer = undefined;
+        if (!current()) return;
         running = true;
         if (enabled() && !recent && this.ctx.groups.get().length && this.ctx.queryRelaysWithConfidence) {
           recent = true;
@@ -149,7 +152,7 @@ export class PingsModule {
               recent = complete && enabled();
             }).catch(() => { recent = false; });
         }
-        void catchUpChannelActivity(this.ctx, relay, () => active, recover).finally(() => {
+        void catchUpChannelActivity(this.ctx, relay, current).finally(() => {
           running = false;
           if (rerun) { rerun = false; refresh(); }
         });
@@ -170,8 +173,11 @@ export class PingsModule {
       previousGroups = groups;
       refresh();
     });
+    const liveSince = Math.floor(Date.now() / 1000) - 30;
+    const stopMentions = startMentionHistory(this.ctx, relay, liveSince, recover);
     this.stopActivity = () => {
       active = false;
+      stopMentions();
       if (timer) clearTimeout(timer);
       unsubscribe();
       stopReads();
@@ -179,7 +185,7 @@ export class PingsModule {
     };
     const sub = this.ctx.subscribeWatched(
       this.ctx.relays(),
-      { kinds: [KIND_GROUP_CHAT_MESSAGE], since: Math.floor(Date.now() / 1000) - 30 },
+      { kinds: [KIND_GROUP_CHAT_MESSAGE], since: liveSince },
       (ev) => this.ingestPing(relay, ev, 'active'),
       refresh,
       { affectsRelayAccess: false },

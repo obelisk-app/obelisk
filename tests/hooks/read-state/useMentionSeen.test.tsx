@@ -89,6 +89,20 @@ describe('useMentionSeen', () => {
     expect(getUnreadMentionCount(RELAY)).toBe(2);
   });
 
+  it('prioritizes visible direct mentions and replies without protecting an ordinary row or skipped ping', () => {
+    const me = 'f'.repeat(64);
+    loaded.current = [messageFixture({ id: 'parent', pubkey: me }),
+      messageFixture({ id: ID, pubkey: 'p', createdAt: 5, mentions: [me] }),
+      messageFixture({ id: 'reply', pubkey: 'p', createdAt: 6, replyToId: 'parent' }),
+      messageFixture({ id: 'skipped', pubkey: 'p', createdAt: 7, mentions: [me] }),
+      messageFixture({ id: 'normal', pubkey: 'p', createdAt: 8 })];
+    const visible = [row(ID), row('reply'), row('normal')];
+    renderHook(() => useMentionSeen());
+    act(() => { visible.forEach(el => showAll(el, 1));vi.advanceTimersByTime(MENTION_SEEN_DWELL_MS); });
+    expect(useReadStateStore.getState().channelPings?.[KEY]).toEqual(['reply', ID]);
+    expect(useReadStateStore.getState().channelReads[KEY]).toEqual({ [ID]: 5000, reply: 6000, normal: 8000 });
+  });
+
   it('marks it seen after it has been on screen for the dwell time', () => {
     const el = row(ID);
     renderHook(() => useMentionSeen());

@@ -1,4 +1,5 @@
-import { READ_LIMIT, READ_SLOT, READ_TAG } from '@/constants/read-state/group-reads';
+import { MENTION_READ_LIMIT, READ_LIMIT, READ_SLOT, READ_TAG } from '@/constants/read-state/group-reads';
+import { retainReadRows } from '@/utils/chat/channel/channel-reads';
 import { KIND_NIP78_APP_DATA } from '@/constants/nostr/nip-kinds';
 import { verifyEvent, type Event } from 'nostr-tools/pure';
 
@@ -10,6 +11,8 @@ export interface GroupReads {
   before: number;
   marked: number;
   seen: Record<string, number>;
+  /** Optional retention hints: zero-based positions in lexicographically sorted seen IDs. */
+  pings?: number[];
 }
 
 export function validReadEvent(event: Event, owner: string, now: number): boolean {
@@ -29,25 +32,44 @@ export function isReadCiphertext(value: string): boolean {
 }
 
 export function parseGroupReads(text: string, relay: string, groups: ReadonlySet<string>, now: number): GroupReads | null {
+  const value = parseRelayReads(text, relay, now);
+  return value && groups.has(value.group) ? value : null;
+}
+
+/** A self-signed snapshot can precede its metadata. The caller must confirm
+ * the channel on this relay before applying or publishing its state. */
+export function parseRelayReads(text: string, relay: string, now: number): GroupReads | null {
   if (text.length > 30000) return null;
   try {
     const data = JSON.parse(text) as GroupReads;
     const time = (n: number) => Number.isSafeInteger(n) && n >= 0 && n <= now + 61;
-    if (data.v !== 2 || data.relay !== relay || !groups.has(data.group) || !data.group || data.group.length > 512
+    if (data.v !== 2 || data.relay !== relay || typeof data.group !== 'string' || !data.group || data.group.length > 512
       || !time(data.before) || !time(data.marked) || data.marked > data.before
       || !data.seen || typeof data.seen !== 'object' || Array.isArray(data.seen)) return null;
     const entries = Object.entries(data.seen);
     if (entries.length > READ_LIMIT || entries.some(([id, at]) => !/^[a-f0-9]{64}$/.test(id) || !time(at))) return null;
-    return { v: 2, relay, group: data.group, before: data.before, marked: data.marked, seen: data.seen };
+    const { pings } = data;
+    if (pings !== undefined && (!Array.isArray(pings) || pings.length > MENTION_READ_LIMIT ||
+      pings.some((i, n) => !Number.isInteger(i) || i < 0 || i >= entries.length || (n > 0 && i <= pings[n - 1])))) return null;
+    return { v: 2, relay, group: data.group, before: data.before, marked: data.marked, seen: data.seen, ...(pings?.length && { pings }) };
   } catch { return null; }
 }
 
+export function pingReadIds(value?: GroupReads): string[] {
+  if (!value?.pings?.length) return [];
+  const sorted = Object.keys(value.seen).sort();
+  return value.pings.map(i => sorted[i]);
+}
+
 /** Deterministic top-K union, including ties within a Nostr second. */
-export function joinReads(a: GroupReads | undefined, b: GroupReads): GroupReads {
+export function joinReads(a: GroupReads | undefined, b: GroupReads, localPings: readonly string[] = []): GroupReads {
   if (a && (a.group !== b.group || a.relay !== b.relay)) throw new RangeError('Read scope');
   const seen = { ...a?.seen };
   for (const [id, time] of Object.entries(b.seen)) seen[id] = Math.max(seen[id] ?? 0, time);
+  const kept = retainReadRows(seen, new Set([...pingReadIds(a), ...pingReadIds(b), ...localPings]));
+  const priority = new Set(kept.pings);
+  const pings = priority.size ? Object.keys(kept.seen).sort().flatMap((id, i) => priority.has(id) ? [i] : []) : [];
   return { v: 2, relay: b.relay, group: b.group,
     before: Math.max(a?.before ?? 0, b.before), marked: Math.max(a?.marked ?? 0, b.marked),
-    seen: Object.fromEntries(Object.entries(seen).sort(([i, x], [j, y]) => y - x || (i < j ? -1 : 1)).slice(0, READ_LIMIT)) };
+    seen: kept.seen, ...(pings.length && { pings }) };
 }

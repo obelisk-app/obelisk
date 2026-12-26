@@ -186,6 +186,7 @@ export class RequestsModule {
     options?: {
       watchdogMs?: number;
       maxAttempts?: number;
+      priority?: WatchedSubOptions['priority'];
       relays?: readonly string[];
       relayMode?: 'merge' | 'replace';
       affectsRelayAccess?: boolean;

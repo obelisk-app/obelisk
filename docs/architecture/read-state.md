@@ -71,7 +71,7 @@ interface ReadStateStore {
   jump into history records just the rows in view. Outgoing rows never count.
 - `channelReadTest` keeps the inclusive legacy cursor. At a cursor with exact
   local receipts, an unseen ID in the same second remains unread. Retain up to
-  256 recent IDs per channel in 64 channels, including IDs below the cursor:
+  256 IDs per channel in 64 channels, prioritizing read mentions and replies even below the cursor:
   a late card needs to know whether its own row was actually visible.
   A manual channel dismissal also records `channelMarkedAt`, so older cards
   arriving later stay dismissed. V2 sync carries these maps as seconds. A
@@ -109,7 +109,7 @@ Rules:
   cards persisted before it existed read as `'mention'`.
 - **Where pings are heard.**
   - Active relay: the per-channel kind-9 ingest, plus one live relay-wide
-    `{kinds:[9], since: now}` REQ (`subscribeLivePings`). Only the active
+    `{kinds:[9], since: now - 30}` REQ (`subscribeLivePings`). Only the active
     channel and ≤8 others get a per-channel stream, so without the live REQ
     a mention in any other channel never arrived. `ingestPing` skips
     channels that have their own stream. Other active-relay mentions enter the
@@ -147,6 +147,12 @@ Rules:
 - **First connect starts at zero.** `registerRelay` runs before subscriptions
   open on login, restore and relay switch. A saved cursor survives reconnects.
   A fresh device can recover up to 200 tags from the preceding 72 hours.
+  A bounded `#p` subscription starts alongside the live stream, up to the
+  second before its window. Each hit can enter the channel before EOSE.
+  Early hits wait in memory for their channel metadata on this connection.
+  The channel list can show `@` immediately. It adds the number when initial
+  receipts have been applied or after 500 ms, whichever comes first.
+  A tag from another person does not establish participation.
   Automatic V2 sync also retrieves up to 500 recent messages from the last
   day. This recovery is silent. Live mention alerts require a message no
   older than 30 seconds, at most 12 `p` tags and three seconds between alerts.
@@ -276,20 +282,29 @@ Android uses NIP-55 background providers with signer-controlled permissions.
   `['t','obelisk-reads-v2']`. Distinct device addresses survive concurrent
   offline reads. No group name, `h` tag, message ID or device name is public.
 - The NIP-44 v2 content encrypted to self is JSON
-  `{v:2,relay,group,before,marked,seen}`. `before` is an exclusive Unix
+  `{v:2,relay,group,before,marked,seen,pings?}`. `before` is an exclusive Unix
   second for ordinary traffic; `marked <= before` is the explicit dismissal
   boundary for all messages. Each merges by maximum. `seen` maps exact
-  event IDs to their Unix seconds. Merge by maximum per ID, retaining the
-  newest 256, then lowest ID on ties. A zero is an Android 34 undated ID.
+  event IDs to their Unix seconds. Merge by maximum per ID. Reserve up to
+  200 positions for witnessed mentions and replies, then fill the rest of
+  the 256 positions with the newest remaining IDs. Both steps use descending
+  seconds, then ascending ID on ties. A zero is an Android 34 undated ID.
+  Optional `pings` lists the protected IDs by strictly increasing zero-based
+  index into the lexicographically sorted keys of `seen`. It grants no
+  additional receipts. Older V2 events omit the field. Local store version 4
+  and the account's IndexedDB record keep these IDs in `channelPings`.
   A same-second arrival needs its own receipt. A skipped mention stays
   pending even if the reader reaches the end.
 - `group-sync.ts` subscribes by kind, author and `#t` on the active relay.
-  It verifies the signature, tags, bounds, relay and known group. Pages
+  It verifies the signature, tags, bounds and relay. A single subscription
+  survives metadata discovery. It applies and publishes only for confirmed
+  groups, retaining early snapshots in memory until discovery. Pages
   overlap at the oldest second. An ambiguous full boundary, 16 full pages
   or over 2,048 unique events leave sync pending. After EOSE and decryption,
   only advances beyond the merged remote state require a publication.
-  Sessions batch for about three seconds and drain one group per
-  second. A transaction in `obelisk-read-cursors` reserves the address,
+  Ordinary reads batch for about three seconds and drain one group per
+  second. Newly seen mentions go first with a 400 ms batch window.
+  A transaction in `obelisk-read-cursors` reserves the address,
   merged payload and increasing timestamp across browser tabs. Failed
   attempts retain local progress and retry with backoff up to five minutes.
   A superseded session cannot apply or publish a delayed signer result.

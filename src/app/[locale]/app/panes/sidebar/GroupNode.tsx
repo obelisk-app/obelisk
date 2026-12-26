@@ -89,10 +89,11 @@ export function GroupNode({
           )}
           {vm.mentionsOrReplies > 0 && (
             <span
-              aria-label={t('shell.desktop.channels.mentions', { count: vm.mentionsOrReplies })}
+              aria-busy={vm.pendingCount}
+              aria-label={vm.pendingCount ? t('settings.preferences.notifications.reads.syncing') : t('shell.desktop.channels.mentions', { count: vm.mentionsOrReplies })}
               className="inline-flex min-w-7 shrink-0 justify-center gap-0.5 rounded-full bg-lc-green px-2 py-0.5 text-xs font-bold tabular-nums text-lc-black"
             >
-              <span aria-hidden="true">@</span>{vm.mentionsOrReplies > 99 ? '99+' : vm.mentionsOrReplies}
+              <span aria-hidden="true">@</span>{!vm.pendingCount && (vm.mentionsOrReplies > 99 ? '99+' : vm.mentionsOrReplies)}
             </span>
           )}
         </Button>

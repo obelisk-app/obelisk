@@ -279,6 +279,19 @@ describe('per-account read-state store', () => {
 describe('read-state store saved-data migrations', () => {
   const key = (pk: string) => `obelisk-read-state:${pk}`;
 
+  it('keeps v3 opt-outs and receipts, and restores only hints matching a witnessed row', () => {
+    const pk = freshPubkey();
+    seedBlob(key(pk), { groupSync: { first: 0, second: 'paused' }, channelReads: { g: { event: 120 } } }, 3);
+    ensureReadStateStoreForAccount(pk);
+    expect(useReadStateStore.getState().groupSync).toEqual({ first: 0, second: 'paused' });
+    expect(useReadStateStore.getState().channelReads).toEqual({ g: { event: 120 } });
+    useReadStateStore.getState().readChannelRows('g', { event: 120 }, 0, ['event', 'missing']);
+    ensureReadStateStoreForAccount(null);
+    expect(useReadStateStore.getState().channelPings).toBeUndefined();
+    ensureReadStateStoreForAccount(pk);
+    expect(useReadStateStore.getState().channelPings).toEqual({ g: ['event'] });
+  });
+
   it('a version 0 blob keeps every cursor and is saved back under the current version', () => {
     const pk = freshPubkey();
     const saved = { dmCursors: { alice: 1_000 }, groupCursors: { g1: 2_000 }, inboxLastReadAt: 3_000 };

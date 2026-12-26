@@ -40,6 +40,7 @@ import { channelPrefKey, useChannelPrefsStore } from '@/store/chat/channel-prefs
  * the batched write half in `sync-publish.ts`.
  */
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { useReadStateStore, type RemoteReadState } from '@/store/read-state';
 import { useNotificationsStore } from '@/store/notifications';
 import {
@@ -60,16 +61,15 @@ export { D_TAG_DMS, D_TAG_GROUPS, READ_STATE_WATCHDOG_MS } from '@/constants/rea
  * Start syncing groups-scope state with one relay. Returns a cleanup
  * function that stops the subscription and cancels any pending publish.
  *
- * `groupIdsForRelay` is a snapshot of which group ids belong to this
- * relay; they're the only cursors we'll publish in this scope.
- * Pass an updated snapshot by re-mounting; the engine doesn't re-read it.
+ * An explicit list restricts this scope to that snapshot. Otherwise keep
+ * the subscription as the bridge discovers channels on the active relay.
  */
 export function startGroupsRelaySync(
   relayUrl: string,
-  groupIdsForRelay: ReadonlyArray<string>,
+  groupIdsForRelay?: ReadonlyArray<string>,
   readOnly?: { ready: () => void; decrypt: (content: string) => Promise<string> },
 ): () => void {
-  const ids = new Set(groupIdsForRelay);
+  let ids = new Set(groupIdsForRelay);
   // A whole-second V1 bottom came from a message. The old event omitted
   // same-second ID exceptions, so only the preceding seconds are certain.
   const legacyCursor = (ms: number) => ms > 0 && ms % 1000 === 0 ? ms - 1 : ms;
@@ -86,16 +86,21 @@ export function startGroupsRelaySync(
 
   // A previous relay acknowledgement carries the relay identity that
   // bare legacy cursor keys lack. Recover the proven value for this relay.
-  const owner = getBridgeImpl()?.getNipSigner('background')?.pubkey;
-  if (owner) {
+  const impl = getBridgeImpl();
+  const owner = impl?.getNipSigner('background')?.pubkey;
+  const recover = (added: string[]) => {
+    if (!owner || !added.length) return;
     const state = useReadStateStore.getState();
     const acknowledged = state.syncProgress[syncScopeKey(opts, owner)]?.acknowledged ?? {};
-    const recovered = Object.fromEntries([...ids].flatMap((id) => {
+    const recovered = Object.fromEntries(added.flatMap((id) => {
+      const revision = acknowledged[`follow:${id}`];
+      if (revision) useChannelPrefsStore.getState().mergeFollow(relayUrl, id, revision);
       const cursor = acknowledged[`groups:${id}`];
-      return cursor > 0 && cursor <= Date.now() + 60000 ? [[relayChannelKey(relayUrl, id), legacyCursor(cursor)]] : [];
+      return Number.isSafeInteger(cursor) && cursor > 0 && cursor <= Date.now() + 60000 ? [[relayChannelKey(relayUrl, id), legacyCursor(cursor)]] : [];
     }));
     if (Object.keys(recovered).length) state.applyRemoteState({ groupCursors: recovered });
-  }
+  };
+  recover([...ids]);
 
   const apply = (payload: GroupsPayload) => {
     for (const [id, revision] of Object.entries(payload.follows ?? {})) {
@@ -171,11 +176,24 @@ export function startGroupsRelaySync(
   );
 
   let unsubPublish: (() => void) | undefined;
+  const assertSession = impl?.captureSessionGuard?.();
+  const unsubGroups = groupIdsForRelay ? undefined : impl?.subscribeGroups(groups => {
+    try { assertSession?.(); } catch { return; }
+    if (getBridgeImpl() !== impl || impl.getNipSigner('background')?.pubkey !== owner
+      || normalizeRelayUrl(impl.currentRelayUrl.get()) !== normalizeRelayUrl(relayUrl)) return;
+    const next = new Set(groups.map(g => g.id));
+    const added = [...next].filter(id => !ids.has(id));
+    if (!added.length && ids.size === next.size) return;
+    ids = next;
+    recover(added);
+    if (unsubPublish) { unsubPublish(); unsubPublish = startPublish(); }
+  });
   const unsubIngest = subscribeAndIngest(opts, apply, () => {
     if (readOnly) return readOnly.ready();
     unsubPublish ??= startPublish();
   }, readOnly?.decrypt);
   return () => {
+    unsubGroups?.();
     unsubIngest();
     unsubPublish?.();
   };

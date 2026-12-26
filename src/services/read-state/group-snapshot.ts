@@ -1,6 +1,6 @@
 import { READ_SLOT } from '@/constants/read-state/group-reads';
 import { openCursorDatabase } from './local-cursors';
-import { joinReads, parseGroupReads, type GroupReads } from '@/schemas/read-state/group-reads';
+import { joinReads, parseGroupReads, pingReadIds, type GroupReads } from '@/schemas/read-state/group-reads';
 import { useNotificationsStore } from '@/store/notifications';
 import { useReadStateStore } from '@/store/read-state';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
@@ -16,16 +16,19 @@ export function localGroupReads(relay: string, group: string, now: number): Grou
     if (/^[0-9a-f]{64}$/.test(id) && at > 0 && at <= (now + 60) * 1000) seen[id] = Math.floor(at / 1000);
   };
   for (const [id, at] of Object.entries(rows)) add(id, at);
+  const pings = [...(state.channelPings?.[key] ?? [])];
   const notifications = useNotificationsStore.getState();
   for (const card of notifications.mentionsByRelay[relay] ?? []) {
-    if (card.channelId === group && (card.seen || card.createdAt <= (notifications.mentionCursorByRelay[relay] ?? 0))) add(card.id, card.createdAt);
+    if (card.channelId !== group) continue;
+    if (card.seen || card.createdAt <= (notifications.mentionCursorByRelay[relay] ?? 0)) add(card.id, card.createdAt);
+    if (Object.hasOwn(seen, card.id)) pings.push(card.id);
   }
   const inclusive = (ms: number) => ms > 0 && ms <= (now + 60) * 1000 ? Math.floor(ms / 1000) + 1 : 0;
   const marked = inclusive(explicit);
   const bottom = cursor > 0 && cursor <= (now + 60) * 1000 ? Math.ceil(cursor / 1000) : 0;
   const before = Math.max(marked, bottom);
   if (!before && !Object.keys(seen).length) return null;
-  return joinReads(undefined, { v: 2, relay, group, marked, before, seen });
+  return joinReads(undefined, { v: 2, relay, group, marked, before, seen }, pings);
 }
 
 export function applyGroupReads(value: GroupReads): void {
@@ -35,6 +38,7 @@ export function applyGroupReads(value: GroupReads): void {
   const rows = Object.fromEntries(Object.entries(seen).map(([id, at]) => [id, at * 1000 || 1]));
   useReadStateStore.getState().applyRemoteState({
     groupCursors: { [key]: before * 1000 - 1 }, channelMarkedAt: { [key]: marked * 1000 - 1 }, channelReads: { [key]: rows },
+    channelPings: { [key]: pingReadIds(value) },
   });
   const notifications = useNotificationsStore.getState();
   const ids = new Set((notifications.mentionsByRelay[relay] ?? []).filter(card => card.channelId === group

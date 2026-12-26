@@ -39,7 +39,7 @@ function mergeCursors(stored: LocalReadState, incoming: LocalReadState): LocalRe
   };
   const groupCursors = merge(stored.groupCursors, incoming.groupCursors);
   return {
-    channelReads: mergeChannelReads(stored.channelReads ?? {}, incoming.channelReads ?? {}),
+    ...mergeChannelReads(stored, incoming),
     channelMarkedAt: merge(stored.channelMarkedAt, incoming.channelMarkedAt),
     mentionCursors: merge(stored.mentionCursors, incoming.mentionCursors),
     seenMentions: Object.fromEntries(Object.entries(merge(stored.seenMentions, incoming.seenMentions))
@@ -128,9 +128,9 @@ export function startLocalCursorSync(owner: string): () => void {
     void db.then((connection) => isCurrent() ? getRecord<LocalReadState>(connection, STORE, owner) : undefined)
       .then(apply).catch(() => {});
   };
-  const persist = ({ dmCursors, groupCursors, channelReads, channelMarkedAt, inboxLastReadAt }: RemoteReadState) => {
+  const persist = ({ dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, inboxLastReadAt }: RemoteReadState) => {
     if (!isCurrent()) return;
-    const snapshot = { dmCursors, groupCursors, channelReads, channelMarkedAt, inboxLastReadAt, ...notificationReads() };
+    const snapshot = { dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, inboxLastReadAt, ...notificationReads() };
     void db.then((connection) => commit(connection, owner, snapshot))
       .then((value) => {
         if (!isCurrent() || !value) return;

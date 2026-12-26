@@ -71,6 +71,7 @@ export function useChannelRowBody(group: JsGroup) {
   return {
     name: group.name ?? group.id.slice(0, 8),
     muted,
+    pendingCount: highlights.pendingCount,
     // Unfollowed or muted: its traffic stops asking for attention.
     quietStyle: pref.unfollowed || muted ? { opacity: 0.55 } : undefined,
     ...groupBadges({ ...highlights, muted, unfollowed: pref.unfollowed }),

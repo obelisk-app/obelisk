@@ -6,6 +6,7 @@ import { useMyPubkey } from '@/hooks/session/useSession';
 import { useChatStore } from '@/store/chat';
 import { useReadStateStore } from '@/store/read-state';
 import { useNotificationsStore } from '@/store/notifications';
+import { buildAuthorIndex, isReplyToMe } from '@/services/read-state/replies';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { MENTION_SEEN_THRESHOLD, MENTION_SEEN_VIEWPORT_SHARE, MENTION_SEEN_DWELL_MS } from '@/constants/read-state/mention-seen';
 
@@ -52,7 +53,7 @@ export function useMentionSeen(ref: RefObject<HTMLElement | null>, group: string
       if (Number.isFinite(due)) timer = setTimeout(commit, Math.max(0, due - Date.now()));
     }
     function commit() {
-      if (stopped || !root?.isConnected || !watching(group) || !relay) return;
+      if (stopped || !root?.isConnected || !watching(group) || !relay || !owner) return;
       const ids = new Set<string>();
       for (const [row, due] of visible) {
         if (!root.contains(row)) { visible.delete(row); continue; }
@@ -64,8 +65,8 @@ export function useMentionSeen(ref: RefObject<HTMLElement | null>, group: string
       const list = latest.current;
       const state = useReadStateStore.getState();
       const receipts = state.channelReads[key];
-      const seen = Object.fromEntries(list.filter(m => ids.has(m.id) && m.pubkey !== owner && receipts?.[m.id] !== m.createdAt * 1000)
-        .map(m => [m.id, m.createdAt * 1000]));
+      const fresh = list.filter(m => ids.has(m.id) && m.pubkey !== owner && receipts?.[m.id] !== m.createdAt * 1000);
+      const seen = Object.fromEntries(fresh.map(m => [m.id, m.createdAt * 1000]));
       // An outgoing final row may have appeared after the incoming one was
       // seen. It cannot acknowledge an incoming message we never witnessed.
       const atEnd = endId && (endDue <= Date.now() || endDue === Infinity);
@@ -73,7 +74,11 @@ export function useMentionSeen(ref: RefObject<HTMLElement | null>, group: string
       const incoming = atEnd && list.findLast(m => m.pubkey !== owner);
       const through = incoming && (ids.has(incoming.id) || receipts?.[incoming.id] === incoming.createdAt * 1000)
         ? Math.min(Date.now(), incoming.createdAt * 1000) : 0;
-      if (through > (state.groupCursors[key] ?? 0) || Object.keys(seen).length) state.readChannelRows(key, seen, through);
+      if (through > (state.groupCursors[key] ?? 0) || fresh.length) {
+        let authors: ReturnType<typeof buildAuthorIndex> | undefined;
+        const pings = fresh.filter(m => m.mentions.includes(owner) || (m.replyToId && isReplyToMe(m, authors ??= buildAuthorIndex(list), owner)));
+        state.readChannelRows(key, seen, through, pings.map(m => m.id));
+      }
       useNotificationsStore.getState().markMentionsSeen(relay, group, ids);
       schedule();
     }

@@ -35,7 +35,7 @@ const FORUM_ICON = (
 export function ChannelRowBody({ group, live, active, onClick, expandable, expanded, onToggleExpand, indent }: ChannelRowProps) {
   const t = useTranslations();
   const row = useChannelRowBody(group);
-  const counts = <ChannelRowCounts muted={row.muted} unread={row.unread} mentionsOrReplies={row.mentionsOrReplies} />;
+  const counts = <ChannelRowCounts muted={row.muted} unread={row.unread} mentionsOrReplies={row.mentionsOrReplies} pendingCount={row.pendingCount} />;
   const voice = isVoiceKind(group.kind);
   if (voice && !expandable) {
     return (

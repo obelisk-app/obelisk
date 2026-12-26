@@ -6,22 +6,23 @@ import { useReadStateStore } from '@/store/read-state';
 import { useGroupSync, type GroupSyncStatus } from '@/store/read-state/group-sync';
 import { useNotificationsStore } from '@/store/notifications';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
-import { joinReads, parseGroupReads, validReadEvent, isReadCiphertext, type GroupReads } from '@/schemas/read-state/group-reads';
+import { joinReads, parseRelayReads, validReadEvent, isReadCiphertext, type GroupReads } from '@/schemas/read-state/group-reads';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { applyGroupReads, localGroupReads, reserveReadSlot } from './group-snapshot';
 import { startGroupsRelaySync } from './relay-sync';
 
 /** A single live subscription plus short, overlapping recovery pages. Never
  * sign on teardown, in another account, or for a relay that is no longer active. */
-export function startGroupReads(owner: string, url: string, groups: readonly string[], native: boolean): () => void {
+export function startGroupReads(owner: string, url: string, native: boolean): () => void {
   const impl = getBridgeImpl();
   const relay = normalizeRelayUrl(url);
-  const ids = new Set(groups.filter(id => id.length > 0 && id.length <= 512));
   const assertSession = impl?.captureSessionGuard?.();
   const now = () => Math.floor(Date.now() / 1000);
   let stopped = false;
   let generation = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let firstLoad = true;
   const cleanups: Array<() => void> = [];
   const preference = () => useReadStateStore.getState().groupSync?.[relay];
   const paused = () => !native && preference() === 'paused';
@@ -50,7 +51,7 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     else start();
   }
   function start() {
-    if (!impl || !current() || !ids.size || !enabled()) return;
+    if (!impl || !current() || !enabled()) return;
     cancel();
     const defer = () => { cancel(); waitingForVisibility = true; status('pending'); };
     if (!native && document.visibilityState === 'hidden') return defer();
@@ -60,7 +61,21 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     const signer = impl.getNipSigner('background');
     if (!signer || signer.pubkey !== owner) return;
     status('syncing');
+    // Keep the @ visible while the first receipts catch up with the tags.
+    // A slow relay or a signer prompt must not hide local counts indefinitely.
+    const showCounts = () => {
+      const state = useGroupSync.getState();
+      if (state.run === run && state.awaitingInitialReads) useGroupSync.setState({ awaitingInitialReads: false });
+    };
+    if (firstLoad) {
+      firstLoad = false;
+      useGroupSync.setState({ awaitingInitialReads: true });
+      const initial = setTimeout(showCounts, 500);
+      cleanups.push(() => { clearTimeout(initial); showCounts(); });
+    }
     const remote = new Map<string, GroupReads>();
+    let ids = new Set<string>();
+    const priority = new Set<string>();
     const heads = new Map<string, number>();
     const processed = new Set<string>();
     let loading = true;
@@ -83,10 +98,11 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     // V1 import, V2 decryptions and outgoing requests share one queue. Check
     // consent again before dispatch so a refusal also cancels queued prompts.
     let signerQueue: Promise<unknown> = Promise.resolve();
-    const request = <T>(op: () => Promise<T>): Promise<T> => {
+    const request = <T>(op: () => Promise<T>, check?: () => void): Promise<T> => {
       const result = signerQueue.then(async () => {
         if (active() && !native && document.visibilityState === 'hidden') defer();
         if (!active()) throw new DOMException('Inactive read sync', 'AbortError');
+        check?.();
         awaitingSigner = true;
         try {
           const value = await op();
@@ -105,15 +121,33 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     const accept = (value: GroupReads) => {
       const merged = joinReads(remote.get(value.group), value);
       remote.set(value.group, merged);
-      applyGroupReads(merged);
+      if (ids.has(value.group)) applyGroupReads(merged);
     };
-    const dirty = () => {
+    // The author/topic filter is independent of channel discovery. Keep the
+    // same REQ and signer queue, even if metadata arrives one channel at a time.
+    cleanups.push(impl.subscribeGroups(groups => {
+      if (!active()) return;
+      const previous = ids;
+      ids = new Set(groups.map(g => g.id).filter(id => id.length > 0 && id.length <= 512));
       for (const group of ids) {
+        if (previous.has(group)) continue;
+        const value = remote.get(group);
+        if (value) applyGroupReads(value);
+        schedule();
+      }
+    }));
+    if (!ids.size) return cancel();
+    const dirty = () => {
+      for (const group of new Set([...priority, ...ids])) {
+        priority.delete(group);
+        if (!ids.has(group)) continue;
         const local = localGroupReads(relay, group, now());
         if (!local) continue;
         const known = remote.get(group);
         const merged = joinReads(known, local);
-        if (JSON.stringify(merged) !== JSON.stringify(known)) return merged;
+        // Learning that an existing receipt belongs to a mention is not a new read.
+        if (!known || merged.before !== known.before || merged.marked !== known.marked
+          || JSON.stringify(merged.seen) !== JSON.stringify(known.seen)) return merged;
       }
     };
     const flush = async () => {
@@ -130,18 +164,21 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
       operation = setTimeout(timeout, native ? 60000 : 180000);
       try {
         const slot = await reserveReadSlot(owner, value, heads);
-        if (!active()) return;
+        const assertGroup = () => {
+          if (!active() || !ids.has(value.group)) throw new DOMException('Inactive channel', 'AbortError');
+        };
+        assertGroup();
         const plaintext = JSON.stringify(slot.value);
-        const content = await request(() => signer.nip44Encrypt(owner, plaintext));
-        if (!active()) return;
+        const content = await request(() => signer.nip44Encrypt(owner, plaintext), assertGroup);
+        assertGroup();
         if (!isReadCiphertext(content)) return signerFailed();
         const tags = [['d', slot.d], ['t', READ_TAG]];
-        const event = await request(() => signer.signEvent({ kind: KIND_NIP78_APP_DATA, tags, created_at: slot.created, content }));
-        if (!active()) return;
+        const event = await request(() => signer.signEvent({ kind: KIND_NIP78_APP_DATA, tags, created_at: slot.created, content }), assertGroup);
+        assertGroup();
         if (event?.content !== content || event.created_at !== slot.created || event.tags?.[0]?.[1] !== slot.d
           || !validReadEvent(event, owner, now())) return signerFailed();
         await memoizeDecrypt('nip44', owner, content, async () => plaintext);
-        if (!active()) return;
+        assertGroup();
         await impl.publishSignedEvent(event, [relay], { quiet: true });
         if (!active()) return;
         accept(slot.value);
@@ -153,14 +190,32 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     function schedule(delay = 3500) {
       if (!active() || busy || loading || timer) return;
       status('syncing');
-      timer = setTimeout(() => { void flush().catch(fail); }, delay);
+      timer = setTimeout(() => { void flush().catch(fail); }, priority.size ? Math.min(delay, 400) : delay);
+    }
+    function prioritize(group: string) {
+      if (!ids.has(group) || priority.has(group)) return;
+      priority.add(group);
+      if (priority.size === 1) { clearTimeout(timer); timer = undefined; schedule(); }
     }
     const resume = () => { if (document.visibilityState === 'visible') schedule(200); };
     document.addEventListener('visibilitychange', resume);
     cleanups.push(() => document.removeEventListener('visibilitychange', resume),
       useReadStateStore.subscribe((s, p) => {
+        if (s.channelPings !== p.channelPings) {
+          for (const group of ids) {
+            const key = relayChannelKey(relay, group);
+            const next = s.channelPings?.[key];
+            if (next !== p.channelPings?.[key] && next?.some(id => !p.channelReads[key]?.[id] && remote.get(group)?.seen[id] === undefined)) prioritize(group);
+          }
+        }
         if (s.channelReads !== p.channelReads || s.channelMarkedAt !== p.channelMarkedAt || s.groupCursors !== p.groupCursors) schedule();
       }), useNotificationsStore.subscribe((s, p) => {
+        if (s.mentionsByRelay[relay] !== p.mentionsByRelay[relay]) {
+          const prior = p.mentionsByRelay[relay] ?? [];
+          for (const card of s.mentionsByRelay[relay] ?? []) {
+            if (card.seen && remote.get(card.channelId)?.seen[card.id] === undefined && prior.some(c => c.id === card.id && !c.seen)) prioritize(card.channelId);
+          }
+        }
         if (s.mentionsByRelay[relay] !== p.mentionsByRelay[relay] || s.mentionCursorByRelay[relay] !== p.mentionCursorByRelay[relay]) schedule();
       }));
     let legacyReady = native;
@@ -168,10 +223,11 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     const ready = () => {
       if (!active() || !pagesReady || !legacyReady || !loading) return;
       loading = false;
+      showCounts();
       clearTimeout(watchdog);
       schedule(3000);
     };
-    if (!native) cleanups.push(startGroupsRelaySync(relay, groups, { decrypt, ready: () => { legacyReady = true; ready(); } }));
+    if (!native) cleanups.push(startGroupsRelaySync(relay, undefined, { decrypt, ready: () => { legacyReady = true; ready(); } }));
     function page(depth: number, until?: number) {
       if (!impl || !active()) return;
       let count = 0;
@@ -188,13 +244,13 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
         queue = queue.then(async () => {
           if (!active()) return;
           const text = await decrypt(event.content);
-          const value = parseGroupReads(text, relay, ids, now());
+          const value = parseRelayReads(text, relay, now());
           if (active() && value) accept(value);
         }).catch(fail);
       };
       const stop = impl.subscribeFilterWatched({ kinds: [KIND_NIP78_APP_DATA], authors: [owner], '#t': [READ_TAG],
         limit: READ_PAGE, ...(until !== undefined && { until }) }, ingest, {
-        relays: [relay], relayMode: 'replace', affectsRelayAccess: false, watchdogMs: 45000,
+        relays: [relay], relayMode: 'replace', priority: 'active', affectsRelayAccess: false, watchdogMs: 45000,
         onEose: () => {
           if (done || !active()) return;
           done = true;
@@ -214,7 +270,7 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     }
     page(0);
   }
-  useGroupSync.setState({ owner, relay, run, status: 'local' });
+  useGroupSync.setState({ owner, relay, run, status: 'local', awaitingInitialReads: false });
   const configure = () => { cancel(); status(paused() ? 'paused' : 'local'); if (enabled()) start(); };
   const unwatch = useReadStateStore.subscribe((s, p) => { if (s.groupSync?.[relay] !== p.groupSync?.[relay]) configure(); });
   const reconnect = () => { if (enabled()) start(); };

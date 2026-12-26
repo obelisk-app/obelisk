@@ -11,6 +11,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useNotificationsStore } from '@/store/notifications';
 import { useCurrentRelayUrl, useMessages, useMessagesByGroup } from '@/services/nostr-bridge';
 import { useReadStateStore } from '@/store/read-state';
+import { useGroupSync } from '@/store/read-state/group-sync';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import {
   channelAttention,
   effectiveCursor,
@@ -35,8 +37,11 @@ function useAttention(groupId: string | null | undefined, owner: string | null, 
   const cards = useNotificationsStore(useShallow(s =>
     relay ? s.mentionsByRelay[relay]?.filter(card => card.channelId === groupId) ?? [] : []));
   const cursor = Math.max(useMentionCursor(relay), useReadStateStore(s => s.channelMarkedAt[key] ?? 0));
-  return useMemo(() => channelAttention(messages ?? [], groupId ?? '', owner, effectiveCursor(stored), seen, cards, cursor),
+  const counts = useMemo(() => channelAttention(messages ?? [], groupId ?? '', owner, effectiveCursor(stored), seen, cards, cursor),
     [messages, groupId, owner, stored, seen, cards, cursor]);
+  const pendingCount = useGroupSync(s => counts.mentionsOrReplies > 0 && s.awaitingInitialReads
+    && s.owner === owner && s.relay === normalizeRelayUrl(relay ?? ''));
+  return useMemo(() => ({ ...counts, pendingCount }), [counts, pendingCount]);
 }
 
 export function useChannelHighlights(

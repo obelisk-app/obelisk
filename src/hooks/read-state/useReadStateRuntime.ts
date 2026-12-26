@@ -6,7 +6,6 @@ import { useMyLoginMethod, useMyPubkey, useSignerReady } from '@/hooks/session/u
 import { startGroupReads } from '@/services/read-state/group-sync';
 import { useReadStateStore } from '@/store/read-state';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
-import { useKeyedValue } from '@/hooks/common/useKeyedValue';
 import { useAutoMarkRead } from './useAutoMarkRead';
 import { useReadyToSync } from './useReadyToSync';
 import { useFaviconBadge } from '@/hooks/notifications/useFaviconBadge';
@@ -24,11 +23,8 @@ export function useReadStateRuntime(): void {
   const native = useMyLoginMethod() === 'nsec';
   const signerReady = useSignerReady();
   const disabled = useReadStateStore(s => s.groupSync?.[normalizeRelayUrl(activeRelay ?? '')] === 0);
-  const groups = useGroups();
+  const hasGroups = useGroups().length > 0;
   const readyToSync = useReadyToSync();
-  // Metadata edits and ordering changes do not change the sync subscription.
-  const ids = groups.map((group) => group.id).sort();
-  const groupIds = useKeyedValue(ids, JSON.stringify(ids));
 
   useEffect(() => {
     if (!myPubkey) return;
@@ -43,14 +39,14 @@ export function useReadStateRuntime(): void {
   // Groups stay on the relay being browsed. Start before messages paint,
   // as soon as its groups are known, to avoid flashing unread badges.
   useEffect(() => {
-    if (!myPubkey || !activeRelay || !native || disabled || !signerReady || groupIds.length === 0) return;
-    return startGroupsRelaySync(activeRelay, groupIds);
-  }, [myPubkey, activeRelay, groupIds, native, disabled, signerReady]);
+    if (!myPubkey || !activeRelay || !native || disabled || !signerReady || !hasGroups) return;
+    return startGroupsRelaySync(activeRelay);
+  }, [myPubkey, activeRelay, hasGroups, native, disabled, signerReady]);
 
   useEffect(() => {
-    if (!myPubkey || !activeRelay || !signerReady || !groupIds.length) return;
-    return startGroupReads(myPubkey, activeRelay, groupIds, native);
-  }, [myPubkey, activeRelay, groupIds, native, signerReady]);
+    if (!myPubkey || !activeRelay || !signerReady || !hasGroups) return;
+    return startGroupReads(myPubkey, activeRelay, native);
+  }, [myPubkey, activeRelay, hasGroups, native, signerReady]);
 
   // The lookup and the resulting subscription have one lifetime. An account
   // or relay switch cancels both; no previous account's relay list is state.
