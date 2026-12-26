@@ -5,6 +5,8 @@ import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { initialNav } from '@/constants/shell/mobile';
 import { useMobileHistorySync } from '@/hooks/shell/mobile/nav/useMobileHistorySync';
 import { useToastStore } from '@/store/feedback/toast';
+import { useChatStore } from '@/store/chat';
+import { useMessageZapStore } from '@/store/chat/message-zap';
 import type { NavState } from '@/utils/shell/mobile/url-state';
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
@@ -28,7 +30,28 @@ beforeEach(() => {
   push.mockClear();
   useToastStore.getState().clearToasts();
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); useChatStore.getState().reset(); });
+
+describe('mobile message links from Android', () => {
+  it.each([true, false])('only locates the message on the selected relay (accepted: %s)', async accepted => {
+    const id = 'ab'.repeat(32);
+    window.history.replaceState(null, '', `/app?relay=a.example&c=room%26one&m=${id}&zap=21`);
+    const fake = fakeBridge({ currentRelayUrl: 'wss://b.example', configuredRelays: ['wss://a.example', 'wss://b.example'] }, {
+      switchRelay: vi.fn(async (url: string) => {
+        if (!accepted) throw new Error('unavailable');
+        fake.stores.currentRelayUrl.set(url);
+      }),
+    });
+    await act(async () => {
+      renderHook(() => useMobileHistorySync({
+        isLoggedIn: true, dmOptInEnabled: false, currentRelayUrl: 'wss://b.example', nav: initialNav, navRef: { current: initialNav },
+        relayRef: { current: 'wss://b.example' }, setNav: vi.fn(), setSlideDir: vi.fn(), suppressSlideRef: { current: false },
+      }), { wrapper: bridgeWrapper(fake) });
+    });
+    expect(useChatStore.getState().pendingJump).toEqual(accepted ? { groupId: 'room&one', messageId: id } : null);
+    expect(useMessageZapStore.getState().target).toBeNull();
+  });
+});
 
 describe('mobile exit feedback', () => {
   it('uses the shared store and confirms exit independently of hint dismissal', () => {

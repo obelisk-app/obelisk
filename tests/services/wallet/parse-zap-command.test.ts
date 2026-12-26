@@ -153,11 +153,11 @@ describe('parseZapCommand', () => {
 describe('zap command payment intent', () => {
   const parse = (args: string) => parseZapCommand(`/zap ${args}`, 'group-1', [], MY_PUBKEY, null);
   it('opens the popup for a recipient alone', () => {
-    expect(parse(RECIPIENT_NPUB)).toMatchObject({ ok: true, immediate: false, comment: '' });
+    expect(parse(RECIPIENT_NPUB)).toMatchObject({ ok: true, target: { defaultComment: '' } });
   });
-  it('pays a recipient and amount immediately with an optional message', () => {
-    expect(parse(`${RECIPIENT_NPUB} 21`)).toMatchObject({ ok: true, immediate: true, comment: '', target: { defaultAmountSats: 21 } });
-    expect(parse('@Dum 100 thanks for the 21 tips')).toMatchObject({ ok: true, immediate: true, comment: 'thanks for the 21 tips', target: { defaultAmountSats: 100 } });
+  it('prefills the review dialog with amount and optional message', () => {
+    expect(parse(`${RECIPIENT_NPUB} 21`)).toMatchObject({ ok: true, target: { defaultAmountSats: 21, defaultComment: '' } });
+    expect(parse('@Dum 100 thanks for the 21 tips')).toMatchObject({ ok: true, target: { defaultAmountSats: 100, defaultComment: 'thanks for the 21 tips' } });
   });
   it('rejects explicitly invalid amounts rather than substituting a default', () => {
     for (const amount of ['0', '-21', '1.5', '1e3', '21sats', 'Infinity', 'NaN', '9007199254740991']) {
@@ -165,13 +165,31 @@ describe('zap command payment intent', () => {
     }
   });
   it('does not mistake an all-digit hex public key for an amount', () => {
-    expect(parse('1'.repeat(64))).toMatchObject({ ok: true, immediate: false, target: { recipientPubkey: '1'.repeat(64) } });
+    expect(parse('1'.repeat(64))).toMatchObject({ ok: true, target: { recipientPubkey: '1'.repeat(64) } });
+  });
+  it.each(['Dum 21', 'Dum 21 thanks', 'Dum 21 thanks 420'])('refuses an ambiguous amount or comment boundary: %s', name => {
+    const other = 'e'.repeat(64);
+    bridgeState.members.unshift(other);
+    bridgeState.metadata[other] = { displayName: name };
+    expect(parse(`@${name}`)).toMatchObject({ ok: false, error: 'ambiguous' });
+    expect(parse(`@${name} 100`)).toMatchObject({ ok: false, error: 'ambiguous' });
+    expect(parse(`${RECIPIENT_NPUB} 21 thanks 420`)).toMatchObject({ ok: true, target: {
+      recipientPubkey: RECIPIENT_HEX, defaultAmountSats: 21, defaultComment: 'thanks 420',
+    } });
+  });
+  it('keeps a bare amount on the reply even if a member uses it as a handle', () => {
+    bridgeState.metadata[RECIPIENT_HEX] = { name: '21' };
+    const reply = { id: 'msg', pubkey: 'd'.repeat(64) };
+    expect(parseZapCommand('/zap 21', 'group-1', [], MY_PUBKEY, reply)).toMatchObject({ ok: true,
+      target: { recipientPubkey: reply.pubkey, messageId: reply.id, defaultAmountSats: 21 } });
+    expect(parse('@21 100')).toMatchObject({ ok: true, target: { recipientPubkey: RECIPIENT_HEX, defaultAmountSats: 100 } });
+    expect(parse(`${RECIPIENT_NPUB} ${reply.pubkey} 100`)).toMatchObject({ ok: false, error: 'invalid' });
   });
 });
 
 it('preserves complete multiword display names that contain numbers', () => {
   bridgeState.metadata[RECIPIENT_HEX] = { displayName: 'Agent 47' };
   const parse = (args: string) => parseZapCommand(`/zap ${args}`, 'group-1', [], MY_PUBKEY, null);
-  expect(parse('@Agent 47')).toMatchObject({ ok: true, immediate: false });
-  expect(parse('@Agent 47 21 thanks')).toMatchObject({ ok: true, immediate: true, comment: 'thanks', target: { defaultAmountSats: 21 } });
+  expect(parse('@Agent 47')).toMatchObject({ ok: true, target: { recipientPubkey: RECIPIENT_HEX } });
+  expect(parse('@Agent 47 21 thanks')).toMatchObject({ ok: true, target: { defaultAmountSats: 21, defaultComment: 'thanks' } });
 });

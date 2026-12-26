@@ -32,6 +32,7 @@ export default function ProfileMenu({
   onBeforeAction,
   publicPage,
   address,
+  cover = false,
 }: {
   pubkey: string;
   displayName: string;
@@ -44,6 +45,7 @@ export default function ProfileMenu({
   onBeforeAction?: () => void;
   publicPage?: boolean;
   address?: string | null;
+  cover?: boolean;
 }) {
   const t = useTranslations();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -56,10 +58,10 @@ export default function ProfileMenu({
       </Button>}
       <IconButton
         ref={triggerRef}
-        shape={publicPage ? 'round' : 'square'}
-        size={publicPage ? '11' : size === 'sm' ? '8' : '10'}
-        tone={vm.open ? 'accent' : 'outline'}
-        className="active:scale-95"
+        shape={cover || publicPage ? 'round' : 'square'}
+        size={cover || publicPage ? '11' : size === 'sm' ? '8' : '10'}
+        tone={cover ? 'overlay' : vm.open ? 'accent' : 'outline'}
+        className={cover ? 'profile-more active:scale-95' : 'active:scale-95'}
         onClick={vm.toggle}
         aria-label={t('mobile.profile.more')}
         aria-haspopup="menu"
@@ -67,7 +69,7 @@ export default function ProfileMenu({
         title={t('mobile.profile.more')}
         data-testid="profile-more-button"
       >
-        <MoreIcon size={size === 'sm' ? 18 : 20} />
+        <MoreIcon size={cover ? 26 : size === 'sm' ? 18 : 20} />
       </IconButton>
 
       <AnchoredMenu

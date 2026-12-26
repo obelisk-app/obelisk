@@ -1,17 +1,13 @@
-vi.mock('@/hooks/session/useSession', async () => {
-  const { sessionMock } = await import('@tests/support/mocks/session');
-  return sessionMock();
-});
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 
-vi.mock('@/services/nostr-bridge', async () => {
-  const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
-  return bridgeMock({});
-});
-vi.mock('@nostr-wot/wallet', () => ({ isWebLNAvailable: () => false, requestZapInvoice: vi.fn() }));
-vi.mock('@nostr-wot/data', () => ({ getDefaultRelays: () => [] }));
+const pay = vi.hoisted(() => vi.fn());
+vi.mock('@/services/wallet/send-zap', async (original) => ({
+  ...await original<typeof import('@/services/wallet/send-zap')>(),
+  checkZap: (draft: unknown) => ({ ok: true, zap: draft }), sendZap: pay,
+}));
 
 import MessageZapModal from '@/components/chat/zaps/MessageZapModal';
 import { useMessageZapStore } from '@/store/chat/message-zap';
@@ -19,12 +15,45 @@ import { useMessageZapStore } from '@/store/chat/message-zap';
 const RECIPIENT = 'c'.repeat(64);
 
 function mount() {
-  render(<LocaleProvider initialLocale="en"><MessageZapModal /></LocaleProvider>);
+  const bridge = fakeBridge({}, { refreshUserMetadata: async () => null });
+  renderWithBridge(<MessageZapModal />, bridge);
+  return bridge;
 }
 
 describe('MessageZapModal', () => {
   beforeEach(() => {
+    pay.mockReset().mockResolvedValue({ markerError: null });
     act(() => useMessageZapStore.getState().close());
+  });
+
+  it('requires the visible address and a separate confirm even for a prefilled command', async () => {
+    const bridge = mount();
+    const target = { recipientPubkey: RECIPIENT, displayName: 'Ana', groupId: 'g', defaultAmountSats: 21, defaultComment: 'gracias' };
+    act(() => useMessageZapStore.getState().open(target));
+    expect(screen.getByRole('button', { name: 'Zap 21 sats' })).toBeDisabled();
+    act(() => bridge.stores.userMetadata.set({ [RECIPIENT]: { lud16: 'ana@example.test' } as never }));
+    expect(screen.getByText('ana@example.test')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '🔥 210 sats' }));
+    expect(screen.getByPlaceholderText('Nice post!')).toHaveValue('gracias');
+    expect(pay).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Zap 210 sats' })); });
+    expect(pay).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ recipient: target, lud16: 'ana@example.test', amountSats: 210, comment: 'gracias' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('clears the draft on relay or account change and ignores a stale close', () => {
+    const bridge = mount();
+    const target = { recipientPubkey: RECIPIENT, displayName: 'Ana', groupId: 'g' };
+    act(() => useMessageZapStore.getState().open(target));
+    const old = useMessageZapStore.getState();
+    act(() => bridge.stores.currentRelayUrl.set('wss://other.example'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => useMessageZapStore.getState().open(target));
+    act(() => old.close(old.requestId));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pay).not.toHaveBeenCalled();
   });
 
   it('renders nothing without a target', () => {
@@ -38,7 +67,7 @@ describe('MessageZapModal', () => {
     const amount = screen.getByRole('spinbutton');
     expect(amount).toHaveValue(500);
     expect(amount).toHaveAttribute('min', '1');
-    fireEvent.click(screen.getByRole('button', { name: '420' }));
+    fireEvent.click(screen.getByRole('button', { name: '💎 420 sats' }));
     expect(amount).toHaveValue(420);
     const comment = screen.getByPlaceholderText('Nice post!');
     expect(comment).toHaveAttribute('maxlength', '200');
@@ -71,7 +100,7 @@ describe('MessageZapModal', () => {
     fireEvent.change(amount, { target: { value: '' } });
     expect(amount).toHaveValue(0);
     expect(screen.getByRole('button', { name: 'Zap 0 sats' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: '420' }));
-    expect(screen.getByRole('button', { name: '420' })).toHaveClass('bg-yellow-400');
+    fireEvent.click(screen.getByRole('button', { name: '💎 420 sats' }));
+    expect(screen.getByRole('button', { name: '💎 420 sats' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

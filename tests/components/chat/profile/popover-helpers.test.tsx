@@ -1,7 +1,7 @@
 import { render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmojiText } from '@/components/chat/profile/EmojiText';
-import { websiteHref } from '@/utils/chat/profile/profile-links';
+import { normalizeWebsite } from '@/utils/chat/profile/profile-links';
 import { requestZapPrefill } from '@/services/chat/profile/zap-prefill';
 import { usePopoverPlacement } from '@/hooks/chat/profile/usePopoverPlacement';
 import { useChatStore } from '@/store/chat';
@@ -28,11 +28,11 @@ describe('EmojiText', () => {
   });
 });
 
-describe('websiteHref', () => {
+describe('normalizeWebsite', () => {
   it('adds https:// only when no scheme is present', () => {
-    expect(websiteHref('example.com')).toBe('https://example.com');
-    expect(websiteHref('http://example.com')).toBe('http://example.com');
-    expect(websiteHref('HTTPS://example.com')).toBe('HTTPS://example.com');
+    expect(normalizeWebsite('example.com')).toBe('https://example.com');
+    expect(normalizeWebsite('http://example.com')).toBe('http://example.com');
+    expect(normalizeWebsite('HTTPS://example.com')).toBe('HTTPS://example.com');
   });
 });
 

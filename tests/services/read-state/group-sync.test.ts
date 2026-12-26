@@ -15,6 +15,7 @@ import { channelAttention } from '@/services/read-state/selectors';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { channelReadTest } from '@/utils/chat/channel/channel-reads';
 import { READ_SLOT, READ_TAG } from '@/constants/read-state/group-reads';
+import { relayReactions } from '@/schemas/read-state/reaction-history';
 import { KIND_NIP78_APP_DATA } from '@/constants/nostr/nip-kinds';
 import type { NipSigner } from '@/types/nostr/nip-signer';
 
@@ -69,6 +70,48 @@ function fromPhone(value = base) {
   return finalizeEvent({ kind: KIND_NIP78_APP_DATA, tags: [['d', READ_SLOT + 'a'.repeat(32)], ['t', READ_TAG]],
     content: nip44.encrypt(JSON.stringify(value), secret), created_at: 122 }, sk);
 }
+
+it('shares the last free picks without adding a receipt, marking a ping or publishing an echo', async () => {
+  useNotificationsStore.getState().pushMention({ id: a, createdAt: 120000, channelId: group, relay, senderPubkey: b, preview: '' });
+  const phone = { ...base, before: 0, marked: 0, seen: {}, recent: { '⚡️': 118000, ':mate:': 121000 } };
+  start();
+  const [, receive, options] = subscribe.mock.calls[0];
+  receive(fromPhone(phone)); options.onEose(); await reschedule();
+  expect(useReadStateStore.getState().reactionHistory).toEqual({ [key]: { ':mate:': 121000, '⚡': 118000 } });
+  expect(publish).not.toHaveBeenCalled();
+  useReadStateStore.getState().applyRemoteState({ reactionHistory: {
+    [key]: { '👍': 120000, '⚡': 119000 },
+    [relayChannelKey('wss://other.test',group)]: { '💎': 122000 },
+  } });
+  await reschedule();
+  expect(subscribe).toHaveBeenCalledOnce();
+  expect(publish).toHaveBeenCalledOnce();
+  const event = publish.mock.calls[0][0];
+  expect(JSON.stringify(event)).not.toContain(':mate:');
+  const data = JSON.parse(nip44.decrypt(event.content,secret));
+  expect(data).toEqual({ ...phone, recent: { ':mate:': 121000, '👍': 120000, '⚡': 119000 } });
+  receive(event); await reschedule();
+  expect(publish).toHaveBeenCalledOnce();
+  expect(getUnreadMentionCount(relay)).toBe(1);
+  expect(relayReactions(useReadStateStore.getState().reactionHistory!,relay + '/')).toEqual([':mate:', '👍', '⚡']);
+  expect(useReadStateStore.getState().channelReads).toEqual({});
+});
+
+it('joins Android V2 snapshots deterministically, discarding invalid picks independently of pings', () => {
+  const parse = (recent?: unknown) => parseGroupReads(JSON.stringify({ ...base, pings: [0], recent }), relay, new Set([group]), 122)!;
+  const web = parse({ '👍': 120000, '⚡️': 118000, ':mate:': 121000, '😎': 120000 });
+  const phone = parse({ '❤️': 122000, '⚡': 119000, '👍': 110000 });
+  const merged = joinReads(phone,web);
+  expect(Object.keys(merged.recent!)).toEqual(['❤️', ':mate:', '👍', '😎', '⚡']);
+  expect(merged).toEqual(joinReads(web,phone));
+  expect(joinReads(merged,web)).toEqual(merged);
+  expect(joinReads(merged,parse())).toEqual(merged);
+  expect(parse({ ...web.recent, 'https://example.org': 120000, '⚡ 21': 1000, '💎': 9999999, '🤝': 'now' })).toEqual(web);
+  const picks = (n: number, start = 1) => Object.fromEntries(Array.from({length:n},(_,i)=>[`:e${i+start}:`, i+start]));
+  expect(parse(picks(25))).toEqual({ ...base, pings: [0] });
+  expect(joinReads(parse(picks(24)),parse(picks(24,25))).recent).toEqual(picks(24,25));
+  expect(parse({ '👨‍👩‍👧': 1000, '🇦🇷': 2000, '👍🏽': 3000 }).recent).toEqual({ '👍🏽': 3000, '🇦🇷': 2000, '👨‍👩‍👧': 1000 });
+});
 
 it('holds the first number only until receipts are applied, for at most half a second', async () => {
   start();

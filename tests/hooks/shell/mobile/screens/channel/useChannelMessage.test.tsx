@@ -13,10 +13,10 @@ const click = () => ({ preventDefault: vi.fn(), stopPropagation: vi.fn() }) as u
 
 function setup(over: Partial<Parameters<typeof useChannelMessage>[0]> = {}, methods: Record<string, unknown> = {}) {
   const onLongPress = vi.fn();
-  const { result } = renderHook(() => useChannelMessage({
+  const { result, unmount } = renderHook(() => useChannelMessage({
     msg: MSG, parent: PARENT, groupId: 'g', reactions: [], myPubkey: null, isAdmin: false, onLongPress, ...over,
   }), { wrapper: bridgeWrapper(fakeBridge({ userMetadata: { [MSG.pubkey]: { name: 'Bea' } as never } }, methods as never)) });
-  return { result, onLongPress };
+  return { result, onLongPress, unmount };
 }
 
 afterEach(() => {
@@ -33,14 +33,33 @@ describe('useChannelMessage', () => {
   it('opens the action sheet after a 500ms hold, not when the touch ends early', () => {
     vi.useFakeTimers();
     const { result, onLongPress } = setup();
-    act(() => result.current.startPress());
+    const node = document.createElement('div');
+    const touch = { currentTarget: node, touches: [{}] } as unknown as React.TouchEvent<HTMLDivElement>;
+    act(() => result.current.startPress(touch));
     act(() => { vi.advanceTimersByTime(300); });
     act(() => result.current.cancelPress());
     act(() => { vi.advanceTimersByTime(500); });
     expect(onLongPress).not.toHaveBeenCalled();
-    act(() => result.current.startPress());
+    expect(node.dispatchEvent(new Event('touchend', { cancelable: true }))).toBe(true);
+    act(() => result.current.startPress(touch));
     act(() => { vi.advanceTimersByTime(500); });
+    act(() => result.current.onContextMenu(click()));
+    act(() => result.current.movePress());
+    expect(node.dispatchEvent(new Event('touchend', { cancelable: true }))).toBe(false);
+    expect(node.dispatchEvent(new Event('touchend', { cancelable: true }))).toBe(true);
+    expect(onLongPress).toHaveBeenCalledOnce();
     expect(onLongPress).toHaveBeenCalledWith(MSG);
+  });
+
+  it('cancels the hold on scroll or when leaving a message', () => {
+    vi.useFakeTimers();
+    const { result, onLongPress, unmount } = setup();
+    const touch = { currentTarget: document.createElement('div'), touches: [{}] } as unknown as React.TouchEvent<HTMLDivElement>;
+    act(() => { result.current.startPress(touch); result.current.movePress(); vi.advanceTimersByTime(600); });
+    act(() => result.current.startPress(touch));
+    unmount();
+    act(() => vi.advanceTimersByTime(600));
+    expect(onLongPress).not.toHaveBeenCalled();
   });
 
   it('opens the action sheet on a right-click instead of the browser menu', () => {

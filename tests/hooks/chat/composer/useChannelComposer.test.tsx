@@ -137,6 +137,17 @@ describe('useChannelComposer: send', () => {
     expect(result.current.draft).toBe('');
   });
 
+  it('prefills a fully specified /zap for review, without publishing or paying', async () => {
+    const { result } = mount();
+    const command = '/zap @alice 210 gracias por la ayuda';
+    act(() => result.current.onInput(command, command.length));
+    await act(() => result.current.send());
+    expect(useMessageZapStore.getState().target).toMatchObject({ recipientPubkey: ALICE, groupId: 'g', messageId: 'm1',
+      defaultAmountSats: 210, defaultComment: 'gracias por la ayuda' });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(result.current.draft).toBe('');
+  });
+
   it('/zap with no target shows the parser error in the composer', async () => {
     const { result } = mount({ messages: [] });
     act(() => result.current.onInput('/zap', 4));

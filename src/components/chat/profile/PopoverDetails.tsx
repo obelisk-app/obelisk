@@ -7,13 +7,14 @@ import { GlobeIcon, ZapIcon } from '@/assets/icons';
 import type { RelayRole } from '@/services/relay/relay-roles';
 import type { PopoverMember } from '@/hooks/chat/profile/usePopoverMember';
 import { BASE_ROLE } from '@/constants/chat/profile';
-import { websiteHref } from '@/utils/chat/profile/profile-links';
+import { normalizeWebsite, prettyUrl } from '@/utils/chat/profile/profile-links';
 
 /** Roles + links, recessed so they read as details, not actions. */
 export function PopoverDetails({ member, relayRoles = [] }: { member: PopoverMember | undefined; relayRoles?: readonly RelayRole[] }) {
   const t = useTranslations();
   const baseRole = member?.role ? BASE_ROLE[member.role] : undefined;
-  if (!(baseRole || relayRoles.length || member?.website || member?.lud16)) return null;
+  const site = normalizeWebsite(member?.website);
+  if (!(baseRole || relayRoles.length || site || member?.lud16)) return null;
   return (
     <div className="space-y-2.5 rounded-lg border border-lc-border bg-lc-black/50 p-3">
       {(baseRole || relayRoles.length > 0) && (
@@ -37,18 +38,18 @@ export function PopoverDetails({ member, relayRoles = [] }: { member: PopoverMem
           ))}
         </div>
       )}
-      {(member?.website || member?.lud16) && (
+      {(site || member?.lud16) && (
         <div className="space-y-1.5" data-testid="profile-links">
-          {member?.website && (
+          {site && (
             <Link native variant="text"
-              href={websiteHref(member.website)}
+              href={site}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className="flex items-center gap-2 truncate text-xs"
               data-testid="profile-website"
             >
               <GlobeIcon size={14} />
-              {member.website.replace(/^https?:\/\//i, '')}
+              {prettyUrl(site)}
             </Link>
           )}
           {member?.lud16 && (

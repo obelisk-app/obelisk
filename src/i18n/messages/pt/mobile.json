@@ -30,6 +30,9 @@
   },
   "nav": {
     "servers": "Servidores",
+    "change": "Trocar",
+    "switchServer": "Trocar de servidor",
+    "holdServers": "Mantenha pressionado para trocar de servidor",
     "dms": "DMs"
   },
   "inbox": {
@@ -98,6 +101,9 @@
     "replyingToMessage": "respondendo a uma mensagem"
   },
   "profile": {
+    "switchAccount": "Trocar de conta",
+    "switchHint": "Ao sair, seus rascunhos serão apagados e sua carteira será desconectada. Para voltar a esta conta, você precisa do backup ou do assinador.",
+    "switchConfirm": "Sair e escolher outra conta",
     "media": "Mídia",
     "more": "Mais",
     "follow": "Seguir",
@@ -262,6 +268,7 @@
     "confirmLeave": "Sair de {name}?"
   },
   "reactions": {
+    "free": "Reaja grátis · Toque de novo para remover",
     "removeEveryone": "Remover as reações de todo mundo",
     "removeOwn": "Remover a sua reação",
     "react": "Reagir"

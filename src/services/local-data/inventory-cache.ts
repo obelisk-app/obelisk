@@ -106,13 +106,13 @@ export const CACHE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   // ---- read positions, unread counts and alerts ---------------------------
   {
     id: 'read-cursor-db', area: 'indexedDB', key: LOCAL_READ_CURSOR_DB, match: 'exact', category: 'readState',
-    holds: 'Read positions, seen message IDs, random channel sync addresses and their publication times per account.',
+    holds: 'Read positions, seen message IDs, recent reactions, random channel sync addresses and their publication times per account.',
     why: 'Retains concurrent advances from tabs and keeps each encrypted channel update in its own relay record.',
     perAccount: true, sensitive: true, source: 'src/services/read-state/local-cursors.ts',
   },
   {
     id: 'read-state', area: LS, key: 'obelisk-read-state:', match: 'prefix', category: 'readState',
-    holds: 'Read cursors, recent receipts, channel sync choices and when the inbox was last read.',
+    holds: 'Read cursors, recent receipts, recent channel reactions, channel sync choices and when the inbox was last read.',
     why: 'Unread counts survive a reload. Channel reads use encrypted application data; DM cursors use NIP-59 wraps.',
     perAccount: true, sensitive: true, source: 'src/store/read-state/index.ts',
   },

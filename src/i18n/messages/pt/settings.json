@@ -23,9 +23,9 @@
       "title": "Notificações",
       "reads": {
         "title": "Sincronizar leituras entre dispositivos",
-        "hint": "Suas leituras são sincronizadas por padrão. Só sua conta pode descriptografá-las. {relay} pode ver sua chave pública e os horários de atualização.",
+        "hint": "Suas leituras e reações recentes são sincronizadas por padrão. Só sua conta pode descriptografá-las. {relay} pode ver sua chave pública e os horários de atualização.",
         "paused": "O assinador não concluiu a solicitação. Confira as permissões e selecione Sincronizar leituras agora para tentar de novo.",
-        "local": "Os detalhes das leituras ficam neste dispositivo.",
+        "local": "As leituras e reações recentes ficam neste dispositivo.",
         "syncing": "Sincronizando…",
         "synced": "Em dia na última sincronização.",
         "pending": "Salvo neste dispositivo. Sincronização pendente.",
@@ -383,12 +383,12 @@
     },
     "presets": {
       "title": "Valores de zap",
-      "intro": "Selecionar um destes emojis paga imediatamente. Todos os zaps compartilham um total.",
+      "intro": "Estes atalhos preenchem o valor do zap. Confira o destinatário e confirme para pagar. Reagir com emojis é grátis.",
       "emoji": "Emoji",
       "amount": "Valor (sats)",
       "add": "Adicionar valor",
       "invalid": "Use emojis únicos e valores inteiros positivos. O primeiro deve ser ⚡.",
-      "details": "Detalhes de zaps e reações"
+      "details": "Detalhes dos zaps"
     }
   },
   "localData": {

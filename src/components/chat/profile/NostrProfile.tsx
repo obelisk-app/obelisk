@@ -42,8 +42,9 @@ type NostrProfileProps = {
   settingsMode?: boolean;
   onEditProfile?: () => void;
   onOpenProfile?: (pubkey: string) => void;
-  /** Opens app preferences: the gear below the banner in mobile settings. */
+  /** Owner-only controls in the phone profile header. */
   onOpenSettings?: () => void;
+  onSwitchAccount?: () => void;
   /** Phone presentation: full-screen composer instead of the inline card. */
   mobile?: boolean;
   /** Only a primary in-app screen or expanded reader may load social counts. */
@@ -75,6 +76,7 @@ export default function NostrProfile({
   onEditProfile,
   onOpenProfile,
   onOpenSettings,
+  onSwitchAccount,
   mobile = false,
   mainView = false,
   initialMeta = null,
@@ -128,6 +130,7 @@ export default function NostrProfile({
         onClose={onClose}
         onEditProfile={onEditProfile}
         onOpenSettings={onOpenSettings}
+        onSwitchAccount={onSwitchAccount}
         onCopyNpub={vm.copyNpub}
         onExpandMedia={vm.setExpandedMedia}
       />

@@ -23,9 +23,9 @@
       "title": "Notifications",
       "reads": {
         "title": "Sync channel reads across devices",
-        "hint": "Reads sync by default. Only your account can decrypt them. {relay} can see your public key and update times.",
+        "hint": "Channel reads and recent reactions sync by default. Only your account can decrypt them. {relay} can see your public key and update times.",
         "paused": "Your signer could not complete the request. Check its permissions and choose Sync channel reads now to retry.",
-        "local": "Detailed reads stay on this device.",
+        "local": "Channel reads and recent reactions stay on this device.",
         "syncing": "Syncing…",
         "synced": "Up to date at last sync.",
         "pending": "Saved locally. Sync pending.",
@@ -383,12 +383,12 @@
     },
     "presets": {
       "title": "Zap presets",
-      "intro": "Selecting one of these emojis pays immediately. All zaps share one lightning total.",
+      "intro": "These shortcuts fill in the amount in the Zap dialog. Review the recipient and confirm to pay. Emoji reactions are free.",
       "emoji": "Emoji",
       "amount": "Amount (sats)",
       "add": "Add preset",
       "invalid": "Use unique emojis and positive whole-sat amounts. The first preset must be ⚡.",
-      "details": "Zap and reaction details"
+      "details": "Zap details"
     }
   },
   "localData": {

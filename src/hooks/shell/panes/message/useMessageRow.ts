@@ -23,7 +23,8 @@ export function useMessageRow({ msg, groupId, isAdmin, reactions }: {
 }) {
   const meta = useMessageAuthor(msg.pubkey);
   const menus = useMessageRowMenus();
-  const actions = useMessageRowActions({ msg, groupId, isAdmin, reactions, meta });
+  const actions = useMessageRowActions({ msg, groupId, isAdmin, reactions, meta,
+    visible: menus.toolbarVisible });
   return {
     meta,
     menus,

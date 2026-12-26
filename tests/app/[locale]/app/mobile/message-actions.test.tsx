@@ -241,7 +241,7 @@ describe('MessageActionsSheet reactions', () => {
         />,
       );
 
-      fireEvent.click(screen.getByText('+'));
+      fireEvent.click(screen.getByRole('button', { name: 'Open emoji picker' }));
       expect(screen.getByRole('dialog', { name: 'Emoji picker' })).toBeTruthy();
 
       fireEvent.click(screen.getByText('Pick custom'));

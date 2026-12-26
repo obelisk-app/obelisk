@@ -4,9 +4,6 @@ import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { MessageActionsSheet } from '@/app/[locale]/app/mobile/sheets/message/MessageActionsSheet';
 
-const pay = vi.hoisted(() => vi.fn(async () => true));
-vi.mock('@/hooks/chat/zaps/useQuickZap', () => ({ useQuickZap: () => pay }));
-
 const MSG = { id: 'evt-1', pubkey: 'b'.repeat(64), content: 'copy me' };
 const writeText = vi.fn().mockResolvedValue(undefined);
 
@@ -23,6 +20,7 @@ afterEach(() => writeText.mockClear());
 describe('MessageActionsSheet', () => {
   it('shows who wrote the message and what it says', () => {
     mount();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Free reactions');
     expect(screen.getByText('Bea')).toBeInTheDocument();
     expect(screen.getByText('copy me')).toBeInTheDocument();
   });
@@ -70,19 +68,14 @@ describe('MessageActionsSheet', () => {
     mount();
     expect(screen.queryByTestId('mobile-msg-actions-delete')).toBeNull();
   });
-  it('pays the preset immediately from a message with channel context', () => {
-    mount({ msg: { ...MSG, groupId: 'g' } });
-    fireEvent.click(screen.getByTitle('Send 210 sats now'));
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ messageId: MSG.id, groupId: 'g' }), 210);
-  });
-
-  it('never emits an unpaid preset reaction when channel context is missing', () => {
+  it.each(['🔥', '⚡'])('emits a free %s reaction with channel context and never opens a zap', emoji => {
     const listener = vi.fn();
     window.addEventListener('obelisk-mobile:react', listener);
     try {
-      mount();
-      fireEvent.click(screen.getByTitle('Send 210 sats now'));
-      expect(listener).not.toHaveBeenCalled();
+      const { onZap } = mount({ msg: { ...MSG, groupId: 'g' } });
+      fireEvent.click(screen.getByText(emoji));
+      expect(listener.mock.calls[0][0].detail).toMatchObject({ emoji, msg: { groupId: 'g' } });
+      expect(onZap).not.toHaveBeenCalled();
     } finally { window.removeEventListener('obelisk-mobile:react', listener); }
   });
 

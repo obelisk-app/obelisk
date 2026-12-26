@@ -6,7 +6,7 @@ import ProfileMenu from '@/components/social/profile/ProfileMenu';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import RemoteImage from '@/components/ui/media/RemoteImage';
 import Button from '@/components/ui/buttons/Button';
-import { ChevronLeftIcon, CloseIcon, CopyIcon, GearIcon } from '@/assets/icons';
+import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, GearIcon } from '@/assets/icons';
 import { profileShortNpub } from '@/utils/identity/profile-labels';
 import { copyWithToast } from '@/services/common/clipboard';
 import IconButton from '@/components/ui/buttons/IconButton';
@@ -31,6 +31,7 @@ export function ProfileHeader({
   onClose,
   onEditProfile,
   onOpenSettings,
+  onSwitchAccount,
   onCopyNpub,
   onExpandMedia,
 }: {
@@ -46,14 +47,23 @@ export function ProfileHeader({
   onClose: () => void;
   onEditProfile?: () => void;
   onOpenSettings?: () => void;
+  onSwitchAccount?: () => void;
   onCopyNpub: () => void;
   onExpandMedia: (url: string) => void;
 }) {
   const t = useTranslations();
   const handle = address || meta?.nip05;
+  const phone = mobile && !publicPage;
+  const owner = settingsMode && isMe;
+  const menu = <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} cover={phone} />;
+  const back = !settingsMode && !publicPage && (
+    <IconButton tone="overlay" size="11" onClick={onClose} className={phone ? 'back-btn' : 'back-btn md:hidden'} aria-label={t('common.back')}>
+      <ChevronLeftIcon size={18} strokeWidth={2} />
+    </IconButton>
+  );
   return (
     <>
-      {!settingsMode && !hideClose && (
+      {!phone && !settingsMode && !hideClose && (
         <div className="sticky top-3 z-10 hidden h-0 shrink-0 md:flex md:justify-end" data-testid="profile-explore-close-sticky">
           <IconButton
             tone="overlay"
@@ -64,6 +74,23 @@ export function ProfileHeader({
           >
             <CloseIcon size={18} />
           </IconButton>
+        </div>
+      )}
+
+      {phone && (
+        <div className="profile-view-topbar">
+          {back}
+          {owner && onOpenSettings && (
+            <IconButton tone="overlay" size="11" onClick={onOpenSettings} aria-label={t('settings.preferencesTitle')}
+              title={t('settings.preferencesTitle')} data-testid="profile-settings-gear"><GearIcon size={22} /></IconButton>
+          )}
+          {owner && onSwitchAccount && (
+            <Button variant="bare" className="profile-account-switch" onClick={onSwitchAccount} aria-haspopup="dialog"
+              aria-label={`${t('mobile.profile.switchAccount')}: ${displayName}`} data-testid="profile-account-switch">
+              <span className="min-w-0 truncate">{displayName}</span><ChevronDownIcon size={18} strokeWidth={2} className="shrink-0" />
+            </Button>
+          )}
+          {menu}
         </div>
       )}
 
@@ -78,31 +105,18 @@ export function ProfileHeader({
             <RemoteImage src={meta.banner} alt="" className="h-full w-full object-cover" />
           </Button>
         )}
-        <div className={'profile-view-topbar absolute inset-x-3 top-3 z-10 flex ' + (settingsMode ? 'justify-end' : 'justify-between')}>
-          {!settingsMode && !publicPage && (
-            <IconButton tone="overlay" onClick={onClose} className="back-btn md:hidden" aria-label={t('common.back')}>
-              <ChevronLeftIcon size={18} strokeWidth={2} />
-            </IconButton>
-          )}
-          {settingsMode && onEditProfile && (
-            <Button
-              variant="pillSecondary"
-              size="xs"
-              className="ml-auto"
-              onClick={onEditProfile}
-              data-testid="edit-profile-btn"
-            >
-              {t('mobile.settings.editProfile')}
-            </Button>
-          )}
-        </div>
+        {!phone && !publicPage && (
+          <div className="absolute inset-x-3 top-3 z-10 flex">
+            {back}
+            {owner && onEditProfile && (
+              <Button variant="pillSecondary" size="xs" className="ml-auto" onClick={onEditProfile} data-testid="edit-profile-btn">
+                {t('mobile.settings.editProfile')}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/*
-        The strip beside the avatar used to be empty black. It's where a
-        phone expects the profile's own controls: settings on your own
-        profile, and the button that opens the composer.
-      */}
       <div className="profile-identity-row relative z-10 -mt-14 flex shrink-0 items-end justify-between gap-3 px-5">
         <Button variant="bare" type="button" disabled={!meta?.picture} aria-label={t('social.profileFeed.media')} onClick={() => onExpandMedia(meta!.picture!)}>
           <UserAvatar
@@ -115,15 +129,14 @@ export function ProfileHeader({
             initialClassName="text-3xl"
           />
         </Button>
-        <div className="profile-identity-actions mb-2 flex items-center gap-2">
-          {/*
-            The ⋯ lives here on every profile. On your own it used to sit
-            alone in a row under the bio, left-aligned, with its panel
-            anchored `right-0`, so the dropdown opened off the left edge of
-            the screen. Beside the other profile controls it lines up with
-            them and the panel has room.
-          */}
-          <ProfileMenu pubkey={pubkey} displayName={displayName} canModerate={!isMe} publicPage={publicPage} address={address} />
+        {phone && owner && onEditProfile && (
+          <Button variant="bare" className="profile-edit-pill" onClick={onEditProfile} data-testid="edit-profile-btn">
+            <EditIcon size={17} strokeWidth={2} className="shrink-0" />
+            {t('mobile.settings.editProfile')}
+          </Button>
+        )}
+        {!phone && <div className="profile-identity-actions mb-2 flex items-center gap-2">
+          {menu}
           {onOpenSettings && (
             <IconButton
               tone="outline"
@@ -137,7 +150,7 @@ export function ProfileHeader({
               <GearIcon size={20} />
             </IconButton>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="profile-view-meta shrink-0 px-5 pb-1 pt-3">

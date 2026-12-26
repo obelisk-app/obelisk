@@ -42,7 +42,9 @@ subs + connection lifecycle) and [`read-state.md`](../architecture/read-state.md
 
 Layer 1 keeps four stable `.drag-slot` containers. A tab mounts when first active, behind a sub-screen, or revealed during a drag or adjacent-tab animation. `useCarouselSlots` then retains its drafts and scroll position, including after cancelled swipes. Covered and offscreen slots are inert. The shell can count unread messages without mounting the DM list or Feed.
 
-Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-overlay`). Layer 3 is a separate React subtree that mounts/unmounts on `nav.screen === 'msg-actions'`. The zap button (on a message, or "zap" in the actions sheet) opens the shared `MessageZapModal` through `useMessageZapStore`, the same modal the desktop uses; it is not a screen and pushes no history entry. An entry saved by an older build that still names a `zap-modal` screen restores the screen under it (`restoredNav` in `url-state.ts`).
+Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-overlay`). Layer 3 is a separate React subtree that mounts/unmounts on `nav.screen === 'msg-actions'`. The Zap action in that sheet opens the shared `MessageZapModal` through `useMessageZapStore`. The sats total opens read-only details. An entry saved by an older build that still names a `zap-modal` screen restores the screen under it (`restoredNav` in `url-state.ts`).
+
+Message links from Android and shared links use `?relay=<host>&c=<channel>&m=<event>`. After the relay is approved and selected, the phone jumps to that message using the same lookup as search. A link cannot open a payment form or send a zap.
 
 ## 2. Screen catalog
 
@@ -59,7 +61,7 @@ Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-over
 
 ### Server controls and attention
 
-- Tap the server name or chevron to browse servers. Drag vertically, tap a neighboring card, use the up/down buttons, or use ArrowUp/ArrowDown/Home/End. Only the settled front card opens a server. The current card returns to the channel list. Add is separate, removal requires confirmation and the last server cannot be removed. System Back dismisses the picker first.
+- Tap the server name or the green Change button, or hold Servers for half a second from any tab. The picker rises into view unless reduced motion is on. Drag vertically, tap a neighboring card, use the up/down buttons, or use ArrowUp/ArrowDown/Home/End. Only the settled front card opens a server. The current card returns to the channel list. Add is separate, removal requires confirmation and the last server cannot be removed. System Back dismisses the picker first.
 - The server banner groups connection/signing details on the left and Inbox, search, create and menu on the right. The Inbox bell marks mentions and replies on the active server. The picker marks pings on other configured servers.
 - Header actions share a round 44px target across server artwork, channels, DMs, Inbox and back navigation. The status dot opens Connections: current server and access first, signing status, then feed relays. Manage opens the feed relay editor directly.
 - `useMobileBadges` counts incoming unread channel messages from visible, followed groups and unions unread mention/reply cards by event ID. It includes background pings since the last visit, using the existing notification cache. Visiting acknowledges a server's background indicator without clearing its unread cards. There are no extra background subscriptions.
@@ -69,6 +71,7 @@ Layer 2 remounts whenever the sub-screen changes (different `key` on `.drag-over
 ### Profile and preferences
 
 - The profile picture straddles the banner edge, scaling from 88px to 112px (104px at 390px). Tap the Nostr address to copy it. Copy npub lives in the profile menu. The website and Lightning address each have a line below the bio.
+- Settings, the current account and More sit in a row above your cover. Other people's profiles have Back and More in that row. Edit profile sits beside your avatar, just below the cover. To switch accounts, confirm sign-out and use the normal login flow. This clears drafts and disconnects the wallet. Cancel or Back leaves the current session in place.
 - Tap You again or use the upper-right arrow after scrolling down to return to the top of your own profile. Switching tabs preserves your position. The floating pencil opens the same editor on You and Feed. Developer settings open as a Preferences detail screen.
 - Open Add a community from the server menu or picker. The directory uses `NEXT_PUBLIC_RECOMMENDED_RELAYS` or the deployment's own default relays. Membership recovery preserves the local tile order set by desktop drag or the context menu.
 - Preferences groups app controls, communication, account and privacy, and advanced actions. Language uses its own full row. Opening a detail mounts just its controls, and Back restores the list position. Opening invitation settings still requires a separate action to request a signature.

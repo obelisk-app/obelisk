@@ -1,7 +1,7 @@
 import { mayHavePaid } from '@nostr-wot/wallet/nwc';
 import { captureActiveSession } from '@/services/session/connection';
 import { requestZapInvoice } from './lnurl-zap';
-import { getDefaultRelays } from '@nostr-wot/data';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { getBridgeImpl, isImportableRelayUrl } from '@/services/nostr-bridge';
 import { KIND_REACTION } from '@/constants/nostr/nip-kinds';
 import type { NipSigner } from '@/types/nostr/nip-signer';
@@ -21,7 +21,7 @@ import { MARKER_NO_BRIDGE } from '@/constants/wallet/zap';
  */
 
 /** Why a zap cannot start, in the order the checks run. The UI translates these. */
-export type ZapErrorCode = 'noAddress' | 'noWallet' | 'invalidAmount' | 'noSigner' | 'pending' | 'unconfirmed' | 'self';
+export type ZapErrorCode = 'noAddress' | 'addressChanged' | 'noWallet' | 'invalidAmount' | 'noSigner' | 'pending' | 'unconfirmed' | 'self' | 'serverChanged';
 
 export class ZapError extends Error {
   constructor(readonly code: ZapErrorCode) {
@@ -49,7 +49,7 @@ export interface ZapDraft {
 
 /** Local checks passed; the recipient address is revalidated before invoice creation. */
 export interface ReadyZap extends ZapDraft {
-  lud16: string | null;
+  lud16: string;
   signer: ZapSigner;
 }
 
@@ -61,6 +61,7 @@ export function checkZap(draft: ZapDraft): ZapCheck {
   if (!isWalletAvailable(draft.signer?.pubkey ?? null)) return { ok: false, reason: 'noWallet' };
   if (!Number.isSafeInteger(draft.amountSats) || draft.amountSats <= 0 || draft.amountSats > Math.floor(Number.MAX_SAFE_INTEGER / 1000)) return { ok: false, reason: 'invalidAmount' };
   if (!draft.signer) return { ok: false, reason: 'noSigner' };
+  if (!draft.lud16?.trim()) return { ok: false, reason: 'noAddress' };
   return { ok: true, zap: { ...draft, lud16: draft.lud16, signer: draft.signer } };
 }
 
@@ -74,7 +75,7 @@ export interface ZapResult {
 
 /**
  * Pays the zap, then posts its marker. Throws only while no money has moved,
- * or with an error `mayHavePaid` recognises when the wallet went silent
+ * or with an uncertain outcome when the wallet went silent
  * after the request was sent (the UI must not offer a retry then: a retry
  * asks for a fresh invoice, which would pay twice). Once the payment
  * succeeds the result is always a success, with `markerError` set if the
@@ -91,22 +92,43 @@ export async function sendZap(zap: ReadyZap): Promise<ZapResult> {
   if (!session) throw new ZapError('noSigner');
   const attempt = { current: () => session.isCurrent(), uncertain: false };
   attempts.set(key, attempt);
+  let unsubscribe: (() => void) | undefined;
   try {
     const bridge = getBridgeImpl();
     if (!bridge) throw new ZapError('noSigner');
+    const relay = normalizeRelayUrl(zap.currentRelay ?? '');
+    // A switch away and back during an external signature also retires the
+    // confirmation. Comparing only at the end of the await would miss it.
+    let switched = false;
+    unsubscribe = bridge.currentRelayUrl.subscribe(url => {
+      if (normalizeRelayUrl(url) !== relay) switched = true;
+    });
+    const assertCurrent = () => {
+      session.assertCurrent();
+      if (!relay || switched || normalizeRelayUrl(bridge.currentRelayUrl.get()) !== relay) {
+        throw new ZapError('serverChanged');
+      }
+    };
+    assertCurrent();
     const profile = await bridge.refreshUserMetadata(zap.recipient.recipientPubkey);
-    session.assertCurrent();
+    assertCurrent();
     if (!profile?.lud16) throw new ZapError('noAddress');
-    return await payZap({ ...zap, lud16: profile.lud16 });
+    if (profile.lud16 !== zap.lud16) throw new ZapError('addressChanged');
+    return await payZap(zap, () => {
+      assertCurrent();
+      const current = bridge.userMetadata.get()[zap.recipient.recipientPubkey];
+      if (current && current.lud16 !== zap.lud16) throw new ZapError('addressChanged');
+    });
   } catch (error) {
-    if (mayHavePaid(error)) attempt.uncertain = true;
+    if (mayHavePaid(error) || (error instanceof ZapError && error.code === 'unconfirmed')) attempt.uncertain = true;
     throw error;
   } finally {
-    if (!attempt.uncertain) attempts.delete(key);
+    unsubscribe?.();
+    if (!attempt.uncertain && attempts.get(key) === attempt) attempts.delete(key);
   }
 }
 
-async function payZap(zap: ReadyZap): Promise<ZapResult> {
+async function payZap(zap: ReadyZap, assertCurrent: () => void): Promise<ZapResult> {
   // One correlation ID per user attempt; never log invoice, event, account or error payloads.
   const attempt = crypto.randomUUID();
   const step = async <T>(stage: string, action: () => Promise<T>): Promise<T> => {
@@ -123,34 +145,47 @@ async function payZap(zap: ReadyZap): Promise<ZapResult> {
       throw error;
     }
   };
-  const session = captureActiveSession(zap.signer.pubkey);
   const wallet = await step('wallet-connect', () => connectWallet(zap.signer.pubkey));
   if (!wallet) throw new ZapError('noWallet');
 
-  const relays = Array.from(new Set([
-    ...(zap.currentRelay ? [zap.currentRelay] : []),
-    ...getDefaultRelays(),
-  ].filter(isImportableRelayUrl)));
-  session?.assertCurrent();
+  assertCurrent();
+  if (!zap.currentRelay || !isImportableRelayUrl(zap.currentRelay)) throw new ZapError('serverChanged');
+  const relays = [zap.currentRelay];
   const amountMsats = zap.amountSats * 1000;
   const { invoice, zapRequest } = await step('invoice', () => requestZapInvoice({
     getPublicKey: async () => zap.signer.pubkey,
-    signEvent: (template) => {
-      session?.assertCurrent();
-      return step('sign-zap', () => zap.signer.signEvent(template));
+    signEvent: async (template) => {
+      assertCurrent();
+      const signed = await step('sign-zap', () => zap.signer.signEvent(template));
+      assertCurrent();
+      return signed;
     },
   }, {
     recipientPubkey: zap.recipient.recipientPubkey,
-    lud16: zap.lud16!,
+    lud16: zap.lud16,
     eventId: zap.recipient.messageId ?? undefined,
     amountMsats,
     relays,
     comment: zap.comment.trim() || undefined,
   }));
 
-  session?.assertCurrent();
-  await step(`payment-${wallet.kind}`, () => wallet.pay(invoice));
-  if (!session?.isCurrent()) return { markerError: getBridgeImpl() ? 'not-logged-in' : MARKER_NO_BRIDGE };
+  assertCurrent();
+  await step(`payment-${wallet.kind}`, async () => {
+    try {
+      const result = await wallet.pay(invoice);
+      // A WebLN extension can disappear while awaiting its response. An
+      // empty reply is neither permission to retry nor a paid announcement.
+      if (wallet.kind === 'webln' && (typeof result.preimage !== 'string' || !result.preimage.trim())) throw new ZapError('unconfirmed');
+    } catch (error) {
+      // Extension errors can come from another realm, including DOMException.
+      if (wallet.kind === 'webln' && error && typeof error === 'object' && 'name' in error && error.name === 'TimeoutError') {
+        throw new ZapError('unconfirmed');
+      }
+      throw error;
+    }
+  });
+  try { assertCurrent(); }
+  catch { return { markerError: getBridgeImpl() ? 'not-logged-in' : MARKER_NO_BRIDGE }; }
   return step('channel-marker', () => postZapMarker(zap, { invoice, zapRequest, amountMsats }));
 }
 
@@ -158,7 +193,7 @@ async function postZapMarker(
   zap: ReadyZap,
   paid: { invoice: string; zapRequest: unknown; amountMsats: number },
 ): Promise<ZapResult> {
-  const { recipient, currentRelay } = zap;
+  const { recipient } = zap;
   const tags: string[][] = [
     ...(recipient.messageId ? [['e', recipient.messageId]] : []),
     ['p', recipient.recipientPubkey],
@@ -172,10 +207,7 @@ async function postZapMarker(
   // the user to press Zap again and pay twice.
   if (!bridge) return { markerError: MARKER_NO_BRIDGE };
   try {
-    await bridge.publishEvent(
-      { kind: KIND_REACTION, content: '⚡', tags },
-      currentRelay ? { extraRelays: [currentRelay] } : undefined,
-    );
+    await bridge.publishEvent({ kind: KIND_REACTION, content: '⚡', tags });
     return { markerError: null };
   } catch (e) {
     // A code when the bridge gave one, so the toast can say it in the reader's language.

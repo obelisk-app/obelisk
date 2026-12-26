@@ -108,9 +108,10 @@ vi.mock('@/components/media/library/MediaLibraryModal', () => ({
 }));
 
 vi.mock("@/components/chat/profile/NostrProfile", () => ({
-  default: ({ pubkey, settingsMode, onEditProfile }: { pubkey: string; settingsMode?: boolean; onEditProfile?: () => void }) => (
+  default: ({ pubkey, settingsMode, onEditProfile, onSwitchAccount }: { pubkey: string; settingsMode?: boolean; onEditProfile?: () => void; onSwitchAccount?: () => void }) => (
     <div data-testid="settings-profile-explorer" data-pubkey={pubkey} data-settings-mode={settingsMode ? "true" : "false"}>
       <button data-testid="edit-profile-btn" onClick={onEditProfile}>Edit profile</button>
+      <button data-testid="profile-account-switch" onClick={onSwitchAccount}>Switch account</button>
       <button data-testid="profile-tab-posts">Posts</button>
       <button data-testid="profile-tab-replies">Replies</button>
       <button data-testid="profile-tab-media">Media</button>
@@ -159,6 +160,24 @@ afterEach(() => {
 });
 
 describe("SettingsProfileScreen", () => {
+  it('keeps the session on back or cancel, and signs out once when explicitly confirmed', async () => {
+    renderWithLocale(<SettingsProfileScreen go={vi.fn()} />);
+    const open = () => fireEvent.click(screen.getByTestId('profile-account-switch'));
+    open();
+    expect(screen.getByRole('dialog')).toHaveTextContent('backup or signer');
+    expect(screen.getByTestId('profile-account-switch').closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('dialog').parentElement).toHaveStyle({ zIndex: '60' });
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('profile-account-switch').closest('[inert]')).toBeNull();
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockLogout).not.toHaveBeenCalled();
+    open();
+    fireEvent.click(screen.getByTestId('confirm-account-switch'));
+    await waitFor(() => expect(mockLogout).toHaveBeenCalledOnce());
+  });
   it("reuses the shared profile explorer with owner controls", () => {
     const go = vi.fn();
     renderWithLocale(<SettingsProfileScreen go={go} />);

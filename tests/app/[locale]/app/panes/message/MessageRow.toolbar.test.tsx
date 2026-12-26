@@ -19,9 +19,6 @@ vi.mock('@/components/chat/message/MessageContent', () => ({
   },
 }));
 
-const quickZap = vi.hoisted(() => vi.fn(async () => true));
-vi.mock('@/hooks/chat/zaps/useQuickZap', () => ({ useQuickZap: () => quickZap }));
-
 const sendReaction = vi.fn();
 const sendMessage = vi.fn(async () => {});
 const setMuted = vi.fn(async () => {});
@@ -94,15 +91,15 @@ describe('message hover toolbar', () => {
     useMessageZapStore.setState({ target: null });
   });
 
-  it('offers labeled zap presets alongside recent reactions and message controls', () => {
+  it('offers three free reactions separately from the zap button and composer history', () => {
     pushRecentEmoji('🦀');
     renderRow();
     const bar = screen.getByTestId('message-toolbar');
     const buttons = within(bar).getAllByRole('button');
     expect(buttons.length).toBeGreaterThan(7);
     const quick = within(bar).getAllByTestId('message-quick-reaction');
-    expect(quick.map((b) => b.textContent)).toEqual(expect.arrayContaining(['⚡', '🔥', '💎']));
-    expect(within(bar).getByTitle('Send 21 sats now')).toBeTruthy();
+    expect(quick.map((b) => b.textContent)).toEqual(['👍', '❤️', '😂']);
+    expect(within(bar).getByTestId('message-zap')).toBeTruthy();
     for (const id of ['message-add-reaction', 'message-reply', 'message-forward', 'message-more']) {
       expect(within(bar).getByTestId(id).querySelector('svg')).not.toBeNull();
     }
@@ -128,10 +125,10 @@ describe('message hover toolbar', () => {
     expect(document.activeElement).toBe(more);
   });
 
-  it('a zap preset pays immediately without sending a free reaction', () => {
+  it('opens the payment form for the message without sending a reaction', () => {
     renderRow();
-    fireEvent.click(screen.getByTitle('Send 21 sats now'));
-    expect(quickZap).toHaveBeenCalledWith(expect.objectContaining({ messageId: msg.id, recipientPubkey: msg.pubkey }), 21);
+    fireEvent.click(screen.getByTestId('message-zap'));
+    expect(useMessageZapStore.getState().target).toMatchObject({ messageId: msg.id, recipientPubkey: msg.pubkey });
     expect(sendReaction).not.toHaveBeenCalled();
   });
 
@@ -152,12 +149,12 @@ describe('message hover toolbar', () => {
     useChatStore.getState().consumeJump();
   });
 
-  it('⋯ opens a menu with zap presets, recent reactions, and icon rows', () => {
+  it('⋯ opens a menu with free reactions and a distinct zap action', () => {
     renderRow();
     fireEvent.click(screen.getByTestId('message-more'));
     const menu = screen.getByTestId('message-menu');
     expect(within(menu).getAllByTestId('message-menu-quick-reaction').length).toBeGreaterThanOrEqual(4);
-    expect(within(menu).getByTitle('Send 420 sats now')).toBeTruthy();
+    expect(within(menu).getAllByTestId('message-menu-quick-reaction')).toHaveLength(4);
     for (const id of ['message-menu-add-reaction', 'message-menu-reply', 'message-menu-forward', 'message-menu-zap', 'message-menu-copy-text', 'message-menu-copy-link', 'message-menu-mute']) {
       expect(within(menu).getByTestId(id).querySelector('svg')).not.toBeNull();
     }
@@ -264,11 +261,9 @@ describe('message row menu and toolbar actions', () => {
   });
 
   it('menu Zap opens the amount and comment dialog without paying and closes the menu', () => {
-    quickZap.mockClear();
     renderRow();
     openMenu();
     fireEvent.click(screen.getByTestId('message-menu-zap'));
-    expect(quickZap).not.toHaveBeenCalled();
     expect(useMessageZapStore.getState().target).toMatchObject({ messageId: msg.id, recipientPubkey: msg.pubkey, groupId: 'here' });
     expect(screen.queryByTestId('message-menu')).toBeNull();
   });

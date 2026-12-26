@@ -12,6 +12,23 @@ const ruleBody = (selector: string) => {
 };
 
 describe('mobile shell CSS', () => {
+  it('reserves a row for profile controls above the full cover, including the safe area', () => {
+    const toolbar = ruleBody('.obelisk-mobile .profile-view-topbar');
+    expect(toolbar).toContain('env(safe-area-inset-top)');
+    expect(toolbar).toContain('grid-template-columns: 44px minmax(0, 1fr) 44px');
+    expect(toolbar).not.toContain('position: absolute');
+    expect(ruleBody('.obelisk-mobile .profile-view-banner')).not.toContain('safe-area-inset-top');
+  });
+
+  it('keeps edit beside the avatar and keeps navigation under the active sheet', () => {
+    const edit = ruleBody('.obelisk-mobile .profile-edit-pill');
+    expect(edit).toContain('min-height: 44px');
+    expect(edit).toContain('var(--profile-overlap)');
+    for (const name of ['switch-account', 'msg-actions']) {
+      expect(ruleBody(`.obelisk-mobile:has(.sheet-host[data-screen='${name}']) .bottom-nav`)).toContain('display: none');
+    }
+    expect(ruleBody('.obelisk-mobile .ma-quick-react')).toContain('width: 44px');
+  });
   it('keeps the DM title as tall as the enabled action row', () => {
     const title = ruleBody(".obelisk-mobile [data-screen='dms-list'] .app-header h2");
     expect(title).toContain('min-height: 44px');
@@ -28,11 +45,12 @@ describe('mobile shell CSS', () => {
     expect(meta).toContain('right: 18px');
     expect(ruleBody('.obelisk-mobile .chat-header')).toContain('padding: 10px 18px 12px');
     expect(ruleBody('.obelisk-mobile .chat-actions')).toContain('flex-shrink: 0');
-    const picker = ruleBody('.obelisk-mobile .relay-deck-chevron');
-    expect(picker).toContain('width: 46px');
-    expect(picker).toContain('height: 46px');
-    expect(picker).toContain('flex: 0 0 46px');
-    expect(picker).toContain('border-radius: 14px');
+    const picker = ruleBody('.obelisk-mobile .relay-deck-change');
+    expect(picker).toContain('min-height: 44px');
+    expect(picker).toContain('background: #b4f953');
+    expect(picker).toContain('color: #0a0a0a');
+    expect(picker).toContain('border-radius: 999px');
+    expect(css).toMatch(/prefers-reduced-motion: no-preference[^@]+animation: relay-rise/);
   });
 
   it('rounds the mobile server channel pane top-left corner like desktop', () => {

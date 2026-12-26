@@ -17,6 +17,10 @@ describe('normalizeWebsite', () => {
     expect(normalizeWebsite('ask me')).toBeNull();
     expect(normalizeWebsite('  ')).toBeNull();
     expect(normalizeWebsite(null)).toBeNull();
+    expect(normalizeWebsite('javascript:alert(1)')).toBeNull();
+    expect(normalizeWebsite('https://trusted.test@elsewhere.test')).toBeNull();
+    expect(normalizeWebsite('https://a.test/hello world')).toBeNull();
+    expect(normalizeWebsite('example.com?ref=profile')).toBe('https://example.com?ref=profile');
   });
 });
 

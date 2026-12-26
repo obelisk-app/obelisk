@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { LocaleProvider } from '@tests/support/intl';
 import { BottomNav } from '@/app/[locale]/app/mobile/chrome/BottomNav';
 import type { NavState } from '@/utils/shell/mobile/url-state';
 import { initialNav } from '@/constants/shell/mobile';
+
+vi.mock('@/hooks/relay/rail/useRelayDeckCard', () => ({ useRelayDeckCard: () => ({ loaded: true, name: 'Test', unread: 0 }) }));
 
 const nav = (over: Partial<NavState>): NavState => ({ ...initialNav, ...over });
 const renderNav = (props: Partial<React.ComponentProps<typeof BottomNav>> = {}) => render(
@@ -45,5 +49,36 @@ describe('BottomNav', () => {
     renderNav({ onTabPress });
     fireEvent.click(screen.getByLabelText('You'));
     expect(onTabPress).toHaveBeenCalledWith('settings-profile');
+  });
+
+  it('opens the relay deck from another tab on hold, consumes release and leaves a short tap alone', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const onTabPress = vi.fn();
+      const switchRelay = vi.fn();
+      renderWithBridge(<BottomNav nav={nav({ screen: 'feed' })} onTabPress={onTabPress} />,
+        fakeBridge({ configuredRelays: ['wss://one.test'], currentRelayUrl: 'wss://one.test' }, { switchRelay }));
+      const servers = screen.getByLabelText('Servers');
+      fireEvent.pointerDown(servers, { button: 0, pointerId: 1 });
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.pointerUp(servers);
+      expect(fireEvent.touchEnd(servers, { cancelable: true })).toBe(false);
+      fireEvent.click(servers);
+      expect(screen.getByTestId('relay-deck')).toBeInTheDocument();
+      expect(onTabPress).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(switchRelay).not.toHaveBeenCalled();
+      fireEvent.pointerDown(servers, { button: 0 });
+      fireEvent.pointerCancel(servers);
+      act(() => vi.advanceTimersByTime(600));
+      expect(screen.queryByTestId('relay-deck')).toBeNull();
+      fireEvent.pointerDown(servers, { button: 0 });
+      fireEvent.pointerUp(servers);
+      expect(fireEvent.touchEnd(servers, { cancelable: true })).toBe(true);
+      fireEvent.click(servers);
+      expect(onTabPress).toHaveBeenCalledExactlyOnceWith('server');
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });

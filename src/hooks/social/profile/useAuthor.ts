@@ -20,6 +20,7 @@ export type AuthorIdentity = {
   about: string | null;
   banner: string | null;
   lud16: string | null;
+  website?: string | null;
 };
 
 export function useAuthor(pubkey: string | null | undefined): AuthorIdentity {
@@ -48,5 +49,6 @@ export function useAuthor(pubkey: string | null | undefined): AuthorIdentity {
     about: pick('about'),
     banner: pick('banner'),
     lud16: pick('lud16'),
+    website: pick('website'),
   };
 }

@@ -44,8 +44,7 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
   const messagesStatus = useMessagesStatus(groupId);
   const groupMetadataEose = useGroupMetadataEose();
   const reactions = useReactions(groupId);
-  const messageIds = useMemo(() => messages.map((m) => m.id), [messages]);
-  const zapTotals = useMessageZaps(messageIds);
+  const zapTotals = useMessageZaps(messages, groupId);
   // Raw lookup, bypassing WoT filtering: the user explicitly navigated to
   // this groupId, and WoT-hiding it would show a false "Channel not visible".
   // The sidebar still uses the WoT-filtered `useGroups()` for discovery.

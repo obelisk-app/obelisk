@@ -8,9 +8,6 @@ import type { MessageRowActions } from '@/hooks/shell/panes/message/useMessageRo
 import type { MessageZapTotal } from '@/hooks/chat/zaps/useMessageZaps';
 import type { GroupedReaction } from '@/utils/message-text/emoji-shortcodes';
 
-const pay = vi.hoisted(() => vi.fn());
-vi.mock('@/hooks/chat/zaps/useQuickZap', () => ({ useQuickZap: () => pay }));
-
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 
@@ -36,11 +33,11 @@ function zaps(amounts: Array<[string, number]>): MessageZapTotal {
   return { totalSats, count: amounts.length, zappers: new Set(zapperAmounts.keys()), zapperAmounts };
 }
 
-function mount(a: MessageRowActions, zapTotal: MessageZapTotal | null = null, isAdmin = false) {
+function mount(a: MessageRowActions, zapTotal: MessageZapTotal | null = null) {
   const bridge = fakeBridge({
     userMetadata: { [A]: userMetadataFixture({ displayName: 'Ana' }), [B]: userMetadataFixture({ displayName: 'Bea' }) },
   });
-  return renderWithBridge(<ReactionPills actions={a} zapTotal={zapTotal} isAdmin={isAdmin} />, bridge);
+  return renderWithBridge(<ReactionPills actions={a} zapTotal={zapTotal} />, bridge);
 }
 
 describe('ReactionPills', () => {
@@ -49,19 +46,20 @@ describe('ReactionPills', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('shows one combined total and pays the base amount immediately', () => {
+  it('opens read-only zap details with a warning about missing receipts', () => {
     const a = actions();
-    mount(a, zaps([[A, 21], [B, 1000]]));
+    mount(a, { ...zaps([[A, 21], [B, 1000]]), announcedSats: 21 });
     fireEvent.click(screen.getByRole('button', { name: /1,021/ }));
-    expect(pay).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'm', recipientPubkey: B }), 21);
-    expect(screen.getAllByTestId('unified-zap')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('21 sats announced without a zap receipt');
+    expect(a.onZapClick).not.toHaveBeenCalled();
   });
 
-  it('disables the zap pill on your own message', () => {
+  it('lets you see the details on your own message', () => {
     const a = actions({ msg: { id: 'm', pubkey: A } as never });
     const bridge = fakeBridge({ myPubkey: A });
-    renderWithBridge(<ReactionPills actions={a} zapTotal={zaps([[A, 5]])} isAdmin={false} />, bridge);
-    expect(screen.getByRole('button', { name: /5/ })).toBeDisabled();
+    renderWithBridge(<ReactionPills actions={a} zapTotal={zaps([[A, 5]])} />, bridge);
+    fireEvent.click(screen.getByRole('button', { name: /5/ }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('5 sats');
   });
 
   it('a pill shows the emoji and count, names who reacted, and reacts on click', () => {
@@ -90,7 +88,7 @@ describe('ReactionPills', () => {
 
   it('an admin can add their own reaction without removing other reactions', () => {
     const a = actions({ counts: [pill({ emoji: '👍', reactionIds: ['r1', 'r2'] })] });
-    mount(a, null, true);
+    mount(a);
     const button = screen.getByTitle('React');
     expect(button.className).not.toContain('border-lc-green/60');
     fireEvent.click(button);
@@ -102,7 +100,7 @@ describe('ReactionPills', () => {
       counts: [pill({ emoji: '👍', reactionIds: ['mine', 'other'], myReactionId: 'mine', mine: true, count: 2 })],
       myReactedEmojis: new Set(['👍']),
     });
-    mount(a, null, true);
+    mount(a);
     const button = screen.getByTitle('Remove your reaction');
     expect(button.className).toContain('border-lc-green/60');
     fireEvent.click(button);
@@ -124,11 +122,11 @@ describe('ReactionPills', () => {
   });
 });
 
-it('merges unpaid lightning reactions without counting them as sats or rendering another pill', () => {
+it('keeps free lightning separate from the sats total', () => {
   mount(actions({ counts: [pill({ emoji: '⚡' })], reactions: [
     { id: 'plain', pubkey: A, emoji: '⚡' },
     { id: 'paid', pubkey: B, emoji: '⚡', zapMarker: true },
   ] }), zaps([[B, 21]]));
-  expect(screen.getAllByTestId('unified-zap')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: /21 sats.*1 unpaid reaction/ })).toBeTruthy();
+  expect(screen.getByTestId('zap-total').textContent).toBe('21 sats');
+  expect(screen.getByTitle('React')).toHaveTextContent('⚡1');
 });

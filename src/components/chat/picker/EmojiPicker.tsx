@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import type { CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
 import type { JsMediaKind } from '@/services/nostr-bridge';
 import type { PickedCustomEmoji } from '@/types/chat/picker';
+import type { RecentEmoji } from '@/services/chat/picker/recent-emojis';
 
 export interface EmojiPickerProps {
   onPick: (emoji: string, custom?: PickedCustomEmoji) => void;
@@ -28,6 +29,7 @@ export interface EmojiPickerProps {
   disabledEmojis?: ReadonlySet<string>;
   /** When true, picking does not record in recents (useful for previews). */
   skipRecent?: boolean;
+  reactionHistory?: readonly RecentEmoji[];
   /**
    * `popover` (default): small absolute-positioned floating panel for desktop.
    * `sheet`: fills its parent (used inside the mobile bottom-sheet host).
@@ -59,6 +61,7 @@ export default function EmojiPicker({
   onClose,
   disabledEmojis,
   skipRecent = false,
+  reactionHistory,
   variant = 'popover',
   placement = 'above',
   align = 'right',
@@ -71,7 +74,7 @@ export default function EmojiPicker({
   children,
 }: EmojiPickerProps) {
   const t = useTranslations();
-  const picker = useEmojiPicker({ customEmojis, customMediaKinds, skipRecent, onPick });
+  const picker = useEmojiPicker({ customEmojis, customMediaKinds, skipRecent, reactionHistory, onPick });
   const { activeCategory, scrollRef, jumpToCategory } = useCategoryJump();
   const classes = emojiPickerClasses({ variant, placement, align, columns });
   const disabled = disabledEmojis ?? NO_DISABLED;

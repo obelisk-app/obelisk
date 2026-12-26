@@ -34,6 +34,14 @@ describe('mobile url-state', () => {
     expect(parsed.nav.groupId).toBe('group1');
   });
 
+  it('takes one valid event ID only for a channel link', () => {
+    const id = 'ab'.repeat(32);
+    expect(parseUrl(`?c=room&m=${id.toUpperCase()}`).messageId).toBe(id);
+    for (const query of [`?m=${id}`, '?c=room&m=invalid', `?c=room&m=${id}&m=${id}`, `?s=feed&c=room&m=${id}`]) {
+      expect(parseUrl(query).messageId).toBeUndefined();
+    }
+  });
+
   it('accepts ; as a param separator', () => {
     const parsed = parseUrl('?c=g1;relay=lacrypta-relay.obelisk.ar');
     expect(parsed.nav.groupId).toBe('g1');

@@ -44,7 +44,7 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   pref('forum-collapsed', 'obelisk-dex/forum-collapsed/', 'prefix', 'Collapsed publication groups in the sidebar, per group.', 'src/services/shell/panes/sidebar/forum-collapsed.ts'),
   pref('forum-prefs', 'obelisk-dex/forum-prefs/', 'prefix', 'Sort and view choice per publication.', 'src/services/chat/forum/forum-prefs.ts'),
   pref('forum-prefs-mobile', 'obelisk-dex/forum-prefs-mobile/', 'prefix', 'Sort and view choice per publication on the phone.', 'src/services/chat/forum/forum-prefs.ts'),
-  pref('recent-emojis', 'obelisk:recent-emojis', 'exact', 'Recently used emoji.', 'src/services/chat/picker/recent-emojis.ts'),
+  pref('recent-emojis', 'obelisk:recent-emojis', 'exact', 'Recently used composer emoji.', 'src/services/chat/picker/recent-emojis.ts'),
   pref('recent-media', 'obelisk:recent-media', 'exact', 'Recently used GIFs and stickers.', 'src/services/chat/picker/recent-media.ts'),
   pref('recent-slash-commands', 'obelisk:recent-slash-commands', 'exact', 'Recently used slash commands.', 'src/services/chat/slash/recent-slash-commands.ts'),
   pref('search-history', 'obelisk-dex/search-history', 'exact', 'Recent relay searches.', 'src/services/chat/search/search-history.ts'),

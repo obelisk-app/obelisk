@@ -923,18 +923,35 @@
   white-space: normal;
   line-height: 1.15;
 }
-/* Match the relay avatar and keep the picker aligned with channel controls. */
-.obelisk-mobile .relay-deck-chevron {
+.obelisk-mobile .relay-deck-change {
   position: relative;
-  width: 46px;
-  height: 46px;
-  flex: 0 0 46px;
+  min-height: 44px;
+  flex: none;
+  padding: 0 17px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
-  border: 1px solid rgb(255 255 255 / 15%);
-  background: rgb(10 12 14 / 60%);
+  border-radius: 999px;
+  border: 1px solid rgb(0 0 0 / 25%);
+  background: #b4f953;
+  color: #0a0a0a;
+  text-shadow: none;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 750;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+}
+.obelisk-mobile .relay-deck-change .activity-dot { background: #151915; box-shadow: 0 0 0 2px white; }
+.obelisk-mobile .nav-item[aria-haspopup='dialog'] { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+@media (prefers-reduced-motion: no-preference) {
+  .obelisk-mobile .nav-item[aria-haspopup='dialog'] .nav-symbol { transition: transform 160ms ease-out; }
+  .obelisk-mobile .nav-item[aria-haspopup='dialog']:active .nav-symbol { transform: translateY(-6px); }
+  .relay-switcher .relay-switcher-panel { animation: relay-rise 260ms cubic-bezier(.2,.8,.2,1) both; }
+}
+@keyframes relay-rise {
+  from { opacity: 0; transform: translate3d(0, min(32dvh, 240px), 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 /* The deck is portalled outside the phone. Only the relay cards have edges. */
@@ -1601,7 +1618,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  color: var(--app-text-mute);
+  color: var(--app-text);
   background: transparent;
   border: none;
   flex-shrink: 0;
@@ -1706,32 +1723,23 @@
   margin-top: 6px;
 }
 .obelisk-mobile .reaction {
-  min-width: 0;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   background: var(--app-surface);
   border: 1px solid var(--app-line);
-  border-radius: 12px;
-  padding: 3px 8px;
-  font-size: 11px;
+  border-radius: 999px;
+  padding: 3px 7px;
+  font-size: 13px;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  color: var(--app-text-dim);
+  color: var(--app-text);
 }
 .obelisk-mobile .reaction.mine {
   background: var(--app-accent-bg);
   border-color: rgba(180, 249, 83, 0.35);
   color: var(--app-accent);
-}
-.obelisk-mobile .reaction.zap {
-  background: linear-gradient(135deg, rgba(180, 249, 83, 0.18), rgba(240, 193, 74, 0.12));
-  border-color: rgba(180, 249, 83, 0.4);
-  color: var(--accent);
-  font-weight: 600;
-}
-.obelisk-mobile .reaction.zap .sats {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
 }
 .obelisk-mobile .reaction-add {
   min-width: 0;
@@ -2942,18 +2950,17 @@
 /* ===== profile view ===== */
 .obelisk-mobile .profile-view-screen {
   padding-bottom: 92px;
-  /* 104px on a 390px phone, centered on the bottom edge of the cover. */
+  /* Leave the lower part of a 3:1 cover readable above the avatar. */
   --profile-cover-height: clamp(128px, 37vw, 184px);
   --profile-avatar-size: clamp(88px, 26.67vw, 112px);
-  --profile-overlap: calc(var(--profile-avatar-size) / 2);
+  --profile-overlap: calc(var(--profile-avatar-size) / 2 - 8px);
   background: var(--app-bg);
 }
 .obelisk-mobile .profile-view-banner {
   position: relative;
-  height: calc(var(--profile-cover-height) + env(safe-area-inset-top));
+  height: var(--profile-cover-height);
   background: radial-gradient(ellipse at 90% 100%, var(--app-accent-bg), transparent 70%), linear-gradient(125deg, #263c4d, #161b20);
   flex-shrink: 0;
-  padding-top: env(safe-area-inset-top);
   background-size: cover;
   background-position: center;
 }
@@ -2961,30 +2968,64 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(0 0 0 / 30%), transparent 55%, rgb(0 0 0 / 15%));
+  background: linear-gradient(transparent 65%, rgb(0 0 0 / 15%));
   pointer-events: none;
 }
 .obelisk-mobile .profile-view-topbar {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 18px;
-  right: 18px;
-  display: flex;
-  justify-content: space-between;
-  z-index: 2;
+  flex-shrink: 0;
+  padding: calc(env(safe-area-inset-top) + 8px) 18px 8px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
 }
-.obelisk-mobile .profile-view-topbar button {
+.obelisk-mobile .profile-view-topbar > button {
   min-height: 44px;
-  background: rgb(10 12 14 / 72%);
-  border: 1px solid rgb(255 255 255 / 20%);
-  color: white;
-  padding-inline: 14px;
+  background: var(--chrome-surface);
+  border: 1px solid rgb(255 255 255 / 25%);
+  color: var(--app-text);
+  border-radius: 999px;
+  padding: 0;
 }
+.obelisk-mobile .profile-view-topbar > .profile-more { grid-column: 3; }
+.obelisk-mobile .profile-view-topbar > .profile-more[aria-expanded='true'] { color: var(--accent); border-color: currentColor; }
+.obelisk-mobile .profile-view-topbar > .profile-account-switch {
+  grid-column: 2;
+  justify-self: center;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.obelisk-mobile .profile-account-switch svg { color: var(--app-accent); }
+.obelisk-mobile .profile-view-topbar > button:active { background: var(--app-accent-bg); }
 .obelisk-mobile .profile-identity-row {
   margin-top: calc(-1 * var(--profile-overlap));
   align-items: flex-start;
   padding: 0 18px;
 }
+.obelisk-mobile .profile-edit-pill {
+  margin-top: calc(var(--profile-overlap) + 10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 17px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: color-mix(in srgb, var(--app-accent) 5%, #222325);
+  color: var(--app-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.obelisk-mobile .profile-edit-pill svg { color: var(--app-accent); }
+.obelisk-mobile .profile-edit-pill:active { background: var(--app-accent-bg); border-color: var(--app-accent); }
 .obelisk-mobile .profile-identity-actions { margin: calc(var(--profile-overlap) + 8px) 0 0; gap: 6px; }
 .obelisk-mobile .profile-identity-actions > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
 .obelisk-mobile .profile-view-avatar {
@@ -3064,7 +3105,7 @@
   color: var(--app-text);
 }
 .obelisk-mobile .profile-contact-links svg { width: 16px; height: 16px; color: var(--accent); }
-.obelisk-mobile .profile-contact-links a { color: var(--accent); }
+.obelisk-mobile .profile-contact-links a { color: var(--accent); min-height: 44px; font-weight: 650; }
 .obelisk-mobile .profile-feed-tabs {
   top: env(safe-area-inset-top);
   padding: 8px;
@@ -3587,6 +3628,9 @@
 }
 .obelisk-mobile .sheet-host[data-screen='channel-settings'] { z-index: 60; }
 .obelisk-mobile:has(.sheet-host[data-screen='channel-settings']) .bottom-nav { display: none; }
+.obelisk-mobile:has(.sheet-host[data-screen='switch-account']) .bottom-nav { display: none; }
+.obelisk-mobile:has(.sheet-host[data-screen='msg-actions']) .bottom-nav { display: none; }
+.obelisk-mobile [data-screen='switch-account'] .btn-cancel { color: var(--app-text); }
 .obelisk-mobile [data-screen='channel-settings'] [data-testid='channel-appearance-preview'] { aspect-ratio: 3.5; }
 .obelisk-mobile [data-screen='channel-settings'] > .sheet {
   background: linear-gradient(var(--chrome-surface), var(--app-surface-2) 180px);
@@ -3678,46 +3722,38 @@
   margin: 4px auto 6px;
 }
 
-.obelisk-mobile .ma-context {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: 0;
-  right: 0;
-  padding: 16px 18px;
-}
 .obelisk-mobile .ma-context-msg {
-  padding: 10px 12px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-line);
-  border-radius: 12px;
-  opacity: 0.6;
+  flex: none;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+.obelisk-mobile .ma-context-msg > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .obelisk-mobile .ma-context-msg-name {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--role-blue);
-  margin-bottom: 4px;
+  color: var(--accent);
 }
 .obelisk-mobile .ma-context-msg-text {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--app-text-dim);
   line-height: 1.5;
 }
 .obelisk-mobile .ma-quick-reactions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   justify-content: space-between;
-  padding: 6px 4px;
-  margin: 4px 0 4px;
+  margin: -4px 0 2px;
 }
 .obelisk-mobile .ma-quick-react {
-  flex-direction: column;
-  gap: 2px;
-  width: 42px;
-  height: 42px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-line);
+  width: 44px;
+  height: 44px;
+  background: #242524;
+  border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -3725,8 +3761,10 @@
   font-size: 20px;
   cursor: pointer;
 }
+.obelisk-mobile .ma-quick-react[aria-pressed="true"],
 .obelisk-mobile .ma-quick-react:active {
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .obelisk-mobile .ma-action-list {
   display: flex;
@@ -3753,11 +3791,9 @@
   color: var(--app-text-dim);
   flex-shrink: 0;
 }
-.obelisk-mobile .ma-action.zap {
-  color: var(--accent);
-}
+.obelisk-mobile .ma-action.zap,
 .obelisk-mobile .ma-action.zap svg {
-  color: var(--accent);
+  color: #ffd560;
 }
 .obelisk-mobile .ma-action.danger {
   color: var(--presence-dnd);

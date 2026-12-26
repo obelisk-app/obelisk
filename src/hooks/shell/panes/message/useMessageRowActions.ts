@@ -1,16 +1,11 @@
 'use client';
 
-import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useRecentReactions } from '@/hooks/chat/picker/useRecentReactions';
 import { nostrActions, useCurrentRelayUrl, useMyMutes, type JsMessage, type JsUserMetadata } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { displayNameFor } from '@/utils/identity/display-name';
 import {
-  getRecentEmojisSnapshot,
-  getServerRecentEmojisSnapshot,
-  pushRecentEmoji,
   quickReactions,
-  subscribeRecentEmojis,
   type RecentEmoji,
 } from '@/services/chat/picker/recent-emojis';
 import type { CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
@@ -33,8 +28,9 @@ import { errorReason } from '@/utils/errors/error-text';
  * `useMessageActions` hooks the phone shell's sheet uses too.
  */
 export function useMessageRowActions({
-  msg, groupId, isAdmin, reactions, meta,
+  msg, groupId, isAdmin, reactions, meta, visible,
 }: {
+  visible: boolean;
   msg: JsMessage;
   groupId: string;
   isAdmin: boolean;
@@ -43,14 +39,9 @@ export function useMessageRowActions({
 }) {
   const t = useTranslations();
   const relay = useCurrentRelayUrl();
-  // Quick reactions = your most recent picks (shared snapshot across rows).
-  const recentEmojis = useSyncExternalStore(subscribeRecentEmojis, getRecentEmojisSnapshot, getServerRecentEmojisSnapshot);
-  const { zapPresets } = usePreferences();
-  const quick4 = useMemo(() => [
-    ...zapPresets.map((p) => ({ char: p.emoji, amountSats: p.amountSats })),
-    ...quickReactions(recentEmojis, 4).filter((e) => !zapPresets.some((p) => p.emoji === e.char)),
-  ], [recentEmojis, zapPresets]);
   const myPubkey = useMyPubkey();
+  const recent = useRecentReactions(myPubkey, visible ? relay : null);
+  const quick4 = visible ? quickReactions(recent, 4) : [];
   const isOwn = msg.pubkey === myPubkey;
   const myMutes = useMyMutes();
   const isMuted = myMutes.includes(msg.pubkey);
@@ -72,8 +63,8 @@ export function useMessageRowActions({
   ) => { void toggleReaction(emoji, customEmojis, reactionId); };
   const reactWith = (e: RecentEmoji) => {
     const name = e.char.replace(/^:|:$/g, '');
-    onReactionClick(e.char, e.url ? { [name]: e.url } : undefined);
-    pushRecentEmoji(e.char, e.url ? { url: e.url, packAddress: e.packAddress } : undefined);
+    const mine = counts.find(r => r.emoji === e.char && r.mine);
+    onReactionClick(e.char, e.url ? { [name]: e.url } : undefined, mine?.myReactionId);
   };
   const onZapClick = () => {
     if (isOwn) {
@@ -104,7 +95,8 @@ export function useMessageRowActions({
     isOwn,
     isMuted,
     quick4,
-    quick3: quick4.slice(0, 4),
+    quick3: quick4.slice(0, 3),
+    recent,
     counts,
     myReactedEmojis,
     onReactionClick,

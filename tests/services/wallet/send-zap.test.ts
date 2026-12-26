@@ -65,7 +65,7 @@ beforeEach(() => {
     calls.push('publish');
     return { ...template, created_at: 1, id: 'marker', sig: '', pubkey: signer.pubkey };
   });
-  bridge.getBridgeImpl.mockReturnValue(fakeBridge({ myPubkey: signer.pubkey, myLoginMethod: 'nip07' }, { publishEvent, refreshUserMetadata: vi.fn(async () => ({ lud16: 'ana@example.com' } as never)) }));
+  bridge.getBridgeImpl.mockReturnValue(fakeBridge({ currentRelayUrl: 'wss://active.example', myPubkey: signer.pubkey, myLoginMethod: 'nip07' }, { publishEvent, refreshUserMetadata: vi.fn(async () => ({ lud16: 'ana@example.com' } as never)) }));
 });
 
 afterEach(() => {
@@ -81,6 +81,7 @@ describe('checkZap', () => {
     wallet.isWebLNAvailable.mockReturnValue(true);
     expect(checkZap(draft({ signer: null, amountSats: 0 }))).toEqual({ ok: false, reason: 'noWallet' });
     expect(checkZap(draft({ amountSats: -5 }))).toEqual({ ok: false, reason: 'invalidAmount' });
+    expect(checkZap(draft({ lud16: null }))).toEqual({ ok: false, reason: 'noAddress' });
     expect(checkZap(draft({ signer: null }))).toEqual({ ok: false, reason: 'noWallet' });
   });
 
@@ -122,7 +123,7 @@ describe('sendZap', () => {
       lud16: 'ana@example.com',
       eventId: 'm1',
       amountMsats: 21_000,
-      relays: ['wss://active.example', 'wss://default.example'],
+      relays: ['wss://active.example'],
       comment: 'nice',
     });
     expect(webln.sendPayment).toHaveBeenCalledWith('lnbc1invoice');
@@ -139,7 +140,6 @@ describe('sendZap', () => {
           ['description', JSON.stringify({ id: 'zr' })],
         ],
       },
-      { extraRelays: ['wss://active.example'] },
     );
   });
 
@@ -193,8 +193,17 @@ describe('shared zap payment guards', () => {
     await expect(sendZap(ready())).rejects.toMatchObject({ outcome: 'unknown' });
     await expect(sendZap(ready())).rejects.toMatchObject({ code: 'unconfirmed' });
     expect(wallet.requestZapInvoice).toHaveBeenCalledTimes(1);
-    bridge.getBridgeImpl.mockReturnValue(fakeBridge({ myPubkey: signer.pubkey, myLoginMethod: 'nip07' }, { publishEvent, refreshUserMetadata: vi.fn(async () => ({ lud16: 'ana@example.com' } as never)) }));
+    bridge.getBridgeImpl.mockReturnValue(fakeBridge({ currentRelayUrl: 'wss://active.example', myPubkey: signer.pubkey, myLoginMethod: 'nip07' }, { publishEvent, refreshUserMetadata: vi.fn(async () => ({ lud16: 'ana@example.com' } as never)) }));
     await expect(sendZap(ready())).resolves.toEqual({ markerError: null });
+  });
+
+  it.each(['timeout', 'empty'])('does not retry or announce a WebLN payment with a %s response', async failure => {
+    if (failure === 'timeout') webln.sendPayment.mockRejectedValueOnce(new DOMException('offline', 'TimeoutError'));
+    else webln.sendPayment.mockResolvedValueOnce({ preimage: '' });
+    await expect(sendZap(ready())).rejects.toMatchObject({ code: 'unconfirmed' });
+    await expect(sendZap(ready())).rejects.toMatchObject({ code: 'unconfirmed' });
+    expect(webln.sendPayment).toHaveBeenCalledOnce();
+    expect(publishEvent).not.toHaveBeenCalled();
   });
 
   it('rejects self-zaps and nonintegral amounts before paying', () => {
@@ -203,10 +212,49 @@ describe('shared zap payment guards', () => {
   });
 });
 
-it('refreshes an outdated address before requesting the invoice', async () => {
+it('requires confirmation of a changed address before requesting the invoice', async () => {
   bridge.getBridgeImpl().refreshUserMetadata.mockResolvedValue({ lud16: 'new@example.com' });
-  await sendZap(ready());
+  await expect(sendZap(ready())).rejects.toMatchObject({ code: 'addressChanged' });
+  expect(wallet.requestZapInvoice).not.toHaveBeenCalled();
+  expect(webln.sendPayment).not.toHaveBeenCalled();
+  await sendZap({ ...ready(), lud16: 'new@example.com' });
   expect(wallet.requestZapInvoice.mock.calls.at(-1)?.[1].lud16).toBe('new@example.com');
+});
+
+it('refuses a changed address while waiting for the invoice', async () => {
+  wallet.requestZapInvoice.mockImplementationOnce(async () => {
+    bridge.getBridgeImpl().stores.userMetadata.set({ [RECIPIENT]: { lud16: 'different@example.org' } });
+    return { invoice: 'lnbc1invoice', zapRequest: {} };
+  });
+  await expect(sendZap(ready())).rejects.toMatchObject({ code: 'addressChanged' });
+  expect(webln.sendPayment).not.toHaveBeenCalled();
+  expect(publishEvent).not.toHaveBeenCalled();
+});
+
+it('aborts a relay switch before paying and skips a stale marker after paying', async () => {
+  const active = bridge.getBridgeImpl().stores.currentRelayUrl;
+  wallet.requestZapInvoice.mockImplementationOnce(async () => {
+    active.set('wss://other.example');
+    return { invoice: 'lnbc1invoice', zapRequest: {} };
+  });
+  await expect(sendZap(ready())).rejects.toMatchObject({ code: 'serverChanged' });
+  expect(webln.sendPayment).not.toHaveBeenCalled();
+  active.set('wss://active.example');
+  webln.sendPayment.mockImplementationOnce(async () => { active.set('wss://other.example'); return { preimage: 'p' }; });
+  await expect(sendZap(ready())).resolves.toMatchObject({ markerError: expect.any(String) });
+  expect(webln.sendPayment).toHaveBeenCalledOnce();
+  expect(publishEvent).not.toHaveBeenCalled();
+});
+
+it('does not resume a payment when a relay changes and changes back during invoicing', async () => {
+  const active = bridge.getBridgeImpl().stores.currentRelayUrl;
+  wallet.requestZapInvoice.mockImplementationOnce(async () => {
+    active.set('wss://other.example');
+    active.set('wss://active.example');
+    return { invoice: 'lnbc1invoice', zapRequest: {} };
+  });
+  await expect(sendZap(ready())).rejects.toMatchObject({ code: 'serverChanged' });
+  expect(webln.sendPayment).not.toHaveBeenCalled();
 });
 
 it('never signs or pays when profile refresh is incomplete', async () => {

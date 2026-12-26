@@ -48,7 +48,7 @@ export function reactionPills(
 
 export interface QuickReactionSlot {
   readonly emoji: RecentEmoji;
-  /** Already sent by the viewer: the slot is disabled. */
+  /** Already sent by the viewer: tapping removes it. */
   readonly mine: boolean;
 }
 
@@ -57,5 +57,5 @@ export function quickReactionSlots(
   quick: ReadonlyArray<RecentEmoji>,
   myReactedEmojis: ReadonlySet<string>,
 ): QuickReactionSlot[] {
-  return quick.map((emoji) => ({ emoji, mine: !('amountSats' in emoji) && myReactedEmojis.has(emoji.char) }));
+  return quick.map((emoji) => ({ emoji, mine: myReactedEmojis.has(emoji.char) }));
 }

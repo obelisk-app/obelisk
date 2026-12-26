@@ -2,7 +2,7 @@
 
 import type { RefObject } from 'react';
 import type { JsMessage } from '@/services/nostr-bridge';
-import { ForwardIcon, MoreIcon, ObeliskReactIcon, ReplyIcon } from '@/assets/icons';
+import { ForwardIcon, MoreIcon, ObeliskReactIcon, ReplyIcon, ZapIcon } from '@/assets/icons';
 import { useTranslations } from 'next-intl';
 import IconButton from '@/components/ui/buttons/IconButton';
 import type { MessageRowActions } from '@/hooks/shell/panes/message/useMessageRowActions';
@@ -10,8 +10,8 @@ import RemoteImage from '@/components/ui/media/RemoteImage';
 import { useMessageToolbar } from '@/hooks/shell/panes/message/useMessageToolbar';
 
 /**
- * Hover toolbar, 7 slots: your 3 most recent reactions, the Obelisk
- * face (open the full picker), reply, forward, and ⋯. Hidden while
+ * Hover toolbar: 3 recent reactions, the full picker, then a separate
+ * Zap action, reply, forward, and ⋯. Hidden while
  * the ⋯ menu is open; pinned while the picker is.
  */
 export function MessageToolbar({
@@ -48,10 +48,10 @@ export function MessageToolbar({
           size="8"
           shape="square"
           onClick={() => vm.react(e)}
-          disabled={mine}
-          className="text-lg"
-          aria-label={'amountSats' in e ? t('chat.zap.sendNow', { amount: String(e.amountSats) }) : t('shell.desktop.reactions.reactEmoji', { emoji: e.char })}
-          title={'amountSats' in e ? t('chat.zap.sendNow', { amount: String(e.amountSats) }) : mine ? t('shell.desktop.reactions.alreadyReacted') : t('shell.desktop.reactions.reactEmoji', { emoji: e.char })}
+          aria-pressed={mine}
+          className="text-lg aria-pressed:bg-lc-green/15"
+          aria-label={mine ? `${t('shell.desktop.reactions.removeOwn')} ${e.char}` : t('shell.desktop.reactions.reactEmoji', { emoji: e.char })}
+          title={mine ? t('shell.desktop.reactions.removeOwn') : t('shell.desktop.reactions.reactEmoji', { emoji: e.char })}
           data-testid="message-quick-reaction"
         >
           {e.url
@@ -71,6 +71,12 @@ export function MessageToolbar({
         <ObeliskReactIcon size={22} />
       </IconButton>
       <span className="mx-0.5 h-5 w-px bg-lc-border" aria-hidden="true" />
+      {!actions.isOwn && (
+        <IconButton tone="ghost" size="8" shape="square" onClick={vm.zap}
+          title={t('mobile.message.zap')} aria-label={t('mobile.message.zap')} data-testid="message-zap">
+          <ZapIcon size={18} filled className="text-yellow-400" />
+        </IconButton>
+      )}
       <IconButton
         tone="ghost"
         size="8"

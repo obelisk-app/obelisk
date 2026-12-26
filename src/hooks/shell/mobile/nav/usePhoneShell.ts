@@ -15,7 +15,7 @@ import { useMobileHistorySync } from './useMobileHistorySync';
 import { useActiveConversationMirror, useExternalNavigation, useMobileReactionSender } from './useMobileShellEvents';
 import { slideClassFor } from '@/utils/shell/mobile/carousel-slots';
 import { hintSurfaceFor, shouldHideMobileBottomNav } from '@/utils/shell/mobile/bottom-nav';
-import type { ScreenName } from '@/utils/shell/mobile/url-state';
+import type { NavState, ScreenName } from '@/utils/shell/mobile/url-state';
 
 export interface MobileMessageContext {
   id: string;
@@ -39,7 +39,7 @@ export interface MobileScreenProps {
   readonly openProfile: (pubkey: string) => void;
   readonly openMembers: () => void;
   readonly openMsgActions: (msg: MobileMessageContext) => void;
-  readonly openZap: (msg: { id: string; pubkey: string; content: string }) => void;
+  readonly openZap: (msg: NonNullable<NavState['msgContext']>) => void;
   readonly openVoiceChat: () => void;
   readonly backFromChannel: () => void;
   readonly backFromProfile: () => void;

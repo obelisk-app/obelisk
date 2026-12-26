@@ -6,28 +6,26 @@ channel. Both pay through the same wallet path, and there is no other.
 
 ## Zap presets and commands
 
-Settings > Wallet includes device-local zap presets: ⚡ 21, 🔥 100,
-🚀 1,000 and 💎 10,000 sats by default. The base ⚡ amount can be
-changed; additional Unicode emoji presets can be added, edited or removed.
-Selecting a preset emoji pays immediately, including from the reaction picker.
-The desktop and mobile message Zap menu actions send the configured base
-amount immediately. Missing wallets or Lightning addresses produce feedback, never a free
-reaction in place of a payment.
+Emoji reactions are free, including ⚡, 🔥 and 💎. Tap your own reaction again
+to withdraw it with a NIP-09 deletion. Recent reactions use [encrypted channel
+sync](../architecture/read-state.md) independently of composer history.
 
-`/zap <npub|nprofile|hex|@mention>` opens that popup. Adding an amount,
-as in `/zap @person 21`, pays immediately. Text after the amount is the
-optional zap message: `/zap @person 21 thanks for the help`. A bare `/zap`
-or `/zap 21` keeps the popup for the inferred reply or last-message target.
+On desktop and mobile, choose **Zap** to see the recipient, Lightning address,
+amount, comment and wallet. Settings > Wallet configures the amount shortcuts
+in this dialog (⚡ 21, 🔥 210 and 💎 420 sats by default). Selecting a shortcut
+only fills the amount. The final **Zap N sats** button confirms payment.
 
-Desktop and mobile show one ⚡ pill containing the combined sats and a
-separately labeled unpaid reaction count. Details list payers and reactors;
-ordinary reactions may be removed there without initiating a payment. Larger
-preset emojis are sending shortcuts: all payments still publish the canonical
-⚡ marker. Plain emoji reactions from other clients never add sats.
-Markers and receipts with the same invoice count once; receipt data takes
-precedence. Group zap subscriptions use the bridge and the active relay only.
-Legacy amount-bearing zap markers remain supported, as before; they are
-client payment announcements rather than independent proofs of settlement.
+`/zap <npub|nprofile|hex|@mention>` opens the same dialog. `/zap @person 21
+thanks for the help` prefills the amount and optional message. `/zap` and
+`/zap 21` infer the recipient from the reply or last eligible channel message.
+
+The separate sats button opens read-only details. Markers and receipts for
+the same invoice count once, with the receipt taking precedence. The active
+relay supplies these events. Both must reference the message and its author.
+A receipt must include a matching signed request and invoice amount. The
+details distinguish amounts announced without receipts. Neither a client
+announcement nor an untrusted provider's receipt proves settlement; check
+the receiving wallet.
 
 All entry points share an account-and-target payment guard. Concurrent payments
 are rejected; an uncertain wallet outcome locks that target until the session
@@ -185,20 +183,24 @@ close or reload: the same rule as an nsec login.
 
 1. `checkZap` refuses before anything leaves the browser: no Lightning
    address, no wallet, no amount, no signer.
-2. `sendZap` connects the wallet, asks the recipient's LNURL endpoint for a
-   NIP-57 zap invoice (`requestZapInvoice`), pays it, then posts a kind 7 ⚡
-   reaction carrying the invoice so the channel sees it.
+2. The dialog closes on a session or server change. `sendZap` refreshes the
+   profile and requires the same Lightning address shown at confirmation. It
+   connects the wallet and requests a NIP-57 invoice (`requestZapInvoice`)
+   naming only the active relay. The callback must use HTTPS without credentials.
+   Before paying, Obelisk checks the invoice format, checksum, payment hash
+   length and exact confirmed millisats. The kind 7 ⚡ marker stays on the
+   original relay. A session or server change skips it, even if the person
+   has returned to the original server.
 3. Once the payment has gone through the result is always a success. A
    marker that could not be posted comes back as `markerError`, so the modal
    never offers a retry that would pay twice.
 4. `useSendZap` holds the send from the first click (a second press in the
    same tick is ignored) and, once the zap is paid, never shows an error or
    re-enables Zap, even if the confirmation toast fails.
-5. When an NWC wallet went silent after the request was sent
-   (`mayHavePaid`), the modal says the zap was not confirmed and to check
-   the wallet, and Zap stays disabled until the modal is closed: a retry
-   would ask for a fresh invoice and could pay twice. A wallet error that
-   moved no money (`not-paid`) re-enables Zap as before.
+5. When NWC reports an uncertain payment (`mayHavePaid`), or WebLN times out
+   or returns an empty response, the modal asks the person to check the wallet.
+   The same target stays locked for the session, even after reopening the
+   dialog. A definite rejection (`not-paid`) allows a new attempt.
 
 The LNURL callback carries the signed zap request as JSON in the `nostr` query parameter, URL-encoded exactly once by the SDK. Obelisk requires `@nostr-wot/wallet` 0.4.2 or later: older versions double-encoded it, causing providers such as LaWallet to reject the invoice request with HTTP 400 even when direct Lightning payments worked. The SDK integration test exercises the installed package with fake HTTP and wallet boundaries, so no funds move during verification.
 

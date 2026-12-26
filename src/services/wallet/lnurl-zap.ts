@@ -1,6 +1,7 @@
 import { buildZapRequest, fetchLnurlPayMetadata } from '@nostr-wot/wallet';
 import type { requestZapInvoice as sdkRequestZapInvoice } from '@nostr-wot/wallet';
 import { translate } from '@/i18n/runtime';
+import { zapInvoiceMsats } from '@/utils/wallet/zap-events';
 
 /** Invoice acquisition only: payment and its double-pay guards stay with sendZap. */
 export async function requestZapInvoice(...[signer, options]: Parameters<typeof sdkRequestZapInvoice>): ReturnType<typeof sdkRequestZapInvoice> {
@@ -18,7 +19,7 @@ export async function requestZapInvoice(...[signer, options]: Parameters<typeof 
   let callback: URL;
   try { callback = new URL(metadata.callback); }
   catch { throw new Error(translate('chat.zap.invalidMetadata')); }
-  if (callback.protocol !== 'https:' && callback.protocol !== 'http:') throw new Error(translate('chat.zap.invalidMetadata'));
+  if (callback.protocol !== 'https:' || callback.username || callback.password) throw new Error(translate('chat.zap.invalidMetadata'));
   const { event } = await buildZapRequest(signer, options);
   callback.searchParams.set('amount', String(options.amountMsats));
   callback.searchParams.set('nostr', JSON.stringify(event));
@@ -35,5 +36,10 @@ export async function requestZapInvoice(...[signer, options]: Parameters<typeof 
       ? data.reason : translate('chat.zap.callbackFailed', { status: String(response.status) }));
   }
   if (typeof data?.pr !== 'string' || !data.pr.trim()) throw new Error(translate('chat.zap.noInvoice'));
+  // The callback controls the invoice. Never hand the wallet an open amount
+  // or a different price from the one confirmed in the dialog.
+  const amount = zapInvoiceMsats(data.pr);
+  if (amount === null) throw new Error(translate('chat.zap.noInvoice'));
+  if (amount !== options.amountMsats) throw new Error(translate('chat.zap.invoiceMismatch'));
   return { invoice: data.pr, zapRequest: event };
 }

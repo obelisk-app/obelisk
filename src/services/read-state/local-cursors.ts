@@ -4,6 +4,7 @@ import { useNotificationsStore } from '@/store/notifications';
 import { getRecord, openStore } from '@/lib/crypto/vault-idb';
 import { useReadStateStore, type RemoteReadState } from '@/store/read-state';
 import { mergeChannelReads } from '@/utils/chat/channel/channel-reads';
+import { mergeReactionHistory } from '@/schemas/read-state/reaction-history';
 import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 
 const STORE = 'accounts';
@@ -40,6 +41,7 @@ function mergeCursors(stored: LocalReadState, incoming: LocalReadState): LocalRe
   const groupCursors = merge(stored.groupCursors, incoming.groupCursors);
   return {
     ...mergeChannelReads(stored, incoming),
+    reactionHistory: mergeReactionHistory(stored.reactionHistory, incoming.reactionHistory, Math.floor(Date.now() / 1000)),
     channelMarkedAt: merge(stored.channelMarkedAt, incoming.channelMarkedAt),
     mentionCursors: merge(stored.mentionCursors, incoming.mentionCursors),
     seenMentions: Object.fromEntries(Object.entries(merge(stored.seenMentions, incoming.seenMentions))
@@ -128,9 +130,9 @@ export function startLocalCursorSync(owner: string): () => void {
     void db.then((connection) => isCurrent() ? getRecord<LocalReadState>(connection, STORE, owner) : undefined)
       .then(apply).catch(() => {});
   };
-  const persist = ({ dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, inboxLastReadAt }: RemoteReadState) => {
+  const persist = ({ dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, reactionHistory, inboxLastReadAt }: RemoteReadState) => {
     if (!isCurrent()) return;
-    const snapshot = { dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, inboxLastReadAt, ...notificationReads() };
+    const snapshot = { dmCursors, groupCursors, channelReads, channelPings, channelMarkedAt, reactionHistory, inboxLastReadAt, ...notificationReads() };
     void db.then((connection) => commit(connection, owner, snapshot))
       .then((value) => {
         if (!isCurrent() || !value) return;
@@ -161,6 +163,7 @@ export function startLocalCursorSync(owner: string): () => void {
     }
     if (next.dmCursors !== previous.dmCursors || next.groupCursors !== previous.groupCursors
       || next.channelReads !== previous.channelReads || next.channelMarkedAt !== previous.channelMarkedAt
+      || next.reactionHistory !== previous.reactionHistory
       || next.inboxLastReadAt !== previous.inboxLastReadAt) persist(next);
   });
   const unsubNotifications = useNotificationsStore.subscribe((next, previous) => {

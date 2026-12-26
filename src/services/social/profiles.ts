@@ -39,6 +39,7 @@ export type SocialProfile = {
   about: string | null;
   nip05: string | null;
   lud16: string | null;
+  website?: string | null;
   /** When we last resolved it, for TTL. */
   fetchedAt: number;
   createdAt?: number;
@@ -99,6 +100,7 @@ function fromEvent(event: NostrEvent): SocialProfile {
     about: entry.about ?? null,
     nip05: entry.nip05 ?? null,
     lud16: entry.lud16 ?? null,
+    website: typeof entry.website === 'string' ? entry.website : null,
     fetchedAt: Date.now(),
     createdAt: event.created_at,
   };
@@ -115,7 +117,7 @@ function writeCache(profile: SocialProfile): void {
 }
 
 function isFresh(profile: SocialProfile | null): boolean {
-  return !!profile && profile.fetchedAt > 0 && Date.now() - profile.fetchedAt < TTL_MS;
+  return !!profile && profile.website !== undefined && profile.fetchedAt > 0 && Date.now() - profile.fetchedAt < TTL_MS;
 }
 
 /** Synchronous read: memory, then localStorage. Never queries. */

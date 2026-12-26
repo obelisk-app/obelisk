@@ -48,7 +48,7 @@ export function MobileScreensHost({
           </div>
         )}
       </div>
-      {nav.screen === 'msg-actions' && nav.msgContext && (
+      {nav.screen === 'msg-actions' && nav.msgContext && nav.msgContext.groupId === nav.groupId && (
         <MessageActionsSheet
           msg={nav.msgContext}
           close={closeSheet}

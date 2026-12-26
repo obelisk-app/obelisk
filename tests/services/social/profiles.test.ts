@@ -20,6 +20,12 @@ function deferred<T>() {
 beforeEach(() => { _resetSocialProfiles(); localStorage.clear(); query.mockReset(); });
 afterEach(() => { _resetSocialProfiles(); lowerAllWriteFences(); localStorage.clear(); });
 
+it('keeps the website from the latest social profile', async () => {
+  query.mockResolvedValueOnce([{ ...note('New'), content: JSON.stringify({ website: 'social.example' }), created_at: 2 }, note('Old')]);
+  await ensureSocialProfiles([pubkey]);
+  expect(getSocialProfile(pubkey)?.website).toBe('social.example');
+});
+
 it('keeps active subscribers and refetches visible profiles without reseeding old persisted values', async () => {
   query.mockResolvedValueOnce([note('Old')]);
   await ensureSocialProfiles([pubkey]);

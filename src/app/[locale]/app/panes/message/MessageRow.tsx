@@ -136,7 +136,7 @@ export const MessageRow = memo(function MessageRow({
             role="status"
           />
         )}
-        <ReactionPills actions={actions} zapTotal={zapTotal} isAdmin={isAdmin} />
+        <ReactionPills actions={actions} zapTotal={zapTotal} />
       </div>
       <div ref={menus.menuRef} className="absolute right-3 -top-3 flex items-start gap-1" data-no-msg-menu>
         {menus.toolbarVisible && <MessageToolbar
@@ -158,6 +158,7 @@ export const MessageRow = memo(function MessageRow({
           <FloatingPanel anchorRef={menus.menuRef} panelRef={menus.pickerPanelRef} prefer="above" onClose={() => menus.setPickerOpen(false)}>
             <EmojiPicker
               variant="floating"
+              reactionHistory={actions.recent}
               disabledEmojis={actions.myReactedEmojis}
               onPick={vm.pickReaction}
               onClose={() => menus.setPickerOpen(false)}

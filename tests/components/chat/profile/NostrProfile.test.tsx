@@ -332,15 +332,37 @@ describe('NostrProfile', () => {
     expect(panel).toHaveStyle({ position: 'fixed' });
   });
 
-  it('offers preferences as a gear beside the avatar', () => {
-    // The Perfil/Preferencias tab pair sat above a screen that is obviously
-    // your profile; one gear where a phone expects it replaces it.
+  it('keeps settings, account and more above the cover and puts Edit next to the avatar', () => {
     bridgeMocks.myPubkey = AUTHOR;
+    bridgeMocks.metadata = { displayName: 'Alice', website: 'alice.example?ref=profile' };
     const onOpenSettings = vi.fn();
-    renderProfile({ settingsMode: true, mobile: true, onOpenSettings });
-
+    const onSwitchAccount = vi.fn();
+    const onEditProfile = vi.fn();
+    renderProfile({ settingsMode: true, mobile: true, onOpenSettings, onSwitchAccount, onEditProfile });
+    const toolbar = screen.getByTestId('nostr-profile-banner').previousElementSibling!;
+    expect(toolbar).toHaveClass('profile-view-topbar');
+    const buttons = toolbar.querySelectorAll('button');
+    expect([...buttons].map(b => b.getAttribute('data-testid'))).toEqual(['profile-settings-gear', 'profile-account-switch', 'profile-more-button']);
+    const edit = screen.getByTestId('edit-profile-btn');
+    expect(edit.closest('.profile-identity-row')).toContainElement(document.querySelector('.profile-view-avatar'));
+    expect(edit).toHaveAccessibleName('Edit profile');
+    expect(edit.compareDocumentPosition(screen.getByTestId('profile-website')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(edit);
+    fireEvent.click(screen.getByTestId('profile-account-switch'));
     fireEvent.click(screen.getByTestId('profile-settings-gear'));
     expect(onOpenSettings).toHaveBeenCalled();
+    expect(onSwitchAccount).toHaveBeenCalled();
+    expect(onEditProfile).toHaveBeenCalled();
+  });
+
+  it('keeps back and more alone on a visitor phone profile', () => {
+    renderProfile({ mobile: true });
+    const toolbar = screen.getByTestId('nostr-profile-banner').previousElementSibling;
+    expect(toolbar).toContainElement(screen.getByTestId('profile-more-button'));
+    expect(toolbar).toContainElement(screen.getByLabelText('Back'));
+    expect(screen.queryByTestId('edit-profile-btn')).toBeNull();
+    expect(screen.queryByTestId('profile-account-switch')).toBeNull();
+    expect(screen.queryByTestId('profile-settings-gear')).toBeNull();
   });
 
   it('composes full-screen on a phone', async () => {

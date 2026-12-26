@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useRelayDeckPicker } from '@/hooks/relay/rail/useRelayDeckPicker';
 import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/buttons/Button';
-import { ChevronDownIcon } from '@/assets/icons';
 import RelayDeck from './RelayDeck';
 
 /** The active relay is the phone's picker trigger; no separate relay rail. */
@@ -15,11 +14,11 @@ export default function RelayDeckPicker({ relays, activeRelay, onSelect, onAdd, 
   const vm = useRelayDeckPicker(onSelect, onAdd);
   return <>
     <Button variant="bare" className="relay-deck-trigger flex w-full min-w-0 items-center gap-3 text-left text-lc-white"
-      aria-label={t('mobile.nav.servers')} aria-haspopup="dialog" aria-expanded={vm.open}
+      aria-label={t('mobile.nav.switchServer')} aria-haspopup="dialog" aria-expanded={vm.open}
       aria-description={backgroundPings ? t('shell.rail.backgroundUnread', { count: String(backgroundPings) }) : undefined}
       onClick={vm.show} data-testid="relay-deck-picker" data-tour="rail-relay">
       <span className="min-w-0 flex-1 truncate">{children || activeRelay}</span>
-      <span className="relay-deck-chevron" aria-hidden="true"><ChevronDownIcon size={24} />
+      <span className="relay-deck-change" aria-hidden="true">{t('mobile.nav.change')}
         {!!backgroundPings && <span className="activity-dot" />}
       </span>
     </Button>

@@ -2,6 +2,7 @@ import { MENTION_READ_LIMIT, READ_LIMIT, READ_SLOT, READ_TAG } from '@/constants
 import { retainReadRows } from '@/utils/chat/channel/channel-reads';
 import { KIND_NIP78_APP_DATA } from '@/constants/nostr/nip-kinds';
 import { verifyEvent, type Event } from 'nostr-tools/pure';
+import { joinReactionTimes, parseReactionTimes, type ReactionTimes } from './reaction-history';
 
 /** Seconds, exclusive. Zero in seen is an exact legacy Android ID without a timestamp. */
 export interface GroupReads {
@@ -13,6 +14,8 @@ export interface GroupReads {
   seen: Record<string, number>;
   /** Optional retention hints: zero-based positions in lexicographically sorted seen IDs. */
   pings?: number[];
+  /** Optional, independent from cursors: the latest use of each free reaction. */
+  recent?: ReactionTimes;
 }
 
 export function validReadEvent(event: Event, owner: string, now: number): boolean {
@@ -51,7 +54,9 @@ export function parseRelayReads(text: string, relay: string, now: number): Group
     const { pings } = data;
     if (pings !== undefined && (!Array.isArray(pings) || pings.length > MENTION_READ_LIMIT ||
       pings.some((i, n) => !Number.isInteger(i) || i < 0 || i >= entries.length || (n > 0 && i <= pings[n - 1])))) return null;
-    return { v: 2, relay, group: data.group, before: data.before, marked: data.marked, seen: data.seen, ...(pings?.length && { pings }) };
+    const recent = parseReactionTimes(data.recent, now);
+    return { v: 2, relay, group: data.group, before: data.before, marked: data.marked, seen: data.seen,
+      ...(pings?.length && { pings }), ...(recent && { recent }) };
   } catch { return null; }
 }
 
@@ -69,7 +74,8 @@ export function joinReads(a: GroupReads | undefined, b: GroupReads, localPings: 
   const kept = retainReadRows(seen, new Set([...pingReadIds(a), ...pingReadIds(b), ...localPings]));
   const priority = new Set(kept.pings);
   const pings = priority.size ? Object.keys(kept.seen).sort().flatMap((id, i) => priority.has(id) ? [i] : []) : [];
+  const recent = joinReactionTimes(a?.recent, b.recent);
   return { v: 2, relay: b.relay, group: b.group,
     before: Math.max(a?.before ?? 0, b.before), marked: Math.max(a?.marked ?? 0, b.marked),
-    seen: kept.seen, ...(pings.length && { pings }) };
+    seen: kept.seen, ...(pings.length && { pings }), ...(recent && { recent }) };
 }

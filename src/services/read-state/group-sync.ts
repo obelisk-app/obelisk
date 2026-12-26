@@ -147,6 +147,7 @@ export function startGroupReads(owner: string, url: string, native: boolean): ()
         const merged = joinReads(known, local);
         // Learning that an existing receipt belongs to a mention is not a new read.
         if (!known || merged.before !== known.before || merged.marked !== known.marked
+          || JSON.stringify(merged.recent) !== JSON.stringify(known.recent)
           || JSON.stringify(merged.seen) !== JSON.stringify(known.seen)) return merged;
       }
     };
@@ -208,7 +209,8 @@ export function startGroupReads(owner: string, url: string, native: boolean): ()
             if (next !== p.channelPings?.[key] && next?.some(id => !p.channelReads[key]?.[id] && remote.get(group)?.seen[id] === undefined)) prioritize(group);
           }
         }
-        if (s.channelReads !== p.channelReads || s.channelMarkedAt !== p.channelMarkedAt || s.groupCursors !== p.groupCursors) schedule();
+        if (s.channelReads !== p.channelReads || s.channelMarkedAt !== p.channelMarkedAt || s.groupCursors !== p.groupCursors
+          || s.reactionHistory !== p.reactionHistory) schedule();
       }), useNotificationsStore.subscribe((s, p) => {
         if (s.mentionsByRelay[relay] !== p.mentionsByRelay[relay]) {
           const prior = p.mentionsByRelay[relay] ?? [];

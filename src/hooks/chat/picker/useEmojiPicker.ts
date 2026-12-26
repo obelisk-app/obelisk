@@ -20,15 +20,18 @@ export function useEmojiPicker({
   customEmojis: customEmojisProp,
   customMediaKinds: customMediaKindsProp,
   skipRecent,
+  reactionHistory,
   onPick,
 }: {
   customEmojis?: CustomEmojiMap;
   customMediaKinds?: Readonly<Record<string, JsMediaKind>>;
   skipRecent: boolean;
+  reactionHistory?: readonly RecentEmoji[];
   onPick: (emoji: string, custom?: PickedCustomEmoji) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [recents, setRecents] = useState<RecentEmoji[]>(() => loadRecentEmojis());
+  const [composerRecents, setRecents] = useState<RecentEmoji[]>(() => reactionHistory ? [] : loadRecentEmojis());
+  const recents = reactionHistory ?? composerRecents;
   const storeCustomEmojis = useChatStore((s) => s.serverEmojis);
   const storeMediaKinds = useChatStore((s) => s.serverMediaKinds);
   const customEmojis = customEmojisProp ?? storeCustomEmojis;
@@ -65,12 +68,12 @@ export function useEmojiPicker({
   );
 
   const handlePick = (emoji: string) => {
-    if (!skipRecent) setRecents(pushRecentEmoji(emoji));
+    if (!skipRecent && !reactionHistory) setRecents(pushRecentEmoji(emoji));
     onPick(emoji);
   };
   const handlePickCustom = (emoji: PickedCustomEmoji) => {
     const shortcode = `:${emoji.name}:`;
-    if (!skipRecent) {
+    if (!skipRecent && !reactionHistory) {
       setRecents(pushRecentEmoji(shortcode, { url: emoji.url, ...(emoji.packAddress ? { packAddress: emoji.packAddress } : {}) }));
     }
     onPick(shortcode, emoji);

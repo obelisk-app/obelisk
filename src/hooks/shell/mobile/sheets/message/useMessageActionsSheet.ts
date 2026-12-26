@@ -1,14 +1,13 @@
-import { useToastStore } from '@/store/feedback/toast';
-import { findZapPreset } from '@/utils/wallet/zap-presets';
-import { useQuickZap } from '@/hooks/chat/zaps/useQuickZap';
-import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { QUICK_REACTIONS } from '@/constants/shell/mobile';
+import { useMyPubkey } from '@/hooks/session/useSession';
+import { useRecentReactions } from '@/hooks/chat/picker/useRecentReactions';
+import { quickReactions } from '@/services/chat/picker/recent-emojis';
+import { topReactors } from '@/utils/shell/panes/message/hover-cards';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useUserMetadata } from '@/services/nostr-bridge';
+import { useCurrentRelayUrl, useReactions, useUserMetadata } from '@/services/nostr-bridge';
 import { displayNameFor } from '@/utils/identity/display-name';
 import type { PickedCustomEmoji } from '@/types/chat/picker';
-import { useMessageModeration } from '@/hooks/chat/message/useMessageActions';
+import { useMessageModeration, useMessageReactions } from '@/hooks/chat/message/useMessageActions';
 import { moderationLabelsFrom } from '@/utils/chat/message/moderation-labels';
 import {
   copyQuietly,
@@ -33,33 +32,28 @@ export interface MobileActionMessage {
  */
 export function useMessageActionsSheet(msg: MobileActionMessage, close: () => void) {
   const t = useTranslations();
-  const quickZap = useQuickZap();
-  const { zapPresets } = usePreferences();
+  const owner = useMyPubkey();
+  const recent = useRecentReactions(owner, useCurrentRelayUrl());
+  const reactions = useReactions(msg.groupId ?? null);
+  const { grouped, myReactedEmojis, toggle } = useMessageReactions(msg, msg.groupId ?? '', reactions[msg.id] ?? [], owner);
   const meta = useUserMetadata(msg.pubkey);
   const [pickerOpen, setPickerOpen] = useState(false);
   const { canDelete, deleteMessage: confirmAndDelete } = useMessageModeration(
     msg, msg.groupId, !!msg.canModerate, !!msg.canDeleteOwn, moderationLabelsFrom(t),
   );
   const react = (emoji: string, custom?: PickedCustomEmoji) => {
-    const preset = findZapPreset(zapPresets, emoji);
-    if (preset) {
-      if (!msg.groupId) {
-        useToastStore.getState().pushToast({ title: t('chat.zapCommand.noTarget'), body: '' });
-        close();
-        return;
-      }
-      void quickZap({ messageId: msg.id, recipientPubkey: msg.pubkey, groupId: msg.groupId,
-        recipientLud16: meta?.lud16, displayName: displayNameFor(msg.pubkey, meta) }, preset.amountSats);
-    } else emitMobileReaction(msg, emoji, custom);
+    const mine = grouped.find(r => r.emoji === emoji && r.mine);
+    if (mine) void toggle(emoji, mine.customEmojis, mine.myReactionId);
+    else emitMobileReaction(msg, emoji, custom);
     close();
   };
   return {
-    quickReactions: [...new Set([...zapPresets.map((p) => p.emoji), ...QUICK_REACTIONS])],
-    reactionAmount: (emoji: string) => findZapPreset(zapPresets, emoji)?.amountSats,
-    reactionTitle: (emoji: string) => {
-      const preset = findZapPreset(zapPresets, emoji);
-      return preset ? t('chat.zap.sendNow', { amount: String(preset.amountSats) }) : emoji;
-    },
+    recent, myReactedEmojis,
+    canZap: msg.pubkey !== owner,
+    quickReactions: quickReactions(recent, 5),
+    reactors: grouped.map(r => ({ emoji: r.emoji, ...topReactors(r.pubkeys) })),
+    reactionTitle: (emoji: string) => myReactedEmojis.has(emoji) ? `${t('mobile.reactions.removeOwn')} ${emoji}`
+      : t('shell.desktop.reactions.reactEmoji', { emoji }),
     name: displayNameFor(msg.pubkey, meta),
     pickerOpen,
     closePicker: () => setPickerOpen(false),
@@ -67,7 +61,10 @@ export function useMessageActionsSheet(msg: MobileActionMessage, close: () => vo
     /** A tap on the quick row: `+` opens the picker, anything else reacts. */
     quickReact: (emoji: string) => {
       if (emoji === MORE_REACTIONS) setPickerOpen(true);
-      else react(emoji);
+      else {
+        const media = recent.find(e => e.char === emoji);
+        react(emoji, media?.url ? { name: emoji.slice(1, -1), url: media.url } : undefined);
+      }
     },
     pickReaction: react,
     reply: () => {

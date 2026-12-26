@@ -21,7 +21,7 @@ export interface ParsedMessage {
 export type ZapCommandError = 'invalid' | 'ambiguous' | 'unknown-user' | 'no-target' | 'self';
 
 export type ParseResult =
-  | { ok: true; target: ZapTarget; immediate: boolean; comment: string }
+  | { ok: true; target: ZapTarget }
   | { ok: false; error: ZapCommandError; token?: string };
 
 /**
@@ -47,23 +47,37 @@ export function parseZapCommand(
   const metadata = bridge?.userMetadata.get() ?? {};
   const memberList = bridge?.membersByGroup.get()[groupId] ?? [];
 
-  const exactName = (tokens: string[]) => {
-    const name = tokens.join(' ').replace(/^@/, '').toLowerCase();
-    return memberList.some((pk) => [metadata[pk]?.name, metadata[pk]?.displayName]
-      .some((value) => value?.toLowerCase() === name));
-  };
   let amount: number | undefined;
   let comment = '';
-  // An amount separates the recipient from an optional free-text message.
-  let amountIndex = args.findIndex((arg) => !/^[0-9a-f]{64}$/i.test(arg) && /^(?:[-+]?\d|\.\d|Infinity$|NaN$)/.test(arg));
-  if (exactName(args)) amountIndex = -1;
-  else {
-    for (let index = args.length - 1; index > 0; index--) {
-      if (/^(?:[-+]?\d|\.\d)/.test(args[index]) && exactName(args.slice(0, index))) {
-        amountIndex = index;
-        break;
+  const isKey = (s: string) => /^@?(?:nostr:)?(?:npub1|nprofile1|[0-9a-f]{64}$)/i.test(s);
+  const isAmount = (s: string) => !isKey(s) && /^(?:[-+]?\d|\.\d|Infinity$|NaN$)/.test(s);
+  let amountIndex = args.findIndex(isAmount);
+  const first = amountIndex < 0 ? args.length : amountIndex;
+  const prefix = args.slice(0, first);
+  const keyIndex = prefix.findIndex(isKey);
+  if (keyIndex >= 0) {
+    // A picked identity cannot be overridden by a member named after the
+    // command. Allow legacy mention text only *before* the key.
+    if (keyIndex !== prefix.length - 1) return { ok: false, error: 'invalid' };
+  } else if (first > 0 && amountIndex >= 0) {
+    // A display name may itself contain a number (Agent 47). If two name
+    // boundaries fit, asking for an npub is safer than changing the amount
+    // or letting a member named "Alice 21 thanks" intercept Alice's zap.
+    const input = args.join(' ').replace(/^@/, '').toLowerCase();
+    const matches = new Set<number>();
+    for (const pk of memberList) {
+      for (const label of [metadata[pk]?.name, metadata[pk]?.displayName]) {
+        if (!label) continue;
+        const name = label.toLowerCase();
+        if (input === name) matches.add(-1);
+        else if (input.startsWith(`${name} `)) {
+          const end = name.split(' ').length;
+          if (isAmount(args[end])) matches.add(end);
+        }
       }
     }
+    if (matches.size > 1) return { ok: false, error: 'ambiguous', token: prefix.join(' ') };
+    if (matches.size === 1) amountIndex = [...matches][0];
   }
   const hasExplicitRecipient = amountIndex > 0;
   if (amountIndex >= 0) {
@@ -77,15 +91,10 @@ export function parseZapCommand(
     args.splice(amountIndex);
   }
   const userToken = args.join(' ');
-  if (amountIndex < 0 && args.some((arg) => /^(?:@?nostr:)?(?:npub1|nprofile1)/.test(arg)) && args.length > 1) {
-    return { ok: false, error: 'invalid' };
-  }
-
-
   let recipientPubkey: string | null = null;
 
   if (userToken) {
-    const resolved = resolveRecipient(userToken, memberList, metadata);
+    const resolved = resolveRecipient(keyIndex < 0 ? userToken : prefix[keyIndex], memberList, metadata);
     if (resolved === 'ambiguous') {
       return { ok: false, error: 'ambiguous', token: userToken };
     }
@@ -118,8 +127,6 @@ export function parseZapCommand(
 
   return {
     ok: true,
-    immediate: hasExplicitRecipient,
-    comment,
     target: {
       messageId,
       recipientPubkey,
@@ -127,6 +134,7 @@ export function parseZapCommand(
       displayName,
       groupId,
       defaultAmountSats: amount,
+      defaultComment: comment,
     },
   };
 }
@@ -145,19 +153,9 @@ function resolveRecipient(
   const trimmed = token.trim();
   if (!trimmed) return null;
 
-  // First pass: prefer an explicit identifier (npub/nprofile/hex) anywhere
-  // in the input. This is defence-in-depth for older drafts whose mention
-  // picker left a partial display name in front of the npub
-  // (`dum nostr:npub1…`): the npub is still authoritative, the orphan name
-  // is composer cruft we can safely ignore.
-  for (const piece of trimmed.split(/\s+/)) {
-    const stripped = piece.replace(/^@/, '').replace(/^nostr:/, '');
-    if (stripped.startsWith('npub1') || stripped.startsWith('nprofile1')) {
-      const hex = npubToHex(stripped);
-      if (hex) return hex;
-    }
-    if (/^[0-9a-f]{64}$/i.test(stripped)) return stripped.toLowerCase();
-  }
+  const stripped = trimmed.replace(/^@/, '').replace(/^nostr:/i, '');
+  if (/^(?:npub1|nprofile1)/i.test(stripped)) return npubToHex(stripped) || null;
+  if (/^[0-9a-f]{64}$/i.test(stripped)) return stripped.toLowerCase();
 
   // Second pass: treat the whole input as a display-name query. Display
   // names can contain spaces, so we match against the joined input (sans a

@@ -27,8 +27,9 @@ export function localGroupReads(relay: string, group: string, now: number): Grou
   const marked = inclusive(explicit);
   const bottom = cursor > 0 && cursor <= (now + 60) * 1000 ? Math.ceil(cursor / 1000) : 0;
   const before = Math.max(marked, bottom);
-  if (!before && !Object.keys(seen).length) return null;
-  return joinReads(undefined, { v: 2, relay, group, marked, before, seen }, pings);
+  const recent = state.reactionHistory?.[key];
+  if (!before && !Object.keys(seen).length && !recent) return null;
+  return joinReads(undefined, { v: 2, relay, group, marked, before, seen, recent }, pings);
 }
 
 export function applyGroupReads(value: GroupReads): void {
@@ -39,6 +40,7 @@ export function applyGroupReads(value: GroupReads): void {
   useReadStateStore.getState().applyRemoteState({
     groupCursors: { [key]: before * 1000 - 1 }, channelMarkedAt: { [key]: marked * 1000 - 1 }, channelReads: { [key]: rows },
     channelPings: { [key]: pingReadIds(value) },
+    reactionHistory: value.recent && { [key]: value.recent },
   });
   const notifications = useNotificationsStore.getState();
   const ids = new Set((notifications.mentionsByRelay[relay] ?? []).filter(card => card.channelId === group

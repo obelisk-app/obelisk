@@ -30,6 +30,9 @@
   },
   "nav": {
     "servers": "Servers",
+    "change": "Change",
+    "switchServer": "Change server",
+    "holdServers": "Press and hold to change server",
     "dms": "DMs"
   },
   "inbox": {
@@ -98,6 +101,9 @@
     "replyingToMessage": "replying to a message"
   },
   "profile": {
+    "switchAccount": "Switch account",
+    "switchHint": "Signing out clears drafts and disconnects your wallet. You'll need your backup or signer to return to this account.",
+    "switchConfirm": "Sign out and choose another account",
     "media": "Media",
     "more": "More",
     "follow": "Follow",
@@ -262,6 +268,7 @@
     "confirmLeave": "Leave {name}?"
   },
   "reactions": {
+    "free": "Free reactions · Tap again to remove",
     "removeEveryone": "Remove reactions for everyone",
     "removeOwn": "Remove your reaction",
     "react": "React"

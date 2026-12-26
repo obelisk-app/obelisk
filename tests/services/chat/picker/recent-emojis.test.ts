@@ -56,12 +56,12 @@ describe('recent emojis → quick reactions', () => {
   });
 
   it('pads with the defaults until the user has recents', () => {
-    expect(quickReactions([], 3).map((e) => e.char)).toEqual(['🔥', '⚡', '😂']);
+    expect(quickReactions([], 3).map((e) => e.char)).toEqual(['👍', '❤️', '😂']);
   });
 
   it('puts recents first, without duplicates', () => {
     const recent = [{ char: '🙏' }, { char: '⚡' }];
-    expect(quickReactions(recent, 4).map((e) => e.char)).toEqual(['🙏', '⚡', '🔥', '😂']);
+    expect(quickReactions(recent, 4).map((e) => e.char)).toEqual(['🙏', '⚡', '👍', '❤️']);
   });
 
   it('the shared snapshot updates and notifies on push', () => {

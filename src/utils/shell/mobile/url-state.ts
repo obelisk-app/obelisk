@@ -101,7 +101,7 @@ export function reconcileChannelScreen(nav: NavState, kind: 'text' | 'voice' | '
   return nav;
 }
 
-export function parseUrl(search: string): { nav: NavState; relay: string | null } {
+export function parseUrl(search: string): { nav: NavState; relay: string | null; messageId?: string } {
   const params = new URLSearchParams(search.replace(/^\?/, '').replace(/;/g, '&'));
   const sParam = params.get('s');
   const c = params.get('c');
@@ -113,10 +113,12 @@ export function parseUrl(search: string): { nav: NavState; relay: string | null 
   else if (p) screen = 'dm-thread';
   else if (u) screen = 'profile-view';
   const relay = params.get('relay');
+  const messages = params.getAll('m');
   const prParam = params.get('pr');
   const parentScreen: ScreenName | null =
     prParam && KNOWN_SCREENS.has(prParam as ScreenName) ? (prParam as ScreenName) : null;
   return {
+    ...(screen === 'channel' && c && messages.length === 1 && /^[a-f0-9]{64}$/i.test(messages[0]) && { messageId: messages[0].toLowerCase() }),
     nav: {
       ...initialNav,
       screen,

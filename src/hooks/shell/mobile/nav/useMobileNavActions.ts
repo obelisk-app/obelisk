@@ -177,9 +177,9 @@ export function useMobileNavActions({
   const closeSheet = useCallback(() => {
     if (typeof window !== 'undefined') window.history.back();
   }, []);
-  const openZap = useCallback((msg: { id: string; pubkey: string; content: string }) => {
+  const openZap = useCallback((msg: NonNullable<NavState['msgContext']>) => {
     const groupId = navRef.current.groupId;
-    if (!groupId || msg.pubkey === myPubkey) return;
+    if (!groupId || groupId !== msg.groupId || !myPubkey || msg.pubkey === myPubkey) return;
     useMessageZapStore.getState().open({
       messageId: msg.id,
       recipientPubkey: msg.pubkey,

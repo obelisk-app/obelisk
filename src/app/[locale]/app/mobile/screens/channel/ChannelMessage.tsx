@@ -1,6 +1,6 @@
 'use client';
 
-import UnifiedZapPill from '@/components/chat/zaps/UnifiedZapPill';
+import ZapPill from '@/components/chat/zaps/ZapPill';
 import type { MessageZapTotal } from '@/hooks/chat/zaps/useMessageZaps';
 import Button from '@/components/ui/buttons/Button';
 import { avatarInitials } from '@/utils/identity/display-name';
@@ -91,7 +91,7 @@ export const ChannelMessage = memo(function ChannelMessage({
           className="msg-text"
           onTouchStart={vm.startPress}
           onTouchEnd={vm.cancelPress}
-          onTouchMove={vm.cancelPress}
+          onTouchMove={vm.movePress}
           onTouchCancel={vm.cancelPress}
           onContextMenu={vm.onContextMenu}
         >
@@ -130,9 +130,9 @@ export const ChannelMessage = memo(function ChannelMessage({
             </Button>
           </div>
         )}
-        <UnifiedZapPill message={msg} groupId={groupId} reactions={reactions} total={zapTotal} isAdmin={isAdmin} />
-        {vm.grouped.length > 0 && (
+        {(vm.grouped.length > 0 || !!zapTotal?.totalSats) && (
           <div className="reactions">
+            {!!zapTotal?.totalSats && <ZapPill total={zapTotal} />}
             {vm.grouped.map((r) => (
               <MobileReactionChip key={r.emoji} reaction={r} onToggle={() => vm.toggleReaction(r)} />
             ))}

@@ -100,11 +100,11 @@ export function useMobileReactionSender(groupId: string | null, serverEmojis: Cu
   useEffect(() => {
     const handler = async (e: Event) => {
       const ev = e as CustomEvent<{
-        msg: { id: string; pubkey: string };
+        msg: { id: string; pubkey: string; groupId?: string };
         emoji: string;
         customEmojis?: CustomEmojiMap;
       }>;
-      if (!groupId) return;
+      if (!groupId || ev.detail.msg.groupId !== groupId) return;
       try {
         const emojiTags = emojiTagsForContent(
           ev.detail.emoji,

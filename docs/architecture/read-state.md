@@ -282,13 +282,21 @@ Android uses NIP-55 background providers with signer-controlled permissions.
   `['t','obelisk-reads-v2']`. Distinct device addresses survive concurrent
   offline reads. No group name, `h` tag, message ID or device name is public.
 - The NIP-44 v2 content encrypted to self is JSON
-  `{v:2,relay,group,before,marked,seen,pings?}`. `before` is an exclusive Unix
+  `{v:2,relay,group,before,marked,seen,pings?,recent?}`. `before` is an exclusive Unix
   second for ordinary traffic; `marked <= before` is the explicit dismissal
   boundary for all messages. Each merges by maximum. `seen` maps exact
   event IDs to their Unix seconds. Merge by maximum per ID. Reserve up to
   200 positions for witnessed mentions and replies, then fill the rest of
   the 256 positions with the newest remaining IDs. Both steps use descending
   seconds, then ascending ID on ties. A zero is an Android 34 undated ID.
+  Optional `recent` maps up to 24 free emoji or `:shortcode:` values to their
+  last use in Unix milliseconds. Merge by maximum per emoji, newest first,
+  then ascending UTF-16 order. Ignore invalid entries. The last 64 channels
+  have a separate local budget so reaction changes cannot displace receipts.
+  Only a positive relay acknowledgement for a local reaction records a pick.
+  Exclude deletes, zaps, composer input and subscription echoes. The picker
+  combines channels on the active relay and resolves custom images there.
+  Image URLs never enter this field. Older clients can omit the field.
   Optional `pings` lists the protected IDs by strictly increasing zero-based
   index into the lexicographically sorted keys of `seen`. It grants no
   additional receipts. Older V2 events omit the field. Local store version 4

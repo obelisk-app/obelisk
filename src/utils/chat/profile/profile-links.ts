@@ -31,13 +31,15 @@ const NOSTR_PATTERN = /\b(?:nostr:)?((?:npub|nprofile|note|nevent|naddr)1[a-z0-9
  * profile would navigate into Obelisk instead of out of it.
  */
 export function normalizeWebsite(raw: string | null | undefined): string | null {
-  const value = raw?.trim();
-  if (!value) return null;
-  if (/^https?:\/\//i.test(value)) return value;
-  // Reject anything that isn't plausibly a host: a bio line like "ask me"
-  // in the website field shouldn't become a link to https://ask me.
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(value)) return `https://${value}`;
-  return null;
+  const value = typeof raw === 'string' && raw.trim();
+  if (!value || value.length > 2048 || /[\s\\\p{Cc}\p{Cf}]/u.test(value)) return null;
+  const absolute = /^https?:\/\//i.test(value);
+  if (!absolute && !/^[^:/?#@]+\.[^:/?#@]+(?::\d+)?(?:[/?#]|$)/.test(value)) return null;
+  const href = absolute ? value : `https://${value}`;
+  try {
+    const url = new URL(href);
+    return url.hostname && !url.username && !url.password ? href : null;
+  } catch { return null; }
 }
 
 /** Strip the scheme and any trailing slash; nobody reads `https://`. */
@@ -53,14 +55,15 @@ export function prettyUrl(href: string): string {
  * from the inside out.
  */
 export function bioSegments(text: string | null | undefined): BioSegment[] {
-  const value = text ?? '';
+  const value = typeof text === 'string' ? text : '';
   if (!value) return [];
 
   type Match = { start: number; end: number; segment: BioSegment };
   const matches: Match[] = [];
 
   for (const match of value.matchAll(URL_PATTERN)) {
-    const href = match[1];
+    const href = normalizeWebsite(match[1]);
+    if (!href) continue;
     matches.push({
       start: match.index ?? 0,
       end: (match.index ?? 0) + match[0].length,
@@ -98,9 +101,4 @@ export function bioSegments(text: string | null | undefined): BioSegment[] {
   }
   if (cursor < value.length) out.push({ type: 'text', value: value.slice(cursor) });
   return out;
-}
-
-/** `https://` in front of a bare website, so the link leaves the app. */
-export function websiteHref(website: string): string {
-  return /^https?:\/\//i.test(website) ? website : `https://${website}`;
 }

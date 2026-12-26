@@ -50,8 +50,8 @@ export function saveRecentEmojis(list: ReadonlyArray<RecentEmoji>): void {
 }
 
 // -- reactive snapshot ----------------------------------------------------
-// Every message row's quick-reaction bar reads the recents; one shared
-// snapshot (refreshed on save) instead of a localStorage parse per row.
+// Composer media pickers share one snapshot. Channel reactions have their
+// own account-scoped history in the read-state store.
 
 let snapshot: RecentEmoji[] | null = null;
 const listeners = new Set<() => void>();
@@ -73,7 +73,7 @@ export function subscribeRecentEmojis(listener: () => void): () => void {
 
 /** Default quick reactions, used to fill the bar until the user has recents. */
 const DEFAULT_QUICK_REACTIONS: ReadonlyArray<RecentEmoji> = [
-  { char: '🔥' }, { char: '⚡' }, { char: '😂' }, { char: '🤔' },
+  { char: '👍' }, { char: '❤️' }, { char: '😂' }, { char: '🔥' }, { char: '⚡' },
 ];
 
 /** The first `n` distinct recents, padded with the defaults. */

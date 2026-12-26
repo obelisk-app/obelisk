@@ -1,10 +1,6 @@
 'use client';
 
-import { findZapPreset } from '@/utils/wallet/zap-presets';
-import { useQuickZap } from '@/hooks/chat/zaps/useQuickZap';
-import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { useMessageAuthor } from './useMessageAuthor';
-import { displayNameFor } from '@/utils/identity/display-name';
+import { reactionChar } from '@/schemas/read-state/reaction-history';
 import { useCallback, useMemo } from 'react';
 import { nostrActions } from '@/services/nostr-bridge';
 import { useChatStore } from '@/store/chat';
@@ -53,12 +49,9 @@ export function useMessageReactions(
   reactions: ReadonlyArray<MessageReactionInput>,
   myPubkey: string | null,
 ): MessageReactions {
-  const quickZap = useQuickZap();
-  const { zapPresets } = usePreferences();
-  const meta = useMessageAuthor(msg.pubkey);
   const serverEmojis = useChatStore((s) => s.serverEmojis);
   const grouped = useMemo(
-    () => groupReactions(reactions.filter((r) => !r.zapMarker).map((r) => r.emoji.replace(/\uFE0F/g, '') === '⚡' ? { ...r, emoji: '⚡' } : r), myPubkey, serverEmojis),
+    () => groupReactions(reactions.filter(r => !r.zapMarker).map(r => ({ ...r, emoji: reactionChar(r.emoji) })), myPubkey, serverEmojis),
     [reactions, myPubkey, serverEmojis],
   );
   const myReactedEmojis = useMemo(
@@ -72,23 +65,19 @@ export function useMessageReactions(
     reactionId?: string | null,
   ) => {
     try {
-      const preset = findZapPreset(zapPresets, emoji);
-      if (preset) {
-        await quickZap({ messageId: msg.id, recipientPubkey: msg.pubkey, groupId,
-          recipientLud16: meta?.lud16, displayName: displayNameFor(msg.pubkey, meta) }, preset.amountSats);
-        return;
-      }
+      if (!groupId) return;
       if (reactionId) {
+        if (!grouped.some(r => r.emoji === reactionChar(emoji) && r.myReactionId === reactionId)) return;
         await nostrActions.removeReaction(groupId, reactionId);
         return;
       }
-      if (myReactedEmojis.has(emoji)) return;
+      if (myReactedEmojis.has(reactionChar(emoji))) return;
       const emojiTags = emojiTagsForContent(emoji, mergeCustomEmojiMaps(serverEmojis, customEmojis));
       await nostrActions.sendReaction(msg.id, msg.pubkey, emoji, groupId, emojiTags);
     } catch (err) {
       console.warn('[reactions] toggle failed', err);
     }
-  }, [groupId, msg.id, msg.pubkey, myReactedEmojis, serverEmojis, quickZap, zapPresets, meta]);
+  }, [groupId, msg.id, msg.pubkey, myReactedEmojis, serverEmojis, grouped]);
 
   return { grouped, myReactedEmojis, toggle };
 }

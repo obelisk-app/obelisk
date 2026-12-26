@@ -11,16 +11,19 @@ export interface ZapTarget {
   displayName: string;
   groupId: string;
   defaultAmountSats?: number;
+  defaultComment?: string;
 }
 
 interface MessageZapState {
   target: ZapTarget | null;
+  requestId: number;
   open: (target: ZapTarget) => void;
-  close: () => void;
+  close: (requestId?: number) => void;
 }
 
 export const useMessageZapStore = create<MessageZapState>((set) => ({
   target: null,
-  open: (target) => set({ target }),
-  close: () => set({ target: null }),
+  requestId: 0,
+  open: (target) => set(s => ({ target, requestId: s.requestId + 1 })),
+  close: (id) => set(s => id == null || id === s.requestId ? { target: null } : s),
 }));

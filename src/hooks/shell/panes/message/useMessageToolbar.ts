@@ -20,6 +20,7 @@ export function useMessageToolbar({ msg, actions, closeAll, toggleMenu, onForwar
   return {
     slots: quickReactionSlots(actions.quick3, actions.myReactedEmojis),
     react: (emoji: RecentEmoji) => { actions.reactWith(emoji); closeAll(); },
+    zap: () => { closeAll(); actions.onZapClick(); },
     reply: () => { onReply(msg); closeAll(); },
     forward: () => { onForward(); closeAll(); },
     /** Toggle the ⋯ menu without the click reaching the row, which would pin the toolbar. */

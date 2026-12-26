@@ -21,6 +21,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
 
   ensureReadStateStoreForAccount('reader');
   const stopFirst = startLocalCursorSync('reader');
+  useReadStateStore.getState().applyRemoteState({ reactionHistory: { [first]: { '🔥': 10000 } } });
   useReadStateStore.getState().readChannelRows(first, { a: 200 }, 200, ['a']);
   useReadStateStore.getState().markAllAsRead([], ['manual'], false);
   const marked = useReadStateStore.getState().groupCursors.manual;
@@ -29,6 +30,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
   useReadStateStore.getState().reset();
   const stopSecond = startLocalCursorSync('reader');
   try {
+    useReadStateStore.getState().applyRemoteState({ reactionHistory: { [first]: { '🔥': 9000, '😂': 11000 }, [second]: { '💎': 12000 } } });
     useReadStateStore.getState().readChannelRows(first, { b: 200 }, 0, ['b']);
     useReadStateStore.getState().readChannelRows(second, { c: 300 }, 300);
     await waitFor(() => {
@@ -36,6 +38,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
       expect(useReadStateStore.getState().channelMarkedAt).toEqual({ manual: marked });
       expect(useReadStateStore.getState().channelReads).toEqual({ [first]: { a: 200, b: 200 }, [second]: { c: 300 } });
       expect(useReadStateStore.getState().channelPings).toEqual({ [first]: ['a', 'b'] });
+      expect(useReadStateStore.getState().reactionHistory).toEqual({ [first]: { '🔥': 10000, '😂': 11000 }, [second]: { '💎': 12000 } });
     });
   } finally {
     stopSecond();
@@ -49,6 +52,7 @@ it('recovers both cursor advances when two tab lifetimes write from stale in-mem
     expect(useReadStateStore.getState().groupCursors).toEqual({});
     expect(useReadStateStore.getState().channelReads).toEqual({});
     expect(useReadStateStore.getState().channelPings).toBeUndefined();
+    expect(useReadStateStore.getState().reactionHistory).toBeUndefined();
     expect(useReadStateStore.getState().channelMarkedAt).toEqual({});
   } finally {
     stopOther();

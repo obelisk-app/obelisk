@@ -4,7 +4,9 @@
  * (round 4 plan, step 13). Moderation owns the tombstones; this module asks
  * it before ingesting and removes what it says is gone (`removeDeleted`).
  */
-import { zapReactionEntry } from '@/utils/wallet/zap-events';
+import { isZapMarker } from '@/utils/wallet/zap-events';
+import { useReadStateStore } from '@/store/read-state';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { KIND_EVENT_DELETION, KIND_REACTION } from '@/constants/nostr/nip-kinds';
 import { customEmojiMapFromTags } from '@/utils/media/tags/custom-emoji-tags';
@@ -55,6 +57,8 @@ export class ReactionsModule {
     groupId: string,
     emojiTags: ReadonlyArray<ReadonlyArray<string>> = [],
   ): Promise<void> {
+    const session = this.ctx.session();
+    const relay = this.ctx.currentRelayUrl.get();
     const emojiTagsCopy = emojiTags.map((tag) => [...tag]);
     const event = await this.ctx.signAndPublish({
       kind: KIND_REACTION,
@@ -67,7 +71,16 @@ export class ReactionsModule {
       ],
       created_at: Math.floor(Date.now() / 1000),
     });
+    if (this.ctx.session() !== session || this.ctx.currentRelayUrl.get() !== relay) return;
     this.ingest(groupId, event);
+    // Only the local send command sees the relay ACK. Never learn picks from
+    // the subscription, old messages, composer selections or payment markers.
+    if (session && event.pubkey === session.pubKeyHex && !isZapMarker(event) && relay && groupId && groupId.length <= 512
+      && useReadStateStore.persist.getOptions().name === `obelisk-read-state:${session.pubKeyHex}`) {
+      useReadStateStore.getState().applyRemoteState({ reactionHistory: {
+        [relayChannelKey(relay, groupId)]: { [emoji]: Date.now() },
+      } });
+    }
   }
 
   async removeReaction(groupId: string, reactionEventId: string): Promise<void> {
@@ -133,7 +146,7 @@ export class ReactionsModule {
     if (this.deps.isModerated(groupId, targetEventId)) return;
     const reaction: JsReaction = {
       id: ev.id,
-      zapMarker: !!zapReactionEntry(ev, [targetEventId]),
+      zapMarker: isZapMarker(ev),
       pubkey: ev.pubkey,
       emoji: ev.content || '+',
       customEmojis: customEmojiMapFromTags(ev.tags),

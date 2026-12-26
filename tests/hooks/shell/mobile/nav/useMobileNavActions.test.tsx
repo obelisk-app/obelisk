@@ -7,8 +7,6 @@ import type { NavState } from '@/utils/shell/mobile/url-state';
 import { initialNav } from '@/constants/shell/mobile';
 import { useMobileNavActions } from '@/hooks/shell/mobile/nav/useMobileNavActions';
 
-const quickZap = vi.hoisted(() => vi.fn(async (_target: { messageId?: string; recipientPubkey: string; groupId: string; displayName: string }, _amount: number) => true));
-vi.mock('@/hooks/chat/zaps/useQuickZap', () => ({ useQuickZap: () => quickZap }));
 
 const ME = 'a'.repeat(64);
 const BOB = 'b'.repeat(64);
@@ -27,7 +25,6 @@ function harness(over: { nav?: NavState; dmOptInEnabled?: boolean } = {}) {
 }
 
 beforeEach(() => {
-  quickZap.mockClear();
   useChatStore.setState({ activeChannelId: 'old', isNearBottom: true });
   useDMStore.setState({ activeDMPubkey: 'old' });
   useMessageZapStore.setState({ target: null });
@@ -118,11 +115,11 @@ describe('useMobileNavActions: go and sheets', () => {
 
   it('openZap targets the author with an npub label and ignores my own messages', () => {
     const h = harness({ nav: { ...initialNav, screen: 'channel', groupId: 'g1' } });
-    h.actions.openZap({ id: 'mine', pubkey: ME, content: 'x' });
+    h.actions.openZap({ id: 'mine', pubkey: ME, content: 'x', groupId: 'g1' });
+    h.actions.openZap({ id: 'other', pubkey: BOB, content: 'x', groupId: 'g2' });
     expect(useMessageZapStore.getState().target).toBeNull();
-    h.actions.openZap({ id: 'm2', pubkey: BOB, content: 'y' });
+    h.actions.openZap({ id: 'm2', pubkey: BOB, content: 'y', groupId: 'g1' });
     const target = useMessageZapStore.getState().target;
-    expect(quickZap).not.toHaveBeenCalled();
     expect(target).toMatchObject({ messageId: 'm2', recipientPubkey: BOB, groupId: 'g1' });
     expect(target?.displayName).toMatch(/^npub1/);
     expect(target?.displayName).not.toContain('bbbbbbbb');
@@ -131,7 +128,7 @@ describe('useMobileNavActions: go and sheets', () => {
   it('openZap from the actions sheet closes the sheet', () => {
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
     const h = harness({ nav: { ...initialNav, screen: 'msg-actions', groupId: 'g1', baseScreen: 'channel' } });
-    h.actions.openZap({ id: 'm2', pubkey: BOB, content: 'y' });
+    h.actions.openZap({ id: 'm2', pubkey: BOB, content: 'y', groupId: 'g1' });
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
   });

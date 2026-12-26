@@ -42,8 +42,7 @@ export function useChannelScreen({ groupId, openMsgActions, openProfile }: {
   const groups = useGroups();
   const parentGroup = group?.parent ? groups.find((g) => g.id === group.parent) ?? null : null;
   const messages = useMessages(groupId);
-  const zapIds = useMemo(() => messages.map((m) => m.id), [messages]);
-  const zapTotals = useMessageZaps(zapIds);
+  const zapTotals = useMessageZaps(messages, groupId);
   // Reply parents resolved once per batch, so a row's `parent` prop is the
   // same object across renders and the memoized rows stay quiet.
   const messagesById = useMemo(() => new Map(messages.map((m) => [m.id, m] as const)), [messages]);

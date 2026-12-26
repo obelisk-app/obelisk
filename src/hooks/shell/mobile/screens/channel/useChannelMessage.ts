@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { JsMessage } from '@/services/nostr-bridge';
 import { useMessageAuthor } from '@/hooks/chat/message/useMessageAuthor';
@@ -15,6 +15,12 @@ import { useChatStore } from '@/store/chat';
 
 /** A touch held this long opens the message's action sheet. */
 const LONG_PRESS_MS = 500;
+
+// Chrome can retarget the synthetic click to a button in the new sheet.
+// A native, non-passive listener can cancel it on the original touch target.
+function consumeRelease(e: TouchEvent) {
+  if (e.cancelable) e.preventDefault();
+}
 
 /**
  * One phone message tile: its author, the reactions and their toggles, the
@@ -37,26 +43,43 @@ export function useChannelMessage({
   const { grouped, toggle } = useMessageReactions(msg, groupId, reactions, myPubkey);
   const { retry, dismissFailed } = useMessageModeration(msg, groupId, isAdmin, msg.pubkey === myPubkey, moderationLabelsFrom(t));
 
-  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancelPress = () => {
-    if (pressTimer.current) clearTimeout(pressTimer.current);
-    pressTimer.current = null;
+  const press = useRef<{ node: HTMLElement; timer: number; opened: boolean } | null>(null);
+  const cancelPress = useCallback(() => {
+    const held = press.current;
+    if (!held) return;
+    window.clearTimeout(held.timer);
+    held.node.removeEventListener('touchend', consumeRelease);
+    press.current = null;
+  }, []);
+  useEffect(() => cancelPress, [cancelPress, groupId, msg.id, myPubkey]);
+  const showActions = () => {
+    const held = press.current;
+    if (held?.opened) return;
+    if (held) {
+      window.clearTimeout(held.timer);
+      held.opened = true;
+      held.node.addEventListener('touchend', consumeRelease, { once: true, passive: false });
+    }
+    onLongPress(msg);
   };
 
   return {
     meta,
     name: displayNameFor(msg.pubkey, meta),
-    grouped: grouped.filter((r) => r.emoji.replace(/\uFE0F/g, '') !== '⚡'),
+    grouped,
     /** A tap adds or takes back only the viewer's own reaction. */
     toggleReaction: (r: GroupedReaction) =>
       void toggle(r.emoji, r.customEmojis, r.myReactionId),
-    startPress: () => {
-      pressTimer.current = setTimeout(() => onLongPress(msg), LONG_PRESS_MS);
+    startPress: ({ currentTarget, touches }: React.TouchEvent<HTMLDivElement>) => {
+      cancelPress();
+      if (touches.length !== 1) return;
+      press.current = { node: currentTarget, timer: window.setTimeout(showActions, LONG_PRESS_MS), opened: false };
     },
+    movePress: () => { if (!press.current?.opened) cancelPress(); },
     cancelPress,
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
-      onLongPress(msg);
+      showActions();
     },
     /** The reply quote's tap: scroll to the quoted message, without the tap reaching the tile. */
     jumpToParent: (e: MouseEvent) => {

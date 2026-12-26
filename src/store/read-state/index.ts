@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { quotaSafeLocalStorage } from '@/services/common/quota-safe-storage';
+import { mergeReactionHistory, type ReactionHistory } from '@/schemas/read-state/reaction-history';
 import { mergeChannelReads, type ChannelPings, type ChannelReads, type ChannelSeen } from '@/utils/chat/channel/channel-reads';
 import { createEnsureForAccount } from '../common/multi-account';
 import { asRecord, finiteOrUndefined, recordOf, stringArray, versionedPersist } from '../common/persist-version';
@@ -23,6 +24,7 @@ interface ReadStatePersisted {
   groupCursors: Record<string, number>;
   channelReads: ChannelReads;
   channelPings?: ChannelPings;
+  reactionHistory?: ReactionHistory;
   /** Explicit channel dismissals also cover late cards. An automatic bottom read never does. */
   channelMarkedAt: Record<string, number>;
   /**
@@ -55,6 +57,7 @@ export interface RemoteReadState {
   /** Exact channel receipts from this account's local or encrypted state. */
   readonly channelReads?: ChannelReads;
   readonly channelPings?: ChannelPings;
+  readonly reactionHistory?: ReactionHistory;
   readonly channelMarkedAt?: Readonly<Record<string, number>>;
   readonly dmCursors?: Readonly<Record<string, number>>;
   readonly groupCursors?: Readonly<Record<string, number>>;
@@ -102,6 +105,7 @@ export const READ_STATE_INITIAL: ReadStatePersisted = {
   groupCursors: {},
   channelReads: {},
   channelPings: undefined,
+  reactionHistory: undefined,
   channelMarkedAt: {},
   inboxLastReadAt: 0,
 };
@@ -123,6 +127,7 @@ export function sanitizeReadStatePersisted(raw: Record<string, unknown>): ReadSt
     }),
     dmCursors: recordOf(raw.dmCursors, finiteOrUndefined),
     groupCursors: recordOf(raw.groupCursors, finiteOrUndefined),
+    reactionHistory: mergeReactionHistory(undefined, raw.reactionHistory, Math.floor(Date.now() / 1000)),
     ...mergeChannelReads({}, {
       channelReads: recordOf(raw.channelReads, value => recordOf(value, finiteOrUndefined)),
       channelPings: recordOf(raw.channelPings, stringArray),
@@ -214,6 +219,10 @@ export const useReadStateStore = create<ReadStateStore>()(
 
       applyRemoteState: (remote) => set((state) => {
         const next: Partial<ReadStatePersisted> = {};
+        if (remote.reactionHistory) {
+          const history = mergeReactionHistory(state.reactionHistory, remote.reactionHistory, Math.floor(Date.now() / 1000));
+          if (history !== state.reactionHistory) next.reactionHistory = history;
+        }
         if (remote.dmCursors) {
           let touched = false;
           const merged: Record<string, number> = { ...state.dmCursors };
@@ -267,6 +276,7 @@ export const useReadStateStore = create<ReadStateStore>()(
         groupCursors: state.groupCursors,
         channelReads: state.channelReads,
         channelPings: state.channelPings,
+        reactionHistory: state.reactionHistory,
         channelMarkedAt: state.channelMarkedAt,
         inboxLastReadAt: state.inboxLastReadAt,
       }),

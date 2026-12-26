@@ -18,9 +18,6 @@ export const REACT_EVENT = 'obelisk-mobile:react';
 
 export const REPLY_EVENT = 'obelisk-mobile:reply';
 
-/** The emoji row at the top of the sheet; `+` opens the full picker. */
-export const QUICK_REACTIONS = ['👍', '❤️', '🚀', '🔥', '👀', '+'] as const;
-
 export const MORE_REACTIONS = '+';
 
 /**

@@ -1,5 +1,6 @@
 import { registerBridge, unregisterBridge } from '@/services/nostr-bridge/facade/bridge-slot';
 import { fakeBridge } from '@tests/support/fake-bridge';
+import { userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 /**
  * Paying over Nostr Wallet Connect through the app's one wallet path
  * (`src/services/wallet/wallet.ts`): invoices and zaps, which wallet wins,
@@ -33,6 +34,8 @@ import { FakeNwcWallet } from '@tests/support/fake-nwc-wallet';
 const USER = 'a'.repeat(64);
 const OTHER = 'd'.repeat(64);
 const HASH = 'h'.repeat(64);
+const RELAY = 'wss://active.example';
+const ADDRESS = 'ana@example.com';
 
 function parsed(): ParsedInvoice {
   const now = Math.floor(Date.now() / 1000);
@@ -46,7 +49,10 @@ let webln: {
 };
 
 beforeEach(async () => {
-  registerBridge(fakeBridge({ myPubkey: USER, myLoginMethod: 'nip07' }, { publishEvent: vi.fn(async () => { throw new Error('relay unavailable'); }), refreshUserMetadata: async () => ({ lud16: 'bob@example.com' } as never) }));
+  registerBridge(fakeBridge({ myPubkey: USER, myLoginMethod: 'nip07', currentRelayUrl: RELAY }, {
+    publishEvent: vi.fn(async () => { throw new Error('relay unavailable'); }),
+    refreshUserMetadata: async pubkey => userMetadataFixture({ pubkey, lud16: ADDRESS }),
+  }));
   vi.stubGlobal('indexedDB', new IDBFactory());
   window.localStorage.clear();
   resetRelayHubForTests();
@@ -142,13 +148,12 @@ describe('zapping over NWC', () => {
     recipient: { recipientPubkey: 'c'.repeat(64), groupId: 'g1', messageId: 'm1' },
     amountSats: 21,
     comment: '',
-    lud16: 'ana@example.com',
+    lud16: ADDRESS,
     signer,
-    currentRelay: null,
+    currentRelay: RELAY,
   };
 
   beforeEach(() => {
-    registerBridge(fakeBridge({ myPubkey: USER, myLoginMethod: 'nip07' }, { publishEvent: vi.fn(async () => { throw new Error('relay unavailable'); }), refreshUserMetadata: async () => ({ lud16: 'bob@example.com' } as never) }));
     sdk.requestZapInvoice.mockResolvedValue({ invoice: 'lnbc1zap', zapRequest: { id: 'zr' } });
   });
 
@@ -173,5 +178,7 @@ describe('zapping over NWC', () => {
     await vi.advanceTimersByTimeAsync(61_000);
 
     expect(mayHavePaid(await pending)).toBe(true);
+    await expect(sendZap(check.zap)).rejects.toMatchObject({ code: 'unconfirmed' });
+    expect(wallet.calls('pay_invoice')).toHaveLength(1);
   });
 });

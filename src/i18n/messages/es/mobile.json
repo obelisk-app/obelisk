@@ -30,6 +30,9 @@
   },
   "nav": {
     "servers": "Servidores",
+    "change": "Cambiar",
+    "switchServer": "Cambiar de servidor",
+    "holdServers": "Mantené apretado para cambiar de servidor",
     "dms": "MDs"
   },
   "inbox": {
@@ -98,6 +101,9 @@
     "replyingToMessage": "respondiendo a un mensaje"
   },
   "profile": {
+    "switchAccount": "Cambiar de cuenta",
+    "switchHint": "Al cerrar sesión se borran los borradores y se desconecta tu billetera. Para volver a esta cuenta necesitás tu respaldo o firmante.",
+    "switchConfirm": "Cerrar sesión y elegir otra cuenta",
     "media": "Medios",
     "more": "Más",
     "follow": "Seguir",
@@ -262,6 +268,7 @@
     "confirmLeave": "¿Salir de {name}?"
   },
   "reactions": {
+    "free": "Reaccioná gratis · Tocá de nuevo para quitar",
     "removeEveryone": "Quitar reacciones para todos",
     "removeOwn": "Quitar tu reacción",
     "react": "Reaccionar"

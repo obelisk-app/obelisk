@@ -24,38 +24,46 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
   return (
     <Modal
       onClose={close}
-      panelClassName="w-full max-w-md mx-4 flex flex-col overflow-hidden rounded-xl border border-lc-border bg-lc-dark"
+      aria-label={t('chat.zap.title', { name: vm.displayName })}
+      panelClassName="mx-4 flex max-h-[90dvh] w-full min-w-0 max-w-md flex-col overflow-hidden rounded-2xl border border-lc-border bg-lc-dark"
     >
         <ModalHeader
           title={t('chat.zap.title', { name: vm.displayName })}
+          className="[&_h2]:line-clamp-2"
+          closeClassName="max-sm:h-11 max-sm:w-11"
           icon={<ZapIcon filled className="h-5 w-5 text-yellow-400" />}
           onClose={close}
         />
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {vm.lud16 && <Text as="p" size="sm" className="mb-3 break-all text-lc-white">{vm.lud16}</Text>}
           <Label htmlFor={vm.amountId} className="mb-2 block text-xs text-lc-muted">{t('chat.zap.amount')}</Label>
           <Input
             id={vm.amountId}
             type="number"
+            inputMode="numeric"
             value={vm.amount}
             min={1}
-            autoFocus
+            disabled={vm.busy}
             onChange={(e) => vm.setAmountText(e.target.value)}
             className="mb-3"
           />
-          <div className="mb-3 flex flex-wrap gap-2">
-            {vm.quickAmounts.map((a) => (
+          <div className="mb-3 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+            {vm.zapPresets.map(({ emoji, amountSats: a }) => (
               <Button
                 variant="bare"
-                key={a}
+                key={emoji}
+                disabled={vm.busy}
+                aria-pressed={vm.amount === a}
                 type="button"
                 onClick={() => vm.setAmount(a)}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                className={`flex min-w-0 items-center justify-center gap-1 rounded-full border px-3 py-1 text-xs transition-colors max-sm:min-h-12 max-sm:flex-col max-sm:rounded-xl max-sm:px-1 max-sm:font-semibold ${
                   vm.amount === a
                     ? 'border-yellow-400 bg-yellow-400 text-lc-black'
                     : 'border-lc-border text-lc-white hover:bg-lc-border/40'
                 }`}
               >
-                {formatNumber(a)}
+                <span className="max-sm:text-base">{emoji}</span>{' '}
+                <span className="max-w-full [overflow-wrap:anywhere]">{t('shell.desktop.zaps.sats', { amount: formatNumber(a) })}</span>
               </Button>
             ))}
           </div>
@@ -65,6 +73,7 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
             type="text"
             {...vm.comment}
             maxLength={200}
+            disabled={vm.busy}
             placeholder={t('chat.zap.commentPlaceholder')}
             className="mb-3"
           />
@@ -75,7 +84,8 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
           <PayingWalletNote className="mb-3" />
         </div>
         <ModalFooter
-          cancel={{ onClick: close }}
+          className="max-sm:gap-0 max-sm:[&>div:last-child]:w-full max-sm:[&_button]:min-h-11 max-sm:[&_button]:grow max-sm:[&_button]:whitespace-normal"
+          cancel={vm.busy ? undefined : { onClick: close }}
           actions={[{
             label: vm.busy ? t('common.sending') : t('chat.zap.send', { amount: formatNumber(vm.amount) }),
             onClick: vm.send,

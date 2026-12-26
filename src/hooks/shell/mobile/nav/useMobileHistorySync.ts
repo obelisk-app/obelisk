@@ -84,7 +84,7 @@ export function useMobileHistorySync({
     if (!isLoggedIn) return;
     if (typeof window === 'undefined') return;
     didInitRef.current = true;
-    const { nav: fromUrl, relay } = parseUrl(window.location.search);
+    const { nav: fromUrl, relay, messageId } = parseUrl(window.location.search);
     const saved = window.history.state?.nav as NavState | undefined;
     const parsed = saved ? restoredNav(saved) : fromUrl;
     const apply = (allowed: boolean) => {
@@ -96,6 +96,11 @@ export function useMobileHistorySync({
       navRef.current = target;
       if (target.screen === 'channel' && target.groupId) {
         useChatStore.setState({ activeChannelId: target.groupId, isNearBottom: false });
+        // The Android handoff and shared message links only navigate. Look up
+        // the exact message after the relay gate, with the normal search jump.
+        if (messageId && target.groupId === fromUrl.groupId && (!relay || (seedRelay && normalizeDeepLinkRelay(seedRelay) === normalizeDeepLinkRelay(relay)))) {
+          useChatStore.getState().requestJump(target.groupId, messageId);
+        }
       } else if (dmOptInEnabled && target.screen === 'dm-thread' && target.dmPeer) {
         useDMStore.setState({ activeDMPubkey: target.dmPeer });
       }

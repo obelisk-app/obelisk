@@ -195,6 +195,38 @@ describe('nostr-bridge', () => {
   });
 
 
+  it('learns only accepted local reactions, independently of chat echoes, deletions and errors', async () => {
+    const { getBridge } = await import('@/services/nostr-bridge/facade/client');
+    const { ensureReadStateStoreForAccount, useReadStateStore } = await import('@/store/read-state');
+    const { relayChannelKey } = await import('@/utils/chat/channel/relay-channel-key');
+    const { skHex, pkHex } = makeKeypair();
+    const bridge = await getBridge();
+    await bridge.loginWithNsec(skHex, pkHex);
+    ensureReadStateStoreForAccount(pkHex);
+    const key = relayChannelKey(bridge.currentRelayUrl.get()!, 'general');
+    const history = () => useReadStateStore.getState().reactionHistory;
+    bridge.subscribeReactions('general', () => {});
+    let accept!: (msg: string) => void;
+    const pending = new Promise<string>(resolve => { accept = resolve; });
+    const submitted = vi.fn();
+    fake.state.publishImpl = (_, event) => { submitted(event); return [pending]; };
+    const send = bridge.sendReaction('1'.repeat(64), pkHex, ':party:', 'general', [['emoji', 'party', 'https://test.invalid/party.png']]);
+    await vi.waitFor(() => expect(submitted).toHaveBeenCalled());
+    const ev = submitted.mock.calls[0][0];
+    deliver(ev);
+    await flush();
+    expect(history()).toBeUndefined();
+    accept('saved'); await send;
+    const saved = history();
+    expect(saved).toEqual({ [key]: { ':party:': expect.any(Number) } });
+    await bridge.removeReaction('general', ev.id);
+    await bridge.sendReaction(ev.id, pkHex, '⚡', 'general', [['amount', '21000']]);
+    expect(history()).toBe(saved);
+    fake.state.publishImpl = () => [Promise.reject(new Error('blocked: rejected by test relay'))];
+    await expect(bridge.sendReaction(ev.id, pkHex, '🔥', 'general')).rejects.toThrow();
+    expect(history()).toBe(saved);
+  });
+
   it('sendReaction emits a kind 7 with target and group tags', async () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const { skHex, pkHex } = makeKeypair();

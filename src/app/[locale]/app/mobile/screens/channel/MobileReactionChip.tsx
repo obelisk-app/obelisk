@@ -19,6 +19,7 @@ export function MobileReactionChip({
       variant="bare"
       className={`reaction ${reaction.mine ? 'mine' : ''}`}
       title={title}
+      aria-pressed={reaction.mine}
       onClick={onToggle}
     >
       {resolved.kind === 'custom' ? (
