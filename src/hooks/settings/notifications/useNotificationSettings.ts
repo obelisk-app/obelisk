@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { setPreference } from '@/services/preferences/preferences';
 import type { Preferences } from '@/types/preferences/preferences';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { useMyLoginMethod, useMyPubkey } from '@/hooks/session/useSession';
+import { useMyPubkey } from '@/hooks/session/useSession';
 import { useReadStateStore } from '@/store/read-state';
 import { useGroupSync } from '@/store/read-state/group-sync';
 import { useCurrentRelayUrl, useConfiguredRelays } from '@/services/nostr-bridge';
@@ -36,10 +36,9 @@ export function useNotificationSettings() {
   const prefs = usePreferences();
   const me = useMyPubkey();
   const active = normalizeRelayUrl(useCurrentRelayUrl() || '');
-  const native = useMyLoginMethod() === 'nsec';
   const sync = useGroupSync();
   const available = me && active && sync.owner === me && sync.relay === active && sync.run;
-  const auto = useReadStateStore(s => s.groupSync?.[active] === 1);
+  const auto = useReadStateStore(s => s.groupSync?.[active] !== 0);
   const syncHint = t('settings.preferences.notifications.reads.hint', { relay: active }) + ' '
     + t(`settings.preferences.notifications.reads.${sync.status}`);
   const configured = new Set(useConfiguredRelays().map(normalizeRelayUrl));
@@ -97,7 +96,7 @@ export function useNotificationSettings() {
     },
   ];
 
-  if (available && native) rows.push({
+  if (available) rows.push({
     key: 'groupReads', label: t('settings.preferences.notifications.reads.title'), description: syncHint,
     on: auto, onToggle: () => useReadStateStore.getState().setGroupSync(active, !auto),
   });
@@ -109,7 +108,7 @@ export function useNotificationSettings() {
   };
 
   return {
-    sync: available && (!native || auto) ? { run: available, busy: sync.status === 'syncing', hint: native ? null : syncHint } : null,
+    sync: available && auto ? { run: available, busy: sync.status === 'syncing' } : null,
     pinRows,
     rows,
     soundsOn: prefs.notificationSounds,

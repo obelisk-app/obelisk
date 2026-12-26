@@ -1,8 +1,8 @@
 # Read state & notifications
 
 Per-channel and per-DM cursors, mention/reply detection, mention
-navigation, and encrypted multi-device sync. Detailed channel reads are
-opt-in on each device. DMs retain their separate NIP-59 transport.
+navigation, and encrypted multi-device sync. Detailed channel reads sync
+by default. DMs retain their separate NIP-59 transport.
 
 This doc supersedes the legacy `notifications.md`. Read this together
 with [`data-system.md`](data-system.md) which covers the parallel
@@ -254,14 +254,21 @@ ServerRail relay-tile `@` overlay on the active relay.
 
 ### Channel receipts V2 (web and Android 35)
 
-Open Settings > Notifications on the web, or Settings > Sync channel reads
-in Communities. Enable on each device with the same account and selected
-relay. A web extension or NIP-46 signer uses the explicit Sync now action
-for each pass, including V1 import. An Android NIP-55 signer needs separate
-background permissions. Permission is local. Turning sync off leaves the
+Use the same account and selected relay on each device. Encrypted reads
+sync automatically, including the first import. Open Settings > Notifications
+on the web, or Settings > Sync channel reads in Communities, to check progress
+or opt out for this server. An absent `groupSync` entry means on. An explicit
+zero persists across sessions. These choices stay local to the account on
+the device and propagate to its other tabs. Turning sync off leaves the
 encrypted events on the relay. The active relay sees account, update times,
 record sizes and the application tag. Anyone it lets query can see those
 metadata. The protocol uses ordinary NIP-78 without relay changes.
+
+NIP-07 and NIP-46 signers control their own prompts. A visible page queues
+V1 import and V2 operations serially in the background lane. A failed signer
+request pauses automatic external calls for this account and relay, including
+on reload. Sync now explicitly resumes them. Network errors use backoff.
+Android uses NIP-55 background providers with signer-controlled permissions.
 
 - A device keeps one stable address per account, normalized relay and
   group with progress. The user signs `kind:30078` with exactly two tags:
@@ -281,13 +288,13 @@ metadata. The protocol uses ordinary NIP-78 without relay changes.
   overlap at the oldest second. An ambiguous full boundary, 16 full pages
   or over 2,048 unique events leave sync pending. After EOSE and decryption,
   only advances beyond the merged remote state require a publication.
-  Native sessions batch for about three seconds and drain one group per
+  Sessions batch for about three seconds and drain one group per
   second. A transaction in `obelisk-read-cursors` reserves the address,
   merged payload and increasing timestamp across browser tabs. Failed
   attempts retain local progress and retry with backoff up to five minutes.
   A superseded session cannot apply or publish a delayed signer result.
 - Existing browser cursors, receipts, explicit marks and seen cards are
-  folded in when the user enables sync. A V1 whole-second message cursor
+  folded in on first sync. A V1 whole-second message cursor
   without IDs can establish only earlier seconds. Android keeps its old
   server timestamp and channel IDs, and matches legacy activity IDs to
   groups as authorized events arrive. A previous first-login mention

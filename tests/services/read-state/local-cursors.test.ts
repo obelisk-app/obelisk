@@ -71,7 +71,12 @@ it('updates another tab from the committed database without waiting for a relay'
     await waitFor(() => expect(useReadStateStore.getState().groupCursors[key]).toBe(325));
     const relay = 'wss://first.test';
     useReadStateStore.getState().setGroupSync(relay, true);
+    sender.postMessage({ type: 'group-sync', relay, enabled: 'paused' });
+    await waitFor(() => expect(useReadStateStore.getState().groupSync?.[relay]).toBe('paused'));
     sender.postMessage({ type: 'group-sync', relay, enabled: false });
+    sender.postMessage({ type: 'group-sync', relay, enabled: 'paused' });
+    sender.postMessage({ type: 'group-sync', relay: 'wss://other.test', enabled: true });
+    await waitFor(() => expect(useReadStateStore.getState().groupSync?.['wss://other.test']).toBe(1));
     await waitFor(() => expect(useReadStateStore.getState().groupSync?.[relay]).toBe(0));
     expect(useReadStateStore.getState().groupCursors[key]).toBe(325);
   } finally {

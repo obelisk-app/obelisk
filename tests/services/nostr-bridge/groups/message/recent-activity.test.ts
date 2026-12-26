@@ -1,14 +1,33 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Event, Filter } from 'nostr-tools';
 import { catchUpChannelActivity } from '@/services/nostr-bridge/groups/message/recent-activity';
-import type { PingsContext } from '@/services/nostr-bridge/groups/message/pings';
+import { PingsModule, type PingsContext, type PingsDeps } from '@/services/nostr-bridge/groups/message/pings';
+import { useReadStateStore } from '@/store/read-state';
 import { getChannelPref, useChannelPrefsStore } from '@/store/chat/channel-prefs';
 import { groupFixture } from '@tests/support/mocks/nostr-bridge';
 
 const relay = 'wss://migration.test';
 const owner = 'a'.repeat(64);
 
-afterEach(() => useChannelPrefsStore.getState().reset());
+afterEach(() => {
+  useChannelPrefsStore.getState().reset();
+  useReadStateStore.getState().reset();
+});
+
+it('tracks ordinary events in known active groups by default until opted out', () => {
+  const ctx = {
+    session: () => ({ pubKeyHex: owner }), currentRelayUrl: { get: () => relay },
+    groups: { get: () => [groupFixture({ id: 'general' })] },
+  } as unknown as PingsContext;
+  const ingestMessage = vi.fn();
+  const pings = new PingsModule(ctx, { ingestMessage, isMuted: () => false, hasOwnMessageStream: () => false } as unknown as PingsDeps);
+  const event = { kind: 9, content: 'hello', created_at: 120, pubkey: 'b'.repeat(64), tags: [['h', 'general']] } as Event;
+  pings.ingestPing(relay, event, 'active');
+  expect(ingestMessage).toHaveBeenCalledExactlyOnceWith('general', event);
+  useReadStateStore.getState().setGroupSync(relay, false);
+  pings.ingestPing(relay, { ...event, id: 'second' }, 'active');
+  expect(ingestMessage).toHaveBeenCalledOnce();
+});
 
 it('recovers historical participation and ranks it using the latest message by any author', async () => {
   const session = { pubKeyHex: owner };

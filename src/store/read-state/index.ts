@@ -12,8 +12,9 @@ interface SyncProgress {
 }
 
 interface ReadStatePersisted {
-  /** Local authorization only, per account and relay. Never import it from Nostr. */
-  groupSync?: Record<string, number>;
+  /** Absent means on. A paused external signer waits for a manual retry.
+   * This setting is local to this account and relay; never import it from Nostr. */
+  groupSync?: Record<string, 0 | 1 | 'paused'>;
   /** Account-scoped sync checkpoints; cursors remain the durable pending payload. */
   syncProgress: Record<string, SyncProgress>;
   /** Per-peer DM read cursor in unix milliseconds. Monotonic: only advances. */
@@ -59,7 +60,7 @@ export interface RemoteReadState {
 }
 
 interface ReadStateActions {
-  setGroupSync: (relay: string, enabled: boolean) => void;
+  setGroupSync: (relay: string, enabled: boolean | 'paused') => void;
   acknowledgeSync: (scope: string, cursors: Record<string, number>) => void;
   replaceSyncAcknowledgement: (scope: string, cursors: Record<string, number>) => void;
   scheduleSync: (scope: string, retryAt: number, failures: number) => void;
@@ -108,7 +109,7 @@ export const READ_STATE_STORE_VERSION = 3;
 /** Cursors that are not finite numbers are dropped; a missing one reads as "never read". */
 export function sanitizeReadStatePersisted(raw: Record<string, unknown>): ReadStatePersisted {
   return {
-    groupSync: raw.groupSync ? recordOf(raw.groupSync, value => value === 1 ? 1 : 0) : undefined,
+    groupSync: raw.groupSync ? recordOf(raw.groupSync, value => value === 1 || value === 'paused' ? value : 0) : undefined,
     syncProgress: recordOf(raw.syncProgress, (value) => {
       const entry = asRecord(value);
       return {
@@ -129,7 +130,9 @@ export const useReadStateStore = create<ReadStateStore>()(
   persist(
     (set) => ({
       ...READ_STATE_INITIAL,
-      setGroupSync: (relay, enabled) => set(state => ({ groupSync: { ...state.groupSync, [relay]: enabled ? 1 : 0 } })),
+      setGroupSync: (relay, enabled) => set(state => ({
+        groupSync: { ...state.groupSync, [relay]: enabled === 'paused' ? 'paused' : enabled ? 1 : 0 },
+      })),
 
       acknowledgeSync: (scope, cursors) => set((state) => {
         const prev = state.syncProgress[scope] ?? { acknowledged: {}, retryAt: 0, failures: 0 };

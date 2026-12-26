@@ -23,7 +23,8 @@
       "title": "Notifications",
       "reads": {
         "title": "Sync channel reads across devices",
-        "hint": "Allow your signer to encrypt and sign read positions and seen message IDs for {relay}. The server can see your account and update times.",
+        "hint": "Reads sync by default. Only your account can decrypt them. {relay} can see your public key and update times.",
+        "paused": "Your signer could not complete the request. Check its permissions and choose Sync channel reads now to retry.",
         "local": "Detailed reads stay on this device.",
         "syncing": "Syncing…",
         "synced": "Up to date at last sync.",

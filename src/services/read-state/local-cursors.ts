@@ -141,9 +141,11 @@ export function startLocalCursorSync(owner: string): () => void {
 
   if (channel) channel.onmessage = ({ data }) => {
     if (!isCurrent()) return;
-    if (data?.type === 'group-sync' && typeof data.relay === 'string' && typeof data.enabled === 'boolean') {
+    if (data?.type === 'group-sync' && typeof data.relay === 'string' && (typeof data.enabled === 'boolean' || data.enabled === 'paused')) {
       const state = useReadStateStore.getState();
-      if (state.groupSync?.[data.relay] === Number(data.enabled)) return;
+      const value = data.enabled === 'paused' ? 'paused' : Number(data.enabled);
+      const previous = state.groupSync?.[data.relay];
+      if (previous === value || (previous === 0 && value === 'paused')) return;
       applying = true;
       try { state.setGroupSync(data.relay, data.enabled); } finally { applying = false; }
     } else refresh();
@@ -154,7 +156,7 @@ export function startLocalCursorSync(owner: string): () => void {
     if (applying || !isCurrent()) return;
     if (next.groupSync !== previous.groupSync) {
       for (const [relay, value] of Object.entries(next.groupSync ?? {})) {
-        if (value !== previous.groupSync?.[relay]) channel?.postMessage({ type: 'group-sync', relay, enabled: value === 1 });
+        if (value !== previous.groupSync?.[relay]) channel?.postMessage({ type: 'group-sync', relay, enabled: value === 'paused' ? value : value === 1 });
       }
     }
     if (next.dmCursors !== previous.dmCursors || next.groupCursors !== previous.groupCursors

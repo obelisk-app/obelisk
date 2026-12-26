@@ -125,7 +125,7 @@ export class PingsModule {
     let rerun = false;
     let recent = false;
     const session = this.ctx.session();
-    const enabled = () => useReadStateStore.getState().groupSync?.[normalizeRelayUrl(relay)] === 1;
+    const enabled = () => useReadStateStore.getState().groupSync?.[normalizeRelayUrl(relay)] !== 0;
     const recover = (ev: NostrEvent) => {
       const group = getTag(ev, 'h');
       const moderation = useModerationStore.getState();
@@ -238,7 +238,7 @@ export class PingsModule {
       }
       return;
     }
-    if (isActive && useReadStateStore.getState().groupSync?.[relayKey] === 1 && this.ctx.groups.get().some(g => g.id === channelId)) {
+    if (isActive && useReadStateStore.getState().groupSync?.[relayKey] !== 0 && this.ctx.groups.get().some(g => g.id === channelId)) {
       this.deps.ingestMessage(channelId, ev);
       return;
     }

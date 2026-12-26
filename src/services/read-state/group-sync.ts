@@ -23,7 +23,10 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
   let retry: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   const cleanups: Array<() => void> = [];
-  const enabled = () => native && useReadStateStore.getState().groupSync?.[relay] === 1;
+  const preference = () => useReadStateStore.getState().groupSync?.[relay];
+  const paused = () => !native && preference() === 'paused';
+  const enabled = () => preference() !== 0 && !paused();
+  let waitingForVisibility = false;
   const current = () => {
     try {
       assertSession?.();
@@ -34,6 +37,7 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
   };
   const cancel = () => {
     generation++;
+    waitingForVisibility = false;
     clearTimeout(retry);
     for (const stop of cleanups.splice(0)) stop();
   };
@@ -41,12 +45,19 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     if (useGroupSync.getState().run === run && useGroupSync.getState().status !== status) useGroupSync.setState({ status });
   };
   function run() {
-    if (!impl || !current() || !ids.size) return;
+    if (!current() || preference() === 0) return;
+    if (paused()) useReadStateStore.getState().setGroupSync(relay, true);
+    else start();
+  }
+  function start() {
+    if (!impl || !current() || !ids.size || !enabled()) return;
     cancel();
+    const defer = () => { cancel(); waitingForVisibility = true; status('pending'); };
+    if (!native && document.visibilityState === 'hidden') return defer();
     const epoch = generation;
-    const active = () => epoch === generation && current() && (!native || enabled());
+    const active = () => epoch === generation && current() && enabled();
     if (!active()) return;
-    const signer = impl.getNipSigner(native ? 'background' : 'interactive');
+    const signer = impl.getNipSigner('background');
     if (!signer || signer.pubkey !== owner) return;
     status('syncing');
     const remote = new Map<string, GroupReads>();
@@ -57,13 +68,39 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     let timer: ReturnType<typeof setTimeout> | undefined;
     let operation: ReturnType<typeof setTimeout> | undefined;
     let queue = Promise.resolve();
+    let awaitingSigner = false;
     const fail = () => {
       if (!active()) return;
       cancel();
       status('pending');
-      if (enabled()) retry = setTimeout(run, Math.min(300000, 10000 * 2 ** Math.min(5, failures++)));
+      if (enabled()) retry = setTimeout(start, Math.min(300000, 10000 * 2 ** Math.min(5, failures++)));
     };
-    const watchdog = setTimeout(fail, native ? 60000 : 180000);
+    const signerFailed = () => {
+      if (!active()) return;
+      if (native) fail();
+      else useReadStateStore.getState().setGroupSync(relay, 'paused');
+    };
+    // V1 import, V2 decryptions and outgoing requests share one queue. Check
+    // consent again before dispatch so a refusal also cancels queued prompts.
+    let signerQueue: Promise<unknown> = Promise.resolve();
+    const request = <T>(op: () => Promise<T>): Promise<T> => {
+      const result = signerQueue.then(async () => {
+        if (active() && !native && document.visibilityState === 'hidden') defer();
+        if (!active()) throw new DOMException('Inactive read sync', 'AbortError');
+        awaitingSigner = true;
+        try {
+          const value = await op();
+          if (!active()) throw new DOMException('Inactive read sync', 'AbortError');
+          return value;
+        } catch (error) { signerFailed(); throw error; }
+        finally { awaitingSigner = false; }
+      });
+      signerQueue = result.catch(() => {});
+      return result;
+    };
+    const decrypt = (content: string) => request(() => memoizeDecrypt('nip44', owner, content, () => signer.nip44Decrypt(owner, content)));
+    const timeout = () => awaitingSigner ? signerFailed() : fail();
+    const watchdog = setTimeout(timeout, native ? 60000 : 180000);
     cleanups.push(() => { clearTimeout(watchdog); clearTimeout(timer); clearTimeout(operation); });
     const accept = (value: GroupReads) => {
       const merged = joinReads(remote.get(value.group), value);
@@ -82,28 +119,27 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     const flush = async () => {
       timer = undefined;
       if (!active() || busy || loading) return;
-      if (native && document.visibilityState === 'hidden') { status('pending'); return; }
+      if (document.visibilityState === 'hidden') { status('pending'); return; }
       const value = dirty();
       if (!value) {
         failures = 0;
         status('synced');
-        if (!native) cancel();
         return;
       }
       busy = true;
-      operation = setTimeout(fail, native ? 60000 : 180000);
+      operation = setTimeout(timeout, native ? 60000 : 180000);
       try {
         const slot = await reserveReadSlot(owner, value, heads);
         if (!active()) return;
         const plaintext = JSON.stringify(slot.value);
-        const content = await signer.nip44Encrypt(owner, plaintext);
+        const content = await request(() => signer.nip44Encrypt(owner, plaintext));
         if (!active()) return;
-        if (!isReadCiphertext(content)) return fail();
+        if (!isReadCiphertext(content)) return signerFailed();
         const tags = [['d', slot.d], ['t', READ_TAG]];
-        const event = await signer.signEvent({ kind: KIND_NIP78_APP_DATA, tags, created_at: slot.created, content });
+        const event = await request(() => signer.signEvent({ kind: KIND_NIP78_APP_DATA, tags, created_at: slot.created, content }));
         if (!active()) return;
-        if (event.content !== content || event.created_at !== slot.created || event.tags[0]?.[1] !== slot.d
-          || !validReadEvent(event, owner, now())) return fail();
+        if (event?.content !== content || event.created_at !== slot.created || event.tags?.[0]?.[1] !== slot.d
+          || !validReadEvent(event, owner, now())) return signerFailed();
         await memoizeDecrypt('nip44', owner, content, async () => plaintext);
         if (!active()) return;
         await impl.publishSignedEvent(event, [relay], { quiet: true });
@@ -119,25 +155,23 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
       status('syncing');
       timer = setTimeout(() => { void flush().catch(fail); }, delay);
     }
-    if (native) {
-      const resume = () => { if (document.visibilityState === 'visible') schedule(200); };
-      document.addEventListener('visibilitychange', resume);
-      cleanups.push(() => document.removeEventListener('visibilitychange', resume),
-        useReadStateStore.subscribe((s, p) => {
-          if (s.channelReads !== p.channelReads || s.channelMarkedAt !== p.channelMarkedAt || s.groupCursors !== p.groupCursors) schedule();
-        }), useNotificationsStore.subscribe((s, p) => {
-          if (s.mentionsByRelay[relay] !== p.mentionsByRelay[relay] || s.mentionCursorByRelay[relay] !== p.mentionCursorByRelay[relay]) schedule();
-        }));
-    }
+    const resume = () => { if (document.visibilityState === 'visible') schedule(200); };
+    document.addEventListener('visibilitychange', resume);
+    cleanups.push(() => document.removeEventListener('visibilitychange', resume),
+      useReadStateStore.subscribe((s, p) => {
+        if (s.channelReads !== p.channelReads || s.channelMarkedAt !== p.channelMarkedAt || s.groupCursors !== p.groupCursors) schedule();
+      }), useNotificationsStore.subscribe((s, p) => {
+        if (s.mentionsByRelay[relay] !== p.mentionsByRelay[relay] || s.mentionCursorByRelay[relay] !== p.mentionCursorByRelay[relay]) schedule();
+      }));
     let legacyReady = native;
     let pagesReady = false;
     const ready = () => {
       if (!active() || !pagesReady || !legacyReady || !loading) return;
       loading = false;
       clearTimeout(watchdog);
-      schedule(native ? 3000 : 0);
+      schedule(3000);
     };
-    if (!native) cleanups.push(startGroupsRelaySync(relay, groups, () => { legacyReady = true; ready(); }));
+    if (!native) cleanups.push(startGroupsRelaySync(relay, groups, { decrypt, ready: () => { legacyReady = true; ready(); } }));
     function page(depth: number, until?: number) {
       if (!impl || !active()) return;
       let count = 0;
@@ -152,8 +186,8 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
         const d = event.tags[0][1];
         heads.set(d, Math.max(heads.get(d) ?? 0, event.created_at));
         queue = queue.then(async () => {
-          if (!active() || !signer) return;
-          const text = await memoizeDecrypt('nip44', owner, event.content, () => signer.nip44Decrypt(owner, event.content));
+          if (!active()) return;
+          const text = await decrypt(event.content);
           const value = parseGroupReads(text, relay, ids, now());
           if (active() && value) accept(value);
         }).catch(fail);
@@ -181,13 +215,16 @@ export function startGroupReads(owner: string, url: string, groups: readonly str
     page(0);
   }
   useGroupSync.setState({ owner, relay, run, status: 'local' });
-  const configure = () => { cancel(); status('local'); if (enabled()) run(); };
+  const configure = () => { cancel(); status(paused() ? 'paused' : 'local'); if (enabled()) start(); };
   const unwatch = useReadStateStore.subscribe((s, p) => { if (s.groupSync?.[relay] !== p.groupSync?.[relay]) configure(); });
-  const reconnect = () => { if (enabled()) run(); };
+  const reconnect = () => { if (enabled()) start(); };
+  const visible = () => { if (waitingForVisibility && document.visibilityState === 'visible') start(); };
+  document.addEventListener('visibilitychange', visible);
   window.addEventListener('online', reconnect);
   configure();
   return () => {
     stopped = true;
+    document.removeEventListener('visibilitychange', visible);
     window.removeEventListener('online', reconnect);
     unwatch();
     cancel();

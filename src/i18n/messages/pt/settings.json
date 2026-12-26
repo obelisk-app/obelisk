@@ -23,7 +23,8 @@
       "title": "Notificações",
       "reads": {
         "title": "Sincronizar leituras entre dispositivos",
-        "hint": "Autorize o assinador a criptografar e assinar posições de leitura e IDs das mensagens vistas em {relay}. O servidor pode ver sua conta e os horários das atualizações.",
+        "hint": "Suas leituras são sincronizadas por padrão. Só sua conta pode descriptografá-las. {relay} pode ver sua chave pública e os horários de atualização.",
+        "paused": "O assinador não concluiu a solicitação. Confira as permissões e selecione Sincronizar leituras agora para tentar de novo.",
         "local": "Os detalhes das leituras ficam neste dispositivo.",
         "syncing": "Sincronizando…",
         "synced": "Em dia na última sincronização.",

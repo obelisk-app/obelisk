@@ -67,7 +67,7 @@ export { D_TAG_DMS, D_TAG_GROUPS, READ_STATE_WATCHDOG_MS } from '@/constants/rea
 export function startGroupsRelaySync(
   relayUrl: string,
   groupIdsForRelay: ReadonlyArray<string>,
-  readOnly?: () => void,
+  readOnly?: { ready: () => void; decrypt: (content: string) => Promise<string> },
 ): () => void {
   const ids = new Set(groupIdsForRelay);
   // A whole-second V1 bottom came from a message. The old event omitted
@@ -172,9 +172,9 @@ export function startGroupsRelaySync(
 
   let unsubPublish: (() => void) | undefined;
   const unsubIngest = subscribeAndIngest(opts, apply, () => {
-    if (readOnly) return readOnly();
+    if (readOnly) return readOnly.ready();
     unsubPublish ??= startPublish();
-  });
+  }, readOnly?.decrypt);
   return () => {
     unsubIngest();
     unsubPublish?.();

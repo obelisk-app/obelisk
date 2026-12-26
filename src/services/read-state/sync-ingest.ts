@@ -30,6 +30,7 @@ export function subscribeAndIngest<T>(
   opts: SyncOptions,
   apply: (payload: T, rumorCreatedAt: number) => void,
   onGroupSnapshotReady?: () => void,
+  decryptGroup?: (content: string) => Promise<string>,
 ): () => void {
   const impl = getBridgeImpl();
   if (!impl) return () => {};
@@ -92,7 +93,9 @@ export function subscribeAndIngest<T>(
             || ev.created_at <= 0 || ev.created_at > Math.floor(Date.now() / 1000) + 60 || ev.content.length > 100000
             || ev.tags.length !== 1 || ev.tags[0].length !== 2 || ev.tags[0][0] !== 'd' || ev.tags[0][1] !== opts.dTag
             || !verifyEvent(ev)) return;
-          payload = JSON.parse(await memoizeDecrypt('nip44', signer.pubkey, ev.content, () => signer.nip44Decrypt(signer.pubkey, ev.content))) as T;
+          const text = decryptGroup ? await decryptGroup(ev.content)
+            : await memoizeDecrypt('nip44', signer.pubkey, ev.content, () => signer.nip44Decrypt(signer.pubkey, ev.content));
+          payload = JSON.parse(text) as T;
         } catch {
           // Written by a different app under the same d tag, or a payload we
           // cannot read. Ignore rather than throw: this is background sync.

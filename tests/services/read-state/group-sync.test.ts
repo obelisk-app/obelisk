@@ -56,11 +56,11 @@ function fromPhone(value = base) {
     content: nip44.encrypt(JSON.stringify(value), secret), created_at: 122 }, sk);
 }
 
-it('requires consent, waits for decryption and EOSE and sends a single encrypted per-group union', async () => {
+it('starts by default, waits for decryption and EOSE and sends a single encrypted per-group union', async () => {
   useReadStateStore.getState().readChannelRows(key, { [b]: 120000 }, 120000);
   start();
-  expect(subscribe).not.toHaveBeenCalled();
-  useReadStateStore.getState().setGroupSync(relay, true);
+  expect(useReadStateStore.getState().groupSync).toBeUndefined();
+  expect(subscribe).toHaveBeenCalledOnce();
   const [filter, receive, opts] = subscribe.mock.calls[0];
   expect(filter).toMatchObject({ authors: [owner], '#t': [READ_TAG] });
   await reschedule();expect(publish).not.toHaveBeenCalled();
@@ -123,8 +123,7 @@ it('serializes concurrent tabs, isolates accounts and uses deterministic tie bre
   expect(Object.keys(joinReads(base,big).seen)).toHaveLength(256);
 });
 
-it('rejects foreign, malformed, oversize, future and unapproved data before applying', async () => {
-  start(false);expect(subscribe).not.toHaveBeenCalled();
+it('rejects foreign, malformed, oversize and future data before applying', async () => {
   expect(validReadEvent(fromPhone(), b, 123)).toBe(false);
   expect(validReadEvent({ ...fromPhone(), tags: [['d', 'general']] }, owner, 123)).toBe(false);
   for (const edits of [{ v: 3 }, { relay: 'wss://other' }, { group: 'other' }, { marked: 121 }, { before: 222 }, { seen: { x: 0 } }, { seen: { [a]: -1 } }]) {
@@ -133,10 +132,9 @@ it('rejects foreign, malformed, oversize, future and unapproved data before appl
   expect(parseGroupReads(' '.repeat(30001),relay,new Set([group]),122)).toBeNull();
 });
 
-it('imports the signed V1 cursor only on explicit external-signer action and finishes after one session', async () => {
+it('imports V1 automatically with an external signer and keeps syncing new reads', async () => {
   start(false);
   const open = vi.spyOn(signer, 'nip44Decrypt');
-  useGroupSync.getState().run?.();
   expect(subscribe).toHaveBeenCalledTimes(2);
   const [, legacy, options] = subscribe.mock.calls[0];
   const template = { kind: KIND_NIP78_APP_DATA, tags: [['d', 'obelisk:readstate:v1']], created_at: 220,
@@ -150,7 +148,60 @@ it('imports the signed V1 cursor only on explicit external-signer action and fin
   expect(JSON.parse(nip44.decrypt(publish.mock.calls[0][0].content, secret))).toEqual({ ...base, marked: 0, seen: {} });
   await reschedule();expect(useGroupSync.getState().status).toBe('synced');
   useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000);
-  await reschedule();expect(publish).toHaveBeenCalledTimes(1);
+  await reschedule();expect(publish).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])('respects a saved opt-out on remount, online and manual calls (native=%s)', async native => {
+  useReadStateStore.getState().setGroupSync(relay, false);
+  ensureReadStateAccount(b); expect(useReadStateStore.getState().groupSync).toBeUndefined();
+  ensureReadStateAccount(owner);
+  start(native);window.dispatchEvent(new Event('online'));useGroupSync.getState().run?.();
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000);
+  await reschedule();expect(subscribe).not.toHaveBeenCalled();expect(publish).not.toHaveBeenCalled();
+  useReadStateStore.getState().setGroupSync(relay,true);
+  expect(subscribe).toHaveBeenCalledTimes(native ? 1 : 2);
+});
+
+it('pauses queued prompts on external rejection across remounts until an explicit retry', async () => {
+  const open = vi.spyOn(signer, 'nip44Decrypt').mockRejectedValueOnce(new Error('denied'));
+  start(false);
+  const [, receive, opts] = subscribe.mock.calls[1];
+  receive(fromPhone());receive(fromPhone({ ...base, before: 200 }));opts.onEose();
+  subscribe.mock.calls[0][2].onEose();await reschedule();
+  expect(useGroupSync.getState().status).toBe('paused');
+  stop?.();ensureReadStateAccount(b);ensureReadStateAccount(owner);start(false);
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(open).toHaveBeenCalledOnce();expect(subscribe).toHaveBeenCalledTimes(2);
+  useGroupSync.getState().run?.();
+  expect(subscribe).toHaveBeenCalledTimes(4);
+  subscribe.mock.calls[2][2].onEose();subscribe.mock.calls[3][1](fromPhone());subscribe.mock.calls[3][2].onEose();
+  await reschedule();expect(open).toHaveBeenCalledTimes(2);
+  expect(useGroupSync.getState().status).toBe('synced');
+});
+
+it('keeps the external signer idle in a hidden tab, then pauses if legacy decryption is declined', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const open = vi.spyOn(signer, 'nip44Decrypt').mockRejectedValueOnce(new Error('denied'));
+  start(false);expect(subscribe).not.toHaveBeenCalled();
+  visibility.mockReturnValue('visible');document.dispatchEvent(new Event('visibilitychange'));
+  const [, legacy, options] = subscribe.mock.calls[0];
+  legacy(finalizeEvent({ kind: KIND_NIP78_APP_DATA, tags: [['d', 'obelisk:readstate:v1']], created_at: 220,
+    content: nip44.encrypt(JSON.stringify({ v: 1, groups: {} }), secret) }, sk));
+  subscribe.mock.calls[1][1](fromPhone());options.onEose();subscribe.mock.calls[1][2].onEose();
+  await reschedule();expect(open).toHaveBeenCalledOnce();expect(useGroupSync.getState().status).toBe('paused');
+  expect(publish).not.toHaveBeenCalled();
+});
+
+it('keeps local reads after a declined signature and does not retry on scroll', async () => {
+  const sign = vi.spyOn(signer,'signEvent').mockRejectedValueOnce(new Error('declined'));
+  start(false);useReadStateStore.getState().setGroupCursor(key, 120000);
+  for (const [, , options] of subscribe.mock.calls) options.onEose();
+  await reschedule();expect(useGroupSync.getState().status).toBe('paused');
+  useReadStateStore.getState().readChannelRows(key, { [a]: 121000 }, 121000);
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(sign).toHaveBeenCalledOnce();expect(publish).not.toHaveBeenCalled();
+  expect(useReadStateStore.getState().groupCursors[key]).toBe(121000);
 });
 
 it('drops the result of a signer operation if the account is retired during approval', async () => {

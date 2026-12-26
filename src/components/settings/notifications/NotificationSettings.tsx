@@ -20,7 +20,6 @@ export default function NotificationSettings({ mobile = false }: { mobile?: bool
   const vm = useNotificationSettings();
   const sync = vm.sync && (
     <div className="space-y-2 px-3 py-2">
-      {vm.sync.hint && <span className="block break-words text-sm text-lc-muted">{vm.sync.hint}</span>}
       <Button type="button" variant="outlinePill" size="sm" disabled={vm.sync.busy} onClick={vm.sync.run} data-testid="sync-reads">
         {t('settings.preferences.notifications.reads.now')}
       </Button>
