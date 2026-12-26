@@ -34,7 +34,7 @@ function useAttention(groupId: string | null | undefined, owner: string | null, 
   // A card arriving in a busy channel should not wake every sidebar row.
   const cards = useNotificationsStore(useShallow(s =>
     relay ? s.mentionsByRelay[relay]?.filter(card => card.channelId === groupId) ?? [] : []));
-  const cursor = useMentionCursor(relay);
+  const cursor = Math.max(useMentionCursor(relay), useReadStateStore(s => s.channelMarkedAt[key] ?? 0));
   return useMemo(() => channelAttention(messages ?? [], groupId ?? '', owner, effectiveCursor(stored), seen, cards, cursor),
     [messages, groupId, owner, stored, seen, cards, cursor]);
 }
@@ -75,6 +75,7 @@ export function useHasAnyHighlights(ownPubkey: string | null, visible?: Readonly
   const byGroup = useMessagesByGroup();
   const cursors = useReadStateStore((s) => s.groupCursors);
   const reads = useReadStateStore(s => s.channelReads);
+  const marked = useReadStateStore(s => s.channelMarkedAt);
   const cards = useMentionNotifications(relay);
   const cursor = useMentionCursor(relay);
   return useMemo(() => {
@@ -83,8 +84,8 @@ export function useHasAnyHighlights(ownPubkey: string | null, visible?: Readonly
       const list = byGroup[groupId];
       if (!list || list.length === 0) continue;
       const key = relay ? relayChannelKey(relay, groupId) : '';
-      if (channelAttention(list, groupId, ownPubkey, effectiveCursor(cursors[key]), reads[key], cards, cursor).mentionsOrReplies) return true;
+      if (channelAttention(list, groupId, ownPubkey, effectiveCursor(cursors[key]), reads[key], cards, Math.max(cursor, marked[key] ?? 0)).mentionsOrReplies) return true;
     }
     return false;
-  }, [byGroup, cursors, ownPubkey, relay, visible, reads, cards, cursor]);
+  }, [byGroup, cursors, ownPubkey, relay, visible, reads, cards, cursor, marked]);
 }

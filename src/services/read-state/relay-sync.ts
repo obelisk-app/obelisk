@@ -67,8 +67,12 @@ export { D_TAG_DMS, D_TAG_GROUPS, READ_STATE_WATCHDOG_MS } from '@/constants/rea
 export function startGroupsRelaySync(
   relayUrl: string,
   groupIdsForRelay: ReadonlyArray<string>,
+  readOnly?: () => void,
 ): () => void {
   const ids = new Set(groupIdsForRelay);
+  // A whole-second V1 bottom came from a message. The old event omitted
+  // same-second ID exceptions, so only the preceding seconds are certain.
+  const legacyCursor = (ms: number) => ms > 0 && ms % 1000 === 0 ? ms - 1 : ms;
   const opts: SyncOptions = {
     relays: [relayUrl],
     dTag: D_TAG_GROUPS,
@@ -77,7 +81,7 @@ export function startGroupsRelaySync(
     transport: 'replaceable',
     // Migration window: clients that published wraps before this release still
     // have their cursors there. Drop once the fleet has turned over.
-    alsoReadLegacyWraps: true,
+    alsoReadLegacyWraps: !readOnly,
   };
 
   // A previous relay acknowledgement carries the relay identity that
@@ -88,7 +92,7 @@ export function startGroupsRelaySync(
     const acknowledged = state.syncProgress[syncScopeKey(opts, owner)]?.acknowledged ?? {};
     const recovered = Object.fromEntries([...ids].flatMap((id) => {
       const cursor = acknowledged[`groups:${id}`];
-      return cursor > 0 ? [[relayChannelKey(relayUrl, id), cursor]] : [];
+      return cursor > 0 && cursor <= Date.now() + 60000 ? [[relayChannelKey(relayUrl, id), legacyCursor(cursor)]] : [];
     }));
     if (Object.keys(recovered).length) state.applyRemoteState({ groupCursors: recovered });
   }
@@ -100,8 +104,8 @@ export function startGroupsRelaySync(
     const groupCursors: Record<string, number> = {};
     for (const [gid, entry] of Object.entries(payload.groups ?? {})) {
       if (!ids.has(gid)) continue;
-      if (typeof entry?.lastReadAt === 'number' && Number.isFinite(entry.lastReadAt)) {
-        groupCursors[relayChannelKey(relayUrl, gid)] = entry.lastReadAt;
+      if (typeof entry?.lastReadAt === 'number' && Number.isSafeInteger(entry.lastReadAt) && entry.lastReadAt <= Date.now() + 60000) {
+        groupCursors[relayChannelKey(relayUrl, gid)] = legacyCursor(entry.lastReadAt);
       }
     }
     if (Object.keys(groupCursors).length > 0) {
@@ -110,7 +114,7 @@ export function startGroupsRelaySync(
     // Mention cursor converges across devices under the same max() rule as
     // the group cursors: dismiss the bell on desktop, it's dismissed on
     // the phone. Absent on wraps written by older clients.
-    if (typeof payload.mentionsReadAt === 'number' && Number.isFinite(payload.mentionsReadAt)) {
+    if (typeof payload.mentionsReadAt === 'number' && Number.isSafeInteger(payload.mentionsReadAt) && payload.mentionsReadAt <= Date.now() + 60000) {
       useNotificationsStore
         .getState()
         .applyRemoteMentionCursor(relayUrl, payload.mentionsReadAt);
@@ -154,7 +158,7 @@ export function startGroupsRelaySync(
       for (const gid of ids) {
         const v = cursors[relayChannelKey(relayUrl, gid)];
         if (typeof v === 'number' && v > 0) {
-          groups[gid] = { lastReadAt: v };
+          groups[gid] = { lastReadAt: legacyCursor(v) };
           any = true;
         }
       }
@@ -168,6 +172,7 @@ export function startGroupsRelaySync(
 
   let unsubPublish: (() => void) | undefined;
   const unsubIngest = subscribeAndIngest(opts, apply, () => {
+    if (readOnly) return readOnly();
     unsubPublish ??= startPublish();
   });
   return () => {

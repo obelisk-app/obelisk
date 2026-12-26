@@ -87,11 +87,8 @@ export async function restoreSession(t: LifecycleTargets, deps: RestoreDeps): Pr
     state.relays = [parsed.relayUrl];
     // Make sure the session relay is in the configured list.
     deps.ensureRelayInList(parsed.relayUrl);
-    // Same two steps finalizeLogin takes, and for the same reason, this
-    // page-reload path doesn't go through it. Without them the first
-    // kind-9 backfill lands in the unscoped store AND with no floor, so
-    // every historical mention on the relay became an unread card whose
-    // message is far up in history and can never be "seen".
+    // Reload bypasses finalizeLogin. Restore account-scoped receipts
+    // here too, before the first historical mention arrives.
     ensureNotificationsStoreForAccount(parsed.pubKeyHex);
     ensureChannelPrefsStoreForAccount(parsed.pubKeyHex);
     ensureReadStateStoreForAccount(parsed.pubKeyHex);

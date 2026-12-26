@@ -37,7 +37,7 @@ export class MessageIngest {
     private readonly m: MessagesParts,
   ) {}
 
-  ingest(groupId: string, ev: NostrEvent, exact = false): void {
+  ingest(groupId: string, ev: NostrEvent, exact = false, quietHistory = false): void {
     if (ev.kind !== KIND_GROUP_CHAT_MESSAGE) return;
     if (this.deps.isGroupDeleted?.(groupId)) return;
     if (this.deps.moderation.isModerated(groupId, ev.id)) return;
@@ -45,7 +45,7 @@ export class MessageIngest {
     recordMemberActivity(this.ctx.currentRelayUrl.get(), ev.pubkey, ev.created_at);
     const owner = this.ctx.session()?.pubKeyHex;
     if (owner) {
-      const participated = ev.pubkey === owner || ev.tags.some(([name, value]) => name === 'p' && value === owner);
+      const participated = ev.pubkey === owner;
       useChannelPrefsStore.getState().recordActivity(this.ctx.currentRelayUrl.get(), groupId, ev.created_at, participated);
     }
     const replyTo = ev.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1] ?? null;
@@ -67,15 +67,25 @@ export class MessageIngest {
     this.s.messagesByGroup.update((prev) => {
       const existing = prev[groupId] ?? [];
       const result = this.ordered.insert(existing, msg);
-      if (result.messages === existing) return prev;
+      if (result.messages === existing) {
+        if (!exact) {
+          const hit = existing.find(row => row.id === msg.id);
+          if (hit && this.isolated.delete(hit)) this.scheduleCacheFlush(groupId);
+        }
+        return prev;
+      }
       if (exact) this.isolated.add(msg);
       replacedClientTag = result.replacedClientTag;
       isNew = true;
-      return { ...prev, [groupId]: result.messages };
+      // A relay-wide stream can run for hours before this channel opens.
+      // Keep the latest window outside the reader's own timeline.
+      const rows = result.messages;
+      const trim = rows.length > 500 && groupId !== this.s.activeGroupId && !this.s.subscribedGroups.has(groupId);
+      return { ...prev, [groupId]: trim ? rows.filter((m, i) => i >= rows.length - 500 || m.pending || m.failed) : rows };
     });
     if (replacedClientTag) this.s.pendingSends.delete(replacedClientTag);
     // Lazy metadata fetch for any author we haven't seen yet.
-    this.deps.ensureUserMetadata(ev.pubkey);
+    if (!quietHistory) this.deps.ensureUserMetadata(ev.pubkey);
     // A real event arrived: the channel is definitively non-empty. Cancel
     // any pending empty-EOSE retry and flip status. Doing this here
     // (rather than only in the EOSE callback) covers the case where
@@ -89,7 +99,7 @@ export class MessageIngest {
       // window of messages so the chat pane has something to show before
       // the live REQ round-trips. See {@link MESSAGE_CACHE_LIMIT} and
       // `flushCache` for the cap + sanitization.
-      this.scheduleCacheFlush(groupId);
+      if (!exact) this.scheduleCacheFlush(groupId);
     }
     // Mention/reply notification. An explicit `@you` or a reply to one of
     // our own messages pings; ordinary channel traffic does not. Per-channel
@@ -102,9 +112,7 @@ export class MessageIngest {
     // card is stamped with the relay so it never surfaces while browsing a
     // different one.
     //
-    // Backfill is filtered by the relay's mention cursor inside
-    // `pushMention`, `registerRelay` stamps a floor on first connect so
-    // the history of a relay the user just joined doesn't flood the bell.
+    // The real mention cursor filters historical cards independently of sound freshness.
     if (!isNew) return;
     const me = this.ctx.session()?.pubKeyHex ?? null;
     const parentAuthor = replyTo
@@ -123,7 +131,7 @@ export class MessageIngest {
       channelId: groupId,
       ev,
       reason,
-      watching: isUserWatchingChannel(groupId),
+      watching: quietHistory || isUserWatchingChannel(groupId),
       where: channelName ? `#${channelName}` : null,
     });
   }

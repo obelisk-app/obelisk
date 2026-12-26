@@ -146,13 +146,8 @@ export class LoginModule {
     // this relay" produce identical UX.
     t.seedCacheForRelay(sessionRelay);
     if (state.session) t.lists.seedContactListCache(state.session.pubKeyHex);
-    // Point the notification log at this account and stamp the relay's
-    // first-connect floor BEFORE connect() opens any kind-9 REQ. Both must
-    // precede the first ingest: the account swap so mention cards don't
-    // land in the unscoped store and get dropped on rehydrate, the floor
-    // so a relay the user has never opened doesn't backfill 50 historical
-    // mentions into the bell. `ReadStateRoot` re-runs the account ensure
-    // on mount; both calls are idempotent.
+    // Restore the account's receipts before kind 9 ingestion. Connecting
+    // to a relay for the first time must leave unread mentions pending.
     if (state.session) {
       ensureNotificationsStoreForAccount(state.session.pubKeyHex);
       ensureChannelPrefsStoreForAccount(state.session.pubKeyHex);

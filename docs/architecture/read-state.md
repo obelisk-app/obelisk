@@ -1,9 +1,8 @@
 # Read state & notifications
 
 Per-channel and per-DM cursors, mention/reply detection, mention
-navigation, and encrypted multi-device sync over NIP-59 gift-wrapped
-events. Same code path on mobile and desktop. Local-first; the relay
-sync ships on by default for logged-in users.
+navigation, and encrypted multi-device sync. Detailed channel reads are
+opt-in on each device. DMs retain their separate NIP-59 transport.
 
 This doc supersedes the legacy `notifications.md`. Read this together
 with [`data-system.md`](data-system.md) which covers the parallel
@@ -16,10 +15,9 @@ for message data; `useNotificationsStore` holds the notification card
 logs. Pure selectors derive unread counts and highlights from the
 persisted cursors, per-message receipts and notification cards. Each active
 channel observes its own rendered rows. The DM auto-mark hook stays at the
-app root. A relay-sync engine
-publishes cursor snapshots in one-minute batches (a replaceable
-`kind:30078` for groups scope, a NIP-59 gift wrap for DM scope) and
-subscribes on each device so cursors converge via monotonic `max()` merge.
+app root. `group-sync.ts` exchanges encrypted per-channel receipts with
+other browsers and Android. The compatibility and DM engines keep their
+one-minute batches. All three merge advances monotonically.
 
 ```
             ┌─────────────────────────────┐
@@ -76,8 +74,8 @@ interface ReadStateStore {
   256 recent IDs per channel in 64 channels, including IDs below the cursor:
   a late card needs to know whether its own row was actually visible.
   A manual channel dismissal also records `channelMarkedAt`, so older cards
-  arriving later stay dismissed. The per-ID and manual maps are local to the
-  account and browser. Relay payloads retain the existing timestamp format.
+  arriving later stay dismissed. V2 sync carries these maps as seconds. A
+  timestamp of 1 ms represents an Android ID whose time was never recorded.
 - **Monotonicity**: `setDmCursor` / `setGroupCursor` / `applyRemoteState`
   only ever advance forward. Cursors are a CRDT under `max()`: two
   devices (or two tabs) advance independently and converge by taking the
@@ -98,7 +96,7 @@ channel mention read.
 
 | Stream | Log | Cursor | Scope | Synced by |
 |---|---|---|---|---|
-| Mentions | `mentionsByRelay[relay]` (cap 50/relay) | `mentionCursorByRelay[relay]` | **Per relay** | groups-scope wrap (`mentionsReadAt`) |
+| Mentions | `mentionsByRelay[relay]` (cap 50/relay) | `mentionCursorByRelay[relay]` | **Per relay** | V1 dismissals and exact V2 channel receipts |
 | DMs | `dmNotifications` (cap 50) | `useReadStateStore.inboxLastReadAt` | Account-wide | DM-scope wrap (existing field) |
 
 Rules:
@@ -131,7 +129,7 @@ Rules:
     and a live relay-wide kind-9 REQ from now (catches un-tagged mentions).
     Both share the watch AUTH lease. Turning the watch off releases the
     subscriptions and leases. A background server can observe online presence.
-    The catch-up request covers at most 7 days and 50 tagged messages. The
+    The catch-up request covers at most one day and 50 tagged messages. The
     browser may suspend the page when the screen is off; there is no Web Push
     receiver. The remaining servers are checked on return, without a delivery
     guarantee. A busy live stream still costs traffic even with alerts muted.
@@ -146,14 +144,12 @@ Rules:
   sound. DM popups show the sender only, never plaintext.
 - **Cards persist per relay.** Leaving a relay and coming back restores
   its mention cards with their unread state intact.
-- **First connect to an unseen relay ignores history.** `registerRelay`
-  stamps `Date.now()` as that relay's cursor the first time the bridge
-  connects to it, called from `finalizeLogin`, `switchRelay` **and the
-  page-reload restore in `initialize()`** (which does not go through
-  `finalizeLogin`), all *before* subscriptions open. Missing it on the
-  reload path turned every historical mention into an unread card that
-  could never be seen. A relay whose cursor already exists keeps
-  it, so a reconnect never silences cards the user hasn't read.
+- **First connect starts at zero.** `registerRelay` runs before subscriptions
+  open on login, restore and relay switch. A saved cursor survives reconnects.
+  A fresh device can recover up to 200 tags from the preceding 72 hours.
+  Automatic V2 sync also retrieves up to 500 recent messages from the last
+  day. This recovery is silent. Live mention alerts require a message no
+  older than 30 seconds, at most 12 `p` tags and three seconds between alerts.
 - **Visible messages**: `useMentionSeen` runs in `ChannelTextBody` and
   `ChannelScreen`. An IntersectionObserver rooted at the timeline requires
   60% of a row or 40% of the viewport for **600 ms** in the active channel
@@ -256,7 +252,53 @@ ServerRail relay-tile `@` overlay on the active relay.
 
 ## 7. Encrypted multi-device sync
 
-Two scopes share the same engine (`src/services/read-state/relay-sync.ts`):
+### Channel receipts V2 (web and Android 35)
+
+Open Settings > Notifications on the web, or Settings > Sync channel reads
+in Communities. Enable on each device with the same account and selected
+relay. A web extension or NIP-46 signer uses the explicit Sync now action
+for each pass, including V1 import. An Android NIP-55 signer needs separate
+background permissions. Permission is local. Turning sync off leaves the
+encrypted events on the relay. The active relay sees account, update times,
+record sizes and the application tag. Anyone it lets query can see those
+metadata. The protocol uses ordinary NIP-78 without relay changes.
+
+- A device keeps one stable address per account, normalized relay and
+  group with progress. The user signs `kind:30078` with exactly two tags:
+  `['d','obelisk:reads:v2:<32 random lowercase hex>']` and
+  `['t','obelisk-reads-v2']`. Distinct device addresses survive concurrent
+  offline reads. No group name, `h` tag, message ID or device name is public.
+- The NIP-44 v2 content encrypted to self is JSON
+  `{v:2,relay,group,before,marked,seen}`. `before` is an exclusive Unix
+  second for ordinary traffic; `marked <= before` is the explicit dismissal
+  boundary for all messages. Each merges by maximum. `seen` maps exact
+  event IDs to their Unix seconds. Merge by maximum per ID, retaining the
+  newest 256, then lowest ID on ties. A zero is an Android 34 undated ID.
+  A same-second arrival needs its own receipt. A skipped mention stays
+  pending even if the reader reaches the end.
+- `group-sync.ts` subscribes by kind, author and `#t` on the active relay.
+  It verifies the signature, tags, bounds, relay and known group. Pages
+  overlap at the oldest second. An ambiguous full boundary, 16 full pages
+  or over 2,048 unique events leave sync pending. After EOSE and decryption,
+  only advances beyond the merged remote state require a publication.
+  Native sessions batch for about three seconds and drain one group per
+  second. A transaction in `obelisk-read-cursors` reserves the address,
+  merged payload and increasing timestamp across browser tabs. Failed
+  attempts retain local progress and retry with backoff up to five minutes.
+  A superseded session cannot apply or publish a delayed signer result.
+- Existing browser cursors, receipts, explicit marks and seen cards are
+  folded in when the user enables sync. A V1 whole-second message cursor
+  without IDs can establish only earlier seconds. Android keeps its old
+  server timestamp and channel IDs, and matches legacy activity IDs to
+  groups as authorized events arrive. A previous first-login mention
+  timestamp cannot be distinguished from an intentional dismissal. Evicted
+  receipts and history unavailable from a relay cannot be reconstructed.
+
+### V1 compatibility and DMs
+
+`src/services/read-state/relay-sync.ts` keeps the following scopes. Native
+web sessions retain V1 until explicitly disabled for that relay. Existing
+follows and per-relay mention dismissals continue to use V1.
 
 | Scope | Where it's published | Inner d-tag | Contents |
 |---|---|---|---|
@@ -273,11 +315,9 @@ reconnect. Switching to active-relay-only also satisfies the
 [architectural rule in AGENTS.md](../../AGENTS.md#single-relay-rule-for-groups):
 **only DMs run cross-relay**.
 
-Per-relay group-id collisions are not an in-memory concern because
-NIP-29 group ids are random hex blobs (effectively unique across
-relays); the on-the-wire payload is always scoped per relay (each
-gift wrap carries only `groupIdsForRelay`), and `bridgeCache` keys are
-`${relay}|${kind}|${dTag}`.
+Group IDs may repeat across servers. Local keys include the normalized
+relay; V2 checks it inside the ciphertext. V1 uses the selected relay,
+the account-specific cache key and the selected relay's group allowlist.
 
 ### Two transports, and why
 
@@ -365,7 +405,7 @@ For each event:
 A `bridgeCache` snapshot is painted first for instant first-paint on
 reload; the live REQ overwrites it as soon as the relay confirms.
 
-### Write protocol
+### V1 and DM write protocol
 
 The engine subscribes to `useReadStateStore` cursor changes filtered to
 its scope. On any change:
@@ -397,14 +437,9 @@ pubkey never appears on the kind 1059 envelope.
 
 The two scopes have different priorities now:
 
-- **Groups scope** (active relay only): fires as soon as `myPubkey`,
-  `activeRelay`, and at least one group are known. **No `useReadyToSync`
-  gate.** It must land before messages paint, otherwise unread badges
-  flash on then off when cursors arrive (the bridgeCache seed paints
-  instantly; the live REQ overwrites). The store defaults are "from
-  zero," so a relay that doesn't store our wrap (or doesn't accept kind
-  1059) leaves cursors at zero and a fresh wrap is published the moment
-  the user marks anything read.
+- **Groups scope** (active relay only): the runtime mounts as soon as
+  the signer, account, active relay and at least one group are ready.
+  Local state paints first. Relay access follows the permission rules above.
 - **DM scope** (NIP-65 read+write union): still gated by
   `useReadyToSync()` because it depends on the asynchronous `fetchRelayList`
   resolution and is one of two acceptable cross-relay fanouts (DMs
@@ -469,20 +504,18 @@ Main channels stay in the operator's categories. Up to five followed
 subchannels with activity in the last 72 hours appear under their parents.
 When none qualify, the list shows the latest older followed subchannels. A
 parent's triangle reveals its other subchannels, including ones whose
-messages have yet to load. Posting, receiving a mention or reply, or choosing
-Follow starts a follow. Unfollow takes precedence over participation until manually reversed.
+messages have yet to load. Posting or choosing Follow starts a follow.
+Other people's mentions and replies cannot start one. Unfollow takes precedence until manually reversed.
 Follow decisions ride in the encrypted group snapshot. Activity stays local
 and is populated from the active relay's existing live message feed and
 bounded history queries on relay entry and reconnect. The app checks each
-known subchannel for older posts and direct tags to recover existing follows.
+known subchannel for the user's own older posts to recover existing follows.
 
 ## 12. Limitations
 
-1. **Cross-relay mention surveillance**: the relay-tile `@` overlay only
-   lights up on the active relay. To show it on inactive relays we'd
-   need to subscribe to `{kinds:[9], "#p":[me]}` on each configured
-   relay even when the user isn't on them. Tracked as a follow-up; the
-   data path is otherwise ready.
+1. **Partial counts**: V2 synchronizes receipts. A device counts messages
+   and cards available to it. Inactive relays outside the bounded background
+   watch refresh when selected. Heavy traffic can exceed the recovery window.
 2. **Reply-to-me requires the parent in local state**: backfill that
    arrives before the parent does won't count toward the channel's reply
    highlight. Acceptable because messages stream in chronologically.

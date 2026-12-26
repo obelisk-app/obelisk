@@ -24,6 +24,6 @@ export function channelReadTest(cursor: number, seen?: ChannelSeen) {
   const exact = seen && Object.values(seen).includes(cursor);
   return (message: { id: string; createdAt: number }) => {
     const at = message.createdAt * 1000;
-    return at < cursor || (at === cursor && !exact) || seen?.[message.id] === at;
+    return at < cursor || (at === cursor && !exact) || seen?.[message.id] === at || seen?.[message.id] === 1;
   };
 }

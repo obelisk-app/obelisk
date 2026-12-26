@@ -21,6 +21,15 @@
     },
     "notifications": {
       "title": "Notificaciones",
+      "reads": {
+        "title": "Sincronizar lecturas entre dispositivos",
+        "hint": "Autorizá al firmante a cifrar y firmar las posiciones de lectura y los IDs de mensajes vistos en {relay}. El servidor puede ver tu cuenta y cuándo se actualizan.",
+        "local": "El detalle de las lecturas queda en este dispositivo.",
+        "syncing": "Sincronizando…",
+        "synced": "Al día en la última sincronización.",
+        "pending": "Guardado en este dispositivo. Sincronización pendiente.",
+        "now": "Sincronizar lecturas ahora"
+      },
       "sounds": {
         "label": "Sonidos de notificación",
         "description": "Suena cuando alguien te menciona, te responde o te envía un DM."

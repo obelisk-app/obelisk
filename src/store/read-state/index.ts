@@ -12,6 +12,8 @@ interface SyncProgress {
 }
 
 interface ReadStatePersisted {
+  /** Local authorization only, per account and relay. Never import it from Nostr. */
+  groupSync?: Record<string, number>;
   /** Account-scoped sync checkpoints; cursors remain the durable pending payload. */
   syncProgress: Record<string, SyncProgress>;
   /** Per-peer DM read cursor in unix milliseconds. Monotonic: only advances. */
@@ -48,7 +50,7 @@ interface ReadStatePersisted {
  * converge regardless of arrival order.
  */
 export interface RemoteReadState {
-  /** Only supplied by local cross-tab sync. Never sent to relays. */
+  /** Exact channel receipts from this account's local or encrypted state. */
   readonly channelReads?: ChannelReads;
   readonly channelMarkedAt?: Readonly<Record<string, number>>;
   readonly dmCursors?: Readonly<Record<string, number>>;
@@ -57,6 +59,7 @@ export interface RemoteReadState {
 }
 
 interface ReadStateActions {
+  setGroupSync: (relay: string, enabled: boolean) => void;
   acknowledgeSync: (scope: string, cursors: Record<string, number>) => void;
   replaceSyncAcknowledgement: (scope: string, cursors: Record<string, number>) => void;
   scheduleSync: (scope: string, retryAt: number, failures: number) => void;
@@ -90,6 +93,7 @@ interface ReadStateActions {
 export type ReadStateStore = ReadStatePersisted & ReadStateActions;
 
 export const READ_STATE_INITIAL: ReadStatePersisted = {
+  groupSync: undefined,
   syncProgress: {},
   dmCursors: {},
   groupCursors: {},
@@ -104,6 +108,7 @@ export const READ_STATE_STORE_VERSION = 3;
 /** Cursors that are not finite numbers are dropped; a missing one reads as "never read". */
 export function sanitizeReadStatePersisted(raw: Record<string, unknown>): ReadStatePersisted {
   return {
+    groupSync: raw.groupSync ? recordOf(raw.groupSync, value => value === 1 ? 1 : 0) : undefined,
     syncProgress: recordOf(raw.syncProgress, (value) => {
       const entry = asRecord(value);
       return {
@@ -124,6 +129,7 @@ export const useReadStateStore = create<ReadStateStore>()(
   persist(
     (set) => ({
       ...READ_STATE_INITIAL,
+      setGroupSync: (relay, enabled) => set(state => ({ groupSync: { ...state.groupSync, [relay]: enabled ? 1 : 0 } })),
 
       acknowledgeSync: (scope, cursors) => set((state) => {
         const prev = state.syncProgress[scope] ?? { acknowledged: {}, retryAt: 0, failures: 0 };
@@ -246,6 +252,7 @@ export const useReadStateStore = create<ReadStateStore>()(
       name: 'obelisk-read-state',
       storage: createJSONStorage(() => quotaSafeLocalStorage),
       partialize: (state): ReadStatePersisted => ({
+        groupSync: state.groupSync,
         syncProgress: state.syncProgress,
         dmCursors: state.dmCursors,
         groupCursors: state.groupCursors,

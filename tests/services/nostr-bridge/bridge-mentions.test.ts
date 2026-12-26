@@ -41,8 +41,7 @@ describe('nostr-bridge', () => {
       const bridge = await getBridge();
       await bridge.loginWithNsec(skHex, pkHex);
       await flush();
-      // Clear the first-connect floor stamped by finalizeLogin so the test
-      // events (created "now") aren't dropped as backfill.
+      // Isolate this test's mention log from earlier connections.
       useNotificationsStore.setState({ ...NOTIFICATIONS_INITIAL });
       bridge.subscribeMessages(groupId, () => {});
       await flush();
@@ -68,7 +67,7 @@ describe('nostr-bridge', () => {
       expect(impl.messagesByGroup.get()['inactive-private']).toBeUndefined();
     });
 
-    it('follows a channel when a live mention appears in message text', async () => {
+    it('a live mention in message text cannot force a follow', async () => {
       const { impl, pkHex } = await loginAndSubscribe('other-channel');
       const { getChannelPref, useChannelPrefsStore } = await import('@/store/chat/channel-prefs');
       const relay = impl.currentRelayUrl.get();
@@ -77,7 +76,7 @@ describe('nostr-bridge', () => {
         groupId: channelId, content: `hello nostr:${nip19.npubEncode(pkHex)}`, tags: [],
       });
       impl['ingestPing'](relay, await ping(), 'active');
-      expect(getChannelPref(relay, channelId).followed).toBe(true);
+      expect(getChannelPref(relay, channelId).followed).toBeFalsy();
       useChannelPrefsStore.getState().setFollowing(relay, channelId, false);
       impl['ingestPing'](relay, await ping(), 'active');
       expect(getChannelPref(relay, channelId).unfollowed).toBe(true);
@@ -221,7 +220,7 @@ describe('nostr-bridge', () => {
       expect(getUnreadMentionCount(relayA)).toBe(1);
     });
 
-    it('page-reload restore stamps the mention floor, scopes the store, and starts the background watch', async () => {
+    it('page-reload restore keeps mentions pending, scopes the store, and starts the background watch', async () => {
       // Regression: initialize() doesn't go through finalizeLogin, and used
       // to skip all three: every historical mention became an unread card
       // that could never be seen, and background listening was off until
@@ -237,7 +236,7 @@ describe('nostr-bridge', () => {
       await getBridge();
       await flush(8);
       const { useNotificationsStore } = await import('@/store/notifications');
-      expect(useNotificationsStore.getState().mentionCursorByRelay[active]).toBeGreaterThan(0);
+      expect(useNotificationsStore.getState().mentionCursorByRelay[active]).toBe(0);
       expect(useNotificationsStore.persist.getOptions().name).toBe(`obelisk-notifications:${pkHex}`);
       expect(getBridgeImpl()!.getBackgroundWatchedRelays()).toEqual([other]);
     });

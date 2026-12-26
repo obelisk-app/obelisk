@@ -21,6 +21,15 @@
     },
     "notifications": {
       "title": "Notifications",
+      "reads": {
+        "title": "Sync channel reads across devices",
+        "hint": "Allow your signer to encrypt and sign read positions and seen message IDs for {relay}. The server can see your account and update times.",
+        "local": "Detailed reads stay on this device.",
+        "syncing": "Syncing…",
+        "synced": "Up to date at last sync.",
+        "pending": "Saved locally. Sync pending.",
+        "now": "Sync channel reads now"
+      },
       "sounds": {
         "label": "Notification sounds",
         "description": "Chime when someone mentions you, replies to you, or sends you a DM."

@@ -23,7 +23,7 @@ it('recovers historical participation and ranks it using the latest message by a
   const queryRelaysWithConfidence = vi.fn(async (_relays: string[], filter: Filter) => {
     const id = filter['#h']?.[0];
     if (id === 'retry') return { complete: false, events: [] };
-    if (!id) return { complete: true, events: [] };
+    if (!id) return { complete: true, events: filter['#p'] ? [message('tagged', 'other', latest, [['p', owner]])] : [] };
     const events = filter.authors
       ? (id === 'posted' ? [message(id, owner, old)] : [])
       : filter['#p']
@@ -39,10 +39,11 @@ it('recovers historical participation and ranks it using the latest message by a
     queryRelaysWithConfidence,
   } as unknown as PingsContext;
   useChannelPrefsStore.getState().setFollowing(relay, 'unfollowed', false);
-  await catchUpChannelActivity(ctx, relay);
-  for (const id of ['posted', 'tagged']) {
-    expect(getChannelPref(relay, id)).toMatchObject({ followed: true, latestMessageAt: latest });
-  }
+  const recover = vi.fn();
+  await catchUpChannelActivity(ctx, relay, () => true, recover);
+  expect(recover).toHaveBeenCalledExactlyOnceWith(message('tagged', 'other', latest, [['p', owner]]));
+  expect(getChannelPref(relay, 'posted')).toMatchObject({ followed: true, latestMessageAt: latest });
+  expect(getChannelPref(relay, 'tagged').followed).toBeFalsy();
   expect(getChannelPref(relay, 'unfollowed').unfollowed).toBe(true);
   expect(getChannelPref(relay, 'retry').historyChecked).toBeUndefined();
   expect(queryRelaysWithConfidence.mock.calls.map(([, filter]) => filter['#h']?.[0]))

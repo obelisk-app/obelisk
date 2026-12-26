@@ -9,6 +9,10 @@ import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 const STORE = 'accounts';
 const SEEN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+export function openCursorDatabase() {
+  return openStore(indexedDB, LOCAL_READ_CURSOR_DB, STORE);
+}
+
 interface LocalReadState extends RemoteReadState {
   mentionCursors?: Record<string, number>;
   seenMentions?: Record<string, number>;
@@ -72,7 +76,8 @@ function applyReadState(value: LocalReadState): void {
     for (const card of cards) {
       const key = relayChannelKey(relay, card.channelId);
       if (!card.seen && (value.seenMentions?.[JSON.stringify([relay, card.id])]
-        || card.createdAt <= (value.channelMarkedAt?.[key] ?? 0) || value.channelReads?.[key]?.[card.id] === card.createdAt)) {
+        || card.createdAt <= (value.channelMarkedAt?.[key] ?? 0) || value.channelReads?.[key]?.[card.id] === card.createdAt
+        || value.channelReads?.[key]?.[card.id] === 1)) {
         const ids = byChannel.get(card.channelId) ?? new Set<string>();
         ids.add(card.id);
         byChannel.set(card.channelId, ids);
@@ -86,7 +91,7 @@ function applyReadState(value: LocalReadState): void {
 export async function hydrateLocalCursors(owner: string, assertCurrent: () => void): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   try {
-    const db = await openStore(indexedDB, LOCAL_READ_CURSOR_DB, STORE);
+    const db = await openCursorDatabase();
     try {
       const value = await getRecord<LocalReadState>(db, STORE, owner);
       assertCurrent();
@@ -101,7 +106,7 @@ export async function hydrateLocalCursors(owner: string, assertCurrent: () => vo
 
 export function startLocalCursorSync(owner: string): () => void {
   if (typeof indexedDB === 'undefined') return () => {};
-  const db = openStore(indexedDB, LOCAL_READ_CURSOR_DB, STORE);
+  const db = openCursorDatabase();
   const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${LOCAL_READ_CURSOR_DB}:${owner}`);
   let stopped = false;
   let applying = false;
@@ -134,11 +139,24 @@ export function startLocalCursorSync(owner: string): () => void {
       }).catch(() => {});
   };
 
-  if (channel) channel.onmessage = refresh;
+  if (channel) channel.onmessage = ({ data }) => {
+    if (!isCurrent()) return;
+    if (data?.type === 'group-sync' && typeof data.relay === 'string' && typeof data.enabled === 'boolean') {
+      const state = useReadStateStore.getState();
+      if (state.groupSync?.[data.relay] === Number(data.enabled)) return;
+      applying = true;
+      try { state.setGroupSync(data.relay, data.enabled); } finally { applying = false; }
+    } else refresh();
+  };
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
   const unsub = useReadStateStore.subscribe((next, previous) => {
-    if (applying) return;
+    if (applying || !isCurrent()) return;
+    if (next.groupSync !== previous.groupSync) {
+      for (const [relay, value] of Object.entries(next.groupSync ?? {})) {
+        if (value !== previous.groupSync?.[relay]) channel?.postMessage({ type: 'group-sync', relay, enabled: value === 1 });
+      }
+    }
     if (next.dmCursors !== previous.dmCursors || next.groupCursors !== previous.groupCursors
       || next.channelReads !== previous.channelReads || next.channelMarkedAt !== previous.channelMarkedAt
       || next.inboxLastReadAt !== previous.inboxLastReadAt) persist(next);

@@ -102,9 +102,7 @@ export class RelayRail {
       t.hub.disconnect(previous, { graceMs: RELAY_SWITCH_GRACE_MS });
     }
     state.currentRelayUrl.set(normalized);
-    // Stamp the mention floor before the new relay's subscriptions open.
-    // A relay seen before keeps its stored cursor, so cached mentions stay
-    // unread; a brand-new relay starts from "now" and ignores its history.
+    // Keep the selected relay's cursor; a new one starts at zero.
     useNotificationsStore.getState().registerRelay(normalized);
     this.ensureRelayInList(normalized);
     // The relay we just left joins the background watch; the one we just

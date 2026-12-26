@@ -47,13 +47,13 @@ describe('useNotificationsStore', () => {
     expect(getUnreadMentionCount(RELAY_A)).toBe(1);
   });
 
-  describe('registerRelay (first-connect floor)', () => {
-    it('stamps a cursor at ~now for an unseen relay', () => {
-      const before = Date.now();
+  describe('registerRelay (fresh device)', () => {
+    it('allows a recovered cursor older than login to take effect', () => {
       useNotificationsStore.getState().registerRelay(RELAY_A);
       const cursor = useNotificationsStore.getState().mentionCursorByRelay[RELAY_A];
-      expect(cursor).toBeGreaterThanOrEqual(before);
-      expect(cursor).toBeLessThanOrEqual(Date.now());
+      expect(cursor).toBe(0);
+      useNotificationsStore.getState().applyRemoteMentionCursor(RELAY_A, 1000);
+      expect(useNotificationsStore.getState().mentionCursorByRelay[RELAY_A]).toBe(1000);
     });
 
     it('does NOT restamp a relay that already has a cursor', () => {
@@ -71,16 +71,14 @@ describe('useNotificationsStore', () => {
       expect(getUnreadMentionCount(RELAY_A)).toBe(1);
     });
 
-    it('drops the historical backfill on a first-ever connect', () => {
+    it('keeps missed mentions on a first-ever connect', () => {
       useNotificationsStore.getState().registerRelay(RELAY_A);
-      // Backfill: everything predates the floor stamped a moment ago.
       for (let i = 0; i < 10; i++) {
         useNotificationsStore.getState().pushMention(
           mention({ id: `old${i}`, createdAt: Date.now() - 86_400_000 + i }),
         );
       }
-      expect(useNotificationsStore.getState().mentionsByRelay[RELAY_A]).toBeUndefined();
-      expect(getUnreadMentionCount(RELAY_A)).toBe(0);
+      expect(getUnreadMentionCount(RELAY_A)).toBe(10);
     });
 
     it('still admits live mentions after the floor is stamped', () => {

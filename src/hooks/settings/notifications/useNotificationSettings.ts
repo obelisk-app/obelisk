@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl';
 import { setPreference } from '@/services/preferences/preferences';
 import type { Preferences } from '@/types/preferences/preferences';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
-import { useMyPubkey } from '@/hooks/session/useSession';
+import { useMyLoginMethod, useMyPubkey } from '@/hooks/session/useSession';
+import { useReadStateStore } from '@/store/read-state';
+import { useGroupSync } from '@/store/read-state/group-sync';
 import { useCurrentRelayUrl, useConfiguredRelays } from '@/services/nostr-bridge';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import { PINNED_RELAY_LIMIT } from '@/constants/nostr-bridge/relay';
@@ -13,7 +15,7 @@ import { desktopNotificationPermission, requestDesktopNotificationPermission } f
 import { previewRingtone } from '@/services/notifications/sound';
 import { watchNotificationPermission, type DesktopPermission } from '@/services/settings/notification-permission';
 
-export type NotificationToggleKey = 'notificationSounds' | 'browserNotifications' | 'backgroundRelayWatch';
+export type NotificationToggleKey = 'notificationSounds' | 'browserNotifications' | 'backgroundRelayWatch' | 'groupReads';
 
 export interface NotificationRow {
   key: NotificationToggleKey;
@@ -34,6 +36,12 @@ export function useNotificationSettings() {
   const prefs = usePreferences();
   const me = useMyPubkey();
   const active = normalizeRelayUrl(useCurrentRelayUrl() || '');
+  const native = useMyLoginMethod() === 'nsec';
+  const sync = useGroupSync();
+  const available = me && active && sync.owner === me && sync.relay === active && sync.run;
+  const auto = useReadStateStore(s => s.groupSync?.[active] === 1);
+  const syncHint = t('settings.preferences.notifications.reads.hint', { relay: active }) + ' '
+    + t(`settings.preferences.notifications.reads.${sync.status}`);
   const configured = new Set(useConfiguredRelays().map(normalizeRelayUrl));
   const pins = me ? (prefs.relayPins[me] ?? []).filter(url => configured.has(url)) : [];
   const pinRows = me && prefs.backgroundRelayWatch ? [...new Set([...pins, active])]
@@ -89,6 +97,11 @@ export function useNotificationSettings() {
     },
   ];
 
+  if (available && native) rows.push({
+    key: 'groupReads', label: t('settings.preferences.notifications.reads.title'), description: syncHint,
+    on: auto, onToggle: () => useReadStateStore.getState().setGroupSync(active, !auto),
+  });
+
   // Picking a ringtone previews it: hearing is the only way to choose one.
   const pickRingtone = (id: Preferences['notificationRingtone']) => {
     setPreference('notificationRingtone', id);
@@ -96,6 +109,7 @@ export function useNotificationSettings() {
   };
 
   return {
+    sync: available && (!native || auto) ? { run: available, busy: sync.status === 'syncing', hint: native ? null : syncHint } : null,
     pinRows,
     rows,
     soundsOn: prefs.notificationSounds,

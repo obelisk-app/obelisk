@@ -209,8 +209,8 @@ describe('startGroupsRelaySync ingest', () => {
     await Promise.resolve();
 
     const cursors = useReadStateStore.getState().groupCursors;
-    expect(cursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(5000);
-    expect(cursors[relayChannelKey('wss://relay.test', 'g2')]).toBe(10_000);
+    expect(cursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(4999);
+    expect(cursors[relayChannelKey('wss://relay.test', 'g2')]).toBe(9999);
     expect(cursors[relayChannelKey('wss://relay.test', 'g3')]).toBeUndefined();
   });
 
@@ -240,7 +240,7 @@ describe('startGroupsRelaySync ingest', () => {
       await vi.runOnlyPendingTimersAsync();
       await Promise.resolve();
       expect(decrypt).toHaveBeenCalled();
-      expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(7000);
+      expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(6999);
     } finally {
       fake.deferUntilDmsUnlocked = real;
     }
@@ -296,16 +296,16 @@ describe('startGroupsRelaySync ingest', () => {
         },
       }),
     );
-    handlers[30078]!(finalizeEvent({
+    handlers[30078]!(await signer.signEvent({
       kind: 30078,
       tags: [['d', D_TAG_GROUPS]],
       content,
       created_at: Math.floor(Date.now() / 1000),
-    }, generateSecretKey()) as NostrEvent);
+    }));
     await settle();
 
     const cursors = useReadStateStore.getState().groupCursors;
-    expect(cursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(7000);
+    expect(cursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(6999);
     expect(cursors[relayChannelKey('wss://relay.test', 'g3')]).toBeUndefined();
   });
 
@@ -325,7 +325,7 @@ describe('startGroupsRelaySync ingest', () => {
     expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(100);
 
     // Newer 30078 supersedes it.
-    handlers[30078]!(finalizeEvent({
+    handlers[30078]!(await signer.signEvent({
       kind: 30078,
       tags: [['d', D_TAG_GROUPS]],
       content: await signer.nip44Encrypt(
@@ -333,7 +333,7 @@ describe('startGroupsRelaySync ingest', () => {
         JSON.stringify({ v: 1, groups: { g1: { lastReadAt: 900 } } }),
       ),
       created_at: base,
-    }, generateSecretKey()) as NostrEvent);
+    }));
     await settle();
     expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(900);
 
@@ -451,15 +451,15 @@ describe('startGroupsRelaySync publish (debounced)', () => {
   it('does not republish remote cursors or decrypt its own publish echo', async () => {
     activeCleanups.push(startGroupsRelaySync('wss://relay.test', ['g1']));
     const onEvent = subscribeMock.mock.calls[0][1];
-    const incoming = finalizeEvent({ kind: 30078, tags: [['d', D_TAG_GROUPS]], created_at: 100,
-      content: await signer.nip44Encrypt(signer.pubkey, JSON.stringify({ v: 1, groups: { g1: { lastReadAt: 100 } } })) }, generateSecretKey());
+    const incoming = await signer.signEvent({ kind: 30078, tags: [['d', D_TAG_GROUPS]], created_at: 100,
+      content: await signer.nip44Encrypt(signer.pubkey, JSON.stringify({ v: 1, groups: { g1: { lastReadAt: 100 } } })) });
     await onEvent(incoming);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(publishMock).not.toHaveBeenCalled();
     const decrypt = vi.spyOn(signer, 'nip44Decrypt');
     useReadStateStore.getState().setGroupCursor(relayChannelKey('wss://relay.test', 'g1'), 200);
     // Deliver an echo before the publisher's promise finishes.
-    publishMock.mockImplementationOnce(async (event) => { await onEvent({ ...event, id: 'own-echo', pubkey: signer.pubkey }); });
+    publishMock.mockImplementationOnce(async (event) => { await onEvent(await signer.signEvent(event)); });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(publishMock).toHaveBeenCalledTimes(1);
     expect(decrypt).not.toHaveBeenCalled();
@@ -475,12 +475,12 @@ describe('startGroupsRelaySync publish (debounced)', () => {
       [now - 2, { g1: { lastReadAt: 100 } }, { g1: 101 }],
       [now - 1, { g2: { lastReadAt: 200 } }, { g2: 1 }],
     ] as const) {
-      await onEvent(finalizeEvent({
+      await onEvent(await signer.signEvent({
         kind: 30078,
         tags: [['d', D_TAG_GROUPS]],
         content: await signer.nip44Encrypt(signer.pubkey, JSON.stringify({ v: 1, groups, follows })),
         created_at: createdAt,
-      }, generateSecretKey()));
+      }));
     }
     expect(useReadStateStore.getState().groupCursors[relayChannelKey('wss://relay.test', 'g1')]).toBe(100);
     await vi.advanceTimersByTimeAsync(60_000);

@@ -12,6 +12,43 @@ import { LocaleProvider } from '@tests/support/intl';
 
 const renderLocalized = (ui: React.ReactElement) => render(<LocaleProvider initialLocale="en">{ui}</LocaleProvider>);
 import { getPreferences, setPreference } from '@/services/preferences/preferences';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { useGroupSync } from '@/store/read-state/group-sync';
+import { useReadStateStore } from '@/store/read-state';
+
+describe('encrypted channel reads', () => {
+  const relay = 'wss://community.test';
+  const owner = 'd'.repeat(64);
+  const run = vi.fn();
+  beforeEach(() => {
+    useGroupSync.setState({ owner, relay, run, status: 'local' });
+    run.mockClear();
+  });
+  afterEach(() => {
+    useGroupSync.setState(useGroupSync.getInitialState());
+    useReadStateStore.getState().reset();
+  });
+  it.each([false, true])('offers a scoped opt-in on a local key (mobile=%s)', mobile => {
+    renderWithBridge(<NotificationSettings mobile={mobile} />, fakeBridge({ myPubkey: owner, currentRelayUrl: relay }));
+    const toggle = screen.getByTestId('notif-toggle-groupReads');
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByTestId('sync-reads')).toBeNull();
+    fireEvent.click(toggle);
+    expect(useReadStateStore.getState().groupSync).toEqual({ [relay]: 1 });
+    fireEvent.click(screen.getByTestId('sync-reads'));
+    expect(run).toHaveBeenCalledOnce();
+    fireEvent.click(toggle);
+    expect(useReadStateStore.getState().groupSync).toEqual({ [relay]: 0 });
+  });
+  it.each(['nip07', 'bunker'] as const)('exposes only an explicit sync for %s', myLoginMethod => {
+    renderWithBridge(<NotificationSettings />, fakeBridge({ myPubkey: owner, myLoginMethod, currentRelayUrl: relay }));
+    expect(screen.queryByTestId('notif-toggle-groupReads')).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('sync-reads'));
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
 
 describe('NotificationSettings', () => {
   beforeEach(() => {

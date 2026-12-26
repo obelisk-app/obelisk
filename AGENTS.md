@@ -152,7 +152,7 @@ The one sanctioned exception for groups is the **background relay watch** (`back
 
 Default relays: groups `wss://public.obelisk.ar` (`DEFAULT_RELAY`) and `wss://lacrypta-relay.obelisk.ar` (`src/constants/nostr-bridge/relay.ts`); profile lookups `DEFAULT_PROFILE_LOOKUP_RELAYS` (`src/constants/nostr-bridge/profile.ts`); social `DEFAULT_SOCIAL_RELAYS` (`src/constants/social/relays.ts`); calls `DEFAULT_CALL_RELAYS` (`src/constants/preferences/defaults.ts`). Anywhere a stranger's name or picture is shown, read `useAuthor` (`src/hooks/social/profile/useAuthor.ts`), which merges the bridge's profiles with the social tier's.
 
-Notifications (DMs and group pings as two streams, mention/reply detection, relay-scoped read cursors, transactional cross-tab sync, encrypted relay sync and recent followed subchannels): [docs/architecture/read-state.md](docs/architecture/read-state.md).
+Notifications (DMs and group pings as two streams, mention/reply detection, transactional cross-tab sync, optional NIP-78 channel receipts shared with Android, legacy cursors and recent followed subchannels): [docs/architecture/read-state.md](docs/architecture/read-state.md). Group read events go only to the selected relay. Never derive signer authorization from a relay event.
 
 Phone and desktop share [conversation lists](docs/features/direct-messages.md#conversation-lists-and-phone-search) through `useDmInbox`. Phone conversation search uses only cached identities and already-opened text; keep it separate from new-message people search.
 

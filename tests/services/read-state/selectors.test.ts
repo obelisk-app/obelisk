@@ -36,7 +36,8 @@ describe('channelAttention', () => {
     const cards = [card, { ...card, id: 'elsewhere', channelId: 'other' }, { ...card, id: 'unloaded' }];
     expect(channelAttention(rows, 'g', 'me', 1, {}, cards, 0)).toMatchObject({ unread: 1, mentionsOrReplies: 3, eventIds: ['both', 'loaded'] });
     expect(channelAttention(rows, 'g', 'me', 1, {}, [{ ...card, seen: true }], 0)).toMatchObject({ unread: 1, mentionsOrReplies: 1, eventIds: ['loaded'] });
-    expect(channelAttention(rows, 'g', 'me', 5000, {}, cards, 0).eventIds).toEqual(['both']);
+    expect(channelAttention(rows, 'g', 'me', 5000, {}, cards, 0).eventIds).toEqual(['both', 'loaded']);
+    expect(channelAttention(rows, 'g', 'me', 5000, { loaded: 4000 }, cards, 0).eventIds).toEqual(['both']);
   });
   it('keeps old cursors inclusive but does not swallow a new event in the same second', () => {
     const rows = [msg({ id: 'seen', createdAt: 4 }), msg({ id: 'late', createdAt: 4 })];

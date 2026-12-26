@@ -1,0 +1,185 @@
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { finalizeEvent, generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
+import { v2 as nip44 } from 'nostr-tools/nip44';
+import { registerBridge, unregisterBridge } from '@/services/nostr-bridge/facade/bridge-slot';
+import type { BridgeImpl } from '@/services/nostr-bridge/facade/client';
+import { startGroupReads } from '@/services/read-state/group-sync';
+import { ensureReadStateAccount } from '@/services/read-state/account-stores';
+import { applyGroupReads, localGroupReads, reserveReadSlot } from '@/services/read-state/group-snapshot';
+import { parseGroupReads, joinReads, validReadEvent, type GroupReads } from '@/schemas/read-state/group-reads';
+import { useGroupSync } from '@/store/read-state/group-sync';
+import { useReadStateStore } from '@/store/read-state';
+import { useNotificationsStore, getUnreadMentionCount } from '@/store/notifications';
+import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
+import { channelReadTest } from '@/utils/chat/channel/channel-reads';
+import { READ_SLOT, READ_TAG } from '@/constants/read-state/group-reads';
+import { KIND_NIP78_APP_DATA } from '@/constants/nostr/nip-kinds';
+import type { NipSigner } from '@/types/nostr/nip-signer';
+
+const relay = 'wss://group.test';
+const group = 'general';
+const key = relayChannelKey(relay, group);
+const a = 'a'.repeat(64), b = 'b'.repeat(64);
+const base: GroupReads = { v: 2, relay, group, before: 120, marked: 100, seen: { [a]: 120 } };
+const sk = generateSecretKey(), owner = getPublicKey(sk), secret = nip44.utils.getConversationKey(sk, owner);
+const signer: NipSigner = {
+  pubkey: owner,
+  signEvent: async template => finalizeEvent(template, sk),
+  nip44Encrypt: async (other, data) => { expect(other).toBe(owner); return nip44.encrypt(data, secret); },
+  nip44Decrypt: async (other, data) => { expect(other).toBe(owner); return nip44.decrypt(data, secret); },
+};
+const publish = vi.fn(async (event: Event, relays: string[]) => { expect(relays).toEqual([relay]); return event; });
+const subscribe = vi.fn((_filter: unknown, _receive: (event: Event) => void, _options: { onEose: () => void }) => vi.fn());
+const start = (native = true) => { stop = startGroupReads(owner, relay + '/', [group], native); };
+let stop: (() => void) | undefined;
+let url = relay;
+beforeEach(() => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  url = relay;
+  ensureReadStateAccount(owner);
+  useReadStateStore.getState().reset();
+  useNotificationsStore.getState().reset();
+  registerBridge({ currentRelayUrl: { get: () => url }, getNipSigner: () => signer,
+    subscribeFilterWatched: subscribe, publishSignedEvent: publish } as unknown as BridgeImpl);
+});
+afterEach(() => {
+  stop?.(); unregisterBridge(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals();
+});
+async function reschedule() {
+  await vi.advanceTimersByTimeAsync(3600);
+  for (let n = 0; n < 15; n++) await new Promise<void>(resolve => setImmediate(resolve));
+}
+function fromPhone(value = base) {
+  return finalizeEvent({ kind: KIND_NIP78_APP_DATA, tags: [['d', READ_SLOT + 'a'.repeat(32)], ['t', READ_TAG]],
+    content: nip44.encrypt(JSON.stringify(value), secret), created_at: 122 }, sk);
+}
+
+it('requires consent, waits for decryption and EOSE and sends a single encrypted per-group union', async () => {
+  useReadStateStore.getState().readChannelRows(key, { [b]: 120000 }, 120000);
+  start();
+  expect(subscribe).not.toHaveBeenCalled();
+  useReadStateStore.getState().setGroupSync(relay, true);
+  const [filter, receive, opts] = subscribe.mock.calls[0];
+  expect(filter).toMatchObject({ authors: [owner], '#t': [READ_TAG] });
+  await reschedule();expect(publish).not.toHaveBeenCalled();
+  receive(fromPhone());opts.onEose();await reschedule();
+  expect(publish).toHaveBeenCalledTimes(1);
+  const [event] = publish.mock.calls[0];
+  expect(validReadEvent(event, owner, event.created_at)).toBe(true);
+  expect(JSON.stringify(event)).not.toContain(group);
+  expect(JSON.parse(nip44.decrypt(event.content, secret))).toEqual({ ...base, seen: { [a]: 120, [b]: 120 } });
+  receive(event);await reschedule();expect(publish).toHaveBeenCalledTimes(1);
+  expect(useGroupSync.getState().status).toBe('synced');
+  useReadStateStore.getState().setGroupSync(relay, false);
+  useReadStateStore.getState().markAllAsRead([], [key], false);
+  await reschedule();expect(publish).toHaveBeenCalledTimes(1);
+});
+
+it('migrates a delayed notification and a legacy Android ID without clearing adjacent pings or DMs', () => {
+  const n = useNotificationsStore.getState();
+  const push = (id: string, at: number) => n.pushMention({ id, createdAt: at, channelId: group, relay, senderPubkey: b, preview: '' });
+  push(a, 120000);push('old', 98000);push('skipped', 101000);
+  applyGroupReads({ ...base, seen: { [a]: 120, [b]: 0 } });
+  expect(push(b, 120000)).toBe(false);
+  expect(getUnreadMentionCount(relay)).toBe(1);
+  const s = useReadStateStore.getState();
+  expect(channelReadTest(s.groupCursors[key], s.channelReads[key])({ id: 'late', createdAt: 120 })).toBe(false);
+  expect(s.dmCursors).toEqual({});expect(s.inboxLastReadAt).toBe(0);
+  expect(localGroupReads(relay, group, 122)?.before).toBe(120);
+  expect(localGroupReads('wss://another.test', group, 122)).toBeNull();
+});
+
+it('does not sign remote-only progress or apply a late decryption after a relay switch', async () => {
+  useReadStateStore.getState().setGroupSync(relay, true);start();
+  const [, receive, opts] = subscribe.mock.calls[0];
+  receive(fromPhone());opts.onEose();await reschedule();
+  expect(publish).not.toHaveBeenCalled();
+  expect(useReadStateStore.getState().groupCursors[key]).toBe(119999);
+  receive(fromPhone({ ...base, before: 500 }));url = 'wss://other.test';await reschedule();
+  expect(useReadStateStore.getState().groupCursors[key]).toBe(119999);
+});
+
+it('retries unacknowledged reads on restart with the same slot and a newer event', async () => {
+  publish.mockRejectedValueOnce(new Error('offline'));
+  useReadStateStore.getState().setGroupSync(relay,true);start();
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000);
+  subscribe.mock.calls[0][2].onEose();await reschedule();
+  expect(useGroupSync.getState().status).toBe('pending');
+  stop?.();start();subscribe.mock.calls[1][2].onEose();await reschedule();
+  const [first, second] = publish.mock.calls.map(call => call[0]);
+  expect(first.tags).toEqual(second.tags);expect(second.created_at).toBeGreaterThan(first.created_at);
+});
+
+it('serializes concurrent tabs, isolates accounts and uses deterministic tie breaking', async () => {
+  const other = { ...base, seen: { [b]: 120 }, marked: 0 };
+  const slots = await Promise.all([base, other].map(v => reserveReadSlot(owner, v, new Map())));
+  expect(slots[0].d).toBe(slots[1].d);
+  expect(slots.sort((x,y) => y.created - x.created)[0].value).toEqual(joinReads(other,base));
+  expect((await reserveReadSlot(b,base,new Map())).d).not.toBe(slots[0].d);
+  const big = { ...base, seen: Object.fromEntries(Array.from({ length: 300 }, (_,i) => [i.toString(16).padStart(64,'0'), 60])) };
+  expect(joinReads(base,big)).toEqual(joinReads(big,base));
+  expect(Object.keys(joinReads(base,big).seen)).toHaveLength(256);
+});
+
+it('rejects foreign, malformed, oversize, future and unapproved data before applying', async () => {
+  start(false);expect(subscribe).not.toHaveBeenCalled();
+  expect(validReadEvent(fromPhone(), b, 123)).toBe(false);
+  expect(validReadEvent({ ...fromPhone(), tags: [['d', 'general']] }, owner, 123)).toBe(false);
+  for (const edits of [{ v: 3 }, { relay: 'wss://other' }, { group: 'other' }, { marked: 121 }, { before: 222 }, { seen: { x: 0 } }, { seen: { [a]: -1 } }]) {
+    expect(parseGroupReads(JSON.stringify({ ...base, ...edits }), relay, new Set([group]), 122)).toBeNull();
+  }
+  expect(parseGroupReads(' '.repeat(30001),relay,new Set([group]),122)).toBeNull();
+});
+
+it('imports the signed V1 cursor only on explicit external-signer action and finishes after one session', async () => {
+  start(false);
+  const open = vi.spyOn(signer, 'nip44Decrypt');
+  useGroupSync.getState().run?.();
+  expect(subscribe).toHaveBeenCalledTimes(2);
+  const [, legacy, options] = subscribe.mock.calls[0];
+  const template = { kind: KIND_NIP78_APP_DATA, tags: [['d', 'obelisk:readstate:v1']], created_at: 220,
+    content: nip44.encrypt(JSON.stringify({ v: 1, groups: { general: { lastReadAt: 120000 } } }), secret) };
+  legacy(finalizeEvent({ ...template }, generateSecretKey()));
+  expect(open).not.toHaveBeenCalled();
+  legacy(finalizeEvent({ ...template }, sk));
+  subscribe.mock.calls[1][2].onEose();await reschedule();expect(publish).not.toHaveBeenCalled();
+  options.onEose();await reschedule();
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(nip44.decrypt(publish.mock.calls[0][0].content, secret))).toEqual({ ...base, marked: 0, seen: {} });
+  await reschedule();expect(useGroupSync.getState().status).toBe('synced');
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000);
+  await reschedule();expect(publish).toHaveBeenCalledTimes(1);
+});
+
+it('drops the result of a signer operation if the account is retired during approval', async () => {
+  const original = signer.signEvent;
+  const sign = vi.spyOn(signer, 'signEvent').mockImplementationOnce(async template => {
+    ensureReadStateAccount(b);
+    return original(template);
+  });
+  useReadStateStore.getState().setGroupSync(relay, true);start();
+  useReadStateStore.getState().setGroupCursor(key, 120000);
+  subscribe.mock.calls[0][2].onEose();await reschedule();
+  expect(sign).toHaveBeenCalledOnce();expect(publish).not.toHaveBeenCalled();
+  expect(useReadStateStore.getState().groupCursors[key]).toBeUndefined();
+  expect(useReadStateStore.getState().groupSync?.[relay]).toBeUndefined();
+});
+
+it('waits for overlapping history pages, deduplicates the boundary and keeps the live stream', async () => {
+  useReadStateStore.getState().setGroupSync(relay, true);start();
+  const [, receive, first] = subscribe.mock.calls[0];
+  const event = fromPhone();
+  const decrypt = vi.spyOn(signer, 'nip44Decrypt');
+  for (let i = 0; i < 128; i++) receive(event);
+  first.onEose();await reschedule();
+  const [filter, more, last] = subscribe.mock.calls[1];
+  expect(filter).toMatchObject({ until: event.created_at });
+  more(event);last.onEose();await reschedule();
+  expect(decrypt).toHaveBeenCalledOnce();expect(publish).not.toHaveBeenCalled();
+  receive(fromPhone({ ...base, before: 140 }));await reschedule();
+  expect(useReadStateStore.getState().groupCursors[key]).toBe(139999);
+  expect(subscribe.mock.results[1].value).toHaveBeenCalled();
+  expect(subscribe.mock.results[0].value).not.toHaveBeenCalled();
+});

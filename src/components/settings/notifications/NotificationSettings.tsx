@@ -18,6 +18,14 @@ import RingtonePicker from './RingtonePicker';
 export default function NotificationSettings({ mobile = false }: { mobile?: boolean }) {
   const t = useTranslations();
   const vm = useNotificationSettings();
+  const sync = vm.sync && (
+    <div className="space-y-2 px-3 py-2">
+      {vm.sync.hint && <span className="block break-words text-sm text-lc-muted">{vm.sync.hint}</span>}
+      <Button type="button" variant="outlinePill" size="sm" disabled={vm.sync.busy} onClick={vm.sync.run} data-testid="sync-reads">
+        {t('settings.preferences.notifications.reads.now')}
+      </Button>
+    </div>
+  );
   const pins = vm.pinRows.map(({ url, pinned, disabled, toggle }) => (
     <Button key={url} type="button" variant="bare" aria-pressed={pinned} onClick={toggle} disabled={disabled}
       className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-sm disabled:opacity-60" data-testid="notification-relay-pin">
@@ -51,6 +59,7 @@ export default function NotificationSettings({ mobile = false }: { mobile?: bool
             />
           </Button>
         ))}
+        {sync}
         {pins}
         {vm.soundsOn && (
           <div className="settings-row !block"><RingtonePicker value={vm.ringtone} onPick={vm.pickRingtone} mobile /></div>
@@ -103,6 +112,7 @@ export default function NotificationSettings({ mobile = false }: { mobile?: bool
         )}
         </div>
       ))}
+      {sync}
       {pins}
     </Card>
   );

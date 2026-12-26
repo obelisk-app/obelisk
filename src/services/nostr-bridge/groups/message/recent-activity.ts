@@ -1,4 +1,4 @@
-import type { Filter } from 'nostr-tools';
+import type { Event, Filter } from 'nostr-tools';
 import { RECENT_CHANNEL_WINDOW_SECONDS } from '@/constants/chat/channel-prefs';
 import { KIND_GROUP_CHAT_MESSAGE } from '@/constants/nostr/nip-kinds';
 import { getChannelPref, useChannelPrefsStore } from '@/store/chat/channel-prefs';
@@ -10,7 +10,7 @@ const QUERY_LIMIT = 200;
 const QUERY_TIMEOUT_MS = 4000;
 const QUERY_CONCURRENCY = 4;
 
-export async function catchUpChannelActivity(ctx: PingsContext, relay: string, active = () => true): Promise<void> {
+export async function catchUpChannelActivity(ctx: PingsContext, relay: string, active = () => true, onMention?: (ev: Event) => void): Promise<void> {
   const session = ctx.session();
   const owner = session?.pubKeyHex;
   if (!owner || !relay || !ctx.queryRelaysWithConfidence) return;
@@ -26,8 +26,9 @@ export async function catchUpChannelActivity(ctx: PingsContext, relay: string, a
       for (const event of events) {
         const id = getTag(event, 'h');
         if (!id || event.kind !== KIND_GROUP_CHAT_MESSAGE || (filter['#h'] && !filter['#h'].includes(id))) continue;
-        const participated = event.pubkey === owner || event.tags.some(([name, value]) => name === 'p' && value === owner);
-        if ((filter.authors || filter['#p']) && !participated) continue;
+        const participated = event.pubkey === owner;
+        if (filter.authors && !participated) continue;
+        if (filter['#p'] && !participated && event.tags.some(([name, value]) => name === 'p' && value === owner)) onMention?.(event);
         useChannelPrefsStore.getState().recordActivity(relay, id, event.created_at, participated);
         matched ||= participated;
       }
@@ -41,7 +42,7 @@ export async function catchUpChannelActivity(ctx: PingsContext, relay: string, a
   // establish participation even if the three-day history window has passed.
   for (const [id, messages] of Object.entries(ctx.messagesByGroup.get())) {
     const participation = messages.findLast((message) => !message.pending && !message.failed
-      && (message.pubkey === owner || message.mentions?.includes(owner)));
+      && message.pubkey === owner);
     if (participation) useChannelPrefsStore.getState().recordActivity(relay, id, participation.createdAt, true);
     const latest = messages.findLast((message) => !message.pending && !message.failed);
     if (latest) useChannelPrefsStore.getState().recordActivity(relay, id, latest.createdAt, false);
@@ -66,13 +67,10 @@ export async function catchUpChannelActivity(ctx: PingsContext, relay: string, a
 
     // A single qualifying event establishes participation, regardless of age.
     const target = { kinds: base.kinds, '#h': [id], limit: 1 };
-    const [posted, tagged] = await Promise.all([
-      query({ ...target, authors: [owner] }),
-      query({ ...target, '#p': [owner] }),
-    ]);
+    const posted = await query({ ...target, authors: [owner] });
     if (!isCurrent()) return;
-    if (posted?.matched || tagged?.matched) await queryLatest(id);
-    else if (posted?.complete && tagged?.complete) {
+    if (posted?.matched) await queryLatest(id);
+    else if (posted?.complete) {
       useChannelPrefsStore.getState().markHistoryChecked(relay, id);
     }
   };

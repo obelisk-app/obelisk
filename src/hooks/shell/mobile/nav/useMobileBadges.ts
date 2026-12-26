@@ -18,6 +18,7 @@ export function useMobileBadges(current: string | null, ownPubkey: string | null
   const messages = useMessagesByGroup();
   const cursors = useReadStateStore(s => s.groupCursors);
   const seen = useReadStateStore(s => s.channelReads);
+  const marked = useReadStateStore(s => s.channelMarkedAt);
   const prefs = useChannelPrefsStore(s => s.prefs);
   const cards = useNotificationsStore(s => s.mentionsByRelay);
   const read = useNotificationsStore(s => s.mentionCursorByRelay);
@@ -49,11 +50,11 @@ export function useMobileBadges(current: string | null, ownPubkey: string | null
       const pref = prefs[channelPrefKey(relay, id)];
       if (isChannelMuted(pref ?? {})) continue;
       const key = relayChannelKey(relay, id);
-      const counts = channelAttention(messages[id] ?? [], id, ownPubkey, effectiveCursor(cursors[key]), seen[key], activeCards, read[relay] ?? 0);
+      const counts = channelAttention(messages[id] ?? [], id, ownPubkey, effectiveCursor(cursors[key]), seen[key], activeCards, Math.max(read[relay] ?? 0, marked[key] ?? 0));
       total += counts.mentionsOrReplies + (pref?.unfollowed ? 0 : counts.unread);
     }
     return total;
-  }, [relay, ownPubkey, groups, messages, cursors, seen, prefs, activeCards, read]);
+  }, [relay, ownPubkey, groups, messages, cursors, seen, prefs, activeCards, read, marked]);
 
   const dmBadge = useTotalDMUnread() + useLockedDmCount();
   return { dmBadge, serverBadge: activeUnread + backgroundPings, backgroundPings };

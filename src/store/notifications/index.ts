@@ -91,9 +91,7 @@ export interface NotificationsPersisted {
   /** Newest-first mention cards, keyed by normalized relay URL. */
   mentionsByRelay: Record<string, MentionNotification[]>;
   /**
-   * Per-relay mention read cursor (unix ms). A relay present here with a
-   * value has been connected to before; absence is what
-   * {@link registerRelay} keys the first-connect floor off.
+   * Per-relay mention read cursor (unix ms). Zero until dismissed or restored.
    */
   mentionCursorByRelay: Record<string, number>;
   railVisitedAt?: Record<string, number>;
@@ -104,10 +102,8 @@ export interface NotificationsPersisted {
 interface NotificationsActions {
   visitRail: (relay: string) => void;
   /**
-   * Stamp a first-connect floor for `relay` if it has never been seen.
-   * Must run BEFORE the relay's kind-9 subscriptions open, otherwise the
-   * historical backfill floods the bell with mentions from before the
-   * user ever opened this relay.
+   * A first connection is not a read. History queries and sound freshness
+   * bound backfill independently of the account's actual read cursor.
    *
    * Idempotent and deliberately non-destructive on repeat connects: a
    * relay whose cursor already exists keeps it, so mentions cached from
@@ -164,7 +160,7 @@ export const useNotificationsStore = create<NotificationsStore>()(
         return {
           mentionCursorByRelay: {
             ...state.mentionCursorByRelay,
-            [relay]: Date.now(),
+            [relay]: 0,
           },
         };
       }),
@@ -176,7 +172,8 @@ export const useNotificationsStore = create<NotificationsStore>()(
         if (existing.some((m) => m.id === n.id)) return false;
         const key = relayChannelKey(n.relay, n.channelId);
         const reads = useReadStateStore.getState();
-        const witnessed = reads.channelReads[key]?.[n.id] === n.createdAt || n.createdAt <= (reads.channelMarkedAt[key] ?? 0);
+        const at = reads.channelReads[key]?.[n.id];
+        const witnessed = at === 1 || at === n.createdAt || n.createdAt <= (reads.channelMarkedAt[key] ?? 0);
         const next = [witnessed ? { ...n, seen: true } : n, ...existing]
           .sort((a, b) => b.createdAt - a.createdAt)
           .slice(0, MENTION_CAP_PER_RELAY);
@@ -246,6 +243,12 @@ export const useNotificationsStore = create<NotificationsStore>()(
 
       clearMentions: (relay) => set((state) => {
         const mentionsByRelay = { ...state.mentionsByRelay };
+        const seen: Record<string, Record<string, number>> = {};
+        for (const card of mentionsByRelay[relay] ?? []) {
+          const key = relayChannelKey(relay, card.channelId);
+          (seen[key] ??= {})[card.id] = card.createdAt;
+        }
+        useReadStateStore.getState().applyRemoteState({ channelReads: seen });
         delete mentionsByRelay[relay];
         return {
           mentionsByRelay,

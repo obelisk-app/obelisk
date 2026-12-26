@@ -115,7 +115,7 @@ export function computeChannelHighlights(
   seen?: ChannelSeen,
 ): ChannelHighlights {
   if (messages.length === 0) return EMPTY_HIGHLIGHTS;
-  const { unread, mentionsOrReplies, mentions, replies, eventIds } = channelAttention(messages, '', ownPubkey, cursor, seen, [], 0);
+  const { unread, mentionsOrReplies, mentions, replies, eventIds } = channelAttention(messages, '', ownPubkey, cursor, seen, [], cursor);
   return { unread: unread + mentionsOrReplies, mentions, replies, eventIds };
 }
 
@@ -129,7 +129,7 @@ export function channelAttention(messages: readonly JsMessage[], group: string, 
   for (const card of cards) {
     if (card.channelId !== group || card.senderPubkey === owner) continue;
     cardIds.add(card.id);
-    if (!isMentionRead(card, mentionCursor) && seen?.[card.id] !== card.createdAt) pending.add(card.id);
+    if (!isMentionRead(card, mentionCursor) && seen?.[card.id] !== card.createdAt && seen?.[card.id] !== 1) pending.add(card.id);
   }
   const ordinary = new Set<string>();
   const targets = new Set<string>();
@@ -140,10 +140,11 @@ export function channelAttention(messages: readonly JsMessage[], group: string, 
   for (const m of messages) {
     if (m.pubkey === owner || targets.has(m.id)) continue;
     const card = cardIds.has(m.id);
-    if (card ? !pending.has(m.id) : read(m)) continue;
+    if (card && !pending.has(m.id)) continue;
     const mentioned = !!owner && m.mentions.includes(owner);
     const replied = !!m.replyToId && isReplyToMe(m, authorById ??= buildAuthorIndex(messages), owner);
-    if (!card && !mentioned && !replied) { ordinary.add(m.id); continue; }
+    if (!card && !mentioned && !replied) { if (!read(m)) ordinary.add(m.id); continue; }
+    if (seen?.[m.id] === m.createdAt * 1000 || seen?.[m.id] === 1) continue;
     // Clearing the bell removes the cards. Its cursor must still cover the
     // matching highlights if their messages remain in the timeline.
     if (m.createdAt * 1000 <= mentionCursor) continue;
