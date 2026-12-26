@@ -19,12 +19,17 @@ export function usePngDownload(
     setBusy(true);
     try {
       const { toPng } = await import('html-to-image');
+      await document.fonts?.ready;
       const rect = node.getBoundingClientRect();
+      const artwork = node.firstElementChild;
+      const vector = artwork instanceof SVGSVGElement && artwork.viewBox.baseVal.width > 0 ? artwork : null;
       const pixelRatio = pixelWidth
         ? Math.max(1, pixelWidth / rect.width)
         : 2;
-      const dataUrl = await toPng(node, {
-        pixelRatio,
+      // html-to-image handles SVG roots in cloneNode, although its TS
+      // declaration accepts only HTMLElement. Give it the artboard itself.
+      const dataUrl = await toPng((vector ?? node) as HTMLElement, {
+        ...(vector ? { width: vector.viewBox.baseVal.width, height: vector.viewBox.baseVal.height, pixelRatio: 1 } : { pixelRatio }),
         cacheBust: true,
         backgroundColor: '#0a0a0a',
       });

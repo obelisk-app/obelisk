@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { BRAND_NAME, GLOW_GRADIENT, GRID_OVERLAY } from '@/constants/media-kit/content';
 import ObeliskTwoToneMark from '@/assets/brand/ObeliskTwoToneMark';
+import ObeliskProfileCover from '@/assets/illustrations/media-kit/ObeliskProfileCover';
 import Text from '@/components/ui/layout/Text';
 
 /** Where each layer of a centered composition sits, as % of the banner. */
@@ -253,18 +254,8 @@ function HorizontalBanner({
 }
 
 export function XHeaderBanner() {
-  return (
-    <HorizontalBanner
-      aspect="1500 / 500"
-      columnLeft="6%"
-      columnWidth="22%"
-      textLeft="34%"
-      bgGradient="radial-gradient(ellipse at 18% 50%, #1a2a10 0%, #0a0a0a 60%)"
-      titleClass="text-3xl sm:text-5xl md:text-6xl lg:text-7xl"
-      taglineClass="text-xs sm:text-base md:text-xl lg:text-2xl"
-      oneLinerClass="text-[10px] sm:text-xs md:text-sm lg:text-base"
-    />
-  );
+  const t = useTranslations();
+  return <ObeliskProfileCover name={BRAND_NAME} tagline={t('mediaKit.brand.monoTagline')} />;
 }
 
 export function LinkedInBanner() {

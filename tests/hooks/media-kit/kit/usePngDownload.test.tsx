@@ -50,6 +50,21 @@ describe('usePngDownload', () => {
     click.mockRestore();
   });
 
+  it('exports the same vector artboard from phone and desktop previews', async () => {
+    toPng.mockResolvedValue('data:,');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    for (const width of [343, 1078]) {
+      const node = nodeOfWidth(width);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 1500 500');
+      node.appendChild(svg);
+      const { result } = renderHook(() => usePngDownload({ current: node }, 'cover.png', 1500));
+      await act(() => result.current.download());
+      expect(toPng).toHaveBeenLastCalledWith(svg, expect.objectContaining({ width: 1500, height: 500, pixelRatio: 1 }));
+    }
+    click.mockRestore();
+  });
+
   it('is busy only while rendering, even when rendering fails', async () => {
     toPng.mockRejectedValueOnce(new Error('canvas tainted'));
     const { result } = renderHook(() => usePngDownload({ current: nodeOfWidth(100) }, 'c.png'));

@@ -37,6 +37,9 @@ describe('media kit page', () => {
     expect(screen.getByText(/^Logos, banners, íconos, paleta y textos/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Colores' })).toHaveAttribute('href', '#colors');
     expect(screen.getByText('Logo de Obelisk (PNG)')).toBeInTheDocument();
+    const cover = screen.getByRole('img', { name: 'Obelisk · Chat grupal nativo de Nostr' });
+    expect(cover).toHaveAttribute('viewBox', '0 0 1500 500');
+    expect(cover.querySelectorAll('text')).toHaveLength(2);
     expect(screen.getByText('Pitch corto')).toBeInTheDocument();
     expect(screen.getByText('Eslogan')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Copiar' }).length).toBeGreaterThan(0);
@@ -60,6 +63,7 @@ describe('media kit page', () => {
     expect(screen.getAllByText('Chat em grupo com identidade Nostr').length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain('content="Obelisk - Chat em grupo com identidade Nostr"');
     expect(document.body.textContent).toContain('Com tecnologia Obelisk');
+    expect(screen.getByRole('img', { name: 'Obelisk · Chat em grupo nativo do Nostr' })).toBeInTheDocument();
     expect(screen.queryByText(/^Obelisk es un chat grupal/)).toBeNull();
     expect(screen.queryByText(/^Obelisk is a Discord-style group chat/)).toBeNull();
   });
