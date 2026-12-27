@@ -20,6 +20,8 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { normalizeURL } from 'nostr-tools/utils';
 import type { PublishAuthMode, PublishResult, RelayHub } from '@nostr-wot/relay/hub';
 import type { PublishResults } from './publish-results';
+import { visitorFailure } from '../relay/visitors';
+import { KIND_GROUP_CHAT_MESSAGE, KIND_REACTION, KIND_EVENT_DELETION, KIND_GROUP_JOIN_REQUEST } from '@/constants/nostr/nip-kinds';
 import { PUBLISH_STRAGGLER_GRACE_MS, PUBLISH_TIMED_OUT } from '@/constants/nostr-bridge/publish';
 
 function keyOf(url: string): string {
@@ -37,13 +39,19 @@ function settledOf(row: PublishResult | undefined): PromiseSettledResult<string>
   return { status: 'rejected', reason: new Error(row.reason ?? row.status) };
 }
 
-export function settledFor(targets: readonly string[], rows: readonly PublishResult[]): PublishResults {
+export function settledFor(targets: readonly string[], rows: readonly PublishResult[], event?: NostrEvent): PublishResults {
   const seen = new Set<string>();
   return targets.map((target) => {
     const key = keyOf(target);
     if (seen.has(key)) return { status: 'rejected', reason: new Error('duplicate url') };
     seen.add(key);
-    return settledOf(rows.find((r) => r.url === key));
+    const row = rows.find((r) => r.url === key);
+    if (event && row?.status === 'rejected' && row.reason?.includes('visitor:')
+      && [KIND_GROUP_CHAT_MESSAGE, KIND_REACTION, KIND_EVENT_DELETION, KIND_GROUP_JOIN_REQUEST].includes(event.kind)
+      && event.tags?.some(([k]) => k === 'h')) {
+      return settledOf({ ...row, reason: visitorFailure(target, event.pubkey, row.reason) });
+    }
+    return settledOf(row);
   });
 }
 
@@ -65,7 +73,7 @@ export async function publishRound(
     authMode,
     ...(ackTimeoutMs !== undefined ? { ackTimeoutMs } : {}),
   });
-  return settledFor(targets, rows);
+  return settledFor(targets, rows, event);
 }
 
 /**
@@ -103,7 +111,7 @@ export function publishRoundSettling(
       const all = keys.map((url): PublishResult => rows.get(url) ?? (isDown(url)
         ? { url, status: 'unreachable', reason: `relay ${url} unreachable (${hub.status(url).lastError})` }
         : { url, status: 'timeout', reason: null }));
-      resolve(settledFor(targets, all));
+      resolve(settledFor(targets, all, event));
     };
     const check = () => {
       if (done) return;

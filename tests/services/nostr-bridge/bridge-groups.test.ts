@@ -104,6 +104,40 @@ describe('nostr-bridge', () => {
   });
 
 
+  it('signs the Public visitor deadline on messages and reactions and removes both on expiry', async () => {
+    const { getBridge } = await import('@/services/nostr-bridge/facade/client');
+    const { VisitorSocket } = await import('@/services/nostr-bridge/relay/visitors');
+    const { skHex, pkHex } = makeKeypair();
+    const bridge = await getBridge();
+    await bridge.loginWithNsec(skHex, pkHex);
+    const socket = new VisitorSocket();
+    socket.sent(JSON.stringify(['AUTH', { id: 'auth', pubkey: pkHex }]));
+    socket.received('["OK","auth",true,""]');
+    const quota = { pubkey: pkHex, messages: 10, left: 2, hours: 1, interval: 30, characters: 500, until: 0 };
+    socket.received(JSON.stringify(['NOTICE', `obelisk-visitor ${JSON.stringify(quota)}`]));
+    const id = 'visitor-room';
+    let messages: string[] = []; let reactions: string[] = [];
+    const stop = bridge.subscribeMessages(id, rows => { messages = rows.map(m => m.id); });
+    const stopR = bridge.subscribeReactions(id, rows => { reactions = Object.values(rows).flat().map(r => r.id); });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      await bridge.sendMessage(id, 'temporary');
+      const msg = fake.state.published.find(e => e.kind === 9)!;
+      expect(msg.tags).toContainEqual(['expiration', String(msg.created_at + 3540)]);
+      expect(messages).toEqual([msg.id]);
+      await bridge.sendReaction(msg.id, pkHex, '🔥', id);
+      const reaction = fake.state.published.find(e => e.kind === 7)!;
+      expect(reaction.tags).toContainEqual(['expiration', String(reaction.created_at + 3540)]);
+      expect(reactions).toEqual([reaction.id]);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(JSON.stringify(window.localStorage)).not.toContain('temporary');
+      vi.setSystemTime(Date.now() + 3540000);
+      await vi.advanceTimersByTimeAsync(3540000);
+      expect(messages).toEqual([]);
+      expect(reactions).toEqual([]);
+    } finally { stop(); stopR(); socket.close(); vi.useRealTimers(); }
+  });
+
   it('sendMessage round-trips through subscribers', async () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const { skHex, pkHex } = makeKeypair();

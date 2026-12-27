@@ -15,6 +15,7 @@ const sendMessage = vi.fn(() => Promise.resolve());
 const joinGroup = vi.fn(() => Promise.resolve());
 const ME = 'b'.repeat(64);
 let members: string[] = [];
+let visiting = false;
 
 vi.mock('@/services/nostr-bridge', async () => {
   const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
@@ -22,6 +23,7 @@ vi.mock('@/services/nostr-bridge', async () => {
     nostrActions: { sendMessage: (...a: unknown[]) => sendMessage(...(a as [])), joinGroup: (...a: unknown[]) => joinGroup(...(a as [])) },
 
     useRelayAccess: () => 'ok',
+    useVisitor: () => visiting ? { pubkey: ME, messages: 10, left: 1, hours: 48, interval: 30, characters: 500, until: 0 } : undefined,
     useAdmins: () => [],
     useMembers: () => members,
   });
@@ -60,7 +62,27 @@ function run(draft: string, group: JsGroup | null = groupFixture({ id: 'g', isOp
 }
 
 describe('useComposerSend', () => {
-  beforeEach(() => { vi.clearAllMocks(); members = []; });
+  beforeEach(() => { vi.clearAllMocks(); members = []; visiting = false; });
+
+  it('keeps a refused visitor draft, skips the join and waits for one ACK before clearing', async () => {
+    visiting = true;
+    const { send, s } = run('draft', groupFixture({ id: 'g', isOpen: true }));
+    sendMessage.mockRejectedValueOnce(new Error('rate-limited: visitor:slow 27'));
+    await act(async () => { await send(); });
+    expect(s.setDraft).not.toHaveBeenCalled();
+    let ack!: () => void;
+    sendMessage.mockReturnValueOnce(new Promise<void>(resolve => { ack = resolve; }));
+    await act(async () => {
+      const first = send();
+      await send();
+      expect(s.setDraft).not.toHaveBeenCalled();
+      ack();
+      await first;
+    });
+    expect(joinGroup).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(s.setDraft).toHaveBeenCalledTimes(1);
+  });
 
   it('preserves the draft and shows a deleted-channel error when enqueue is refused', async () => {
     sendMessage.mockRejectedValueOnce(new CodedError('group-deleted', 'deleted'));

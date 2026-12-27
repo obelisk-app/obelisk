@@ -145,6 +145,7 @@ const hookDefaults = {
   useBunkerSignerReady: () => false,
   useSignerReady: () => true,
   useRelayAccess: () => 'ok' as const,
+  useVisitor: () => undefined,
   useActiveCall: () => null,
   useActiveCallByChannel: () => EMPTY_RECORD,
   // The provider renders its children and nothing else: a module mock has no

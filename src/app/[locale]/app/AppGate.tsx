@@ -23,6 +23,7 @@ import ReadStateRoot from '@/components/read-state/ReadStateRoot';
 import ActivityIndicator from '@/components/feedback/ActivityIndicator';
 import { LazyDmCallLayer } from './mounts/lazy-mounts';
 import { useAppGate } from '@/hooks/shell/mounts/useAppGate';
+import { VisitorNotice } from './modals/relay/VisitorNotice';
 
 const AppShell = dynamic(() => import('./desktop/DesktopShell'), { ssr: false, loading: ShellLoading });
 const MobileShell = dynamic(() => import('./mobile/PhoneShell'), { ssr: false, loading: ShellLoading });
@@ -36,6 +37,7 @@ export default function AppGate() {
       {loggedIn ? <BackgroundVoiceAudio /> : null}
       {loggedIn ? <LazyDmCallLayer /> : null}
       {isMobile ? <MobileShell /> : <AppShell />}
+      {loggedIn && <VisitorNotice />}
       {!isMobile && <ActivityIndicator />}
     </>
   );

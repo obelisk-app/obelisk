@@ -18,6 +18,8 @@ import { updatePending } from '../../common/state-store';
 import type { JsMessage } from '../../common/types';
 import { recordMemberActivity } from '@/services/chat/members/presence';
 import { type MessagesState } from './state';
+import { visitorTags } from '../../relay/visitors';
+import { expiration, expired } from './expiration';
 
 export class MessageSend {
   constructor(
@@ -43,6 +45,29 @@ export class MessageSend {
     const createdAt = Math.floor(Date.now() / 1000);
     const replyToCopy = replyTo ? { id: replyTo.id, pubkey: replyTo.pubkey } : null;
     const emojiTagsCopy = emojiTags.map((tag) => [...tag]);
+    const deadline = visitorTags(this.ctx.currentRelayUrl.get(), session.pubKeyHex, createdAt);
+    if (deadline.length) {
+      // A quota refusal is actionable in the composer. Keep the original draft
+      // until ACK, and avoid a second retry bubble for the same text.
+      const relay = this.ctx.currentRelayUrl.get();
+      const tags = [...emojiTagsCopy, ['h', groupId], ...deadline];
+      if (replyToCopy) tags.push(['e', replyToCopy.id, '', 'reply'], ['p', replyToCopy.pubkey]);
+      for (const pk of extractMentionPubkeysFromMessage(content, [])) {
+        if (!tags.some(t => t[0] === 'p' && t[1] === pk)) tags.push(['p', pk]);
+      }
+      const assertCurrent = () => {
+        if (this.ctx.session() !== session || this.ctx.currentRelayUrl.get() !== relay) throw new DOMException('Session changed', 'AbortError');
+        this.assertAvailable(groupId);
+      };
+      const event = await this.ctx.signAndPublish({ kind: KIND_GROUP_CHAT_MESSAGE, content, tags, created_at: createdAt },
+        { extraRelays: [relay], mode: 'replace' }, { assertCurrent });
+      assertCurrent();
+      this.deps.pings.recordRelayUse(relay);
+      recordMemberActivity(relay, event.pubkey, Date.now() / 1000);
+      useChannelPrefsStore.getState().recordActivity(relay, groupId, event.created_at, true);
+      this.replacePending(groupId, clientTag, event);
+      return;
+    }
     const pendingMsg: JsMessage = {
       id: `pending:${clientTag}`,
       pubkey: session.pubKeyHex,
@@ -153,9 +178,13 @@ export class MessageSend {
     // Once the relay returns the real event, drop the args, a retry from
     // here would re-publish a finalized message.
     this.s.pendingSends.delete(clientTag);
+    const expiresAt = expiration(ev);
+    if (expired(expiresAt)) return this.cancel(groupId, clientTag);
+    this.s.expiry.track(expiresAt);
     const replyTo = ev.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1] ?? null;
     const mentions = extractMentionPubkeysFromMessage(ev.content, ev.tags);
     const realMsg: JsMessage = {
+      expiresAt,
       id: ev.id,
       pubkey: ev.pubkey,
       content: ev.content,

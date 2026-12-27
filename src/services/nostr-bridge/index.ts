@@ -12,7 +12,7 @@ export { nostrActions } from './facade/actions';
 export { BridgeProvider, type BridgeProviderProps } from './hooks/bridge-provider';
 export { useAwaitBridge, useBridge, useBridgeReady } from './hooks/provider';
 // The React hooks, one file per concern under `./hooks/`.
-export { useConnectionState, useCurrentRelayUrl, useRelayAccess, useConfiguredRelays } from './hooks/connection';
+export { useConnectionState, useCurrentRelayUrl, useRelayAccess, useConfiguredRelays, useVisitor } from './hooks/connection';
 export type { SessionNotice } from './session/vault';
 // What the bridge's errors and activity entries carry. Types only: the
 // runtime helpers (`CodedError`, `errorText`) live in `@/utils/errors/`, so a

@@ -12,6 +12,7 @@ import { stickerFromTags } from '@/utils/media/tags/sticker-tags';
 import { voiceNoteFromTags } from '@/utils/media/tags/voice-note-tags';
 import { matchesTerms, relaySearchTerm } from '@/utils/chat/search/search-query';
 import { getTag } from '../../common/event-tags';
+import { expiration, expired } from './expiration';
 import type { BridgeContext } from '../../facade/context';
 import type { JsSearchOptions, JsSearchResponse } from '../../common/types';
 
@@ -69,11 +70,12 @@ export async function searchMessages(ctx: SearchContext, opts: JsSearchOptions):
   };
 
   const all = events
-    .filter((e) => hasMatches(e.content) && matchesTerms(e.content, terms))
+    .filter((e) => !expired(expiration(e)) && hasMatches(e.content) && matchesTerms(e.content, terms))
     .map((e) => {
       const eventGroupId = getTag(e, 'h');
       return {
         id: e.id,
+        expiresAt: expiration(e),
         pubkey: e.pubkey,
         content: e.content,
         createdAt: e.created_at,

@@ -11,6 +11,8 @@ import { VoiceNoteDraft } from '@/components/chat/composer/VoiceNoteDraft';
 import { type ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
 import { usePhoneChannelComposer } from '@/hooks/shell/mobile/screens/channel/usePhoneChannelComposer';
 import { useTranslations } from 'next-intl';
+import { useVisitor } from '@/services/nostr-bridge';
+import VisitorQuota from '@/components/chat/composer/VisitorQuota';
 import { COMPOSER_MAX_ROWS, MESSAGE_TEXTAREA_PROPS } from '@/constants/chat/composer';
 import { MobileMentionAutocomplete } from './MobileMentionAutocomplete';
 import TextArea from '@/components/ui/forms/TextArea';
@@ -31,10 +33,12 @@ export const ChannelComposer = forwardRef<ComposerHandle, {
   onOpenNewGame: () => void;
 }>(function ChannelComposer({ groupId, group, messages, replyingTo, setReplyingTo, onOpenNewGame }, ref) {
   const t = useTranslations();
+  const visitor = useVisitor();
   const composer = usePhoneChannelComposer({ groupId, group, messages, replyingTo, setReplyingTo, onOpenNewGame }, ref);
 
   return (
     <div className="composer">
+      {visitor && <VisitorQuota />}
       {replyingTo && (
         <div className="composer-reply" data-testid="mobile-reply-preview">
           <div className="composer-reply-info">
@@ -72,7 +76,7 @@ export const ChannelComposer = forwardRef<ComposerHandle, {
         />
       )}
       <div className="composer-inner">
-        {!composer.draftVoiceNote && (<>
+        {!visitor && !composer.draftVoiceNote && (<>
         <AttachmentMenu
           disabled={composer.uploading}
           onFiles={(files) => void composer.onPickFiles(files)}
@@ -115,12 +119,12 @@ export const ChannelComposer = forwardRef<ComposerHandle, {
             <Button variant="bare" className="composer-send" onClick={() => void composer.send()} aria-label={t("common.send")}>
               <SendIcon size={null} />
             </Button>
-          ) : (
+          ) : !visitor && (
             <VoiceNoteButton disabled={composer.uploading} onRecorded={(file, duration) => void composer.onVoiceRecorded(file, duration)} />
           )}
         </div>
       </div>
-      {composer.emojiOpen && (
+      {!visitor && composer.emojiOpen && (
         <EmojiSheet onClose={() => composer.setEmojiOpen(false)}>
           <MessageMediaPicker
             variant="sheet"

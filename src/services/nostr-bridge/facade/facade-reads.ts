@@ -14,6 +14,7 @@ import type { ChannelModeration } from '../groups/membership/membership';
 import type { LoginMethod } from '../session/state';
 import type { SessionNotice } from '../session/vault';
 import type { Listener, StateStore } from '../common/state-store';
+import { visitorStore, type Visitor } from '../relay/visitors';
 import type {
   JsDirectMessage,
   JsGroup,
@@ -35,6 +36,7 @@ export abstract class BridgeReads {
   // ---- stores, reachable as properties for the hooks, shells and tests ----
 
   get relayAccess(): StateStore<Record<string, RelayAccessState>> { return this.m.state.relayAccess; }
+  get visitors(): StateStore<Record<string, Visitor>> { return visitorStore(); }
   get connectionState(): StateStore<string> { return this.m.state.connectionState; }
   get currentRelayUrl(): StateStore<string> { return this.m.state.currentRelayUrl; }
   get configuredRelays(): StateStore<string[]> { return this.m.state.configuredRelays; }
@@ -78,6 +80,10 @@ export abstract class BridgeReads {
 
   subscribeRelayAccess(cb: (byRelay: Readonly<Record<string, RelayAccessState>>) => void): Unsubscribe {
     return this.relayAccess.subscribe(cb);
+  }
+
+  subscribeVisitors(cb: Listener<Record<string, Visitor>>): Unsubscribe {
+    return this.visitors.subscribe(cb);
   }
 
   subscribeConnectionState(cb: (label: string) => void): Unsubscribe {

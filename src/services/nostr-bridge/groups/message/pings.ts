@@ -8,6 +8,7 @@ import { catchUpChannelActivity, startMentionHistory } from './recent-activity';
  */
 import { recordMemberActivity } from '@/services/chat/members/presence';
 import { translate } from '@/i18n/runtime';
+import { ExpiryTimer, expiration, expired } from './expiration';
 import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { KIND_GROUP_CHAT_MESSAGE, KIND_GROUP_METADATA } from '@/constants/nostr/nip-kinds';
 import { getPreferences } from '@/services/preferences/preferences';
@@ -61,6 +62,22 @@ export interface GroupPing {
   watching: boolean;
   where: string | null;
 }
+
+// A background watch can receive a mention while its channel has no timeline.
+// Only inspect the active store at wake-up, never retain account data here.
+const mentionExpiry = new ExpiryTimer(() => {
+  const cards = useNotificationsStore.getState().mentionsByRelay;
+  const next = { ...cards };
+  let changed = false;
+  for (const [relay, list] of Object.entries(cards)) {
+    const kept = mentionExpiry.keep(list);
+    if (kept === list) continue;
+    changed = true;
+    if (kept.length) next[relay] = kept;
+    else delete next[relay];
+  }
+  if (changed) useNotificationsStore.setState({ mentionsByRelay: next });
+});
 
 export class PingsModule {
   /**
@@ -196,7 +213,7 @@ export class PingsModule {
 
   /** A kind 9 from the live REQ (`active`) or the watcher (`background`). */
   ingestPing(relay: string, ev: NostrEvent, source: 'active' | 'background'): void {
-    if (ev.kind !== KIND_GROUP_CHAT_MESSAGE) return;
+    if (ev.kind !== KIND_GROUP_CHAT_MESSAGE || expired(expiration(ev))) return;
     const relayKey = normalizeRelayUrl(relay);
     const isActive = relayKey === normalizeRelayUrl(this.ctx.currentRelayUrl.get());
     // The watcher may still hold a relay the user just switched to; the
@@ -261,6 +278,8 @@ export class PingsModule {
   /** A kind 9 that may concern the user: card it, and chime unless quiet. Also fed by the messages ingest. */
   deliverGroupPing(opts: GroupPing): void {
     const { relay, channelId, ev, reason, watching, where } = opts;
+    const expiresAt = expiration(ev);
+    if (expired(expiresAt)) return;
     const me = this.ctx.session()?.pubKeyHex ?? null;
     const moderation = useModerationStore.getState();
     if (!me || ev.pubkey === me || this.deps.isMuted(ev.pubkey) || moderation.isBlocked(ev.pubkey) || moderation.isMuted(ev.pubkey)) return;
@@ -269,12 +288,14 @@ export class PingsModule {
     if (level === 'nothing') return;
     const quiet = watching || isChannelMuted(pref);
     if (reason) {
+      mentionExpiry.track(expiresAt);
       const added = useNotificationsStore.getState().pushMention({
         id: ev.id,
         relay,
         channelId,
         senderPubkey: ev.pubkey,
-        preview: ev.content,
+        expiresAt,
+        preview: expiresAt === undefined ? ev.content : '',
         createdAt: ev.created_at * 1000,
         reason,
       });
@@ -289,7 +310,7 @@ export class PingsModule {
         id: ev.id,
         createdAt: ev.created_at * 1000,
         title: groupPingTitle(reason, this.deps.displayNameFor(ev.pubkey), where),
-        body: previewText(ev.content, 140, this.deps.displayNameFor),
+        body: expiration(ev) === undefined ? previewText(ev.content, 140, this.deps.displayNameFor) : '',
       });
       return;
     }
@@ -302,7 +323,7 @@ export class PingsModule {
       title: where
         ? translate('common.ping.postedIn', { sender: this.deps.displayNameFor(ev.pubkey), where })
         : this.deps.displayNameFor(ev.pubkey),
-      body: previewText(ev.content, 140, this.deps.displayNameFor),
+      body: expiration(ev) === undefined ? previewText(ev.content, 140, this.deps.displayNameFor) : '',
     });
   }
 }

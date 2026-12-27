@@ -15,6 +15,8 @@ import { getTag } from '../../common/event-tags';
 import { StateStore } from '../../common/state-store';
 import type { BridgeContext, TrackedSub } from '../../facade/context';
 import type { JsReaction } from '../../common/types';
+import { visitorTags } from '../../relay/visitors';
+import { ExpiryTimer, expiration, expired } from './expiration';
 
 /** Reactions kept on disk per channel, oldest dropped first. */
 const REACTION_CACHE_LIMIT = 500;
@@ -39,6 +41,14 @@ export interface ReactionsDeps {
 
 export class ReactionsModule {
   readonly reactionsByGroup = new StateStore<Record<string, Record<string, JsReaction[]>>>({});
+  private readonly expiry = new ExpiryTimer(() => {
+    this.reactionsByGroup.update(groups => Object.fromEntries(Object.entries(groups).map(([id, targets]) => [id,
+      Object.fromEntries(Object.entries(targets).flatMap(([target, rows]) => {
+        const kept = this.expiry.keep(rows);
+        return kept.length ? [[target, kept]] : [];
+      })),
+    ])));
+  });
   private readonly subscribedGroups = new Set<string>();
   private readonly subByGroup = new Map<string, TrackedSub>();
   private readonly cacheFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -60,6 +70,7 @@ export class ReactionsModule {
     const session = this.ctx.session();
     const relay = this.ctx.currentRelayUrl.get();
     const emojiTagsCopy = emojiTags.map((tag) => [...tag]);
+    const created = Math.floor(Date.now() / 1000);
     const event = await this.ctx.signAndPublish({
       kind: KIND_REACTION,
       content: emoji,
@@ -68,8 +79,9 @@ export class ReactionsModule {
         ['e', targetEventId],
         ['p', targetPubkey],
         ['h', groupId],
+        ...visitorTags(relay, session?.pubKeyHex, created),
       ],
-      created_at: Math.floor(Date.now() / 1000),
+      created_at: created,
     });
     if (this.ctx.session() !== session || this.ctx.currentRelayUrl.get() !== relay) return;
     this.ingest(groupId, event);
@@ -144,7 +156,11 @@ export class ReactionsModule {
     if (this.deps.isModerated(groupId, ev.id)) return;
     if (this.deps.isDeletedByAuthor(groupId, ev.id, ev.pubkey)) return;
     if (this.deps.isModerated(groupId, targetEventId)) return;
+    const expiresAt = expiration(ev);
+    if (expired(expiresAt)) return;
+    this.expiry.track(expiresAt);
     const reaction: JsReaction = {
+      expiresAt,
       id: ev.id,
       zapMarker: isZapMarker(ev),
       pubkey: ev.pubkey,
@@ -230,10 +246,10 @@ export class ReactionsModule {
    */
   private flushCache(groupId: string): void {
     if (!this.ctx.session()) return;
-    const byTarget = this.reactionsByGroup.get()[groupId];
-    if (!byTarget) {
-      cacheDelete(this.ctx.currentRelayUrl.get(), KIND_REACTION, groupId + REACTION_CACHE_SUFFIX);
-      return;
+    const byTarget: Record<string, JsReaction[]> = {};
+    for (const [id, rows] of Object.entries(this.reactionsByGroup.get()[groupId] ?? {})) {
+      const permanent = rows.filter(row => row.expiresAt === undefined);
+      if (permanent.length) byTarget[id] = permanent;
     }
     let total = 0;
     for (const arr of Object.values(byTarget)) total += arr.length;
@@ -273,7 +289,10 @@ export class ReactionsModule {
       if (hiddenGroupIds.has(groupId)) continue;
       if (currentReactions[groupId]) continue;
       const entry = cacheGet<Record<string, JsReaction[]>>(relay, KIND_REACTION, groupId + REACTION_CACHE_SUFFIX);
-      if (entry) cachedReactions[groupId] = entry.value;
+      if (entry) cachedReactions[groupId] = Object.fromEntries(Object.entries(entry.value).flatMap(([id, rows]) => {
+        const permanent = rows.filter(row => row.expiresAt === undefined);
+        return permanent.length ? [[id, permanent]] : [];
+      }));
     }
     if (Object.keys(cachedReactions).length > 0) {
       this.reactionsByGroup.update((prev) => ({ ...cachedReactions, ...prev }));
@@ -290,6 +309,7 @@ export class ReactionsModule {
 
   /** Relay switch: reactions are scoped to one relay. */
   clear(): void {
+    this.expiry.clear();
     this.reactionsByGroup.set({});
   }
 }

@@ -49,6 +49,8 @@ export const DM_NOTIFICATION_CAP = 50;
 export type MentionReason = 'mention' | 'reply';
 
 export interface MentionNotification {
+  /** NIP-40 deadline in seconds. Temporary cards stay in memory. */
+  readonly expiresAt?: number;
   /** The mentioning message's event id, also the dedupe key. */
   readonly id: string;
   /** Normalized relay URL this mention was scanned on. */
@@ -274,7 +276,10 @@ export const useNotificationsStore = create<NotificationsStore>()(
       name: 'obelisk-notifications',
       storage: createJSONStorage(() => quotaSafeLocalStorage),
       partialize: (state): NotificationsPersisted => ({
-        mentionsByRelay: state.mentionsByRelay,
+        mentionsByRelay: Object.fromEntries(Object.entries(state.mentionsByRelay).flatMap(([relay, cards]) => {
+          const permanent = cards.filter(card => card.expiresAt === undefined);
+          return permanent.length ? [[relay, permanent]] : [];
+        })),
         mentionCursorByRelay: state.mentionCursorByRelay,
         railVisitedAt: state.railVisitedAt,
         // A DM card is saved without its preview: DM text is only ever on

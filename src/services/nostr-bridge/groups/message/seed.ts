@@ -34,8 +34,9 @@ export function seedMessagesFromCache(
     if (hiddenGroupIds.has(groupId)) continue;
     if ((currentMessages[groupId]?.length ?? 0) > 0) continue;
     const entry = cacheGet<JsMessage[]>(relay, KIND_GROUP_CHAT_MESSAGE, groupId);
-    if (!entry || entry.value.length === 0) continue;
-    cachedMessages[groupId] = entry.value.map((message) => ({
+    const permanent = entry?.value.filter(m => m.expiresAt === undefined);
+    if (!permanent?.length) continue;
+    cachedMessages[groupId] = permanent.map((message) => ({
       ...message,
       mentions: message.mentions ?? [],
       customEmojis: message.customEmojis ?? {},
@@ -70,10 +71,11 @@ export function seedCachedMessagesForGroup(stores: MessageSeedStores, relay: str
     return true;
   }
   const entry = cacheGet<JsMessage[]>(relay, KIND_GROUP_CHAT_MESSAGE, groupId);
-  if (!entry || entry.value.length === 0) return false;
+  const permanent = entry?.value.filter(m => m.expiresAt === undefined);
+  if (!permanent?.length) return false;
   // Backfill optional fields added after the cache was written so older
   // entries don't surface `undefined` for a now-required field.
-  const msgs: JsMessage[] = entry.value.map((m) => ({
+  const msgs: JsMessage[] = permanent.map((m) => ({
     ...m,
     mentions: m.mentions ?? [],
     customEmojis: m.customEmojis ?? {},

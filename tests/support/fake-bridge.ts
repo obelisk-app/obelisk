@@ -43,6 +43,7 @@ export type FakeBridge = BridgeImpl & { readonly stores: FakeStores };
  */
 const DEFAULTS: { readonly [K in StoreName]: () => StoreValue<K> } = {
   relayAccess: () => ({ [normalizeRelayUrl(BRIDGE_MOCK_RELAY)]: 'ok' }),
+  visitors: () => ({}),
   connectionState: () => 'Connected',
   currentRelayUrl: () => BRIDGE_MOCK_RELAY,
   configuredRelays: () => [BRIDGE_MOCK_RELAY],
@@ -101,6 +102,7 @@ function reads(s: FakeStores) {
     subscribeIsRestoringSession: (cb) => s.isRestoringSession.subscribe(cb),
     subscribeIsLoggedIn: (cb) => s.isLoggedIn.subscribe(cb),
     subscribeRelayAccess: (cb) => s.relayAccess.subscribe(cb),
+    subscribeVisitors: (cb) => s.visitors.subscribe(cb),
     subscribeConnectionState: (cb) => s.connectionState.subscribe(cb),
     subscribeCurrentRelayUrl: (cb) => s.currentRelayUrl.subscribe(cb),
     subscribeMyPubkey: (cb) => s.myPubkey.subscribe(cb),

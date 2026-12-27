@@ -1,5 +1,6 @@
 /** Bounded, metadata-only wire counters. No event bodies, filters or credentials retained. */
 import { TextCoercingWebSocket } from '@nostr-wot/data';
+import { isPublicRelay, VisitorSocket } from './visitors';
 
 interface TrafficCounts {
   openedAt: number;
@@ -29,11 +30,17 @@ function record(counts: TrafficCounts, direction: 'send' | 'receive', data: unkn
 }
 
 export class MeasuredRelayWebSocket extends TextCoercingWebSocket {
+  private readonly visitor?: VisitorSocket;
   private readonly counts: TrafficCounts & { relay: string; closed: boolean };
 
   constructor(url: string | URL, protocols?: string | string[]) {
     super(url, protocols);
     const parsed = new URL(url);
+    if (isPublicRelay(parsed.href)) {
+      this.visitor = new VisitorSocket();
+      this.addEventListener('message', event => this.visitor?.received(event.data));
+      this.addEventListener('close', () => this.visitor?.close());
+    }
     // No URL credentials/query tokens. A socket has its own row across reconnects.
     this.counts = { relay: parsed.host, closed: false, openedAt: Date.now(), sent: 0, received: 0, sentBytes: 0, receivedBytes: 0, frames: {} };
     sockets.set(++sequence, this.counts);
@@ -47,6 +54,7 @@ export class MeasuredRelayWebSocket extends TextCoercingWebSocket {
 
   override send(data: string | ArrayBufferLike | Blob | ArrayBufferView): void {
     super.send(data);
+    this.visitor?.sent(data);
     record(this.counts, 'send', data);
   }
 }

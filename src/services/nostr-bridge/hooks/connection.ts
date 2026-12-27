@@ -1,6 +1,15 @@
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import type { RelayAccessState } from '../common/types';
 import { useSubscription } from './subscription';
+import { useMyPubkey } from '@/hooks/session/useSession';
+import { isPublicRelay, type Visitor } from '../relay/visitors';
+
+export function useVisitor(): Visitor | undefined {
+  const current = useCurrentRelayUrl();
+  const key = useMyPubkey();
+  const sessions = useSubscription<Record<string, Visitor>>((b, cb) => b.subscribeVisitors(cb), {});
+  return key && isPublicRelay(current) ? sessions[key] : undefined;
+}
 
 export function useConnectionState(): string {
   return useSubscription((b, cb) => b.subscribeConnectionState(cb), 'Disconnected');

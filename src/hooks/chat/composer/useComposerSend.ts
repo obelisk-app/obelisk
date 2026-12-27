@@ -1,6 +1,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
-import { nostrActions, useAdmins, useMembers, useRelayAccess, type JsGroup, type JsMessage } from '@/services/nostr-bridge';
+import { nostrActions, useAdmins, useMembers, useRelayAccess, useVisitor, type JsGroup, type JsMessage } from '@/services/nostr-bridge';
+import { useRef } from 'react';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { resolveDraftMentions, type DraftMention } from '@/utils/message-text/mentions';
 import type { CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
@@ -62,11 +63,15 @@ export function useComposerSend({
   const relayAccess = useRelayAccess(relay || null);
   const admins = useAdmins(groupId);
   const memberPubkeys = useMembers(groupId);
+  const visitor = useVisitor();
+  const inFlight = useRef<string | null>(null);
 
   return async function send(e?: FormEvent) {
     e?.preventDefault();
     const content = state.draft.trim();
     if (!content || state.isCurrent?.() === false) return;
+    const scope = JSON.stringify([relay, myPubkey, groupId]);
+    if (visitor && inFlight.current === scope) return;
 
     // /zap [user] [amount], frontend-only:
     //   /zap                -> reply target (or last channel msg from someone else)
@@ -102,6 +107,7 @@ export function useComposerSend({
     // at once.
     if (
       myPubkey
+      && !visitor
       && relayAccess === 'ok'
       && group?.isOpen
       && !memberPubkeys.includes(myPubkey)
@@ -121,10 +127,15 @@ export function useComposerSend({
     const wire = resolveDraftMentions(content, state.draftMentions);
     const tags = outgoingTags(wire, state);
     try {
+      if (visitor) inFlight.current = scope;
       await nostrActions.sendMessage(groupId, wire, replyToCopy, tags);
     } catch (err) {
-      if (state.isCurrent?.() !== false) state.setSendError(errorText(t, err, 'errors.codes.publish-rejected'));
+      if (state.isCurrent?.() !== false && !(visitor && err instanceof Error && err.message.includes('visitor:'))) {
+        state.setSendError(errorText(t, err, 'errors.codes.publish-rejected'));
+      }
       return;
+    } finally {
+      if (inFlight.current === scope) inFlight.current = null;
     }
     if (state.clearSubmitted) {
       if (state.clearSubmitted()) setReplyingTo(null);

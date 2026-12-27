@@ -62,6 +62,15 @@ export function useRelaySearch({ activeGroupId = null, onJump }: RelaySearchOpti
   const [thisChannelOnly, setThisChannelOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<ReadonlyArray<JsSearchHit>>([]);
+  useEffect(() => {
+    const next = results.reduce((at, hit) => Math.min(at, hit.expiresAt ?? Infinity), Infinity);
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => {
+      const now = Date.now() / 1000;
+      setResults(rows => rows.filter(row => row.expiresAt === undefined || row.expiresAt > now));
+    }, Math.min(2_147_483_647, Math.max(0, next * 1000 - Date.now())));
+    return () => clearTimeout(timer);
+  }, [results]);
   const [partial, setPartial] = useState(false);
   const [relayFiltered, setRelayFiltered] = useState(true);
   const [error, setError] = useState<string | null>(null);

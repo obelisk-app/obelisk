@@ -16,6 +16,7 @@ import { extractMentionPubkeysFromMessage } from '@/utils/message-text/mentions'
 import { classifyGroupPing } from '@/services/notifications/classify';
 import { isUserWatchingChannel } from '@/services/read-state/read-gates';
 import { cacheDelete, cacheSet } from '../../cache/cache';
+import { expiration, expired } from './expiration';
 import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 import type { JsMessage, LoadMoreMessagesResult } from '../../common/types';
 import type { MessagesState } from './state';
@@ -39,6 +40,8 @@ export class MessageIngest {
 
   ingest(groupId: string, ev: NostrEvent, exact = false, quietHistory = false): void {
     if (ev.kind !== KIND_GROUP_CHAT_MESSAGE) return;
+    const expiresAt = expiration(ev);
+    if (expired(expiresAt)) return;
     if (this.deps.isGroupDeleted?.(groupId)) return;
     if (this.deps.moderation.isModerated(groupId, ev.id)) return;
     if (this.deps.moderation.isDeletedByAuthor(groupId, ev.id, ev.pubkey)) return;
@@ -51,6 +54,7 @@ export class MessageIngest {
     const replyTo = ev.tags.find((t) => t[0] === 'e' && t[3] === 'reply')?.[1] ?? null;
     const mentions = extractMentionPubkeysFromMessage(ev.content, ev.tags);
     const msg: JsMessage = {
+      expiresAt,
       id: ev.id,
       pubkey: ev.pubkey,
       content: ev.content,
@@ -83,6 +87,7 @@ export class MessageIngest {
       const trim = rows.length > 500 && groupId !== this.s.activeGroupId && !this.s.subscribedGroups.has(groupId);
       return { ...prev, [groupId]: trim ? rows.filter((m, i) => i >= rows.length - 500 || m.pending || m.failed) : rows };
     });
+    this.s.expiry.track(expiresAt);
     if (replacedClientTag) this.s.pendingSends.delete(replacedClientTag);
     // Lazy metadata fetch for any author we haven't seen yet.
     if (!quietHistory) this.deps.ensureUserMetadata(ev.pubkey);
@@ -200,7 +205,7 @@ export class MessageIngest {
   flushCache(groupId: string): void {
     if (!this.ctx.session()) return;
     const all = this.s.messagesByGroup.get()[groupId] ?? [];
-    const confirmed = all.filter((m) => !m.pending && !m.failed && !this.isolated.has(m));
+    const confirmed = all.filter((m) => m.expiresAt === undefined && !m.pending && !m.failed && !this.isolated.has(m));
     if (confirmed.length === 0) {
       // Nothing worth caching (only optimistic placeholders, or store
       // emptied between schedule and flush). Drop any stale on-disk entry

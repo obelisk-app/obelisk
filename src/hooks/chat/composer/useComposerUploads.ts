@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
+import { useVisitor } from '@/services/nostr-bridge';
 import type { MessageSticker } from '@/utils/media/tags/sticker-tags';
 import type { MessageVoiceNote } from '@/utils/media/tags/voice-note-tags';
 import { appendMediaUrls } from '@/utils/chat/composer/draft-text';
@@ -23,8 +24,10 @@ export interface ComposerUploadTargets {
 export function useComposerUploads({ setDraft, setDraftSticker, setDraftVoiceNote, setSendError, isCurrent = () => true }: ComposerUploadTargets) {
   const t = useTranslations();
   const [uploading, setUploading] = useState(false);
+  const visitor = useVisitor();
 
   async function onPickFiles(files: File[]) {
+    if (visitor) return setSendError(t('chat.visitor.text', { characters: visitor.characters }));
     if (files.length === 0 || uploading) return;
     setDraftSticker(null);
     setDraftVoiceNote(null);
@@ -44,6 +47,7 @@ export function useComposerUploads({ setDraft, setDraftSticker, setDraftVoiceNot
   }
 
   async function onVoiceRecorded(file: File, durationSeconds: number) {
+    if (visitor) return setSendError(t('chat.visitor.text', { characters: visitor.characters }));
     if (uploading) return;
     setUploading(true);
     setSendError(null);

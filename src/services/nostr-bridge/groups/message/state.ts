@@ -8,6 +8,7 @@
  */
 import type { TrackedSub } from '../../facade/context';
 import { StateStore } from '../../common/state-store';
+import { ExpiryTimer } from './expiration';
 import type { JsMessage, MessagesStatus } from '../../common/types';
 
 export class MessagesState {
@@ -15,6 +16,11 @@ export class MessagesState {
   /** The channel in view; its REQ goes first and pauses the background drain. */
   activeGroupId: string | null = null;
   readonly messagesByGroup = new StateStore<Record<string, JsMessage[]>>({});
+  readonly expiry = new ExpiryTimer(() => {
+    this.messagesByGroup.update(groups => Object.fromEntries(
+      Object.entries(groups).map(([id, rows]) => [id, this.expiry.keep(rows)]),
+    ));
+  });
   /**
    * Per-group confidence enum for the kind 9 messages stream. See
    * {@link MessagesStatus} for transitions. The chat pane reads this to

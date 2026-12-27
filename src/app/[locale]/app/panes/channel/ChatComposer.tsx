@@ -13,6 +13,8 @@ import SlashCommandScaffold from '@/components/chat/slash/SlashCommandScaffold';
 import type { ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
 import { useChatComposer, type ChatComposerProps } from '@/hooks/shell/panes/channel/useChatComposer';
 import { useTranslations } from 'next-intl';
+import { useVisitor } from '@/services/nostr-bridge';
+import VisitorQuota from '@/components/chat/composer/VisitorQuota';
 import TextArea from '@/components/ui/forms/TextArea';
 import { ComposerAttachments } from './ComposerAttachments';
 import { ComposerReplyBar } from './ComposerReplyBar';
@@ -29,9 +31,11 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
   const t = useTranslations();
   const vm = useChatComposer(props, ref);
   const { composer } = vm;
+  const visitor = useVisitor();
 
   return (
     <Form onSubmit={(e) => void composer.send(e)} className="shrink-0 px-5 pt-3 pb-3">
+      {visitor && <VisitorQuota />}
       {props.replyingTo && <ComposerReplyBar replyingTo={props.replyingTo} onCancel={() => props.setReplyingTo(null)} />}
       {composer.sendError && (
         <Text as="p" size="xs" tone="danger" className="mb-2 break-words" data-testid="composer-error">{composer.sendError}</Text>
@@ -43,7 +47,7 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
         <ComposerAttachments urls={composer.pendingImageUrls} uploading={composer.uploading} onRemove={composer.removeAttachmentUrl} />
       )}
       <div className="flex min-h-[3.5rem] items-end gap-1 rounded-xl border border-lc-border bg-lc-card px-2 py-2.5 focus-within:border-lc-green">
-        {!composer.draftVoiceNote && (<>
+        {!visitor && !composer.draftVoiceNote && (<>
         <AttachmentMenu
           disabled={composer.uploading}
           onFiles={(files) => void composer.onPickFiles(files)}
@@ -128,7 +132,7 @@ export const ChatComposer = forwardRef<ComposerHandle, ChatComposerProps>(functi
           >
             <SendIcon size={null} strokeWidth={2} className="h-5 w-5" />
           </Button>
-        ) : (
+        ) : !visitor && (
           <VoiceNoteButton disabled={composer.uploading} onRecorded={(file, duration) => void composer.onVoiceRecorded(file, duration)} />
         )}
       </div>

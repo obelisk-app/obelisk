@@ -155,7 +155,7 @@ export class MessagesModule implements MessagesParts {
         s.subByGroup.clear();
       },
       clearStore: () => { s.epoch++; s.messagesByGroup.set({}); },
-      clearPendingSends: () => s.pendingSends.clear(),
+      clearPendingSends: () => { s.pendingSends.clear(); s.expiry.clear(); },
       resetStatus: () => s.messagesStatusByGroup.set({}),
       clearAllRetry: () => this.retry.clearAll(),
       clearQueue: () => {

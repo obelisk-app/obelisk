@@ -60,6 +60,7 @@ export interface JsGroup {
 }
 
 export interface JsMessage {
+  readonly expiresAt?: number;
   readonly id: string;
   readonly pubkey: string;
   readonly content: string;
@@ -158,6 +159,7 @@ export interface JsUserMetadata {
 }
 
 export interface JsReaction {
+  readonly expiresAt?: number;
   readonly zapMarker?: boolean;
   readonly id: string;
   readonly pubkey: string;
