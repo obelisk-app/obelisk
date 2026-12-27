@@ -4,6 +4,8 @@ Sign in with a Nostr account and open Obelisk Public. If the server admits you a
 
 Visitors can post short text without links or files in open public text channels and react to messages. The initial allowance is 10 messages and 20 reactions per rolling day, with 30 seconds between messages. Duplicate posts and high activity from one network can trigger a wait. If the server requests a browser check, open it from the dialog, complete it and retry your draft. The check never asks for a private key.
 
+The visitor dialog shows your public address. Use **Copy npub** to paste it into a message to an admin, or **Share** to choose an app. Browsers without a share sheet copy the same address. You choose where to send it. Never share your private key.
+
 ## Client behavior
 
 The page hub observes the private `obelisk-visitor` notice only after a successful NIP-42 exchange for the active identity on Public. It clears that state on promotion or disconnect. Visitors sign a NIP-40 expiration on each channel message and reaction, with one minute of clock tolerance. The relay enforces permissions and limits. The draft stays until a successful acknowledgment. Rejection of one post keeps the connection available for reading.

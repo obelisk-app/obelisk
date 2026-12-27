@@ -4,13 +4,14 @@ import { VisitorNotice } from '@/app/[locale]/app/modals/relay/VisitorNotice';
 import VisitorQuota from '@/components/chat/composer/VisitorQuota';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { fakeBridge } from '@tests/support/fake-bridge';
+import { safeNpub } from '@/utils/identity/short-npub';
 
 const pubkey = 'a'.repeat(64);
 const currentRelayUrl = 'wss://public.obelisk.ar';
 const quota = { pubkey, left: 4, messages: 10, hours: 48, interval: 30, characters: 500, until: 0 };
 
 describe('Public allowance and refusal dialog', () => {
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   it.each([['es', 'seguir leyendo'], ['pt', 'continuar lendo'], ['en', 'keep reading']] as const)('keeps reading available in %s', async (locale, prompt) => {
     const bridge = fakeBridge({ myPubkey: pubkey, currentRelayUrl, visitors: { [pubkey]: quota } });
     renderWithBridge(<><VisitorQuota /><VisitorNotice /></>, bridge, { locale });
@@ -18,11 +19,46 @@ describe('Public allowance and refusal dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     act(() => bridge.stores.visitors.set({ [pubkey]: { ...quota, left: 0, until: Math.floor(Date.now() / 1000) + 600 } }));
     expect((await screen.findByRole('dialog')).textContent).toContain(prompt);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/npub.*admin/);
+    expect(screen.getByTestId('relay-access-npub').textContent).toBe(safeNpub(pubkey));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('visitor-quota').textContent).toMatch(/0.*10/);
     act(() => bridge.stores.currentRelayUrl.set('wss://lacrypta-relay.obelisk.ar'));
     expect(screen.queryByTestId('visitor-quota')).toBeNull();
+  });
+  it('copies and shares just the active public address, and drops it when the account changes', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const share = vi.fn().mockRejectedValue(new DOMException('Cancel', 'AbortError'));
+    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
+    const bridge = fakeBridge({ myPubkey: pubkey, currentRelayUrl, visitors: { [pubkey]: {
+      ...quota, issue: { reason: 'reactions', seconds: 150 },
+    } } });
+    renderWithBridge(<VisitorNotice />, bridge, { locale: 'es' });
+    const npub = safeNpub(pubkey);
+    fireEvent.click(await screen.findByRole('button', { name: 'Compartir' }));
+    await act(async () => { await Promise.resolve(); });
+    expect(share).toHaveBeenCalledWith({ text: npub });
+    expect(writeText).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar npub' }));
+    await screen.findByRole('button', { name: /copiad/i });
+    expect(writeText).toHaveBeenCalledWith(npub);
+    act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    expect(screen.queryByText(npub)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('copies the npub when sharing is unavailable, and clears the dialog on promotion', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const bridge = fakeBridge({ myPubkey: pubkey, currentRelayUrl, visitors: { [pubkey]: {
+      ...quota, issue: { reason: 'access', seconds: 0 },
+    } } });
+    renderWithBridge(<VisitorNotice />, bridge);
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
+    await screen.findByRole('button', { name: /copied/i });
+    expect(writeText).toHaveBeenCalledWith(safeNpub(pubkey));
+    act(() => bridge.stores.visitors.set({}));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('offers verification only on Public for the affected account', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
