@@ -21,6 +21,13 @@ describe('the page preview card', () => {
     expect(size('x'.repeat(90))).toBe(44);
   });
 
+  // Check the styles before Satori: a synchronous layout loop would also block Vitest's timeout.
+  it.each(['note', 'tag', 'relay'] as const)('wraps both live %s text fields without balancing', (icon) => {
+    const html = renderToStaticMarkup(OgCard({ icon, label: 'L', title: '🌱', subtitle: 'A', detail: '', footer: '' }));
+    expect(html).not.toContain('text-wrap:balance');
+    expect(html.match(/text-wrap:wrap/g)).toHaveLength(2);
+  });
+
   it('has a drawing for every page that has a card', () => {
     const portraits = new Set<string>();
     for (const name of ICONS) {
