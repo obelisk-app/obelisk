@@ -27,12 +27,21 @@ describe('JSON-LD builders: valid schema.org with what Google requires', () => {
     expect(graph.types).toEqual(['WebSite', 'Organization']);
     expect(websiteNode('pt', 'x')).toMatchObject({ '@id': 'https://obelisk.ar/pt#website', url: 'https://obelisk.ar/pt', inLanguage: 'pt', publisher: { '@id': ORGANIZATION_ID } });
     expect(websiteId('en')).toBe('https://obelisk.ar/#website');
-    expect(organizationNode()).toMatchObject({ name: 'La Crypta', url: 'https://lacrypta.ar', logo: 'https://obelisk.ar/lacrypta-logo.png' });
+    expect(organizationNode()).toMatchObject({
+      '@id': ORGANIZATION_ID, name: 'Obelisk', alternateName: 'obelisk-app',
+      url: 'https://obelisk.ar', logo: 'https://obelisk.ar/icon-512.png',
+      founder: { '@type': 'Person', name: 'Fabricio Acosta', url: 'https://www.fabriok.ar' },
+      sameAs: [
+        'https://github.com/obelisk-app', 'https://www.crunchbase.com/organization/obelisk-66be',
+        'https://x.com/obelisk_ar', 'https://www.instagram.com/obelisk.ar',
+      ],
+    });
   });
 
   it('WebApplication: free, any browser, the landing page as its URL, no invented rating', () => {
     const app = webApplicationNode('es', 'Una app.');
     const report = valid(app);
+    expect(app).toMatchObject({ author: { '@id': ORGANIZATION_ID }, publisher: { '@id': ORGANIZATION_ID } });
     expect(app).toMatchObject({ '@type': 'WebApplication', url: 'https://obelisk.ar/es', inLanguage: 'es', offers: { price: '0', priceCurrency: 'USD' } });
     expect(app).not.toHaveProperty('aggregateRating');
     expect(report.notes.join(' ')).toMatch(/not eligible/);

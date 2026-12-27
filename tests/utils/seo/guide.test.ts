@@ -57,7 +57,7 @@ describe('guide JSON-LD', () => {
       url: 'https://obelisk.ar/pt/guides/vesta',
       inLanguage: 'pt',
       publisher: { '@id': ORGANIZATION_ID },
-      author: { '@id': ORGANIZATION_ID, name: 'La Crypta' },
+      author: { '@id': ORGANIZATION_ID, '@type': 'Organization', name: 'Obelisk', url: 'https://obelisk.ar', logo: 'https://obelisk.ar/icon-512.png' },
     });
   });
 

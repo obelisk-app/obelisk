@@ -18,7 +18,7 @@ import { snapshotPaths } from '@/utils/guides/asset-meta';
 import { DIAGRAM_ASSET_META, HERO_ASSET_META } from '@/constants/guides/asset-meta';
 import { absoluteUrl } from './alternates';
 import { SITE_URL, HREFLANG } from '@/constants/seo/alternates';
-import { breadcrumbJsonLd, websiteId } from './jsonld';
+import { breadcrumbJsonLd, organizationNode, websiteId } from './jsonld';
 import { ORGANIZATION_ID, SCHEMA } from '@/constants/seo/jsonld';
 import { ogImage } from './og';
 import { pageMetadata, renderedTitle, type PageImage } from './page';
@@ -124,7 +124,7 @@ export function guideJsonLd(p: {
       image({ url: hero.url, width: hero.width, height: hero.height, caption: hero.alt }),
       ...others.map((img) => image({ url: img.url, width: img.width * 2, height: img.height * 2, caption: p.t(img.altKey) })),
     ],
-    author: { '@id': ORGANIZATION_ID, '@type': 'Organization', name: 'La Crypta', url: 'https://lacrypta.ar', logo: `${SITE_URL}/lacrypta-logo.png` },
+    author: organizationNode(),
     publisher: { '@id': ORGANIZATION_ID },
     isPartOf: { '@id': websiteId(p.locale) },
     ...(p.fm.tags?.length ? { keywords: p.fm.tags.join(', ') } : {}),

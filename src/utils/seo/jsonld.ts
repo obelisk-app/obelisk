@@ -1,9 +1,8 @@
 /**
  * JSON-LD nodes, in the page's language, with absolute canonical URLs.
  *
- * One Organization (La Crypta, which publishes Obelisk) is defined once per
- * page by the layout and referenced by `@id` everywhere else, so an
- * article's author and publisher are the same entity, not three copies.
+ * The site, app and guides share Obelisk's organization ID. Guides also
+ * include the author's details for consumers that read the article alone.
  * Each type carries what Google requires of it; `scripts/seo/lib/jsonld.ts`
  * checks the rendered pages against the same rules.
  */
@@ -12,17 +11,26 @@ import type { Locale } from '@/i18n';
 import { absoluteUrl } from './alternates';
 import { SITE_URL, HREFLANG } from '@/constants/seo/alternates';
 import { SCHEMA, ORGANIZATION_ID } from '@/constants/seo/jsonld';
+import { SITE_NAME } from '@/constants/seo/page';
+import { INSTAGRAM_ACCOUNT, X_ACCOUNT } from '@/constants/marketing/social';
 
 type Node = Record<string, unknown>;
 
-/** La Crypta: the community behind Obelisk, its author and publisher. */
 export function organizationNode(): Node {
   return {
     '@type': 'Organization',
     '@id': ORGANIZATION_ID,
-    name: 'La Crypta',
-    url: 'https://lacrypta.ar',
-    logo: `${SITE_URL}/lacrypta-logo.png`,
+    name: SITE_NAME,
+    alternateName: 'obelisk-app',
+    url: SITE_URL,
+    logo: `${SITE_URL}/icon-512.png`,
+    founder: { '@type': 'Person', name: 'Fabricio Acosta', url: 'https://www.fabriok.ar' }, // i18n-exempt: founder's name
+    sameAs: [
+      'https://github.com/obelisk-app',
+      'https://www.crunchbase.com/organization/obelisk-66be',
+      X_ACCOUNT.href,
+      INSTAGRAM_ACCOUNT.href,
+    ],
   };
 }
 
@@ -39,7 +47,7 @@ export function websiteNode(locale: Locale, description: string): Node {
     '@type': 'WebSite',
     '@id': websiteId(locale),
     url: home,
-    name: 'Obelisk',
+    name: SITE_NAME,
     description,
     inLanguage: HREFLANG[locale],
     publisher: { '@id': ORGANIZATION_ID },
@@ -56,7 +64,7 @@ export function webApplicationNode(locale: Locale, description: string): Node {
     '@context': SCHEMA,
     '@type': 'WebApplication',
     '@id': `${SITE_URL}/#app`,
-    name: 'Obelisk',
+    name: SITE_NAME,
     url: absoluteUrl(locale, '/'),
     description,
     inLanguage: HREFLANG[locale],

@@ -22,7 +22,15 @@ describe('root social metadata', () => {
     const [image] = (metadata.openGraph as { images: Array<{ url: string }> }).images;
     expect(image).toMatchObject({ width: 1200, height: 630, type: 'image/png' });
     expect(image.url).toMatch(/^https:\/\/obelisk\.ar\/og\/cards\/pt\/home\.png\?v=/);
-    expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', site: '@lacryptaar' });
+    expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', site: '@obelisk_ar', creator: '@obelisk_ar' });
+  });
+
+  it.each(['en', 'es', 'pt'])('credits Obelisk in %s independently of the featured communities', async locale => {
+    const metadata = await at(locale);
+    expect(metadata.authors).toEqual([{ name: 'Obelisk', url: 'https://obelisk.ar' }]);
+    expect(metadata.creator).toBe('Obelisk');
+    expect(metadata.publisher).toBe('Obelisk');
+    expect(metadata.keywords).not.toContain('La Crypta');
   });
 
   it('follows the URL language rather than one baked-in default', async () => {
@@ -50,7 +58,8 @@ describe('root social metadata', () => {
     const graph = siteJsonLd(translator('en'), 'en')['@graph'] as Array<Record<string, unknown>>;
     expect(graph.map((n) => n['@type'])).toEqual(['WebSite', 'Organization']);
     const org = graph[1];
-    expect(org).toMatchObject({ '@id': 'https://obelisk.ar/#organization', name: 'La Crypta', logo: 'https://obelisk.ar/lacrypta-logo.png' });
+    expect(org).toMatchObject({ '@id': 'https://obelisk.ar/#organization', name: 'Obelisk', logo: 'https://obelisk.ar/icon-512.png' });
+    expect(graph[0].publisher).toEqual({ '@id': org['@id'] });
   });
 
   it('leaves indexing to each page: no index/follow tag, only Google preview allowances', async () => {

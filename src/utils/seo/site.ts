@@ -24,7 +24,7 @@ const KEYWORDS = [
   'Discord alternative', 'Nostr login', 'Nostr chat', 'Nostr Discord', 'no email no password chat',
   'private group chat', 'crypto community chat', 'decentralized Discord', 'self-hosted chat',
   'sovereign identity chat', 'NIP-07', 'NIP-46 bunker', 'Web of Trust',
-  'open source Discord alternative', 'La Crypta',
+  'open source Discord alternative',
 ];
 
 export function siteMetadata(t: Translate, locale: Locale): Metadata {
@@ -32,11 +32,11 @@ export function siteMetadata(t: Translate, locale: Locale): Metadata {
     metadataBase: new URL(SITE_URL),
     title: { default: t('seo.site.title'), template: '%s · Obelisk' },
     description: t('seo.site.description'),
-    applicationName: 'Obelisk',
+    applicationName: SITE_NAME,
     keywords: KEYWORDS,
-    authors: [{ name: 'La Crypta', url: 'https://lacrypta.ar' }],
-    creator: 'La Crypta',
-    publisher: 'La Crypta',
+    authors: [{ name: SITE_NAME, url: SITE_URL }],
+    creator: SITE_NAME,
+    publisher: SITE_NAME,
     category: 'social',
     referrer: 'origin-when-cross-origin',
     formatDetection: { email: false, address: false, telephone: false },

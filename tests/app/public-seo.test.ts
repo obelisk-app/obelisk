@@ -74,7 +74,7 @@ describe('indexed pages: one complete set of tags each', () => {
       expect(image.url).toMatch(/^https:\/\/obelisk\.ar\//);
       expect(image.width).toBeGreaterThan(0);
       expect(image.alt).toBeTruthy();
-      expect(metadata.twitter).toMatchObject({ card: 'summary_large_image' });
+      expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', site: '@obelisk_ar', creator: '@obelisk_ar' });
       expect((metadata.twitter as { images: unknown[] }).images).toHaveLength(1);
     }
   });
