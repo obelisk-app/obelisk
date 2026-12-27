@@ -64,6 +64,19 @@ function scroller(scrollTop = 0) {
 }
 
 describe('FeedList', () => {
+  it('shows partial results, pauses automatic paging and offers a retry even if the page is empty', () => {
+    const state = feedState({ partial: true });
+    const { unmount } = renderList(state);
+    expect(screen.getByRole('status')).toHaveTextContent(/posts may be missing/i);
+    expect(screen.getAllByTestId('note-card')).toHaveLength(2);
+    expect(observed).toBe(0);
+    fireEvent.click(screen.getByRole('status').querySelector('button')!);
+    expect(state.refresh).toHaveBeenCalledOnce();
+    unmount();
+    renderList({ ...state, notes: [] }, { emptyLabel: 'Empty' });
+    expect(screen.getByTestId('feed-empty')).toHaveTextContent(/posts may be missing/i);
+    expect(screen.queryByText('Empty')).toBeNull();
+  });
   it('shows skeletons while the first page loads', () => {
     renderList(feedState({ notes: [], loading: true }));
     expect(screen.getByTestId('feed-loading')).toBeInTheDocument();

@@ -8,6 +8,7 @@ import type { Peer } from './peer';
 import type { SfuClient } from './sfu-client';
 import type { RoomState } from './room-state';
 import type { VoiceQualityHint } from '@/types/voice/protocol';
+import { pushVoiceDebug } from './debug';
 import { getPreset, type VideoQuality } from './quality';
 
 /** The slice of `SfuClient` local media publishes through. */
@@ -31,10 +32,13 @@ export function qualityHintFromPreset(preset: { maxBitrate: number | null; maxFr
 
 /** Push every local track, plus the quality contract, to a new mesh peer. */
 export async function attachAllTo(tracks: CapturedTracks, room: RoomState, peer: Peer): Promise<void> {
-  if (tracks.mic) await peer.setLocalTrack('audio', tracks.mic);
-  if (tracks.camera) await peer.setLocalTrack('camera', tracks.camera);
-  if (tracks.screen) await peer.setLocalTrack('screen', tracks.screen);
-  if (tracks.screenAudio) await peer.setLocalTrack('screen-audio', tracks.screenAudio);
+  const captured = [['audio', tracks.mic], ['camera', tracks.camera],
+    ['screen', tracks.screen], ['screen-audio', tracks.screenAudio]] as const;
+  for (const [kind, track] of captured) {
+    if (!track || track.readyState === 'ended') continue;
+    try { await peer.setLocalTrack(kind, track); }
+    catch { pushVoiceDebug({ kind: 'pc-state', peer: peer.remotePubkey, payload: { reason: 'media-attach-failed', kind } }); }
+  }
   // Push the user-chosen outbound cap and our receive hint so a peer who
   // joins mid-call inherits the same quality contract as existing peers.
   const { videoQuality, receivedVideoQuality } = room.ui.readVideoQuality();

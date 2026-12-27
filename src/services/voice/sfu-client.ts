@@ -190,7 +190,7 @@ export class SfuClient {
    * which is the long road and was at the heart of the "calls remain
    * active with 0 people" symptom.
    */
-  async close(awaitLeaveMs = 500): Promise<void> {
+  async close(awaitLeaveMs: number | null = 500): Promise<void> {
     if (this.closed) return;
     this.closed = true;
     // Try to land the `leave` RPC publish before we tear down. Bound the
@@ -199,12 +199,14 @@ export class SfuClient {
     // longer leash. The RPC is usually still pending when `rpc.close()`
     // below rejects it with 'rpc closed', so its rejection is the normal
     // end of every leave, not a failure.
-    if (awaitLeaveMs > 0) {
+    // A null budget is local teardown after a session reset: there is no
+    // longer an authorized signer for this call, even for a goodbye.
+    if (awaitLeaveMs !== null && awaitLeaveMs > 0) {
       await Promise.race([
         this.rpc.request('leave', undefined, 1500).catch(() => undefined),
         new Promise<void>((r) => setTimeout(r, awaitLeaveMs)),
       ]);
-    } else {
+    } else if (awaitLeaveMs !== null) {
       // Fire-and-forget path for unload: the page is going away, we
       // can't await anything reliably. The publish microtask still runs
       // before the page unloads in practice, and DTLS close-notify on

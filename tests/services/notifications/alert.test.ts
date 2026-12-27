@@ -8,6 +8,7 @@ import { __resetAlertsForTests, announceIncoming } from '@/services/notification
 import { ALERT_FRESH_WINDOW_MS } from '@/constants/notifications/alert';
 import { useToastStore } from '@/store/feedback/toast';
 import { setPreference } from '@/services/preferences/preferences';
+import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 
 const NOW = 1_800_000_000_000;
 const alert = (over: Partial<Parameters<typeof announceIncoming>[0]> = {}) => ({
@@ -46,6 +47,33 @@ describe('announceIncoming', () => {
   it('stays quiet for backfill older than the freshness window', () => {
     expect(announceIncoming(alert({ createdAt: NOW - ALERT_FRESH_WINDOW_MS - 1 }), NOW)).toBe(false);
     expect(playNotificationSound).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates active/watch replays but preserves independent relay and account destinations', () => {
+    setPreference('browserNotifications', true);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});
+    useChatStore.getState().reset();
+    const notices: { close: ReturnType<typeof vi.fn>; onclick?: () => void }[] = [];
+    NotificationMock.mockImplementation(function () {
+      const notification = { close: vi.fn() };
+      notices.push(notification);
+      return notification;
+    });
+    const send = (relay: string) => announceIncoming(alert({ target: { relay, channelId: 'chat', id: 'ev1' } }), NOW);
+    expect(send('wss://one.test')).toBe(true);
+    expect(send('wss://one.test/')).toBe(false);
+    expect(send('wss://two.test')).toBe(true);
+    expect(NotificationMock.mock.calls[0][1].tag).not.toEqual(NotificationMock.mock.calls[1][1].tag);
+    const stale = notices[0].onclick!;
+    invalidateRuntimeCaches({ scope: 'account' }, 'account-change');
+    expect(notices.every(n => n.close.mock.calls.length === 1)).toBe(true);
+    expect(send('wss://one.test')).toBe(true);
+    stale();
+    expect(focus).not.toHaveBeenCalled();
+    expect(useChatStore.getState().mentionJump).toBeNull();
+    notices[2].onclick!();
+    expect(useChatStore.getState().mentionJump).toEqual({ relay: 'wss://one.test', channelId: 'chat', id: 'ev1' });
   });
 
   it('respects the sound preference', () => {

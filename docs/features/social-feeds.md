@@ -49,6 +49,7 @@ still read once on migration.
 | `relays.ts` | normalize / validate / cap the relay list, `socialRelayKey` cache namespace |
 | `pool.ts` | `initSocial`, the shared `@nostr-wot/data` pool + coalescer, NIP-65 import |
 | `feed.ts` | `loadFollowingFeed` / `loadGlobalFeed` / `loadProfileFeed`, `mergeNotes`, `until` cursor |
+| `following-outboxes.ts` | Signed write-relay lookups and bounded retries for oversized Following filters |
 | `cache.ts` | bridgeCache write-through (seed → paint → debounced write) |
 | `feed-query.ts` | abortable historical reads, early verified batches and per-relay completion |
 | `../../hooks/social/feed/useFeed.ts` | the React lifecycle: seed, fetch, live tail, paginate |
@@ -65,9 +66,9 @@ RelayHub directly for 60 ms batches, cancellation and a live tail that
 outlives the coalescer's 20-second limit. Following splits all authors into
 filters of at most 300. Six seconds of silence with no rows or EOSE is a
 read failure. A confirmed empty page can end paging. A duplicate boundary
-first gets a same-second overlap, then a one-second step back and an
-optional wider relay set. A failed page leaves the rows in place and pauses
-automatic paging until retry. The window stops at 500 raw events.
+first gets a same-second overlap, then a one-second step back. Only a
+profile can try a wider relay set. A failed or partial page keeps the rows
+and pauses automatic paging until retry. The window stops at 500 raw events.
 
 ---
 
@@ -145,10 +146,25 @@ These are why several of the rules above are not simply "follow the NIP":
 
 `loadProfileFeed` starts the configured relays immediately while discovering
 the author's NIP-65 **write** relays. Only additional public destinations
-receive a second request. The
-**Following** feed deliberately does not: resolving NIP-65 per author across
-a 1000-follow list means a thousand kind-10002 lookups and hundreds of
-sockets. Following queries the configured social relay set only.
+receive a second request. **Following** starts on every selected social relay
+and streams results while slower relays answer. **Global** uses those same
+destinations without author discovery.
+
+If a relay explicitly rejects an oversized author filter, Following can retry
+with fewer authors on that relay. Read signed kind 10002 lists for up to
+2,000 authors in groups of 250 on at most two responsive sources. Keep the
+newest per author (lower event ID breaks ties) and intersect write hints with
+the selected destinations. Retry up to four rejecting relays with at most
+100 authors each, 50 per request. Discovery and recovery each have a 1.8 s
+budget. Cache lists for 15 minutes and misses for one minute, in memory for
+this account and selection only. A quota, access denial or timeout does not
+start discovery or request authentication.
+
+Results stay marked partial after a rejection: some authors may have no
+usable list or fall outside the budget. Manual retry uses the same cursor
+and merges by ID, preserving displayed rows. Changing accounts or feed
+sources cancels the previous work. An author available only outside the
+selected set can still be missing from Following.
 
 ---
 

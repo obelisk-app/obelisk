@@ -61,14 +61,7 @@ export class SfuRpc {
   private readonly sfuUrl: string | null;
   private readonly onNotification: (n: RpcNotification) => void;
   private readonly onRelayFallback: (() => Promise<void>) | null;
-  /**
-   * Relays the RPC envelopes are published to. Defaults to whatever the
-   * bridge has, but for SFUs that only listen on a permissioned trusted
-   * relay (e.g. lacrypta-relay.obelisk.ar), the caller must pass that relay here
-   * - otherwise envelopes go to the bridge default (public.obelisk.ar)
-   * and the SFU never sees them. Browser stays on its bridge relays for
-   * receiving; this only scopes outbound publishes.
-   */
+  /** Fixed RPC destinations in both directions, including the room's original relay. */
   private readonly publishRelays: readonly string[];
 
   private pending = new Map<string, PendingCall>();
@@ -111,11 +104,12 @@ export class SfuRpc {
         await this.startDirect();
         return;
       } catch (err) {
-        if (err instanceof DirectRpcError && err.closeCode >= 4401) throw err;
+        if (this.closed || (err instanceof DirectRpcError && err.closeCode >= 4401)) throw err;
         console.warn('[sfu] direct RPC unavailable; falling back to Nostr relays', err);
         await this.onRelayFallback?.();
       }
     }
+    if (this.closed) throw new Error('rpc closed');
     await this.startRelay();
   }
 
@@ -126,9 +120,10 @@ export class SfuRpc {
       sfuPubkey: this.sfuPubkey,
       selfPubkey: this.selfPubkey,
       publishRelays: this.publishRelays,
-      attach: (unsub) => { this.signalUnsub = unsub; },
+      attach: (unsub) => { if (this.closed) unsub(); else this.signalUnsub = unsub; },
       onInbound: (message) => this.handleInbound(message),
     });
+    if (this.closed) throw new Error('rpc closed');
     this.transport = 'relay';
   }
 
@@ -136,6 +131,7 @@ export class SfuRpc {
   private startDirect(): Promise<void> {
     return connectDirectRpc({
       sfuUrl: this.sfuUrl!,
+      canSign: pubkey => !this.closed && pubkey === this.selfPubkey,
       channelId: this.channelId,
       clientId: this.clientId,
       attach: (socket) => { this.socket = socket; },
@@ -181,7 +177,9 @@ export class SfuRpc {
         timer,
       });
     });
-    try {
+    // A slow extension prompt must not hold up close, a response or the RPC
+    // timeout. The bridge rechecks the request before and after signing.
+    const send = async () => {
       if (this.transport === 'direct') {
         if (!this.socket || this.socket.readyState !== 1) {
           throw new Error('SFU WebSocket disconnected');
@@ -189,6 +187,12 @@ export class SfuRpc {
         this.socket.send(JSON.stringify(envelope));
       } else {
         const b = await getBridge();
+        const assertCurrent = () => {
+          if (this.closed || !this.pending.has(requestId) || b.getPublicKey() !== this.selfPubkey) {
+            throw new DOMException('Voice session ended', 'AbortError');
+          }
+        };
+        assertCurrent();
         await b.publishEvent({
           kind: KIND_VOICE_SIGNAL,
           content: JSON.stringify(envelope),
@@ -197,16 +201,17 @@ export class SfuRpc {
             ['e', this.channelId],
             ['t', 'obelisk-voice-signal'],
           ],
-        }, this.publishRelays.length > 0 ? { extraRelays: [...this.publishRelays] } : undefined);
+        }, this.publishRelays.length ? { extraRelays: [...this.publishRelays], mode: 'replace', assertCurrent } : { assertCurrent });
       }
-    } catch (err) {
+    };
+    void send().catch(err => {
       const pending = this.pending.get(requestId);
       if (pending) {
         clearTimeout(pending.timer);
         this.pending.delete(requestId);
+        pending.reject(err);
       }
-      throw err;
-    }
+    });
     return result;
   }
 
@@ -240,6 +245,7 @@ export class SfuRpc {
   }
 
   private handleInbound(message: Record<string, unknown>): void {
+    if (this.closed) return;
     if (message.type === 'response') {
       this.handleResponse(message as unknown as RpcResponse);
     } else if (message.type === 'notification') {

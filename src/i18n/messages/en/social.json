@@ -47,6 +47,7 @@
   "connectionsUnavailable": "Couldn’t load this list. Try again.",
   "connectionsEmpty": "No accounts found on public relays.",
   "refreshFailed": "Couldn’t refresh. Showing saved posts.",
+  "partial": "Some relays didn’t finish loading. Posts may be missing.",
   "refreshing": "Checking for posts…",
   "retryOlder": "Retry loading older posts",
   "windowLimit": "You’ve reached the limit for this view.",

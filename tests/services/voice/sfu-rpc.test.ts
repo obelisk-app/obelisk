@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const bridgeFake = vi.hoisted(() => ({
+  getPublicKey: vi.fn(() => 'b'.repeat(64)),
   signEventTemplate: vi.fn(async (template: {
     kind: number; content: string; tags: string[][]; created_at?: number;
   }) => ({
@@ -94,6 +95,48 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SfuRpc direct transport', () => {
+  it('does not request a second signature via relay after the user declines direct AUTH', async () => {
+    const onRelayFallback = vi.fn();
+    const rpc = new SfuRpc({ channelId: 'c'.repeat(64), sfuPubkey: 'a'.repeat(64),
+      sfuUrl: 'https://sfu.example', selfPubkey: 'b'.repeat(64), onNotification: vi.fn(), onRelayFallback });
+    bridgeFake.signEventTemplate.mockRejectedValueOnce(new Error('denied'));
+    await expect(rpc.start()).rejects.toThrow('signature refused');
+    expect(bridgeFake.signEventTemplate).toHaveBeenCalledOnce();
+    expect(onRelayFallback).not.toHaveBeenCalled();
+    expect(bridgeFake.subscribeFilterWatched).not.toHaveBeenCalled();
+    rpc.close();
+  });
+
+  it('pins the RPC and retires a stalled publication when the call closes', async () => {
+    const publishRelays = ['wss://original.example'];
+    const rpc = new SfuRpc({ channelId: 'c'.repeat(64), sfuPubkey: 'a'.repeat(64),
+      selfPubkey: 'b'.repeat(64), onNotification: vi.fn(), publishRelays });
+    await rpc.start();
+    let resume!: () => void;
+    bridgeFake.publishEvent.mockReturnValueOnce(new Promise<void>(resolve => { resume = resolve; }));
+    const result = rpc.request('getRouterRtpCapabilities');
+    await vi.waitFor(() => expect(bridgeFake.publishEvent).toHaveBeenCalledOnce());
+    const options = bridgeFake.publishEvent.mock.calls[0][1];
+    expect(options).toMatchObject({ mode: 'replace', extraRelays: publishRelays });
+    options.assertCurrent();
+    rpc.close();
+    await expect(result).rejects.toThrow('rpc closed');
+    expect(options.assertCurrent).toThrow('Voice session ended');
+    resume();
+  });
+
+  it('does not sign a late challenge or start a relay fallback as another account', async () => {
+    const onRelayFallback = vi.fn();
+    const rpc = new SfuRpc({ channelId: 'c'.repeat(64), sfuPubkey: 'a'.repeat(64),
+      sfuUrl: 'https://sfu.example', selfPubkey: 'b'.repeat(64), onNotification: vi.fn(), onRelayFallback });
+    bridgeFake.getPublicKey.mockReturnValueOnce('d'.repeat(64));
+    await expect(rpc.start()).rejects.toThrow('Voice session ended');
+    expect(bridgeFake.signEventTemplate).not.toHaveBeenCalled();
+    expect(onRelayFallback).not.toHaveBeenCalled();
+    expect(bridgeFake.subscribeFilterWatched).not.toHaveBeenCalled();
+    rpc.close();
+  });
+
   it('authenticates with a signed Nostr challenge and bypasses relay RPC', async () => {
     const rpc = new SfuRpc({
       channelId: 'c'.repeat(64),

@@ -22,6 +22,24 @@ Mocks live in:
 `npm run test` runs the full suite. Add new tests
 under `tests/`, mirroring the file you're changing.
 
+## Isolated browser hosting
+
+Run `node scripts/e2e/voice/hosted-local.mjs` with Playwright Chromium installed,
+or set `CHROME_CHANNEL=chrome` to use Chrome. Add `--reverse` to invert the
+peer key order. `--soak` samples ten minutes, including 200 seconds without
+relay delivery for one guest. For the first 40 seconds that guest also drops
+incoming pings, pongs and roster snapshots on the data channel. All media
+must keep flowing without a peer rebuild. The short run takes two media samples.
+
+The script bundles the working `VoiceClient` with esbuild. Four fresh contexts
+use synthetic media, a local in-memory relay, ephemeral test identities and no
+STUN or TURN. It checks refusal and retry, signed host discovery, a separate
+P2P join, distinct received tones, video frames and forwarding through the
+host. An ordinary departure must preserve the room and a host exit must end
+it with `hostLeft`. Output contains counters only. This exercises the client
+and browser media stack; UI actions are covered by `VoiceRoom` tests and
+external relay authentication and NAT traversal require separate checks.
+
 ## End-to-end (Playwright)
 
 ```bash

@@ -48,7 +48,7 @@ export interface VoiceTransport {
     videoTracks?: readonly VideoSlotKind[],
   ): Promise<void>;
   publishLeavePresence(channelId: string): Promise<void>;
-  subscribeRoster(channelId: string, onChange: (roster: VoicePresence[]) => void): Promise<() => void>;
+  subscribeRoster(channelId: string, onChange: (roster: VoicePresence[], departed?: string) => void): Promise<() => void>;
   sendSignal(channelId: string, toPubkey: string, payload: VoiceSignalPayload): Promise<void>;
   subscribeSignals(
     channelId: string,

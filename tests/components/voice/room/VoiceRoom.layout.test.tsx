@@ -54,6 +54,10 @@ function remote(pubkey: string, kind: RemoteTrack['kind']): RemoteTrack {
 function activeClient() {
   return {
     channelId: 'room',
+    selfPubkey: ME,
+    originRelayUrl: 'wss://relay.test',
+    getBrowserHost: () => undefined,
+    join: vi.fn(async () => {}),
     isJoined: () => true,
     leave: vi.fn(async () => {}),
     setEvents: vi.fn(),
@@ -91,7 +95,7 @@ beforeEach(() => {
   harness.localCamera = null;
   harness.activeClient = activeClient();
   useVoiceStore.getState().leaveVoice();
-  useVoiceStore.setState({ currentVoiceChannelId: 'room' });
+  useVoiceStore.setState({ currentVoiceChannelId: 'room', currentVoiceRelayUrl: 'wss://relay.test' });
 });
 
 afterEach(() => {

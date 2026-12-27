@@ -67,6 +67,23 @@ export const voiceStoreSink: VoiceUiSink = {
   },
 };
 
+/** A replaced client's asynchronous teardown must not mute the next call. */
+export function ownedVoiceStoreSink(ownsCall: () => boolean): VoiceUiSink {
+  const silent = silentVoiceUiSink();
+  const sink = () => ownsCall() ? voiceStoreSink : silent;
+  return {
+    setSignalingDegraded: value => sink().setSignalingDegraded(value),
+    setSpeaking: (pk, speaking) => sink().setSpeaking(pk, speaking),
+    clearLocalMutes: () => sink().clearLocalMutes(),
+    setPeerMuted: (pk, muted) => sink().setPeerMuted(pk, muted),
+    setPeerQuality: (pk, sample) => sink().setPeerQuality(pk, sample),
+    clearPeerQuality: pk => sink().clearPeerQuality(pk),
+    setError: code => sink().setError(code),
+    setLocalTracks: state => sink().setLocalTracks(state),
+    readVideoQuality: voiceStoreSink.readVideoQuality,
+  };
+}
+
 /**
  * A sink that records nothing and answers `auto` for both quality
  * preferences. For tests that construct a `VoiceClient` and do not care

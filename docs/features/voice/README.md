@@ -12,6 +12,25 @@ which engine is active; they consume `VoiceClient` events.
 This directory documents the **mesh** engine in depth. SFU docs are at
 [`../sfu-system.md`](../sfu-system.md).
 
+## Browser hosting and room lifetime
+
+The browser host forwards tracks to guests. Select the named host to join
+that session. Ordinary P2P joins a separate room even in the same channel.
+The active client belongs to the account, original relay, channel and host.
+Returning to the view can resume that client, including an in-flight join.
+The view shows a cancellable connection attempt until admission finishes.
+A refused first beacon leaves the room available for an explicit retry.
+Leaving the account releases local media and subscriptions without requesting
+a signature for a goodbye.
+
+Browsing another server preserves the call. Its empty presence map or a
+matching channel ID cannot close the original room. SFU pins and discovery
+subscriptions are retired on relay and account changes. With direct RPC,
+declining the signature stops admission. The legacy relay path fixes the
+room's origin plus the SFU's trusted relays for control and its general
+relays for RPC, using the available list when only one was published.
+The supervisor stops requesting starts once connected or cancelled.
+
 ## Public participant previews
 
 Public, non-hidden voice channel entries and their chat views show up to six

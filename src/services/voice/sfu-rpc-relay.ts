@@ -22,16 +22,15 @@ export interface RelayRpcHooks {
 /** Opens the inbound subscription and resolves once it has had time to settle. */
 export async function subscribeRelayRpc(hooks: RelayRpcHooks): Promise<void> {
   const b = await getBridge();
+  if (b.getPublicKey() !== hooks.selfPubkey) throw new Error('Voice session ended');
   const since = Math.floor(Date.now() / 1000) - 30;
-  // Subscribe on the SFU's trusted relays in addition to the dex's
-  // bridge defaults - the SFU only publishes responses where it itself
-  // is connected (typically lacrypta-relay.obelisk.ar), and a dex tab opened on
-  // public.obelisk.ar would otherwise time out every RPC. The bridge
-  // merges with its own relay list so we don't drop events from
-  // peers that publish to the default relays either.
+  // Bootstrap supplies the room's origin plus the SFU's RPC relays. Keep
+  // this subscription alive while the person browses another server.
   const watchOptions = hooks.publishRelays.length > 0
     ? {
         relays: hooks.publishRelays,
+        relayMode: 'replace' as const,
+        affectsRelayAccess: false,
         watchdogMs: SFU_RPC_WATCHDOG_MS,
         maxAttempts: SFU_RPC_MAX_SUBSCRIBE_ATTEMPTS,
       }
@@ -48,7 +47,9 @@ export async function subscribeRelayRpc(hooks: RelayRpcHooks): Promise<void> {
     (ev) => {
       // Only events FROM the SFU matter. Ignore mesh-style chatter from
       // other peers (mesh and SFU coexist on the same kind 25050).
-      if (ev.pubkey !== hooks.sfuPubkey) return;
+      if (ev.pubkey !== hooks.sfuPubkey || b.getPublicKey() !== hooks.selfPubkey) return;
+      const rooms = ev.tags.filter(t => t[0] === 'e');
+      if (rooms.length !== 1 || rooms[0][1] !== hooks.channelId) return;
       const targets = ev.tags.filter((t) => t[0] === 'p').map((t) => t[1]);
       if (targets.length > 0 && !targets.includes(hooks.selfPubkey)) return;
       let parsed: unknown;

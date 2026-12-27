@@ -8,8 +8,8 @@
  *   • **Freshness.** Only events newer than {@link ALERT_FRESH_WINDOW_MS}
  *     alert. A reload that backfills yesterday's unread mention still gets
  *     a card, but it does not chime at you as if it just happened.
- *   • **Once per event id**, across both the active-relay path and the
- *     background watcher: the same kind 9 can arrive on both.
+ *   • **Once per event and relay in this session**, across the active path
+ *     and background watcher. DMs use one account-wide identity.
  */
 import { useChatStore, type MentionJump } from '@/store/chat';
 import { getPreferences, setPreference } from '@/services/preferences/preferences';
@@ -17,6 +17,8 @@ import { useToastStore } from '@/store/feedback/toast';
 import { translate } from '@/i18n/runtime';
 import { playNotificationSound, startRingLoop, type NotificationSoundKind, type PlayResult } from './sound';
 import { ALERT_FRESH_WINDOW_MS } from '@/constants/notifications/alert';
+import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
 
 const SEEN_CAP = 500;
 
@@ -34,7 +36,22 @@ export interface IncomingAlert {
 }
 
 const seen = new Set<string>();
+const shown = new Set<Notification>();
 let blockedHintShown = false;
+
+function retireAlerts(): void {
+  seen.clear();
+  blockedHintShown = false;
+  for (const n of [...shown]) {
+    shown.delete(n);
+    try { n.close(); } catch { /* A platform can already have dismissed it. */ }
+  }
+}
+
+registerRuntimeCache({
+  id: 'notification-alerts', category: 'readState', scope: 'account', sensitive: true,
+  inspect: () => ({ entries: seen.size, pending: shown.size }), invalidate: retireAlerts,
+});
 
 /**
  * The browser wouldn't let the chime play (no click/keypress on this page
@@ -82,16 +99,24 @@ function canShowOsNotification(): boolean {
  * chime was blocked: the system sound needs no user gesture, so it's what
  * makes a ping audible in another tab right after a reload.
  */
-function showOsNotification(alert: IncomingAlert, withSound: boolean): void {
+function showOsNotification(alert: IncomingAlert, key: string, withSound: boolean): void {
   if (!canShowOsNotification()) return;
   try {
     const n = new Notification(alert.title, {
       body: alert.body,
-      tag: `obelisk-${alert.kind}-${alert.id}`,
+      tag: `obelisk-${alert.kind}-${key}`,
       icon: '/icon-192.png',
       silent: !withSound,
     });
+    shown.add(n);
+    if (shown.size > SEEN_CAP) {
+      const oldest = shown.values().next().value;
+      if (oldest) { shown.delete(oldest); oldest.close(); }
+    }
+    n.onclose = () => { shown.delete(n); };
     n.onclick = () => {
+      // A queued OS click can outlive logout, even after close().
+      if (!shown.delete(n)) return;
       try { window.focus(); } catch { /* ignore */ }
       n.close();
       if (alert.target) useChatStore.getState().requestMentionJump(alert.target);
@@ -105,7 +130,8 @@ function showOsNotification(alert: IncomingAlert, withSound: boolean): void {
 /** Returns `true` when the alert passed the gates (whether or not audio could play). */
 export function announceIncoming(alert: IncomingAlert, now = Date.now()): boolean {
   if (now - alert.createdAt > ALERT_FRESH_WINDOW_MS) return false;
-  if (!remember(alert.id)) return false;
+  const key = alert.target ? JSON.stringify([normalizeRelayUrl(alert.target.relay), alert.id]) : alert.id;
+  if (!remember(key)) return false;
   const prefs = getPreferences();
   const sound = prefs.notificationSounds ? playNotificationSound(alert.kind, now) : 'off';
   const chimed = sound === 'played';
@@ -113,7 +139,7 @@ export function announceIncoming(alert: IncomingAlert, now = Date.now()): boolea
   const osAllowed = prefs.browserNotifications && canShowOsNotification();
   if (osAllowed && (backgrounded || sound === 'blocked')) {
     // Our chime couldn't play → let the OS make the noise instead.
-    showOsNotification(alert, sound === 'blocked');
+    showOsNotification(alert, key, sound === 'blocked');
   } else if (sound === 'blocked' && !chimed) {
     showSoundsBlockedHint();
   }
@@ -192,6 +218,5 @@ export function desktopNotificationPermission(): NotificationPermission | 'unsup
 
 /** Test seam. */
 export function __resetAlertsForTests(): void {
-  seen.clear();
-  blockedHintShown = false;
+  retireAlerts();
 }

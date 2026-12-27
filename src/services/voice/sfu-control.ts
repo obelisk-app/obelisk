@@ -17,10 +17,10 @@
  *      with its url, capacity, and which relays it treats as
  *      trusted-author. Cache the newest per pubkey.
  *
- *   2. Publish start - when a user joins a `voice-sfu` channel, build a
+ *   2. On the relay path (direct RPC handles its own startup), build a
  *      kind 25052 `{action:'start',params:…}` event, sign through the
- *      bridge's active signer, and publish to the dex's default relays
- *      AND the SFU's advertised `trusted_relay`(s). The trusted relay's
+ *      room owner's signer, and publish to the room's original relay
+ *      and the SFU's advertised `trusted_relay`(s). The trusted relay's
  *      write-whitelist is the SFU's authorization gate; arrival via
  *      that relay is what flips the SFU's `trusted=true` log line.
  *
@@ -85,7 +85,15 @@ const recentStarts = new Map<string, number>();
  * Operators run one SFU per channel cluster; multi-SFU selection is a
  * post-v0 concern.
  */
-export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | null> {
+export async function pickSfu(channelId?: string, originRelayUrl?: string | null): Promise<SfuAdvertisement | null> {
+  const impl = getBridgeImpl();
+  const guard = impl?.captureSessionGuard?.();
+  const origin = originRelayUrl ?? impl?.currentRelayUrl?.get();
+  const current = () => {
+    guard?.();
+    return !origin || impl?.currentRelayUrl?.get() === origin;
+  };
+  if (!current()) return null;
   const pinnedPubkey = process.env.NEXT_PUBLIC_SFU_PUBKEY;
   const pinnedUrl = process.env.NEXT_PUBLIC_SFU_URL?.trim() || null;
   const pinnedRelays = (process.env.NEXT_PUBLIC_SFU_TRUSTED_RELAYS ?? '')
@@ -100,6 +108,7 @@ export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | nu
       channelId,
       pinnedPubkey ? PIN_COLD_WAIT_WITH_ENV_MS : undefined,
     );
+    if (!current()) return null;
     if (channelPin) {
       return {
         pubkey: channelPin.pubkey,
@@ -134,6 +143,7 @@ export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | nu
   if (pinnedUrl) {
     if (pinnedPubkey) throw new Error('Invalid NEXT_PUBLIC_SFU_PUBKEY');
     const info = await fetchSfuInfo(pinnedUrl);
+    if (!current()) return null;
     return {
       pubkey: info.pubkey, url: info.url, region: info.region, cap: info.cap,
       trustedRelays: pinnedRelays.length ? pinnedRelays : info.trustedRelays,
@@ -144,17 +154,17 @@ export async function pickSfu(channelId?: string): Promise<SfuAdvertisement | nu
   if (advertisementCount() === 0) {
     await new Promise((resolve) => setTimeout(resolve, DISCOVERY_COLD_WAIT_MS));
   }
-  return newestAdvertisement();
+  return current() ? newestAdvertisement() : null;
 }
 
 /**
  * Publish a kind 25052 `start` event addressed to `sfuPubkey` for the
- * given `channelId`. Targets the bridge's default relay set AND the
+ * given `channelId`. Targets the room's original relay and the
  * SFU's advertised trusted-author relays - the latter is what gives the
  * SFU's call-listener `trusted=true` and bypasses the local allow-list.
  *
  * Returns `true` on a successful sign+publish, `false` on rate-limit or
- * any sign/publish failure (caller falls back to mesh silently).
+ * any sign/publish failure. SFU-only rooms surface the failure.
  *
  * `options.force` bypasses the 30 s rate-limit. The supervisor uses
  * this when retrying after the SFU's beacon never arrived and when
@@ -168,10 +178,19 @@ export async function publishSfuStart(
     trustedRelays?: readonly string[];
     params?: SfuStartParams;
     force?: boolean;
+    owner?: string;
+    originRelayUrl?: string | null;
+    active?: () => boolean;
   } = {},
 ): Promise<boolean> {
-  const key = `${channelId}:${sfuPubkey}`;
+  const bridge = getBridgeImpl();
+  const owner = options.owner ?? bridge?.getPublicKey();
+  const origin = options.originRelayUrl ?? bridge?.currentRelayUrl?.get();
+  const guard = bridge?.captureSessionGuard?.();
+  if (!owner) return false;
+  const key = JSON.stringify([owner, origin, channelId, sfuPubkey]);
   const now = Date.now();
+  for (const [slot, time] of recentStarts) if (now - time >= START_RATELIMIT_MS) recentStarts.delete(slot);
   if (!options.force) {
     const last = recentStarts.get(key);
     if (last && now - last < START_RATELIMIT_MS) return false;
@@ -201,11 +220,17 @@ export async function publishSfuStart(
   try {
     await getBridge();
     const impl = getBridgeImpl();
-    if (!impl) {
+    const assertCurrent = () => {
+      guard?.();
+      if (options.active && !options.active()) throw new DOMException('Call ended', 'AbortError');
+    };
+    if (!impl || impl !== bridge || impl.getPublicKey() !== owner || (options.active && !options.active())) {
       recentStarts.delete(key);
       return false;
     }
-    await impl.publishEvent({ kind: KIND_SFU_CONTROL, content, tags }, { extraRelays: [...trustedRelays] });
+    assertCurrent();
+    const extraRelays = Array.from(new Set(origin ? [...trustedRelays, origin] : trustedRelays));
+    await impl.publishEvent({ kind: KIND_SFU_CONTROL, content, tags }, { extraRelays, mode: 'replace', assertCurrent });
     return true;
   } catch (err) {
     recentStarts.delete(key);
@@ -227,11 +252,19 @@ export async function publishSfuStart(
 export async function ensureSfuRoomStarted(
   channelId: string,
   params: SfuStartParams = {},
-  options: { force?: boolean } = {},
+  options: { force?: boolean; signal?: AbortSignal } = {},
 ): Promise<string | null> {
-  const sfu = await pickSfu(channelId);
-  if (!sfu) return null;
+  // Pin before discovery, which may outlive the account that joined.
+  const bridge = getBridgeImpl();
+  const owner = bridge?.getPublicKey();
+  const originRelayUrl = bridge?.currentRelayUrl?.get();
+  if (!owner) return null;
+  const sfu = await pickSfu(channelId, originRelayUrl);
+  if (!sfu || options.signal?.aborted || bridge !== getBridgeImpl() || bridge?.getPublicKey() !== owner) return null;
   const ok = await publishSfuStart(channelId, sfu.pubkey, {
+    owner,
+    originRelayUrl,
+    active: () => !options.signal?.aborted,
     trustedRelays: sfu.trustedRelays,
     params,
     force: options.force === true,

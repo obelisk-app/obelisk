@@ -15,6 +15,7 @@ import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { kindsForFilter, type ContentFilter } from './kinds';
 import { querySocial } from './pool';
 import type { FeedRead } from './feed-query';
+import { queryFollowing } from './following-outboxes';
 import { FEED_PAGE_SIZE, FEED_MAX_NOTES, AUTHORS_PER_FILTER } from '@/constants/social/feed';
 
 export type FeedKind = 'following' | 'global';
@@ -41,12 +42,12 @@ interface PageOptions {
  * own merits: never trust the transport to have applied your filter.
  */
 export function noteMatchesSource(
-  note: Pick<NostrEvent, 'pubkey' | 'kind'>,
+  note: Pick<NostrEvent, 'pubkey' | 'kind'> & Partial<Pick<NostrEvent, 'tags'>>,
   source: { kind: 'following'; authors: readonly string[] } | { kind: 'global' } | { kind: 'profile'; pubkey: string },
   allowedAuthors?: ReadonlySet<string>,
   filter: ContentFilter = 'all',
 ): boolean {
-  if (!kindsForFilter(filter).includes(note.kind)) return false;
+  if (!kindsForFilter(filter).includes(note.kind) || note.tags?.some(tag => tag[0] === 'h')) return false;
   if (source.kind === 'profile') return note.pubkey === source.pubkey;
   if (source.kind === 'following') {
     const allowed = allowedAuthors ?? new Set(source.authors);
@@ -137,10 +138,8 @@ export async function loadGlobalFeed(
 /**
  * Notes from the people you follow.
  *
- * Note this does NOT do per-author outbox (NIP-65) resolution: doing so for a
- * 1000-follow list would mean a thousand kind-10002 lookups and hundreds of
- * sockets. Following reads the configured social relay set; outbox routing is
- * reserved for single-author reads (`loadProfileFeed`) and for publishing.
+ * A rejected broad filter can be retried with a smaller group of authors
+ * whose signed write lists name that same configured relay.
  */
 export async function loadFollowingFeed(
   authors: readonly string[],
@@ -152,9 +151,9 @@ export async function loadFollowingFeed(
     ...baseFilter(limit, opts.until, opts.filter),
     authors: chunk,
   }));
-  const events = await querySocial(filters, {
-    relays: opts.relays, read: opts.read,
-  });
+  const events = opts.read && opts.relays?.length
+    ? await queryFollowing(filters, opts.relays, opts.read)
+    : await querySocial(filters, { relays: opts.relays, read: opts.read });
   // Filter by author AND kind on the way in: see `noteMatchesSource`.
   const allowed = new Set(authors);
   return mergeNotes(
@@ -230,7 +229,11 @@ export async function loadProfileFeed(
   const read = async (relays: readonly string[]) => {
     opts.read?.signal.throwIfAborted();
     if (!relays.length) return null;
-    const events = await querySocial(filters, { relays, read: opts.read });
+    const events = await querySocial(filters, { relays, read: opts.read }).catch(error => {
+      opts.read?.signal.throwIfAborted();
+      opts.read?.onPartial?.(relays, []);
+      throw error;
+    });
     // Fast EOSE may arrive before the transport's batch timer fires.
     if (events.length) opts.read?.onBatch?.(events);
     return events;
@@ -242,7 +245,7 @@ export async function loadProfileFeed(
   opts.read?.signal.throwIfAborted();
   const events = parts.flatMap(part => part.status === 'fulfilled' && part.value ? part.value : []);
   const failure = parts.find(part => part.status === 'rejected');
-  if (failure && !events.length) throw failure.reason;
+  if (failure && !parts.some(part => part.status === 'fulfilled' && part.value !== null)) throw failure.reason;
   return mergeNotes([], filterForSource(events, { kind: 'profile', pubkey }, undefined, opts.filter), limit);
 }
 

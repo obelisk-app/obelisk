@@ -7,7 +7,7 @@
  * the constructor's; the closures read the other modules at call time.
  */
 import type { RelayHub } from '@nostr-wot/relay/hub';
-import { KIND_CONTACT_LIST, KIND_EMOJI_FAVORITES, KIND_EMOJI_SET } from '@/constants/nostr/nip-kinds';
+import { KIND_CONTACT_LIST, KIND_EMOJI_FAVORITES, KIND_EMOJI_SET, KIND_VOICE_PRESENCE } from '@/constants/nostr/nip-kinds';
 import type { NostrSigner as DmNostrSigner } from '@nostr-wot/signers';
 import { subscribePreferences } from '@/services/preferences/preferences';
 import type { BridgeContext } from './context';
@@ -194,8 +194,8 @@ export class BridgeModules {
       getAuthSigner: () => this.signer.getAuthSigner(),
       withBunkerSigner: (operation, opts) => this.bunker.run(operation, opts),
       authAndRepublish: (url, event) => this.authRepublish.run(url, event),
-      onSigned: (event) => this.voicePresence.ingestMeshVoicePresence(event),
       onPublished: (event) => {
+        if (event.kind === KIND_VOICE_PRESENCE) this.voicePresence.ingestMeshVoicePresence(event);
         if (event.kind === KIND_CONTACT_LIST) this.lists.ingestContactList(event);
         if (event.kind === KIND_EMOJI_SET) this.media.ingestMediaPack(event);
         if (event.kind === KIND_EMOJI_FAVORITES) this.media.ingestMediaFavorites(event);

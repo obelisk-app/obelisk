@@ -37,6 +37,7 @@ export class ActiveCallWatcher {
   constructor(
     private readonly channelId: string,
     private readonly handlers: ActiveCallWatcherHandlers,
+    private readonly relayUrl?: string | null,
   ) {}
 
   get running(): boolean {
@@ -60,6 +61,13 @@ export class ActiveCallWatcher {
       }
       if (cancelled) return;
       const realUnsub = bridge.subscribeActiveCallByChannel((byChannel) => {
+        // The bridge clears this map on a relay switch. Neither that empty
+        // snapshot nor a same-named room elsewhere describes our call.
+        if (cancelled) return;
+        if (this.relayUrl && bridge.currentRelayUrl.get() !== this.relayUrl) {
+          this.seenActive = false;
+          return;
+        }
         const entry = byChannel[this.channelId];
         this.handlers.onEntry(entry);
         if (entry && (entry.status === 'active' || entry.status === 'starting')) {
@@ -73,7 +81,7 @@ export class ActiveCallWatcher {
         try { realUnsub(); } catch { /* unsubscribing a sub we are discarding */ }
         return;
       }
-      this.unsub = realUnsub;
+      this.unsub = () => { cancelled = true; realUnsub(); };
     })();
   }
 

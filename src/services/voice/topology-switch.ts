@@ -13,6 +13,7 @@ import type { RoomState } from './room-state';
 
 export interface TopologySwitchDeps {
   channelId: string;
+  originRelayUrl?: string | null;
   room: RoomState;
   mesh: MeshSession;
   sfu: SfuSession;
@@ -51,7 +52,7 @@ export class TopologySwitch {
   async enter(): Promise<'mesh' | 'sfu'> {
     const { channelId, mesh, sfu } = this.deps;
     if (this.expectSfu) {
-      const picked = await pickSfu(channelId).catch((err) => {
+      const picked = await pickSfu(channelId, this.deps.originRelayUrl).catch((err) => {
         console.warn('[voice] pickSfu threw at join', err);
         return null;
       });
@@ -95,11 +96,11 @@ export class TopologySwitch {
       console.log('[voice] topology sfu:', sfuPubkey.slice(0, 8), '-> mesh');
     } else if (expect && !sfu.pubkey) {
       void (async () => {
-        const picked = await pickSfu(channelId).catch((err) => {
+        const picked = await pickSfu(channelId, this.deps.originRelayUrl).catch((err) => {
           console.warn('[voice] pickSfu threw on setExpectSfu', err);
           return null;
         });
-        if (!isJoined()) return;
+        if (!isJoined() || !this.expectSfu) return;
         if (!picked) {
           // Channel just reclassified to voice-sfu but the pinned SFU is
           // unreachable. Surface to the UI; do not silently keep meshing:
@@ -109,7 +110,7 @@ export class TopologySwitch {
           return;
         }
         mesh.exit();
-        await sfu.enter(picked.pubkey, picked);
+        await sfu.enter(picked.pubkey, picked).catch(() => { /* Bootstrap reports the failure to the room. */ });
       })();
     }
   }

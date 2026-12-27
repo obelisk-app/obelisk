@@ -29,6 +29,28 @@ it('loads the exact target before handing off navigation', async () => {
   expect(ensureGroupMessage).toHaveBeenCalledWith(target.channelId, target.id);
 });
 
+it.each(['restricted', 'auth-required'] as const)('refuses even a cached target after %s', async access => {
+  const { bridge, ensureGroupMessage } = setup();
+  bridge.stores.relayAccess.set({ [target.relay]: access });
+  useChatStore.getState().requestMentionJump({ ...target, relay: target.relay + '/' });
+  await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+  expect(ensureGroupMessage).not.toHaveBeenCalled();
+  expect(useChatStore.getState().pendingJump).toBeNull();
+});
+
+it.each(['server', 'channel'])('rechecks %s access when the exact message finishes loading', async scope => {
+  const { bridge, ensureGroupMessage } = setup();
+  ensureGroupMessage.mockImplementation(async () => {
+    if (scope === 'channel') bridge.stores.groups.set([]);
+    else bridge.stores.relayAccess.set({ [target.relay]: 'restricted' });
+    return true;
+  });
+  useChatStore.getState().requestMentionJump(target);
+  await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+  expect(ensureGroupMessage).toHaveBeenCalledOnce();
+  expect(useChatStore.getState().pendingJump).toBeNull();
+});
+
 it('waits for the authorized relay switch and missing metadata before loading the target', async () => {
   const { bridge, switchRelay, fetchGroupMetadata, ensureGroupMessage } = setup();
   bridge.stores.currentRelayUrl.set('wss://other.test');

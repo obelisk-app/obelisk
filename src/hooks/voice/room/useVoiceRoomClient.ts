@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import { VoiceClient, type RemoteTrack } from '@/services/voice/client';
 import { setActiveVoiceClient, getActiveVoiceClient } from '@/services/voice/active-client';
+import { ownedVoiceStoreSink } from '@/services/voice/ui-sink';
 import type { VoiceSigner } from '@/constants/voice/client';
 import type { ActiveCallInfo } from '@/services/nostr-bridge';
 import { useVoiceStore } from '@/store/voice';
@@ -23,6 +24,7 @@ import { voiceErrorCode, type VoiceErrorCode } from '@/utils/voice/errors';
 import type { AuthGate } from './useVoiceRoomGate';
 import { useSfuSupervisor } from './useSfuSupervisor';
 import {
+  detachRoomView,
   hydrateFromClient,
   makeRoomEvents,
   resetRoomState,
@@ -55,6 +57,7 @@ export interface VoiceRoomClientState {
 
 export function useVoiceRoomClient({
   channelId,
+  selfPubkey,
   clientRef,
   gate,
   expectSfu,
@@ -64,6 +67,7 @@ export function useVoiceRoomClient({
   setError,
 }: {
   channelId: string;
+  selfPubkey: string;
   clientRef: MutableRefObject<VoiceClient | null>;
   gate: AuthGate;
   expectSfu: boolean;
@@ -77,12 +81,24 @@ export function useVoiceRoomClient({
   const [peerConnectionStates, setPeerConnectionStates] = useState<Record<string, RTCPeerConnectionState>>({});
   const [local, setLocal] = useState<LocalTrackFlags>(NO_LOCAL);
   const [localVideo, setLocalVideo] = useState<LocalVideoTracks>(NO_LOCAL_VIDEO);
-  const [joinedChannelId, setJoinedChannelId] = useState<string | null>(() => {
+  const roomKey = JSON.stringify([selfPubkey, currentRelayUrl, channelId]);
+  // A previous click does not authorize a fresh join when returning to a
+  // room. Restore the actual client and its host as a single decision before
+  // any effects can act on the previous room's selection.
+  const restore = () => {
     const c = getActiveVoiceClient();
-    return c && c.isJoined() ? c.channelId : null;
-  });
-  const joined = joinedChannelId === channelId;
-  const [browserHost, setBrowserHost] = useState<string | undefined>(() => getActiveVoiceClient()?.getBrowserHost?.());
+    const here = !!c && c.selfPubkey === selfPubkey && c.channelId === channelId && c.originRelayUrl === currentRelayUrl && c.isJoined();
+    return { roomKey, joined: here, browserHost: here ? c.getBrowserHost() : undefined };
+  };
+  const [selection, setSelection] = useState(restore);
+  if (selection.roomKey !== roomKey) {
+    setSelection(restore());
+    setError(null);
+  }
+  const { joined, browserHost } = selection;
+  const clearSelection = useCallback(() => {
+    setSelection(prev => prev.roomKey === roomKey ? { roomKey, joined: false, browserHost: undefined } : prev);
+  }, [roomKey]);
 
   const [sfuStatus, setSfuStatus] = useState<SfuStatus>('na');
   /**
@@ -113,13 +129,14 @@ export function useVoiceRoomClient({
     let cancelled = false;
     const store = useVoiceStore.getState();
     store.setError(null);
+    setError(null);
     const events = makeRoomEvents({
       ...sinks,
       expectSfu,
       setSfuStatus,
       bumpRepublish: () => setSfuRepublishCounter((n) => n + 1),
       setError,
-      isCancelled: () => cancelled,
+      isCancelled: () => cancelled || getActiveVoiceClient() !== client,
       readLocalVideo: () => {
         const tracks = (clientRef.current ?? getActiveVoiceClient())?.getLocalTracks();
         return tracks ? { camera: tracks.camera, screen: tracks.screen } : NO_LOCAL_VIDEO;
@@ -127,36 +144,15 @@ export function useVoiceRoomClient({
     });
 
     const existing = getActiveVoiceClient();
+    const reuse = existing && existing.selfPubkey === selfPubkey && existing.channelId === channelId && existing.originRelayUrl === currentRelayUrl
+      && existing.getBrowserHost() === browserHost && existing.isJoined() ? existing : null;
+    let client: VoiceClient | null = null;
     events.onLeft = () => {
-      if (cancelled || !clientRef.current || getActiveVoiceClient() !== clientRef.current || clientRef.current.isJoined()) return;
+      if (cancelled || !client || getActiveVoiceClient() !== client || client.isJoined()) return;
       setActiveVoiceClient(null);
       useVoiceStore.getState().leaveVoice();
-      setJoinedChannelId(null);
+      clearSelection();
     };
-    if (existing && existing.channelId === channelId && existing.isJoined()) {
-      existing.setEvents(events);
-      // Reapply expected-topology so a channel-kind reclassification
-      // mid-call (admin republished kind 39000 with/without
-      // ["t","voice-sfu"]) flips the live client immediately.
-      existing.setExpectSfu(expectSfu);
-      if (activeCall?.mode === 'mesh') {
-        existing.setPassiveParticipantHints(activeCall.participantPubkeys ?? []);
-      } else {
-        existing.setPassiveParticipantHints([]);
-      }
-      clientRef.current = existing;
-      hydrateFromClient(existing, sinks);
-      const s = useVoiceStore.getState();
-      s.setVoiceChannel(channelId, currentRelayUrl);
-      s.setConnecting(false);
-      return () => {
-        cancelled = true;
-        if (clientRef.current === existing) {
-          existing.setEvents({});
-          clientRef.current = null;
-        }
-      };
-    }
 
     // Hand off the prior client's leave promise into the async IIFE so we
     // can await it BEFORE constructing the next VoiceClient. Pre-fix the
@@ -166,13 +162,15 @@ export function useVoiceRoomClient({
     // holding the old peer entry for the prior room, doubling everyone's
     // beacon-discovery roster work and (in the worst case) leaving stale
     // peer entries until the empty-grace / RTP reaper caught up.
-    const priorLeave = (existing && existing.channelId !== channelId)
+    const priorLeave = (existing && !reuse)
       ? existing.leave()
       : null;
-    if (priorLeave) setActiveVoiceClient(null);
+    if (priorLeave) {
+      setActiveVoiceClient(null);
+      store.leaveVoice();
+    }
 
-    store.setConnecting(true);
-    let client: VoiceClient | null = null;
+    if (!reuse) store.setConnecting(true);
 
     (async () => {
       try {
@@ -185,9 +183,9 @@ export function useVoiceRoomClient({
             priorLeave.catch(() => undefined),
             new Promise<void>((r) => setTimeout(r, 800)),
           ]);
-          if (cancelled) return;
+          if (cancelled || getActiveVoiceClient()) return;
         }
-        client = new VoiceClient(channelId, {
+        client = reuse ?? new VoiceClient(channelId, {
           browserHost,
           members: gate.members,
           admins: gate.admins,
@@ -195,14 +193,19 @@ export function useVoiceRoomClient({
           expectSfu: expectSfu,
           signer: loginMethod ?? 'nsec',
           originRelayUrl: currentRelayUrl,
+          uiSink: ownedVoiceStoreSink(() => client !== null && getActiveVoiceClient() === client),
           events,
         });
         clientRef.current = client;
-        setActiveVoiceClient(client);
-        if (activeCall?.mode === 'mesh') {
-          client.setPassiveParticipantHints(activeCall.participantPubkeys ?? []);
-        }
+        if (reuse) {
+          client.setEvents(events);
+          client.setExpectSfu(expectSfu);
+          hydrateFromClient(client, sinks);
+        } else setActiveVoiceClient(client);
+        client.setPassiveParticipantHints(activeCall?.mode === 'mesh' && !browserHost ? activeCall.participantPubkeys ?? [] : []);
         await client.join();
+        if (!client.isJoined() || getActiveVoiceClient() !== client) return;
+        if (!cancelled && expectSfu && client.getSfuPubkey?.()) setSfuStatus('connected');
         // The store describes the client, not this component. Even if this
         // effect was cancelled while the relay answered (the user opened
         // another channel), the call is live and registered as the active
@@ -210,19 +213,23 @@ export function useVoiceRoomClient({
         const s = useVoiceStore.getState();
         s.setVoiceChannel(channelId, currentRelayUrl);
         s.setConnecting(false);
-        if (cancelled) return;
       } catch (e) {
+        const code = voiceErrorCode(e, 'join');
         if (client) {
           await client.leave().catch((leaveErr) => {
             console.warn('[voice] leave after a failed join threw', leaveErr);
           });
-          if (getActiveVoiceClient() === client) setActiveVoiceClient(null);
+          const active = getActiveVoiceClient();
+          if (active && active !== client) return;
+          if (active === client) {
+            setActiveVoiceClient(null);
+            useVoiceStore.getState().leaveVoice();
+          }
           if (clientRef.current === client) clientRef.current = null;
         }
-        console.warn('[voice] join failed', e);
-        const code = voiceErrorCode(e, 'join');
+        console.warn('[voice] join failed', code);
         if (!cancelled) {
-          setJoinedChannelId(null);
+          clearSelection();
           setError(code);
           useVoiceStore.getState().setError(code);
           useVoiceStore.getState().setConnecting(false);
@@ -232,13 +239,14 @@ export function useVoiceRoomClient({
 
     return () => {
       cancelled = true;
-      if (clientRef.current) {
-        clientRef.current.setEvents({});
+      if (client && clientRef.current === client) {
+        detachRoomView(client);
         clientRef.current = null;
       }
+      if (!client && priorLeave && !getActiveVoiceClient()) useVoiceStore.getState().leaveVoice();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gate.phase, channelId, joined, expectSfu, loginMethod, browserHost]);
+  }, [gate.phase, channelId, selfPubkey, currentRelayUrl, joined, expectSfu, loginMethod, browserHost]);
 
   // Feed the joined mesh client with the same passive live-call roster used
   // by the pre-join UI. This gives mesh bootstrap a second source when an
@@ -246,14 +254,14 @@ export function useVoiceRoomClient({
   // has already seen it.
   useEffect(() => {
     const c = clientRef.current ?? getActiveVoiceClient();
-    if (!joined || !c || c.channelId !== channelId) return;
+    if (!joined || !c || c.selfPubkey !== selfPubkey || c.channelId !== channelId || c.originRelayUrl !== currentRelayUrl) return;
     if (typeof c.setPassiveParticipantHints !== 'function') return;
-    if (activeCall?.mode === 'mesh') {
+    if (activeCall?.mode === 'mesh' && !c.getBrowserHost()) {
       c.setPassiveParticipantHints(activeCall.participantPubkeys ?? []);
     } else {
       c.setPassiveParticipantHints([]);
     }
-  }, [joined, channelId, activeCall?.mode, activeCall?.participantPubkeys, clientRef]);
+  }, [joined, channelId, selfPubkey, currentRelayUrl, activeCall?.mode, activeCall?.participantPubkeys, clientRef]);
 
   // Mirror channel-kind reclassifications into the running voice client.
   // If the admin republishes kind 39000 toggling ["t","voice-sfu"] while
@@ -262,12 +270,12 @@ export function useVoiceRoomClient({
   // the client: setExpectSfu tears down one topology and enters the other.
   useEffect(() => {
     const c = clientRef.current ?? getActiveVoiceClient();
-    if (!c || c.channelId !== channelId) return;
+    if (!joined || !c || c.selfPubkey !== selfPubkey || c.channelId !== channelId || c.originRelayUrl !== currentRelayUrl) return;
     c.setExpectSfu(expectSfu);
-  }, [expectSfu, channelId, clientRef]);
+  }, [joined, expectSfu, channelId, selfPubkey, currentRelayUrl, clientRef]);
 
   useSfuSupervisor({
-    active: gate.phase === 'ready' && joined,
+    active: gate.phase === 'ready' && joined && sfuStatus !== 'connected',
     expectSfu,
     channelId,
     republishCounter: sfuRepublishCounter,
@@ -275,8 +283,13 @@ export function useVoiceRoomClient({
   });
 
   const leave = useCallback(async () => {
-    const c = clientRef.current ?? getActiveVoiceClient();
+    const c = clientRef.current;
     clientRef.current = null;
+    clearSelection();
+    if (getActiveVoiceClient() !== c) return;
+    setActiveVoiceClient(null);
+    useVoiceStore.getState().leaveVoice();
+    resetRoomState(sinks);
     try {
       if (c) await c.leave();
     } catch (err) {
@@ -285,28 +298,25 @@ export function useVoiceRoomClient({
       // a Leave button that does nothing.
       console.warn('[voice] leave failed; the call was dropped locally anyway', err);
     }
-    setActiveVoiceClient(null);
-    useVoiceStore.getState().leaveVoice();
-    setJoinedChannelId(null);
-    resetRoomState(sinks);
-  }, [clientRef, sinks]);
+  }, [clientRef, sinks, clearSelection]);
 
   // Mirror externally-driven hangups (e.g. the VoiceStatusBar leave button)
   // back into local state so the room flips to the "Join voice channel"
   // landing instead of staying on a stale connected view.
   useEffect(() => {
     const unsub = useVoiceStore.subscribe((state, prev) => {
-      if (prev.currentVoiceChannelId === channelId && state.currentVoiceChannelId !== channelId) {
+      if (prev.currentVoiceChannelId === channelId && prev.currentVoiceRelayUrl === currentRelayUrl &&
+          (state.currentVoiceChannelId !== channelId || state.currentVoiceRelayUrl !== currentRelayUrl)) {
         clientRef.current = null;
-        setJoinedChannelId(null);
+        clearSelection();
         resetRoomState(sinks);
       }
     });
     return unsub;
-  }, [channelId, clientRef, sinks]);
+  }, [channelId, currentRelayUrl, clientRef, sinks, clearSelection]);
 
-  const join = useCallback(() => { setBrowserHost(undefined); setJoinedChannelId(channelId); }, [channelId]);
-  const joinHosted = useCallback((host: string) => { setBrowserHost(host); setJoinedChannelId(channelId); }, [channelId]);
+  const join = useCallback(() => setSelection({ roomKey, joined: true, browserHost: undefined }), [roomKey]);
+  const joinHosted = useCallback((host: string) => setSelection({ roomKey, joined: true, browserHost: host }), [roomKey]);
 
   return { joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus };
 }

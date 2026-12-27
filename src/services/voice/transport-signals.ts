@@ -102,12 +102,13 @@ export async function subscribeSignals(
         pushVoiceDebug({ kind: 'signal-dropped', reason: 'self' });
         return;
       }
-      if (!ev.tags.some((t) => t[0] === 'e' && t[1] === channelId)) {
+      const channels = ev.tags.filter((t) => t[0] === 'e');
+      if (channels.length !== 1 || channels[0][1] !== channelId) {
         pushVoiceDebug({ kind: 'signal-dropped', reason: 'wrong-channel', peer: ev.pubkey });
         return;
       }
-      const targets = ev.tags.filter((t) => t[0] === 'p').map((t) => t[1]);
-      if (targets.length > 0 && !targets.includes(selfPubkey)) {
+      const targets = ev.tags.filter((t) => t[0] === 'p');
+      if (targets.length !== 1 || targets[0][1] !== selfPubkey) {
         pushVoiceDebug({ kind: 'signal-dropped', reason: 'not-for-me', peer: ev.pubkey });
         return;
       }

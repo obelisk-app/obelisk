@@ -65,6 +65,16 @@ export default function VoiceRoom({ channelId, channelName, chatSlot, isChatOpen
     );
   }
 
+  if (vm.joining) {
+    return (
+      <CenteredPanel>
+        <Spinner />
+        <div className="mt-3 text-sm text-neutral-300">{t('voice.quality.connecting')}</div>
+        <Button variant="pillSecondary" size="sm" className="mt-6" onClick={vm.leave}>{t('common.cancel')}</Button>
+      </CenteredPanel>
+    );
+  }
+
   if (!vm.joined) {
     return (
       <JoinLanding

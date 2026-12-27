@@ -142,7 +142,7 @@ Channel moderation v1: [permission guide](docs/features/channel-permissions.md).
 | Mention pings | Active relay (per-channel streams for the active channel plus at most 8 others, one relay-wide live kind 9 REQ and bounded `#p` history), plus the background watch below |
 | DMs (kind 1059 gift wraps, kind 4) and DM read-state | The user's NIP-65 relays and kind-10050 inbox |
 | Gift wrap publish | The recipient's kind-10050 inbox, else their NIP-65 read relays, else the active relay; never a union. Gift wraps publish with `authMode: 'last-resort'`. See [docs/features/dm-metadata-privacy.md](docs/features/dm-metadata-privacy.md) |
-| Voice signalling (kinds 20078, 25050, 31313, 31314) | Mesh: pinned to the relay the call was joined on, while you browse elsewhere. SFU RPC: the SFU's trusted relays as well. See [docs/features/voice/mesh-protocol.md](docs/features/voice/mesh-protocol.md) |
+| Voice signalling (kinds 20078, 25050, 25052, 31313, 31314) | Mesh and browser hosting stay on the original relay. SFU prefers direct RPC; the relay path pins control to the origin plus the SFU's trusted relays and RPC to the origin plus its general relays. See [docs/features/voice/README.md](docs/features/voice/README.md) |
 | DM call negotiation (kind 25050) | `preferences.callRelays`, under the call's own never-auth identity on the hub. See [docs/features/voice/dm-calls.md](docs/features/voice/dm-calls.md) |
 | Social feeds and profiles | `preferences.socialRelays`, never the group relay. See [docs/features/social-feeds.md](docs/features/social-feeds.md) |
 

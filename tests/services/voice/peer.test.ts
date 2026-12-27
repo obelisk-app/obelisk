@@ -82,6 +82,164 @@ function makePeer(overrides: Partial<ConstructorParameters<typeof Peer>[0]> = {}
 }
 
 describe('Peer simple-peer adapter', () => {
+  it.each(['pc-first', 'channel-first'])('answers on the open hosted channel while the ICE indicator is still new (%s)', async order => {
+    const ready = vi.fn();
+    const { peer, simple, sent } = makePeer({ control: {
+      selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [], onMediaReady: ready,
+    } });
+    const pc = webrtc.pcs().at(-1)!;
+    const channel = pc.createDataChannel('obelisk-control');
+    Object.assign(simple, { _channel: channel });
+    pc.dispatchEvent('datachannel', { channel });
+    if (order === 'pc-first') pc.forceState('connected');
+    else await Promise.resolve();
+    expect(simple.sent).toHaveLength(0);
+    simple.emit('data', JSON.stringify({ type: 'hello', peers: [], signalTransport: 1 }));
+    expect(ready).not.toHaveBeenCalled();
+    if (order === 'pc-first') await Promise.resolve();
+    else pc.forceState('connected');
+    expect(simple.connected).toBe(false);
+    expect(peer.isControlOpen()).toBe(true);
+    expect(ready).toHaveBeenCalledTimes(1);
+    simple.emit('data', JSON.stringify({ type: 'ping', ts: 1 }));
+    await peer.setLocalTrack('audio', new FakeMediaStreamTrack('audio') as unknown as MediaStreamTrack);
+    expect(sent).toHaveLength(0);
+    simple.connected = true;
+    simple.emit('connect');
+    expect(simple.sent.map(v => JSON.parse(String(v)).type)).toEqual(['hello', 'pong', 'signal']);
+    expect(ready).toHaveBeenCalledTimes(1);
+    peer.close();
+  });
+
+  it('retires removed audio even if its receiver remains live and ignores the previous stream after reuse', () => {
+    const { peer, simple, events } = makePeer();
+    const mic = new FakeMediaStreamTrack('audio');
+    const old = new EventTarget(), current = new EventTarget();
+    const drop = (stream: EventTarget) => stream.dispatchEvent(Object.assign(new Event('removetrack'), { track: mic }));
+    simple.emit('track', mic, old);
+    simple.emit('track', mic, current);
+    drop(old);
+    expect(events.onRemoteTrackEnded).not.toHaveBeenCalled();
+    drop(current);
+    expect(mic.readyState).toBe('live');
+    expect(events.onRemoteTrackEnded).toHaveBeenCalledExactlyOnceWith(mic.id);
+    mic.stop();
+    expect(events.onRemoteTrackEnded).toHaveBeenCalledTimes(1);
+    peer.close();
+  });
+
+  it('checks incoming packets at the heartbeat deadline when the periodic stats timer was suspended', async () => {
+    vi.useFakeTimers();
+    const dead = vi.fn();
+    const { peer, simple } = makePeer({
+      control: { selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [] },
+      events: { onRemoteTrack: vi.fn(), onRemoteTrackEnded: vi.fn(), onConnectionStateChange: vi.fn(),
+        onPeerDead: dead, onQualitySample: vi.fn() },
+    });
+    const pc = webrtc.pcs().at(-1)!;
+    const audio = { type: 'inbound-rtp', packetsReceived: 20 };
+    pc.fakeStats.set('audio', audio);
+    simple.connected = true;
+    const intervals = vi.spyOn(globalThis, 'setInterval');
+    pc.forceState('connected');
+    const timer = intervals.mock.results[0].value;
+    intervals.mockRestore();
+    simple.emit('connect');
+    await vi.advanceTimersByTimeAsync(2100);
+    clearInterval(timer);
+    audio.packetsReceived += 700;
+    await vi.advanceTimersByTimeAsync(DEAD_PEER_TIMEOUT_MS - 2100);
+    expect(dead).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(DEAD_PEER_TIMEOUT_MS);
+    expect(dead).toHaveBeenCalledExactlyOnceWith('heartbeat-lost');
+    peer.close();
+  });
+
+  it.each(['stalled', 'resumed', 'closed'])('bounds the last packet check when the link is %s', async mode => {
+    vi.useFakeTimers();
+    const dead = vi.fn();
+    const { peer, simple } = makePeer({
+      control: { selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [] },
+      events: { onRemoteTrack: vi.fn(), onRemoteTrackEnded: vi.fn(), onConnectionStateChange: vi.fn(),
+        onPeerDead: dead, onQualitySample: vi.fn() },
+    });
+    const pc = webrtc.pcs().at(-1)!;
+    let release!: () => void;
+    const barrier = new Promise<void>(resolve => { release = resolve; });
+    pc.getStats = async () => { await barrier; return pc.fakeStats; };
+    simple.connected = true;
+    pc.forceState('connected');
+    simple.emit('connect');
+    await vi.advanceTimersByTimeAsync(DEAD_PEER_TIMEOUT_MS + 500);
+    expect(dead).not.toHaveBeenCalled();
+    if (mode === 'resumed') simple.emit('data', JSON.stringify({ type: 'pong', echoTs: Date.now() }));
+    if (mode === 'closed') peer.close();
+    await vi.advanceTimersByTimeAsync(250);
+    release();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dead).toHaveBeenCalledTimes(mode === 'stalled' ? 1 : 0);
+    peer.close();
+  });
+
+  it.each([true, false])('waits for both hellos before attaching hosted media once (remote first: %s)', async remoteFirst => {
+    const ready = vi.fn();
+    const { peer, simple, sent } = makePeer({ control: {
+      selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [], onMediaReady: ready,
+    } });
+    const mic = new FakeMediaStreamTrack('audio') as unknown as MediaStreamTrack;
+    const hello = () => simple.emit('data', JSON.stringify({ type: 'hello', peers: [], signalTransport: 1 }));
+    const connect = () => { simple.connected = true; simple.emit('connect'); };
+    const attach = () => peer.setLocalTrack('audio', mic);
+    ready.mockImplementation(attach);
+    (remoteFirst ? hello : connect)();
+    await attach();
+    expect(ready).not.toHaveBeenCalled();
+    expect(peer.pc.getSenders()).toHaveLength(0);
+    (remoteFirst ? connect : hello)();
+    hello();
+    expect(ready).toHaveBeenCalledTimes(1);
+    await ready.mock.results[0].value;
+    expect(sent).toHaveLength(0);
+    expect(simple.sent.map(v => JSON.parse(String(v)).type)).toEqual(['hello', 'signal']);
+    expect(peer.pc.getSenders().map(s => s.track)).toEqual([mic]);
+    peer.close();
+  });
+
+  it('allows a legacy peer after the control grace period and cancels a retired peer', async () => {
+    vi.useFakeTimers();
+    const ready = vi.fn();
+    const control = { selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [], onMediaReady: ready };
+    const retired = makePeer({ control });
+    const current = makePeer({ control });
+    await vi.advanceTimersByTimeAsync(1900);
+    for (const p of [retired, current]) { p.simple.connected = true; p.simple.emit('connect'); }
+    retired.peer.close({ notifyRemote: false });
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(ready).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ready).toHaveBeenCalledTimes(1);
+    await current.peer.setLocalTrack('audio', new FakeMediaStreamTrack('audio') as unknown as MediaStreamTrack);
+    expect(current.sent.map(x => x.type)).toEqual(['trackinfo']);
+    current.peer.close();
+  });
+
+  it('matches a forwarded screen by stream when Chrome keeps the previous receiver track id', async () => {
+    const { peer, events, simple } = makePeer();
+    const track = new FakeMediaStreamTrack('video');
+    const stream = { id: 'second-stream' };
+    const originPubkey = 'c'.repeat(64);
+    await peer.handleSignal({ type: 'trackinfo', seq: 1, sessionId: 'host', trackInfo: { trackId: track.id, kind: 'camera' } });
+    await peer.handleSignal({ type: 'trackinfo', seq: 2, sessionId: 'host', trackInfo: {
+      trackId: 'forwarded', streamId: stream.id, kind: 'screen', originPubkey,
+    } });
+    simple.emit('track', track, stream);
+    expect(events.onRemoteTrack).toHaveBeenCalledWith(track, stream, 'screen', originPubkey);
+    const legacy = { id: 'legacy' };
+    simple.emit('track', track, legacy);
+    expect(events.onRemoteTrack).toHaveBeenLastCalledWith(track, legacy, 'camera', undefined);
+    peer.close();
+  });
+
   it('uses the lexicographic polite role as simple-peer initiator selection', () => {
     const impolite = makePeer();
     expect(impolite.simple.initiator).toBe(true);
@@ -129,7 +287,7 @@ describe('Peer simple-peer adapter', () => {
 
     expect(sent).toContainEqual(expect.objectContaining({
       type: 'trackinfo',
-      trackInfo: { trackId: camera.id, kind: 'camera' },
+      trackInfo: expect.objectContaining({ trackId: camera.id, kind: 'camera' }),
     }));
     const params = peer.pc.getSenders()[0].getParameters();
     expect(params.encodings?.[0].maxBitrate).toBe(1_000_000);
@@ -184,6 +342,35 @@ describe('Peer simple-peer adapter', () => {
 
     expect(onPeerDead).toHaveBeenCalledWith('heartbeat-lost');
     peer.close();
+  });
+
+  it('preserves active media during a control gap and detects a frozen RTP counter', async () => {
+    vi.useFakeTimers();
+    const quality = vi.fn(), dead = vi.fn();
+    const { peer, simple } = makePeer({
+      control: { selfBuild: 'test', metrics: emptyVoiceMetrics(), getCurrentPeers: () => [] },
+      events: { onRemoteTrack: vi.fn(), onRemoteTrackEnded: vi.fn(), onConnectionStateChange: vi.fn(),
+        onPeerDead: dead, onQualitySample: quality },
+    });
+    const pc = webrtc.pcs().at(-1)!;
+    const audio = { type: 'inbound-rtp', packetsReceived: 0 };
+    pc.fakeStats.set('audio', audio);
+    simple.connected = true;
+    pc.forceState('connected');
+    simple.emit('connect');
+    for (let n = 0; n < 12; n++) {
+      audio.packetsReceived += 100;
+      await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(dead).not.toHaveBeenCalled();
+    pc.forceState('disconnected');
+    pc.forceState('connected');
+    await vi.advanceTimersByTimeAsync(DEAD_PEER_TIMEOUT_MS);
+    expect(dead).toHaveBeenCalledExactlyOnceWith('heartbeat-lost');
+    expect(quality).toHaveBeenCalledTimes(22);
+    peer.close();
+    await vi.advanceTimersByTimeAsync(DEAD_PEER_TIMEOUT_MS);
+    expect(quality).toHaveBeenCalledTimes(22);
   });
 
   it('publishes a relay bye and destroys the library peer once', async () => {

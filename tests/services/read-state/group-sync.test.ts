@@ -6,7 +6,7 @@ import { registerBridge, unregisterBridge } from '@/services/nostr-bridge/facade
 import type { BridgeImpl } from '@/services/nostr-bridge/facade/client';
 import { startGroupReads } from '@/services/read-state/group-sync';
 import { ensureReadStateAccount } from '@/services/read-state/account-stores';
-import { applyGroupReads, localGroupReads, reserveReadSlot } from '@/services/read-state/group-snapshot';
+import { acknowledgeReadSlot, applyGroupReads, localGroupReads, reserveReadSlot } from '@/services/read-state/group-snapshot';
 import { parseGroupReads, joinReads, pingReadIds, validReadEvent, type GroupReads } from '@/schemas/read-state/group-reads';
 import { useGroupSync } from '@/store/read-state/group-sync';
 import { useReadStateStore } from '@/store/read-state';
@@ -44,6 +44,9 @@ function discover(...ids: string[]) {
 let stop: (() => void) | undefined;
 let url = relay;
 beforeEach(() => {
+  // The V1 import also seeds bridgeCache. Its relay cursor must not carry
+  // over to an unrelated login/approval scenario.
+  localStorage.clear();
   vi.stubGlobal('indexedDB', new IDBFactory());
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   url = relay;
@@ -113,7 +116,7 @@ it('joins Android V2 snapshots deterministically, discarding invalid picks indep
   expect(parse({ '👨‍👩‍👧': 1000, '🇦🇷': 2000, '👍🏽': 3000 }).recent).toEqual({ '👍🏽': 3000, '🇦🇷': 2000, '👨‍👩‍👧': 1000 });
 });
 
-it('holds the first number only until receipts are applied, for at most half a second', async () => {
+it('shows the first number after receipts are applied or half a second of silence', async () => {
   start();
   expect(useGroupSync.getState().awaitingInitialReads).toBe(true);
   const [, receive, opts] = subscribe.mock.calls[0];
@@ -127,6 +130,25 @@ it('holds the first number only until receipts are applied, for at most half a s
   stop?.();start();
   useReadStateStore.getState().setGroupSync(relay, false);
   expect(useGroupSync.getState().awaitingInitialReads).toBe(false);
+});
+
+it.each([350, 1700])('waits for a known receipt at the signer, bounded at 1500 ms (delay %i)', async delay => {
+  vi.spyOn(signer, 'nip44Decrypt').mockImplementationOnce(async (_peer, ciphertext) => {
+    await new Promise(resolve => setTimeout(resolve, delay));
+    return nip44.decrypt(ciphertext, secret);
+  });
+  start(false);
+  subscribe.mock.calls[0][2].onEose();
+  const [, receive, opts] = subscribe.mock.calls[1];
+  await vi.advanceTimersByTimeAsync(390);
+  receive(fromPhone()); opts.onEose();
+  await vi.advanceTimersByTimeAsync(115);
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(true);
+  await vi.advanceTimersByTimeAsync(Math.min(delay + 390, 1500) - 505);
+  expect(useGroupSync.getState().awaitingInitialReads).toBe(false);
+  await reschedule();
+  expect(useReadStateStore.getState().channelReads[key]).toEqual({ [a]: 120000 });
+  expect(publish).not.toHaveBeenCalled();
 });
 
 it('keeps the subscription and signer while discovering groups and applies only known channels', async () => {
@@ -283,6 +305,77 @@ it('retries unacknowledged reads on restart with the same slot and a newer event
   expect(first.tags).toEqual(second.tags);expect(second.created_at).toBeGreaterThan(first.created_at);
 });
 
+it.each([true, false])('rechecks after a competing tab publishes, with relay echo=%s', async echo => {
+  let available = false;
+  const request = vi.fn(async (_name: string, options: LockOptions, run: LockGrantedCallback<void>) => {
+    expect(options.ifAvailable).toBe(true);
+    await run(available ? {} as Lock : null);
+  });
+  vi.stubGlobal('navigator', { locks: { request } });
+  start();
+  const [, receive, opts] = subscribe.mock.calls[0];
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000, [a]);
+  opts.onEose();
+  await vi.advanceTimersByTimeAsync(410);
+  expect(request).toHaveBeenCalledOnce();
+  expect(publish).not.toHaveBeenCalled();
+  expect(useGroupSync.getState().status).not.toBe('synced');
+  if (echo) receive(fromPhone());
+  available = true;
+  await reschedule();
+  expect(publish).toHaveBeenCalledTimes(echo ? 0 : 1);
+});
+
+it('uses a concurrent tab’s OK without relay echo but still signs new progress', async () => {
+  start();
+  const other = await reserveReadSlot(owner, base, new Map());
+  await acknowledgeReadSlot(owner, other);
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000, [a]);
+  subscribe.mock.calls[0][2].onEose();
+  await reschedule();
+  expect(publish).not.toHaveBeenCalled();
+  useReadStateStore.getState().readChannelRows(key, { [b]: 120000 }, 120000, [b]);
+  await reschedule();
+  expect(publish).toHaveBeenCalledOnce();
+  const event = publish.mock.calls[0][0];
+  expect(JSON.parse(nip44.decrypt(event.content, secret)).seen).toEqual({ [a]: 120, [b]: 120 });
+});
+
+it('ignores late OK for an older reservation and does not reuse OK across fresh subscriptions', async () => {
+  const pending = await reserveReadSlot(owner, base, new Map());
+  const newer = await reserveReadSlot(owner, base, new Map());
+  await acknowledgeReadSlot(owner, pending);
+  const retry = await reserveReadSlot(owner, base, new Map(), 0);
+  expect(retry.created).toBeGreaterThan(newer.created);
+  expect(retry.acknowledgedAt).toBeUndefined();
+  await acknowledgeReadSlot(owner, retry);
+  const fresh = await reserveReadSlot(owner, base, new Map(), Date.now() + 1);
+  expect(fresh.acknowledgedAt).toBeUndefined();
+});
+
+it('releases the browser lock when a pending signer is abandoned and discards the late result', async () => {
+  const released = vi.fn();
+  const request = vi.fn(async (_name: string, _options: LockOptions, run: LockGrantedCallback<void>) => {
+    try { await run({} as Lock); } finally { released(); }
+  });
+  vi.stubGlobal('navigator', { locks: { request } });
+  let resolve!: (content: string) => void;
+  const pending = new Promise<string>(done => { resolve = done; });
+  const encrypt = vi.spyOn(signer, 'nip44Encrypt').mockReturnValueOnce(pending);
+  start();
+  useReadStateStore.getState().readChannelRows(key, { [a]: 120000 }, 120000, [a]);
+  subscribe.mock.calls[0][2].onEose();
+  await reschedule();
+  expect(encrypt).toHaveBeenCalledOnce();
+  expect(released).not.toHaveBeenCalled();
+  useReadStateStore.getState().setGroupSync(relay, false);
+  await reschedule();
+  expect(released).toHaveBeenCalledOnce();
+  resolve(nip44.encrypt(JSON.stringify(base), secret));
+  await reschedule();
+  expect(publish).not.toHaveBeenCalled();
+});
+
 it('serializes concurrent tabs, isolates accounts and uses deterministic tie breaking', async () => {
   const other = { ...base, seen: { [b]: 120 }, marked: 0 };
   const slots = await Promise.all([base, other].map(v => reserveReadSlot(owner, v, new Map())));
@@ -349,6 +442,28 @@ it('pauses queued prompts on external rejection across remounts until an explici
   subscribe.mock.calls[2][2].onEose();subscribe.mock.calls[3][1](fromPhone());subscribe.mock.calls[3][2].onEose();
   await reschedule();expect(open).toHaveBeenCalledTimes(2);
   expect(useGroupSync.getState().status).toBe('synced');
+});
+
+it.each(['denied', 'allowed', 'disabled'])('respects pending NIP-07 approval through an online event: %s', async outcome => {
+  let finish!: () => void;
+  const open = vi.spyOn(signer, 'nip44Decrypt').mockImplementationOnce((_peer, content) => new Promise((resolve, reject) => {
+    finish = () => outcome === 'allowed' ? resolve(nip44.decrypt(content, secret)) : reject(new Error('denied'));
+  }));
+  start(false);
+  subscribe.mock.calls[0][2].onEose();
+  subscribe.mock.calls[1][1](fromPhone()); subscribe.mock.calls[1][2].onEose();
+  await vi.advanceTimersByTimeAsync(10);
+  window.dispatchEvent(new Event('online'));
+  subscribe.mock.calls[2][2].onEose();
+  subscribe.mock.calls[3][1](fromPhone({ ...base, before: 175 })); subscribe.mock.calls[3][2].onEose();
+  if (outcome === 'disabled') useReadStateStore.getState().setGroupSync(relay, false);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(open).toHaveBeenCalledOnce();
+  finish(); await reschedule();
+  expect(open).toHaveBeenCalledTimes(outcome === 'allowed' ? 2 : 1);
+  expect(useGroupSync.getState().status).toBe(outcome === 'allowed' ? 'synced' : outcome === 'denied' ? 'paused' : 'local');
+  expect(useReadStateStore.getState().groupCursors[key]).toBe(outcome === 'allowed' ? 174999 : undefined);
+  expect(publish).not.toHaveBeenCalled();
 });
 
 it('keeps the external signer idle in a hidden tab, then pauses if legacy decryption is declined', async () => {

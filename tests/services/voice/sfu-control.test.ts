@@ -212,6 +212,17 @@ describe('pickSfu', () => {
 });
 
 describe('publishSfuStart', () => {
+  it('never sends a start for a replaced account or consumes the next account’s cooldown', async () => {
+    const identity = vi.spyOn(bridgeFake.impl, 'getPublicKey');
+    try {
+      const pending = publishSfuStart(CHANNEL_ID, SFU_PUBKEY, { owner: 'self-pk' });
+      identity.mockReturnValue('new-session');
+      expect(await pending).toBe(false);
+      expect(bridgeFake.publishCalls).toHaveLength(0);
+      expect(await publishSfuStart(CHANNEL_ID, SFU_PUBKEY)).toBe(true);
+    } finally { identity.mockRestore(); }
+  });
+
   it('publishes kind 25052 with the expected tags and content', async () => {
     const ok = await publishSfuStart(CHANNEL_ID, SFU_PUBKEY);
     expect(ok).toBe(true);
@@ -297,6 +308,16 @@ describe('ensureSfuRoomStarted', () => {
   // ms covers both with headroom; the test fake timers don't advance
   // unless we explicitly tick them.
   const COLD_WAIT_MS = 3500;
+
+  it('does not publish when the room was left during discovery', async () => {
+    __testing.ingest(makeAdvertisement());
+    const controller = new AbortController();
+    const promise = ensureSfuRoomStarted(CHANNEL_ID, undefined, { signal: controller.signal });
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(COLD_WAIT_MS);
+    expect(await promise).toBeNull();
+    expect(bridgeFake.publishCalls).toHaveLength(0);
+  });
 
   it('returns null and does not publish when no SFU is known', async () => {
     const promise = ensureSfuRoomStarted(CHANNEL_ID);

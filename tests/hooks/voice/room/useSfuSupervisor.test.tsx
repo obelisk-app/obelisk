@@ -58,11 +58,11 @@ describe('useSfuSupervisor', () => {
       { initialProps: { counter: 0 } },
     );
     await vi.advanceTimersByTimeAsync(0);
-    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: false });
+    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: false, signal: expect.any(AbortSignal) });
     expect(t.status()).toBe('starting');
     rerender({ counter: 1 });
     await vi.advanceTimersByTimeAsync(0);
-    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: true });
+    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: true, signal: expect.any(AbortSignal) });
   });
 
   it('reports unavailable when no SFU advertises, and tries again every 15 s', async () => {
@@ -73,7 +73,7 @@ describe('useSfuSupervisor', () => {
     expect(sfuControl.ensureSfuRoomStarted).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(sfuControl.ensureSfuRoomStarted).toHaveBeenCalledTimes(2);
-    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: true });
+    expect(sfuControl.ensureSfuRoomStarted).toHaveBeenLastCalledWith('ch', undefined, { force: true, signal: expect.any(AbortSignal) });
   });
 
   it('retries twice when the SFU beacon never arrives, then gives up as unauthorized', async () => {

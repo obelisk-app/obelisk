@@ -12,6 +12,7 @@ export interface DirectRpcHooks {
   sfuUrl: string;
   channelId: string;
   clientId: string;
+  canSign?: (pubkey: string | null) => boolean;
   /** The socket the RPC should send on, or null once it is gone. */
   attach: (socket: WebSocket | null) => void;
   /** Authentication succeeded: requests may now go out over this socket. */
@@ -32,6 +33,7 @@ export async function connectDirectRpc(hooks: DirectRpcHooks): Promise<void> {
 
   await new Promise<void>((resolve, reject) => {
     let authenticated = false;
+    let signing = false;
     let settled = false;
     const fail = (error: DirectRpcError) => {
       if (settled) return;
@@ -39,7 +41,9 @@ export async function connectDirectRpc(hooks: DirectRpcHooks): Promise<void> {
       clearTimeout(timer);
       hooks.attach(null);
       try { socket.close(); } catch { /* ignore */ }
-      reject(error);
+      // If the socket dies while approval is still on screen, starting a
+      // second transport would silently queue another signer request.
+      reject(signing && error.closeCode < 4401 ? new DirectRpcError(error.message, 4401) : error);
     };
     const timer = setTimeout(
       () => fail(new DirectRpcError('SFU WebSocket authentication timed out')),
@@ -60,6 +64,7 @@ export async function connectDirectRpc(hooks: DirectRpcHooks): Promise<void> {
         if (typeof event.data !== 'string') throw new DirectRpcError('Invalid SFU WebSocket message');
         const message = JSON.parse(event.data) as Record<string, unknown>;
         if (message.type === 'auth') {
+          if (settled || signing) return;
           if (
             message.kind !== AUTH_KIND ||
             message.channelId !== hooks.channelId ||
@@ -68,7 +73,9 @@ export async function connectDirectRpc(hooks: DirectRpcHooks): Promise<void> {
           ) {
             throw new DirectRpcError('Invalid SFU authentication challenge');
           }
+          signing = true;
           const b = await getBridge();
+          if (settled || (hooks.canSign && !hooks.canSign(b.getPublicKey()))) throw new DirectRpcError('Voice session ended', 4401);
           const event = await b.signEventTemplate({
             kind: AUTH_KIND,
             content: '',
@@ -77,11 +84,14 @@ export async function connectDirectRpc(hooks: DirectRpcHooks): Promise<void> {
               ['e', hooks.channelId],
               ['relay', message.relay],
             ],
-          });
+          }).catch(() => { throw new DirectRpcError('SFU authentication signature refused', 4401); });
+          signing = false;
+          if (settled || (hooks.canSign && !hooks.canSign(event.pubkey))) throw new DirectRpcError('Voice session ended', 4401);
           socket.send(JSON.stringify({ type: 'auth', event, clientId: hooks.clientId }));
           return;
         }
         if (message.type === 'auth_ok') {
+          if (settled || signing) return;
           authenticated = true;
           settled = true;
           clearTimeout(timer);

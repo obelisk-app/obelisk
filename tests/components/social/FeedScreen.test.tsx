@@ -603,36 +603,46 @@ describe('FeedScreen', () => {
     expect(actions).toContainElement(screen.getByTestId('feed-filters-open'));
   });
 
-  it('widens to more relays before declaring the feed finished', async () => {
-    // "No more content" is usually a statement about four relays, not
-    // about Nostr.
+  it('never discloses the follow list to an unselected fallback when paging runs dry', async () => {
     socialMocks.loadFollowingFeed
       .mockResolvedValueOnce([note('a', 'first', 3000)])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([note('b', 'from a wider set', 2000)]);
+      .mockResolvedValueOnce([]);
 
     renderFeed();
     await waitFor(() => expect(screen.getByText('first')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('feed-load-more'));
-    await waitFor(() => expect(screen.getByText('from a wider set')).toBeInTheDocument());
-
-    // The retry went to a bigger relay set than the configured one.
-    const [, firstOpts] = socialMocks.loadFollowingFeed.mock.calls[1];
-    const [, retryOpts] = socialMocks.loadFollowingFeed.mock.calls[2];
-    expect(retryOpts.relays.length).toBeGreaterThan(firstOpts.relays.length);
+    await waitFor(() => expect(screen.queryByTestId('feed-load-more')).not.toBeInTheDocument());
+    expect(socialMocks.loadFollowingFeed).toHaveBeenCalledTimes(2);
+    expect(socialMocks.loadFollowingFeed.mock.calls[1][1].relays).toEqual(socialMocks.loadFollowingFeed.mock.calls[0][1].relays);
   });
 
-  it('stops for good once the wider set is empty too', async () => {
+  it('keeps all older posts across repeated partial pages and retries the original second', async () => {
     socialMocks.loadFollowingFeed
       .mockResolvedValueOnce([note('a', 'first', 3000)])
-      .mockResolvedValue([]);
+      .mockImplementationOnce(async (_authors, opts) => {
+        opts.read.onPartial(['wss://missing.example'], []);
+        return [note('b', 'partial', 2000)];
+      })
+      .mockImplementationOnce(async (_authors, opts) => {
+        opts.read.onPartial(['wss://missing.example'], []);
+        return [note('b', 'partial', 2000), note('d', 'also older', 1600)];
+      })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([note('c', 'recovered', 2500)]);
 
     renderFeed();
     await waitFor(() => expect(screen.getByText('first')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('feed-load-more'));
 
-    await waitFor(() => expect(screen.queryByTestId('feed-load-more')).not.toBeInTheDocument());
+    expect(await screen.findByText('partial')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry loading older posts'));
+    expect(await screen.findByText('also older')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry loading older posts'));
+    fireEvent.click(await screen.findByText('Retry loading older posts'));
+    expect(await screen.findByText('recovered')).toBeInTheDocument();
+    for (const text of ['first', 'partial', 'also older']) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(socialMocks.loadFollowingFeed.mock.calls.slice(1).map(([, opts]) => opts.until)).toEqual([3000, 3000, 3000, 3000]);
   });
 
   it('pages the media grid too, not just the list', async () => {

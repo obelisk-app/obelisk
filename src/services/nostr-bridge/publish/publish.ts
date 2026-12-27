@@ -12,8 +12,9 @@
 import { CodedError, type ActivityCode, type ErrorCode } from '@/utils/errors/codes';
 import type { Event as NostrEvent } from 'nostr-tools';
 import type { PublishAuthMode, RelayHub } from '@nostr-wot/relay/hub';
-import { KIND_CONTACT_LIST, KIND_EMOJI_FAVORITES, KIND_EMOJI_SET } from '@/constants/nostr/nip-kinds';
-import { failActivity, pushActivity, resolveActivity } from '@/services/feedback/activity-log';
+import { KIND_CONTACT_LIST, KIND_EMOJI_FAVORITES, KIND_EMOJI_SET, KIND_VOICE_PRESENCE } from '@/constants/nostr/nip-kinds';
+import { normalizeRelayUrl } from '@/utils/relay-url/normalize';
+import { dismissActivity, failActivity, pushActivity, resolveActivity } from '@/services/feedback/activity-log';
 import { pushRelayDebug } from '../relay/relay-debug';
 import { eventKindDescription } from '../common/kind-description';
 import { uniqueRelayUrls } from '../relay/relay-list';
@@ -34,10 +35,12 @@ import {
   type PublishResults,
 } from './publish-results';
 
-export type PublishOpts = PublishRelayOpts;
+/** A caller with its own mutable relay selection can retire a pending signature. */
+export type PublishOpts = PublishRelayOpts & { readonly assertCurrent?: () => void };
 
 export interface PublishSignedOpts {
   quiet?: boolean;
+  assertCurrent?: () => void;
   authMode?: 'always' | 'last-resort' | 'never';
   authRetryOnRestricted?: boolean;
 }
@@ -62,7 +65,7 @@ export interface PublishDeps extends SignDeps {
   getAuthSigner(): AuthSigner | undefined;
   /** AUTH one socket explicitly and republish; null when AUTH cannot help (`publish-auth.ts`). */
   authAndRepublish(url: string, event: NostrEvent): Promise<PromiseSettledResult<string> | null>;
-  /** Own-list kinds (3, 30030, 10030) echo into their stores after an accepted publish. */
+  /** Apply own lists and the current relay's published voice presence locally. */
   onPublished(event: NostrEvent): void;
 }
 
@@ -86,7 +89,7 @@ export class PublishModule {
         created_at: template.created_at ?? Math.floor(Date.now() / 1000),
       },
       opts,
-      opts.quiet ? { quiet: true } : undefined,
+      { quiet: opts.quiet, assertCurrent: opts.assertCurrent },
     );
     if (event.kind === KIND_CONTACT_LIST || event.kind === KIND_EMOJI_SET || event.kind === KIND_EMOJI_FAVORITES) {
       this.deps.onPublished(event);
@@ -121,6 +124,7 @@ export class PublishModule {
     opts?.assertCurrent?.();
     const event = await signForSession(session, this.deps, template, {
       quiet: opts?.quiet,
+      assertCurrent: opts?.assertCurrent,
       startDeadlineMs: normalized.signStartDeadlineMs,
     });
     assertCurrent();
@@ -134,10 +138,21 @@ export class PublishModule {
     const targetRelays = (normalized.mode ?? 'merge') === 'replace'
       ? Array.from(new Set(extraRelays))
       : Array.from(new Set([...this.ctx.relays(), ...extraRelays]));
-    return this.publishSignedEvent(event, targetRelays, {
+    const published = await this.publishSignedEvent(event, targetRelays, {
       ...opts,
       ...(normalized.authRetryOnRestricted ? { authRetryOnRestricted: true } : {}),
     });
+    if (event.kind === KIND_VOICE_PRESENCE) {
+      // This store feeds the LIVE badge on the server being browsed. A call
+      // can continue on its original relay while the same room id is open elsewhere.
+      assertCurrent();
+      opts?.assertCurrent?.();
+      const active = this.ctx.relays()[0];
+      if (active && targetRelays.length === 1 && normalizeRelayUrl(active) === normalizeRelayUrl(targetRelays[0])) {
+        this.deps.onPublished(published);
+      }
+    }
+    return published;
   }
 
   /**
@@ -174,6 +189,7 @@ export class PublishModule {
     targetRelays: string[],
     opts?: PublishSignedOpts,
   ): Promise<NostrEvent> {
+    opts?.assertCurrent?.();
     const authMode = opts?.authMode ?? 'always';
     const roundAuth: PublishAuthMode = authMode === 'always' && this.deps.getAuthSigner() ? 'policy' : 'never';
     const pubId = opts?.quiet ? null : pushActivity(
@@ -189,6 +205,17 @@ export class PublishModule {
       return event;
     }
 
+    // A receipt or voice request can outlive its owner. A late rejection
+    // must not mark the next account's relay as restricted or start a retry.
+    const checkRefusals = (rows: PublishResults) => {
+      if (!opts?.assertCurrent || !rows.some(row => row.status === 'rejected')) return;
+      try { opts.assertCurrent(); }
+      catch (error) {
+        if (pubId != null) dismissActivity(pubId);
+        throw error;
+      }
+    };
+    checkRefusals(results);
     reportRejections(this.ctx, results, targetRelays, event.kind);
     let finalResults = results;
     // First publish after a relay switch can time out while NIP-42 AUTH is
@@ -200,12 +227,14 @@ export class PublishModule {
     if (timedOutEverywhere(acceptedOf(results), results)) {
       pushRelayDebug({ kind: "publish-retry", relays: targetRelays, eventKind: event.kind, reason: "all relays timed out" }); // i18n-exempt: relay debug panel text
       finalResults = await publishRound(this.deps.hub, targetRelays, event, roundAuth);
+      checkRefusals(finalResults);
       reportRetryRejections(finalResults, targetRelays, (url, state) => this.ctx.setRelayAccess(url, state));
     }
     // `authRetryOnRestricted`, see PublishOpts. Per relay, not all-or-none:
     // the voice relay can refuse while another target accepted.
     if (opts?.authRetryOnRestricted && authMode === 'always' && this.deps.getAuthSigner()) {
       finalResults = await this.republishAuthenticated(event, targetRelays, finalResults);
+      checkRefusals(finalResults);
     }
     // `authMode: 'last-resort'`, the anonymous attempt above found no home
     // and at least one relay said so in NIP-42 terms. Delivery beats
@@ -222,6 +251,7 @@ export class PublishModule {
         reason: 'anonymous publish refused with auth-required; retrying authenticated', // i18n-exempt: relay debug panel text
       });
       finalResults = await this.escalate(event, targetRelays, finalResults);
+      checkRefusals(finalResults);
       reportRetryRejections(finalResults, targetRelays, (url, state) => this.ctx.setRelayAccessDeferred(url, state));
     }
     const accepted = acceptedOf(finalResults);
@@ -247,7 +277,7 @@ export class PublishModule {
   }
 
   /**
-   * The first round. An ephemeral kind does not hold its caller past
+   * The first round. Most ephemeral kinds do not hold their caller past
    * {@link EPHEMERAL_CALLER_WAIT_MS}: some relays never ACK one, so after
    * that the round finishes in the background and this returns null (sent,
    * fire-and-forget). Explicit rejections usually arrive at once, though,
@@ -259,6 +289,11 @@ export class PublishModule {
     const ephemeral = event.kind >= 20000 && event.kind < 30000;
     if (!ephemeral) return publishRoundSettling(this.deps.hub, targets, event, auth);
     const round = publishRound(this.deps.hub, targets, event, auth, EPHEMERAL_ROUND_WAIT_MS);
+    // The first beacon decides admission. Wait for the hub's bounded result
+    // even on a slow AUTH handshake. A relay that omits ephemeral OKs still
+    // gets the hub's normal no-ack treatment. Leaving keeps the short budget.
+    if (event.kind === KIND_VOICE_PRESENCE && !event.tags.some(([key, value]) =>
+      key === 'status' && (value === 'left' || value === 'closed'))) return round;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settled = await Promise.race([
       round,

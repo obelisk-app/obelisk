@@ -41,7 +41,7 @@ it('rejects queued template, auth, publish and DM calls before touching a change
   const calls = [
     signer.signEventTemplate(template),
     signer.signSessionAuth(template),
-    signForSession(state.session!, { withBunkerSigner: bunker.run, onSigned: vi.fn(), captureSessionGuard: capture }, template),
+    signForSession(state.session!, { withBunkerSigner: bunker.run, captureSessionGuard: capture }, template),
     buildDmSigner(state.session, { bunker, encryptNip04: vi.fn(), decryptNip04: vi.fn() }, undefined, 'interactive', capture())!.signEvent(template),
   ];
   const settled = Promise.allSettled(calls);

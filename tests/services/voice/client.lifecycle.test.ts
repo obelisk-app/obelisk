@@ -23,7 +23,7 @@ function deferred<T>(): Deferred<T> {
 }
 
 const transportFake = vi.hoisted(() => {
-  let rosterCb: ((roster: VoicePresence[]) => void) | null = null;
+  let rosterCb: ((roster: VoicePresence[], departed?: string) => void) | null = null;
   let signalsCb: ((from: string, p: VoiceSignalPayload) => void) | null = null;
   const publishPresenceBeacon = vi.fn(async () => {});
   const publishLeavePresence = vi.fn(async () => {});
@@ -40,7 +40,7 @@ const transportFake = vi.hoisted(() => {
     publishLeavePresence,
     signalsUnsub,
     rosterUnsub,
-    subscribeRoster: vi.fn(async (_id: string, cb: (r: VoicePresence[]) => void) => {
+    subscribeRoster: vi.fn(async (_id: string, cb: (r: VoicePresence[], departed?: string) => void) => {
       if (rosterFailure) {
         const err = rosterFailure;
         rosterFailure = null;
@@ -60,7 +60,8 @@ const transportFake = vi.hoisted(() => {
     gateSignals: (p: Promise<void> | null) => { signalsGate = p; },
     gateRoster: (p: Promise<void> | null) => { rosterGate = p; },
     failNextRoster: (err: Error) => { rosterFailure = err; },
-    fireRoster: (r: VoicePresence[]) => { rosterCb?.(r); },
+    fireRoster: (r: VoicePresence[], departed?: string) => { rosterCb?.(r, departed); },
+    listening: () => signalsCb !== null,
     reset: () => {
       rosterCb = null; signalsCb = null; signalsGate = null; rosterGate = null; rosterFailure = null;
       publishPresenceBeacon.mockClear(); publishLeavePresence.mockClear();
@@ -143,7 +144,9 @@ type ActiveCallEntry = { hostPubkey: string; status: string; participantCount: n
 const bridgeFake = vi.hoisted(() => {
   const cbs: Array<(byChannel: Record<string, ActiveCallEntry>) => void> = [];
   const releaseCapacity = vi.fn();
+  const currentRelay = vi.fn(() => 'wss://original.example');
   const bridge = {
+    currentRelayUrl: { get: currentRelay },
     subscribeActiveCallByChannel: (cb: (byChannel: Record<string, ActiveCallEntry>) => void) => {
       cbs.push(cb);
       return () => { const i = cbs.indexOf(cb); if (i >= 0) cbs.splice(i, 1); };
@@ -153,6 +156,7 @@ const bridgeFake = vi.hoisted(() => {
   };
   return {
     getBridge: vi.fn(async () => bridge),
+    currentRelay,
     releaseCapacity,
     fire: (byChannel: Record<string, ActiveCallEntry>) => { for (const cb of [...cbs]) cb(byChannel); },
     reset: () => { cbs.length = 0; releaseCapacity.mockClear(); },
@@ -162,7 +166,10 @@ vi.mock('@/services/nostr-bridge/facade/client', () => ({ getBridge: bridgeFake.
 
 import { VoiceClient } from '@/services/voice/client';
 import { Peer } from '@/services/voice/peer';
-import { silentVoiceUiSink } from '@/services/voice/ui-sink';
+import { ownedVoiceStoreSink, silentVoiceUiSink } from '@/services/voice/ui-sink';
+import { getActiveVoiceClient, setActiveVoiceClient } from '@/services/voice/active-client';
+import { resetAllClientState } from '@/services/common/reset';
+import { useVoiceStore } from '@/store/voice';
 
 const SELF = 'a'.repeat(64);
 const PEER1 = 'b'.repeat(64);
@@ -199,6 +206,115 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.useRealTimers();
+});
+
+describe('browser-hosted calls', () => {
+  it('releases capture and subscriptions on account reset without signing or resetting the next call', async () => {
+    const ui = ownedVoiceStoreSink(() => getActiveVoiceClient() === client);
+    const client = new VoiceClient('ch1', { members: [SELF, PEER1], browserHost: SELF, uiSink: ui });
+    setActiveVoiceClient(client);
+    await client.join();
+    await client.setMicEnabled(true);
+    const track = client.getLocalTracks().mic!;
+    expect(track.readyState).toBe('live');
+    resetAllClientState();
+    expect(getActiveVoiceClient()).toBeNull();
+    expect(track.readyState).toBe('ended');
+    expect(client.isJoined()).toBe(false);
+    useVoiceStore.getState().setMuted(false);
+    await flushMicrotasks();
+    expect(useVoiceStore.getState().isMuted).toBe(false);
+    expect(transportFake.listening()).toBe(false);
+    expect(transportFake.publishLeavePresence).not.toHaveBeenCalled();
+    expect(transportFake.sendSignal).not.toHaveBeenCalled();
+    useVoiceStore.getState().leaveVoice();
+  });
+
+  const guest = (onError: (code: string) => void, onLeft = vi.fn()) => new VoiceClient('ch1', {
+    browserHost: PEER1, members: [SELF, PEER1], events: { onError, onLeft }, uiSink: silentVoiceUiSink(),
+  });
+
+  it('ignores a transient disappearance and other guests leaving, and reports a host departure once', async () => {
+    vi.useFakeTimers();
+    const onError = vi.fn(), onLeft = vi.fn();
+    const c = guest(onError, onLeft);
+    await c.join();
+    transportFake.fireRoster([presence(PEER1)]);
+    transportFake.fireRoster([]);
+    await vi.advanceTimersByTimeAsync(500);
+    transportFake.fireRoster([presence(PEER1)], SFU);
+    expect(c.isJoined()).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
+    transportFake.fireRoster([], PEER1);
+    transportFake.fireRoster([], PEER1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c.isJoined()).toBe(false);
+    expect(onLeft).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls).toEqual([['hostLeft']]);
+  });
+
+  it('bounds host discovery and teardown when the relay or signer never answers', async () => {
+    vi.useFakeTimers();
+    const onError = vi.fn(), onLeft = vi.fn();
+    const c = guest(onError, onLeft);
+    await c.join();
+    transportFake.publishLeavePresence.mockImplementationOnce(() => new Promise<void>(() => {}));
+    transportFake.fireRoster([]);
+    await vi.advanceTimersByTimeAsync(40_000);
+    transportFake.fireRoster([]);
+    expect(c.isJoined()).toBe(true);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onError.mock.calls).toEqual([['hostUnavailable']]);
+    expect(transportFake.listening()).toBe(false);
+    expect(onLeft).toHaveBeenCalledTimes(1);
+    expect(transportFake.signalsUnsub).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares the initial AUTH verdict across remounts and does not sign a leave on refusal', async () => {
+    const c = guest(vi.fn());
+    transportFake.publishPresenceBeacon.mockRejectedValueOnce(new Error('restricted: denied'));
+    const first = c.join();
+    expect(c.join()).toBe(first);
+    await expect(first).rejects.toThrow('restricted: denied');
+    expect(c.isJoined()).toBe(false);
+    expect(transportFake.publishLeavePresence).not.toHaveBeenCalled();
+    await c.join();
+    expect(c.isJoined()).toBe(true);
+    await c.leave();
+    expect(transportFake.publishLeavePresence).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes hosted peers synchronously on pagehide even with a stalled departure signer', async () => {
+    vi.useFakeTimers();
+    const close = vi.spyOn(Peer.prototype, 'close');
+    const c = new VoiceClient('ch1', { browserHost: SELF, members: [SELF, PEER1], uiSink: silentVoiceUiSink() });
+    await c.join();
+    transportFake.fireRoster([presence(PEER1)]);
+    await flushMicrotasks(8);
+    expect(c.getPeerConnectionState(PEER1)).not.toBeNull();
+    const pending = deferred<void>();
+    transportFake.publishLeavePresence.mockReturnValueOnce(pending.promise);
+    window.dispatchEvent(new Event('pagehide'));
+    const immediate = close.mock.calls.slice();
+    pending.resolve();
+    await flushMicrotasks(16);
+    expect(immediate).toEqual([[{ notifyRemote: true }]]);
+    expect(transportFake.publishLeavePresence).toHaveBeenCalledTimes(1);
+    expect(transportFake.listening()).toBe(false);
+  });
+
+  it('closes early peers locally when the first beacon is refused', async () => {
+    const close = vi.spyOn(Peer.prototype, 'close');
+    const c = guest(vi.fn());
+    transportFake.publishPresenceBeacon.mockImplementationOnce(async () => {
+      transportFake.fireRoster([presence(PEER1)]);
+      throw new Error('restricted: refused');
+    });
+    await expect(c.join()).rejects.toThrow('restricted: refused');
+    expect(close).toHaveBeenCalledExactlyOnceWith({ notifyRemote: false });
+    expect(transportFake.publishLeavePresence).not.toHaveBeenCalled();
+    expect(transportFake.listening()).toBe(false);
+  });
 });
 
 describe('microphone release on leave', () => {
@@ -359,6 +475,22 @@ describe('a join that fails leaves the client idle (F11)', () => {
 });
 
 describe('remote SFU closure', () => {
+  it('ignores empty snapshots and matching room IDs from a different server', async () => {
+    sfuControlFake.setPick(SFU);
+    const client = new VoiceClient('ch1', { members: [SELF], expectSfu: true, originRelayUrl: 'wss://original.example', uiSink: silentVoiceUiSink() });
+    await client.join();
+    await flushMicrotasks(20);
+    const active = { ch1: { hostPubkey: SELF, status: 'active', participantCount: 1, expiresAt: 9_999_999_999, createdAt: 1 } };
+    bridgeFake.fire(active);
+    bridgeFake.currentRelay.mockReturnValue('wss://other.example');
+    bridgeFake.fire({});
+    bridgeFake.fire(active);
+    bridgeFake.currentRelay.mockReturnValue('wss://original.example');
+    bridgeFake.fire({});
+    expect(sfuClientFake.instances[0].closed).toBe(false);
+    expect(client.getSfuPubkey()).toBe(SFU);
+    await client.leave();
+  });
   async function joinSfu(events: { onTopologyChange?: (s: string | null) => void; onRemoteTracksChange?: (t: unknown[]) => void; onError?: (m: string) => void } = {}) {
     sfuControlFake.setPick(SFU);
     const client = new VoiceClient('ch1', { members: [SELF, PEER1], expectSfu: true, uiSink: silentVoiceUiSink(), events });

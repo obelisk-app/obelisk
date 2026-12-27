@@ -50,7 +50,7 @@ export interface VoiceSignalPayload {
    * me (the SFU)" so the UI tile mapping points at the right participant.
    * Mesh peers omit it (the RTC remote IS the origin).
    */
-  trackInfo?: { trackId: string; kind: VoiceTrackKind; originPubkey?: string };
+  trackInfo?: { trackId: string; streamId?: string; kind: VoiceTrackKind; originPubkey?: string };
   /** Receiver-driven cap: "please don't send me more than this". */
   qualityHint?: VoiceQualityHint;
   /** Random per-session id so a peer who left and rejoined isn't confused

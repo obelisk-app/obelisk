@@ -4,6 +4,7 @@
  * status bar, hotkeys, etc.) reaches the live call through this.
  */
 import type { VoiceClient } from './client';
+import { registerClientResetHook } from '@/services/common/reset';
 
 let active: VoiceClient | null = null;
 const listeners = new Set<(c: VoiceClient | null) => void>();
@@ -26,6 +27,16 @@ export function setActiveVoiceClient(client: VoiceClient | null): void {
 export function getActiveVoiceClient(): VoiceClient | null {
   return active;
 }
+
+// Logout and account replacement invalidate the signer before the UI unmounts.
+// A relay switch alone does not run this hook: the call stays on its own relay.
+registerClientResetHook(() => {
+  const previous = active;
+  if (!previous) return;
+  setActiveVoiceClient(null);
+  previous.setEvents({});
+  void previous.leave('account-change').catch(() => console.warn('[voice] account cleanup failed'));
+});
 
 /**
  * Subscribe to active VoiceClient changes. The callback fires immediately

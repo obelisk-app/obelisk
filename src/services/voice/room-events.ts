@@ -10,6 +10,25 @@ import type { RemoteTrack, VoiceClient, VoiceClientEvents } from '@/services/voi
 import { useVoiceStore } from '@/store/voice';
 import type { VoiceErrorCode } from '@/utils/voice/errors';
 import { NO_LOCAL, NO_LOCAL_VIDEO } from '@/constants/voice/room-events';
+import { getActiveVoiceClient, setActiveVoiceClient } from './active-client';
+import { useToastStore } from '@/store/feedback/toast';
+import { translate } from '@/i18n/runtime';
+
+/** Browsing elsewhere detaches the component, but the call can still end. */
+export function detachRoomView(client: VoiceClient): void {
+  client.setEvents({
+    onError(code) {
+      if (getActiveVoiceClient() === client) {
+        useToastStore.getState().pushToast({ title: translate(`voice.error.${code}`), body: '' });
+      }
+    },
+    onLeft() {
+      if (getActiveVoiceClient() !== client || client.isJoined()) return;
+      setActiveVoiceClient(null);
+      useVoiceStore.getState().leaveVoice();
+    },
+  });
+}
 
 /** Where an SFU channel's upgrade stands, as the room header shows it. */
 export type SfuStatus = 'na' | 'starting' | 'connected' | 'unavailable' | 'unauthorized';

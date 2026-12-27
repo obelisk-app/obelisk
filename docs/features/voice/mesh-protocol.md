@@ -43,13 +43,14 @@ Cadence:
 
 ### Relay acknowledgements
 
-Voice events publish only to the room's selected origin relay. The bridge waits
-up to 750 ms for its publish promises to settle. A missing acknowledgement stays
-best-effort because some relays accept ephemeral events without replying.
-An explicit rejection (`restricted`, `auth-required`, or another `OK false`)
-is never swallowed: the initial beacon fails the join, mesh subscriptions are
-closed, and `VoiceRoom` returns to the Join screen with the relay error so the
-user can fix access and retry without a beacon/redial loop.
+Voice events publish only to the room's selected origin relay. A live presence
+beacon waits for the hub's result, including AUTH and a four-second first-round
+acknowledgement window. The hub treats silence as best effort for relays that
+accept ephemeral events without replying. The short 750 ms caller deadline
+still applies to signaling and leave. A refusal that survives AUTH fails the
+initial join, closes mesh subscriptions and returns `VoiceRoom` to the Join
+screen with the relay error. The user can retry. Local presence updates the
+LIVE badge only after publication and only while browsing the call's relay.
 
 The receiver dedups by `(pubkey, created_at)`: newer beacons replace
 older ones; expired beacons (`expiration` past, normally 150 s after
@@ -129,7 +130,7 @@ Variants:
 | `type` | Carries |
 |---|---|
 | `peer` | opaque `peerSignal: SimplePeer.SignalData`, `sessionId`, `seq`; carries SDP, ICE, renegotiation, and transceiver requests |
-| `trackinfo` | `trackInfo: { trackId, kind }`, `sessionId`, `seq` |
+| `trackinfo` | `trackInfo: { trackId, kind, originPubkey?, streamId? }`, `sessionId`, `seq` |
 | `qualityhint` | `qualityHint: { maxBitrate, maxFramerate }`, `sessionId`, `seq` |
 | `bye` | `sessionId`, `seq`, optional `byeReason: 'local-leave' \| 'room-full' \| string`. `'room-full'` is sent by every in-cap peer to a 5th arrival. |
 | `requestReset` | `sessionId`, `seq`. Sent once when a client silently rebuilds its side (open timeout, lost heartbeat, closed PC) so the remote rebuilds too; never sent in reply to one. |
@@ -195,8 +196,10 @@ Lifecycle (timing constants in `src/constants/voice/control-channel.ts`):
   RTT measurement.
 - **Peer snapshot**: every 5 s, send `peerSnapshot { peers }` with the
   sender's full known-active peer set.
-- **Dead-peer timer**: 20 s without ANY inbound traffic (ping, pong,
-  hello, peerSnapshot, peerAdded/Removed) → `onDead('heartbeat-lost')`.
+- **Dead-peer timer**: 20 s without inbound control messages or fresh
+  media → `onPeerDead('heartbeat-lost')`. The existing quality poll can
+  extend the timer when received RTP packet counts grow on a connected
+  peer. A stale count, outgoing traffic and relay beacons cannot extend it.
 - **Bye**: synchronous send via `dc.send` BEFORE `pc.close()` →
   remote receives within ~10 ms.
 
@@ -218,13 +221,30 @@ single peer's `peerRemoved` doesn't drop someone other peers still
 claim. Full `peerSnapshot` messages replace the claims from that one
 neighbor so stale transitive hints age out without requiring relay beacons.
 
+## Browser-hosted rooms
+
+`hosted:<channelId>` and one `browser-host` tag identify the host's session.
+Presence and signals name a single channel. Directed signals require exactly
+one recipient; presence can list several connected peers. Guests dial the chosen host, which forwards tracks with
+their original author. A reused transceiver can keep an old receiver track
+ID. Each published track has its own stream, so `streamId` in `trackInfo`
+selects the correct source and camera/screen label across renegotiation.
+Peers without that optional field still use `trackId`.
+
+A fresh signed `left` or `closed` from a previously active host, or its
+explicit `bye:local-leave`, ends the call with `hostLeft`. A missing roster
+entry preserves live media and ongoing negotiation. If the host is absent
+and disconnected for 45 seconds, guests see `hostUnavailable`. A guest
+leaving keeps the other participants connected.
+
 ## Hangup paths (in priority order)
 
-1. **Control-channel `bye`**: primary. Sent synchronously over the
-   data channel before `pc.close()`. Other side receives within
-   ~10 ms; `onPeerDead('bye:local-leave')` fires immediately.
-2. **Control-channel heartbeat-lost**: backup. 20 s after the last
-   inbound message, `onDead('heartbeat-lost')` fires. Covers tab
+1. **Control-channel `bye`**: primary. Sent synchronously before `pc.close()`
+   without waiting for the terminal beacon's signer. Delivery on page close
+   is best effort. A rejected initial beacon or an account reset closes
+   early peers locally without a signed goodbye.
+2. **Control-channel heartbeat-lost**: backup. 20 s after the last inbound
+   control message or media progress, `onPeerDead('heartbeat-lost')` fires. Covers tab
    crashes / network blackouts where bye was never sent.
 3. **Relay `bye` (kind 25050 type=bye)**: backup. Used when the data
    channel hadn't opened yet.
@@ -289,6 +309,14 @@ Voice presence and signaling are not chat messages and do not advance read curso
 
 
 ### Session binding during rebuilds
+
+Browser-hosted peers negotiate their control channel first, including on a rebuild with open devices. After both hellos, each side reads its current capture and the host also forwards the other guests' current tracks. Announcements use the ordered data channel when available. A peer without a hello gets the legacy relay path 1.5 seconds after the data channel opens. Closing the connection cancels this work. Failing to attach one track does not prevent the others from being attached.
+
+On Chromium the ICE state can remain `new` after the browser reports a connected PC and opens the `obelisk-control` data channel. In a hosted room either opening order starts the same hello handshake once, even if simple-peer has yet to fire `connect`. Run `--stale-ice` with and without `--reverse` to reproduce the stale indicator while using real media and control transports.
+
+On a renegotiation, a receiver may remain live after a forwarded track leaves its stream. Retire that stream on `removetrack` and detach the old listeners on receiver reuse. At the heartbeat deadline, if the periodic stats timer was throttled, give a final receiver sample up to 750 ms to confirm new packets. Frozen counters still trigger a reset.
+
+Run `node scripts/e2e/voice/hosted-local.mjs --drop` with and without `--reverse` to destroy all four peer endpoints and verify audio, camera and screen recovery while the relay refuses track announcements. Repeat with `--guest-drop` to replace one guest connection while the other stays up. Run `--soak` separately to require ten minutes with no rebuilds. The fixture uses synthetic media, local WebRTC and in-memory signaling.
 
 A rebuilt peer binds the remote session only from an SDP offer or answer. Track metadata, ICE candidates and renegotiation hints can arrive late from a previous connection and must not decide which session owns the new handshake. Once bound, mismatched-session signals remain rejected; a fresh offer still triggers a deliberate peer replacement. Connection timeout logs include only the peer prefix, connection/ICE/signaling states, SDP types and time budget, without SDP bodies or addresses. The desktop shell preserves `debug=voice` while synchronizing its navigation URL.
 

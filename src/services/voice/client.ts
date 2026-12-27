@@ -50,6 +50,7 @@ import { installBeforeUnloadHandler, type UnloadHandlerHandle } from './failure-
  */
 export class VoiceClient extends VoiceClientSurface {
   readonly channelId: string;
+  readonly originRelayUrl: string | null;
   readonly selfPubkey: string;
   protected readonly ui: VoiceUiSink;
   private readonly transport: VoiceTransport;
@@ -71,6 +72,7 @@ export class VoiceClient extends VoiceClientSurface {
 
   private unloadHandler: UnloadHandlerHandle | null = null;
   private joined = false;
+  private joining: Promise<void> | null = null;
 
   /**
    * Observable counters for the mesh voice layer. Exposed via
@@ -87,6 +89,7 @@ export class VoiceClient extends VoiceClientSurface {
   constructor(channelId: string, options: VoiceClientOptions = {}) {
     super();
     this.channelId = channelId;
+    this.originRelayUrl = options.originRelayUrl ?? null;
     this.ui = options.uiSink ?? voiceStoreSink;
     const pk = getSelfPubkey();
     if (!pk) throw new VoiceError('notLoggedIn', 'Not logged in to nostr');
@@ -96,7 +99,7 @@ export class VoiceClient extends VoiceClientSurface {
       isJoined: () => this.joined,
       isMember: (pubkey) => this.isMember(pubkey),
       expectSfu: () => this.topology.expectSfu,
-      onHostLeft: () => { void this.leave(); },
+      onHostLeft: () => { void this.leave().catch(() => console.warn('[voice] host departure cleanup failed')); },
       onRoomFull: () => {
         void this.leave().catch((err) => console.warn('[voice] leave after room-full failed', err));
       },
@@ -115,6 +118,7 @@ export class VoiceClient extends VoiceClientSurface {
     this.mesh = built.mesh;
     this.topology = new TopologySwitch({
       channelId,
+      originRelayUrl: this.originRelayUrl,
       room: this.room,
       mesh: this.mesh,
       sfu: this.sfu,
@@ -137,7 +141,18 @@ export class VoiceClient extends VoiceClientSurface {
     return this.joined;
   }
 
-  async join(): Promise<void> {
+  // A remounted room can attach while AUTH or the first beacon is pending.
+  // It must wait for that same verdict before showing a connected call.
+  join(): Promise<void> {
+    if (this.joining) return this.joining;
+    const pending = this.enterRoom();
+    this.joining = pending;
+    const clear = () => { if (this.joining === pending) this.joining = null; };
+    void pending.then(clear, clear);
+    return pending;
+  }
+
+  private async enterRoom(): Promise<void> {
     if (this.joined) return;
     if (!this.canJoin()) {
       throw new VoiceError('notMember', 'You are not a member of this voice channel.');
@@ -154,7 +169,7 @@ export class VoiceClient extends VoiceClientSurface {
     this.localMedia.emitLocal();
 
     try {
-      if (await this.topology.enter() === 'mesh') this.installUnloadHandler();
+      if (await this.topology.enter() === 'mesh' && this.joined) this.installUnloadHandler();
     } catch (err) {
       // A join that rejects must leave the client exactly as it was before
       // the call: `joined` false, nothing subscribed, nothing reserved. With
@@ -175,7 +190,7 @@ export class VoiceClient extends VoiceClientSurface {
   /**
    * Tab close / refresh: synchronous best-effort goodbye so the other
    * side learns within ~10 ms instead of waiting for the data-channel
-   * heartbeat (7 s) or the relay-side beacon expiry (~30 s). Each
+   * heartbeat (20 s) or the relay-side beacon expiry (150 s). Each
    * peer.close() inside leave() sends a control-channel bye
    * synchronously through the open data channel before pc.close(), so the
    * bye reaches the remote even if the relay refuses our final kind 25050.
@@ -193,11 +208,11 @@ export class VoiceClient extends VoiceClientSurface {
     });
   }
 
-  async leave(): Promise<void> {
+  async leave(reason?: 'account-change'): Promise<void> {
     if (!this.joined) return;
     this.joined = false;
-    await this.tearDown();
-    this.room.events.onLeft?.();
+    try { await this.tearDown(reason !== 'account-change'); }
+    finally { this.room.events.onLeft?.(); }
   }
 
   /**
@@ -207,7 +222,7 @@ export class VoiceClient extends VoiceClientSurface {
    * failed; the latter does not fire `onLeft`, because a call that never
    * started is not one the user left.
    */
-  private async tearDown(): Promise<void> {
+  private async tearDown(notifyRemote = true): Promise<void> {
     const wasMeshMode = this.mesh.running && !this.sfu.active;
     // Privacy first: release the microphone, camera and screen (and
     // invalidate every acquisition still waiting on a permission prompt)
@@ -221,10 +236,10 @@ export class VoiceClient extends VoiceClientSurface {
       this.ui.setSignalingDegraded(false);
     }
     if (this.unloadHandler) { this.unloadHandler.uninstall(); this.unloadHandler = null; }
-    // Timers, the terminal beacon, the subscriptions, then the peers.
-    await this.mesh.closeForLeave(wasMeshMode);
+    // Start the terminal beacon and close peers before waiting for the relay.
+    await this.mesh.closeForLeave(wasMeshMode, notifyRemote);
     this.activeCallWatcher.stop();
-    await this.sfu.closeForLeave();
+    await this.sfu.closeForLeave(notifyRemote);
     this.mesh.forgetRoster();
     // Roster, connected set, remote tracks (emitted empty) and every
     // speaking detector: the orbs go dark through the sink.

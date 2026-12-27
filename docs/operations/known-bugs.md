@@ -42,9 +42,19 @@ The recording pass of 2026-10-26 found a batch of onboarding, profile and transl
 
 ## Notifications
 
-The current foundation uses per-account client read cursors with encrypted relay synchronization, not an Obelisk server-side `lastReadAt`. Transient action feedback uses the shared ToastStack; persistent notification state, unread markers, mentions, favicon/title indicators and operating-system notifications have separate paths. See [read-state architecture](../architecture/read-state.md) and [feedback ownership](../ui/README.md#feedback-ownership). The reliability report below remains a triage item, not a finding from the toast-host consolidation.
+For [#83](https://github.com/obelisk-app/obelisk/issues/83), distinguish delivery, classification and presentation. See [read-state architecture](../architecture/read-state.md) and [feedback ownership](../ui/README.md#feedback-ownership).
 
-- **General notification reliability**: notifications do not fire consistently. Needs a reproducible audit of relay event delivery, notification/read-state stores and their relevant UI or operating-system outputs against the actual triggers (new message in subscribed channel, @mention, reply to own message, DM). Specific reproduction steps to be added as they are observed.
+| Trigger | In the app and tab | Chime / OS notification |
+| --- | --- | --- |
+| Mention or reply, including a watched server | One card per event on that server. The tab counts the active server's unread mentions and replies. | Live, up to 30 s old, up to 12 recipients, three seconds between alerts per account and server. History, a watched open conversation and muted channels stay quiet. |
+| Ordinary message with All enabled | Ordinary channel unread indicator, no mention card or title increment. | Fresh messages in followed channels only, subject to visibility and mute settings. |
+| Public note, like or repost | The social views handle these. They do not feed this bell or title. | None from this path. |
+| Unopened encrypted DM, DMs enabled | Kind 4 can show a generic card. Gift wraps contribute an anonymous grouped count. The tab counts messages in opened threads; the bell can also count unopened items. | Generic DM alert for fresh eligible kind 4. A locked wrap alone cannot identify the sender or trigger a chime. Browsing the bell keeps DMs locked. |
+| Opened DM | A new incoming message outside the watched thread can add a card. Replay or filling a preview keeps the existing card quiet. | Generic OS body; no DM text. |
+
+Muted or blocked authors, ambiguous channel tags and the channel setting Nothing suppress group alerts. A disabled sound preference keeps the OS popup silent. With sound enabled, the page attempts a chime. A hidden or unfocused page can show a popup with permission; if the browser blocks audio, an allowed popup can supply sound even in the foreground. Denied permission or an unsupported constructor leaves the in-app surfaces available. A suspended or closed page cannot guarantee timely delivery. Recovery is bounded by the relay's retained history and client limits.
+
+The originating relay, channel and exact ID stay together during navigation. An unloaded message can be fetched by ID. An access refusal, removed channel or missing message produces an unavailable notice; cached content does not override a known refusal. Deduplication is local to a page session. Separate devices or browser profiles can each present an alert.
 
 ## Proposed app integration risks
 

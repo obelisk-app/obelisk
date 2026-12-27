@@ -9,6 +9,7 @@
  */
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { useBridge } from '@/services/nostr-bridge';
+import { useSessionGeneration } from '@/hooks/session/useSession';
 import type { VoiceClient } from '@/services/voice/client';
 import { voiceErrorCode, type VoiceErrorCode } from '@/utils/voice/errors';
 
@@ -24,13 +25,16 @@ export function useVoiceRoomGate(
   channelId: string,
   clientRef: MutableRefObject<VoiceClient | null>,
   setError: (code: VoiceErrorCode) => void,
+  relay?: string,
 ): { gate: AuthGate; selfPubkey: string } {
   // The decision is stored with the channel it was made for. A decision for
   // another channel reads as "loading" here, so switching channels never
   // shows one render of the previous channel's verdict (it used to: the
   // reset ran in the effect, after that render had painted).
-  const [decided, setDecided] = useState<{ channelId: string; gate: AuthGate } | null>(null);
-  const gate: AuthGate = decided?.channelId === channelId ? decided.gate : LOADING;
+  const session = useSessionGeneration();
+  const key = JSON.stringify([session, relay, channelId]);
+  const [decided, setDecided] = useState<{ key: string; gate: AuthGate } | null>(null);
+  const gate: AuthGate = decided?.key === key ? decided.gate : LOADING;
   const [selfPubkey, setSelfPubkey] = useState<string>('');
   // The provider's bridge: null until it has restored the session, and the
   // gate stays loading until then.
@@ -49,7 +53,7 @@ export function useVoiceRoomGate(
     let isOpen = false;
     let unsubGroups: (() => void) | null = null;
     let resolveTimer: ReturnType<typeof setTimeout> | null = null;
-    const setGate = (next: AuthGate) => setDecided({ channelId, gate: next });
+    const setGate = (next: AuthGate) => setDecided({ key, gate: next });
 
     (async () => {
       try {
@@ -67,8 +71,11 @@ export function useVoiceRoomGate(
           // constructed, without this the local user sees nobody but
           // themselves because subscribeRoster's filter drops every remote
           // pubkey that isn't in the (still-empty) member set.
-          clientRef.current?.setOpen(isOpen);
-          clientRef.current?.updateRoles(latestMembers, latestAdmins);
+          const client = clientRef.current;
+          if (client && client.channelId === channelId && client.originRelayUrl === relay && client.selfPubkey === pk) {
+            client.setOpen(isOpen);
+            client.updateRoles(latestMembers, latestAdmins);
+          }
           // Open channels (NIP-29 `["open"]` tag on kind 39000) admit
           // anyone; gating those on member/admin presence forces the
           // "not a member" screen for users who joined via the open flow
@@ -119,7 +126,7 @@ export function useVoiceRoomGate(
         // error so the user isn't stuck on a silent spinner.
         resolveTimer = setTimeout(() => {
           if (cancelled) return;
-          if (!membershipReady) {
+          if (!membershipReady && !isOpen && !latestMembers.includes(pk) && !latestAdmins.includes(pk)) {
             setError('membership');
           }
         }, 12000);
@@ -137,7 +144,7 @@ export function useVoiceRoomGate(
       unsubAdmins?.();
       unsubReady?.();
     };
-  }, [bridge, channelId, clientRef, setError]);
+  }, [bridge, channelId, relay, key, clientRef, setError]);
 
   return { gate, selfPubkey };
 }

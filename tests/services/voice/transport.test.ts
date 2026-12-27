@@ -122,6 +122,26 @@ afterEach(() => {
 });
 
 describe('publishPresenceBeacon', () => {
+  it('refuses a pending beacon, subscription or goodbye after an account switch', async () => {
+    const transport = createVoiceTransport({ owner: 'self-pk' });
+    const beacon = transport.publishPresenceBeacon('ch');
+    bridgeFake.setSelf('second');
+    await expect(beacon).rejects.toThrow('Voice session ended');
+    await expect(transport.subscribeRoster('ch', vi.fn())).rejects.toThrow('Voice session ended');
+    await expect(transport.publishLeavePresence('ch')).rejects.toThrow('Voice session ended');
+    expect(bridgeFake.impl.publishEvent).not.toHaveBeenCalled();
+    expect(bridgeFake.impl.subscribeVoiceFilterWatched).not.toHaveBeenCalled();
+  });
+
+  it('keeps an in-flight beacon bound to its owner through the AUTH retry', async () => {
+    const transport = createVoiceTransport({ owner: 'self-pk', browserHost: 'self-pk' });
+    await transport.publishPresenceBeacon('ch');
+    const opts = (bridgeFake.impl.publishEvent.mock.calls[0] as unknown[])[1] as { assertCurrent(): void };
+    opts.assertCurrent();
+    bridgeFake.setSelf('second');
+    expect(opts.assertCurrent).toThrow('Voice session ended');
+  });
+
   it('publishes a kind 20078 with channel tag and expiration', async () => {
     bridgeFake.setClock(1_000_000);
     await publishPresenceBeacon('ch1');
@@ -402,6 +422,37 @@ describe('subscribeRoster', () => {
 });
 
 describe('signal addressing', () => {
+  it('requires one hosted room and one signal recipient even on broad relay delivery', async () => {
+    const receive = vi.fn(), roster = vi.fn();
+    const transport = createVoiceTransport({ owner: 'self-pk', browserHost: 'A' });
+    const stopSignals = await transport.subscribeSignals('ch', 'self-pk', receive);
+    const stopRoster = await transport.subscribeRoster('ch', roster);
+    roster.mockClear();
+    const tags = [['e', 'hosted:ch'], ['browser-host', 'A']];
+    const send = (kind: number, extra: string[][]) => bridgeFake.injectIgnoringTags({
+      pubkey: 'A', kind, tags: [...tags, ...extra], created_at: Math.floor(Date.now() / 1000),
+      content: JSON.stringify({ type: 'bye', byeReason: 'local-leave', sessionId: 'old', seq: 1 }),
+    });
+    const me = ['p', 'self-pk'];
+    for (const tag of [['e', 'hosted:other'], ['browser-host', 'B']]) {
+      send(KIND_VOICE_PRESENCE, [tag]);
+      send(KIND_VOICE_SIGNAL, [me, tag]);
+    }
+    send(KIND_VOICE_SIGNAL, []);
+    send(KIND_VOICE_SIGNAL, [me, ['p', 'someone-else']]);
+    expect(receive).not.toHaveBeenCalled();
+    expect(roster).not.toHaveBeenCalled();
+    send(KIND_VOICE_SIGNAL, [me]);
+    send(KIND_VOICE_PRESENCE, [me, ['p', 'someone-else']]);
+    expect(roster).toHaveBeenCalledTimes(1);
+    expect(receive).toHaveBeenCalledTimes(1);
+    bridgeFake.setSelf('second');
+    send(KIND_VOICE_SIGNAL, [me]);
+    expect(receive).toHaveBeenCalledTimes(1);
+    stopSignals();
+    stopRoster();
+  });
+
   it('sendSignal publishes a kind 25050 directed to the recipient', async () => {
     await sendSignal('ch1', 'recipient-pk', { type: 'offer', sdp: 'v=0', sessionId: 's1', seq: 1 });
     expect(bridgeFake.impl.publishEvent).toHaveBeenCalled();

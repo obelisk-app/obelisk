@@ -22,8 +22,11 @@ export interface SfuBootstrapTarget {
   client: SfuClient | null;
 }
 
-async function publishSfuStartOrThrow(channelId: string, sfuPubkey: string, controlRelays: readonly string[]): Promise<void> {
-  const ok = await publishSfuStart(channelId, sfuPubkey, {
+async function publishSfuStartOrThrow(deps: SfuSessionDeps, sfuPubkey: string, controlRelays: readonly string[]): Promise<void> {
+  const ok = await publishSfuStart(deps.channelId, sfuPubkey, {
+    owner: deps.selfPubkey,
+    originRelayUrl: deps.originRelayUrl,
+    active: deps.isJoined,
     trustedRelays: controlRelays,
     params: { video: true, screen: true, maxParticipants: 50 },
     force: true,
@@ -80,7 +83,7 @@ export async function startSfuClient(
   //   2. NEXT_PUBLIC_SFU_TRUSTED_RELAYS env  - fallback for unconfigured channels
   const picked = resolvedSfu?.pubkey === sfuPubkey
     ? resolvedSfu
-    : await pickSfu(deps.channelId);
+    : await pickSfu(deps.channelId, deps.originRelayUrl);
   let controlRelays: string[] = [];
   let rpcRelays: string[] = [];
   if (picked && picked.pubkey === sfuPubkey) {
@@ -102,12 +105,13 @@ export async function startSfuClient(
     controlRelays = envControlRelays;
     rpcRelays = envRpcRelays.length > 0 ? envRpcRelays : envControlRelays;
   }
+  if (deps.originRelayUrl && !rpcRelays.includes(deps.originRelayUrl)) rpcRelays.push(deps.originRelayUrl);
   const makeClient = (): SfuClient => new SfuClient({
     channelId: deps.channelId,
     sfuPubkey,
     ...(picked?.url ? {
       sfuUrl: picked.url,
-      onRelayFallback: () => publishSfuStartOrThrow(deps.channelId, sfuPubkey, controlRelays),
+      onRelayFallback: () => publishSfuStartOrThrow(deps, sfuPubkey, controlRelays),
     } : {}),
     selfPubkey: deps.selfPubkey,
     ...(rpcRelays.length > 0 ? { trustedRelays: rpcRelays } : {}),
@@ -137,7 +141,7 @@ export async function startSfuClient(
     client = makeClient();
     target.client = client;
     try {
-      if (!picked?.url) await publishSfuStartOrThrow(deps.channelId, sfuPubkey, controlRelays);
+      if (!picked?.url) await publishSfuStartOrThrow(deps, sfuPubkey, controlRelays);
       if (!deps.isJoined()) {
         await client.close(0);
         if (target.client === client) target.client = null;

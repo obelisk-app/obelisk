@@ -9,6 +9,7 @@ import { pushVoiceDebug } from './debug';
 const VOICE_SUB_WATCHDOG_MS = 2500;
 
 export interface VoiceTransportOptions {
+  owner?: string;
   browserHost?: string;
   findHosts?: boolean;
   /**
@@ -43,8 +44,16 @@ export async function publishViaBridge(
   options?: VoiceTransportOptions,
   extra?: { signStartDeadlineMs?: number },
 ): Promise<void> {
+  // The bridge may have switched accounts while a signal waited for it.
+  const owner = options?.owner;
+  const session = owner ? b.captureSessionGuard?.() : undefined;
+  const assertCurrent = () => {
+    session?.();
+    if (owner && b.getPublicKey() !== owner) throw new DOMException('Voice session ended', 'AbortError');
+  };
+  assertCurrent();
   if (options?.browserHost) template.tags.push(['browser-host', options.browserHost]);
-  await b.publishEvent(template, { ...publishOpts(options), ...extra });
+  await b.publishEvent(template, { ...publishOpts(options), ...extra, ...(owner ? { assertCurrent } : {}) });
 }
 
 function subscribeOpts(options?: VoiceTransportOptions) {
@@ -73,12 +82,15 @@ export function subscribeVoice(
   onEvent: Parameters<typeof b.subscribeFilterWatched>[1],
   options: VoiceTransportOptions,
 ): () => void {
+  if (options.owner && b.getPublicKey() !== options.owner) throw new Error('Voice session ended');
   return resubscribeOnQuotaClose(
     ({ onQuotaOrRateLimitClose, alive }) => b.subscribeVoiceFilterWatched(
       filter,
       (ev) => {
-        const host = ev.tags.find(([name]) => name === 'browser-host')?.[1];
-        if (options.findHosts ? host !== ev.pubkey : host !== options.browserHost) return;
+        if (options.owner && b.getPublicKey() !== options.owner) return;
+        const hosts = ev.tags.filter(([name]) => name === 'browser-host');
+        const expected = options.findHosts ? ev.pubkey : options.browserHost;
+        if (expected ? hosts.length !== 1 || hosts[0][1] !== expected : hosts.length !== 0) return;
         alive();
         onEvent(ev);
       },

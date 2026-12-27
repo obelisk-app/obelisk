@@ -33,16 +33,21 @@ export function makeProbeChannelId(): string {
  * audio frames hit the encoder, which is enough for `bytesReceived > 0`
  * inbound assertions.
  */
-export async function installFakeMediaStreams(context: import('@playwright/test').BrowserContext): Promise<void> {
-  await context.addInitScript(() => {
+export async function installFakeMediaStreams(context: import('@playwright/test').BrowserContext, toneHz = 220): Promise<void> {
+  await context.addInitScript(configureFakeMedia, toneHz);
+}
+
+/** Browser entry, also bundled directly by the isolated hosted-call regression. */
+export function configureFakeMedia(frequency: number): void {
     const w = window as unknown as {
       navigator: Navigator;
       AudioContext?: typeof AudioContext;
       webkitAudioContext?: typeof AudioContext;
+      testAudio?: AudioContext;
     };
     function makeFakeAudioStream(): MediaStream {
       const Ctx = (w.AudioContext ?? w.webkitAudioContext)!;
-      const ac = new Ctx();
+      const ac = w.testAudio = new Ctx();
       const resume = () => { void ac.resume().catch(() => {}); };
       resume();
       const resumeTimer = window.setInterval(() => {
@@ -50,7 +55,7 @@ export async function installFakeMediaStreams(context: import('@playwright/test'
         else resume();
       }, 500);
       const osc = ac.createOscillator();
-      osc.frequency.value = 220;
+      osc.frequency.value = frequency;
       const gain = ac.createGain();
       gain.gain.value = 0.05; // quiet but non-silent
       const dest = ac.createMediaStreamDestination();
@@ -93,7 +98,6 @@ export async function installFakeMediaStreams(context: import('@playwright/test'
     Object.defineProperty(w.navigator.mediaDevices, 'getDisplayMedia', {
       value: fakeGetDisplayMedia, configurable: true, writable: true,
     });
-  });
 }
 
 export interface VoiceMetricsSnapshot {

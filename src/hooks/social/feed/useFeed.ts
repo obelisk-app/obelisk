@@ -22,6 +22,7 @@ export type FeedState = {
   loading: boolean;
   loadingMore: boolean;
   error: boolean;
+  partial?: boolean;
   pageError?: boolean;
   refreshing?: boolean;
   canPage?: boolean;
@@ -35,7 +36,7 @@ export type FeedState = {
 
 function startVisit(key: string, notes: NostrEvent[]) {
   return { key, notes, pending: [] as NostrEvent[], refreshing: true, loadingMore: false,
-    error: false, pageError: false, exhausted: false, widened: false, cursor: undefined as number | undefined };
+    error: false, partial: false, pageError: false, exhausted: false, widened: false, cursor: undefined as number | undefined };
 }
 type Visit = ReturnType<typeof startVisit>;
 
@@ -86,6 +87,7 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     if (empty) return;
     const controller = new AbortController();
     const { signal } = controller;
+    let partial = false;
     const accept = (events: NostrEvent[], complete: boolean) => {
       if (signal.aborted) return;
       const incoming = mergeNotes([], guard(events), FEED_PAGE_SIZE);
@@ -96,22 +98,23 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
         const next = ingest(current, top === undefined ? incoming : incoming.filter(n => n.created_at <= top));
         if (top !== undefined) {
           const newer = incoming.filter(n => n.created_at > top);
-          if (newer.length) return { ...next, pending: mergeNotes(next.pending, newer, FEED_PAGE_SIZE), refreshing: !complete };
+          if (newer.length) return { ...next, pending: mergeNotes(next.pending, newer, FEED_PAGE_SIZE), refreshing: !complete, partial };
         }
         if (!complete) return next;
         // A slow relay can return a very different time range. Page from the
         // final merged page boundary, never from a stray early or cached row.
-        return { ...next, refreshing: false, exhausted: !next.notes.length,
+        return { ...next, refreshing: false, partial, exhausted: !partial && !next.notes.length,
           cursor: current.cursor ?? nextCursor(incoming) ?? nextCursor(next.notes) };
       });
     };
-    void fetchPage(feed, relayList, undefined, filter, { signal, onBatch: events => accept(events, false) })
+    void fetchPage(feed, relayList, undefined, filter, { signal, account, onBatch: events => accept(events, false),
+      onPartial: () => { partial = true; } })
       .then(events => accept(events, true))
       .catch(() => {
-        if (!signal.aborted) setVisit(v => ({ ...v, refreshing: false, error: true }));
+        if (!signal.aborted) setVisit(v => v.key === key ? { ...v, refreshing: false, error: true } : v);
       });
     return () => controller.abort();
-  }, [key, nonce, empty, guard, feed, relayList, filter]);
+  }, [key, nonce, empty, guard, feed, relayList, filter, account]);
 
   useEffect(() => {
     if (empty) return;
@@ -140,9 +143,10 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     setVisit(v => ({ ...v, loadingMore: true, pageError: false }));
     const older = async () => {
       const known = new Set(notes.map(n => n.id));
+      let partial = false;
       let targets = widened ? widenedRelays(relayList) : relayList;
       const read = async (boundary: number) => {
-        const events = await fetchPage(feed, targets, boundary, filter, { signal });
+        const events = await fetchPage(feed, targets, boundary, filter, { signal, account, onPartial: () => { partial = true; } });
         signal.throwIfAborted();
         return guard(events).filter(n => n.created_at <= boundary);
       };
@@ -150,23 +154,23 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
       let events = await read(until);
       // Keep same-second siblings. Only step past a repeated boundary after
       // giving that second a chance; an empty success can widen immediately.
-      if (events.length && !progress(events) && until > 0) events = await read(until - 1);
-      if (!progress(events) && !widened) {
+      if (!partial && events.length && !progress(events) && until > 0) events = await read(until - 1);
+      if (!partial && !progress(events) && !widened && feed.kind === 'profile') {
         const wider = widenedRelays(relayList);
         if (wider.length > targets.length) {
           targets = wider;
           events = await read(until);
-          if (events.length && !progress(events) && until > 0) events = await read(until - 1);
+          if (!partial && events.length && !progress(events) && until > 0) events = await read(until - 1);
         }
       }
       signal.throwIfAborted();
-      setVisit(v => ({ ...ingest(v, events), loadingMore: false, exhausted: !progress(events),
-        widened: targets !== relayList, cursor: nextCursor(events) ?? until }));
+      setVisit(v => v.key !== key ? v : ({ ...ingest(v, events), loadingMore: false, pageError: partial,
+        exhausted: !partial && !progress(events), widened: targets !== relayList, cursor: partial ? until : nextCursor(events) ?? until }));
     };
     void older().catch(() => {
-      if (!signal.aborted) setVisit(v => ({ ...v, loadingMore: false, pageError: true }));
+      if (!signal.aborted) setVisit(v => v.key === key ? { ...v, loadingMore: false, pageError: true } : v);
     }).finally(() => { if (page.current === controller) page.current = null; });
-  }, [notes, cursor, exhausted, refreshing, capped, widened, feed, relayList, filter, guard]);
+  }, [notes, cursor, exhausted, refreshing, capped, widened, feed, relayList, filter, guard, key, account]);
 
   const showPending = useCallback(() => {
     setVisit(v => v.pending.length ? { ...ingest(v, v.pending), pending: [], exhausted: false } : v);
@@ -175,19 +179,19 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     page.current?.abort();
     page.current = null;
     showPending();
-    setVisit(v => ({ ...v, refreshing: true, loadingMore: false, error: false, pageError: false, exhausted: false }));
+    setVisit(v => ({ ...v, refreshing: true, loadingMore: false, error: false, partial: false, pageError: false, exhausted: false }));
     setNonce(n => n + 1);
   }, [showPending]);
   useEffect(() => {
-    if (!visit.error || empty) return;
+    if ((!visit.error && !visit.partial) || empty) return;
     window.addEventListener('online', refresh);
     return () => window.removeEventListener('online', refresh);
-  }, [visit.error, refresh, empty]);
+  }, [visit.error, visit.partial, refresh, empty]);
 
   const { ordered, repostersByTarget, pendingCount } = useRankedFeed(notes, sort, key, showHighlights, visit.pending, reading);
   useFeedSignals(ordered, sort);
   return {
-    notes: ordered, repostersByTarget, loading: !empty && refreshing && !ordered.length,
+    notes: ordered, repostersByTarget, partial: !refreshing && visit.partial, loading: !empty && refreshing && !ordered.length,
     refreshing: !empty && refreshing, loadingMore: visit.loadingMore, error: visit.error, pageError: visit.pageError,
     exhausted: exhausted || capped, capped, canPage: !!notes.length && !exhausted && !capped,
     pendingCount: pendingCount ?? visit.pending.length, refresh, loadMore, showPending,

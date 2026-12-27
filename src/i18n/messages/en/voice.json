@@ -117,6 +117,8 @@
   "meshSyncDetail": "{count, plural, one {Peer detected; WebRTC media channels are still syncing in the background.} other {# peers detected; WebRTC media channels are still syncing in the background.}}",
   "error": {
     "hostRemoved": "The host removed you from this call.",
+    "hostLeft": "The host left and the call ended.",
+    "hostUnavailable": "Could not reach the host. Try joining again when the host is online.",
     "notLoggedIn": "Log in to join voice.",
     "membership": "Couldn't load the channel membership. Is this a valid channel id?",
     "notMember": "You aren’t a member of this voice channel.",

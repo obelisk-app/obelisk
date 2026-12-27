@@ -6,11 +6,32 @@ function run() {
   const release = vi.fn();
   const subscribe = vi.fn().mockReturnValue({ release });
   const onBatch = vi.fn();
+  const onPartial = vi.fn();
   const controller = new AbortController();
-  const page = queryFeedPage({ subscribe }, [{ kinds: [1] }], ['wss://a.example', 'wss://b.example'], { signal: controller.signal, onBatch });
-  return { page, release, controller, onBatch, sub: subscribe.mock.calls[0][0] };
+  const page = queryFeedPage({ subscribe }, [{ kinds: [1] }], ['wss://a.example', 'wss://b.example'], { signal: controller.signal, onBatch, onPartial });
+  return { page, release, controller, onBatch, onPartial, sub: subscribe.mock.calls[0][0] };
 }
 afterEach(() => vi.useRealTimers());
+
+it.each(['rate-limited: too many filters', 'auth-required: key', 'restricted: filter', 'invalid: authorization required', 'invalid: unsupported filter', 'invalid: too many authors'])('keeps a partial page and distinguishes %s', async reason => {
+  const { page, sub, onPartial, release } = run();
+  sub.onEose('wss://a.example/');
+  sub.onEose('wss://b.example/');
+  sub.onRelayClosed('wss://b.example/', reason);
+  sub.onClosed('wss://b.example/', 'hub: terminal');
+  expect(await page).toEqual([]);
+  expect(onPartial).toHaveBeenCalledExactlyOnceWith(['wss://b.example'], reason === 'invalid: too many authors' ? ['wss://b.example'] : []);
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('keeps a fast answer when another relay goes silent', async () => {
+  const { page, sub, onPartial } = run();
+  sub.onEvent({ kind: 1, id: 'a' });
+  sub.onEose('wss://a.example');
+  await vi.advanceTimersByTimeAsync(6001);
+  expect(await page).toEqual([{ kind: 1, id: 'a' }]);
+  expect(onPartial).toHaveBeenCalledWith(['wss://b.example'], []);
+});
 
 it('renders matching rows before slow EOSE, dedupes across relays and releases the read', async () => {
   const { page, release, onBatch, sub } = run();

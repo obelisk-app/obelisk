@@ -3,7 +3,7 @@
  * leave. Both cases were red before their fix (round 7 audit, F8 and F9).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import VoiceRoom from '@/components/voice/room/VoiceRoom';
 import { useVoiceStore } from '@/store/voice';
 import { fakeBridge } from '@tests/support/fake-bridge';
@@ -22,9 +22,12 @@ const renderLocalized = (ui: React.ReactElement) => renderWithBridge(ui, fakeBri
 
 type FakeClient = {
   channelId: string;
+  selfPubkey: string;
+  originRelayUrl: string;
+  getBrowserHost: () => string | undefined;
   isJoined: () => boolean;
   join: ReturnType<typeof vi.fn>;
-  leave: ReturnType<typeof vi.fn>;
+  leave: ReturnType<typeof vi.fn<() => Promise<void>>>;
   setEvents: ReturnType<typeof vi.fn>;
   setExpectSfu: ReturnType<typeof vi.fn>;
   setPassiveParticipantHints: ReturnType<typeof vi.fn>;
@@ -43,12 +46,17 @@ const harness = vi.hoisted(() => ({
   built: [] as FakeClient[],
 }));
 
-function makeClient(channelId: string): FakeClient {
+function makeClient(channelId: string, browserHost?: string): FakeClient {
+  let joined = true;
+  let pending: Promise<void> | undefined;
   return {
     channelId,
-    isJoined: () => true,
-    join: vi.fn(() => new Promise<void>((resolve) => { harness.releaseJoin = resolve; })),
-    leave: vi.fn(async () => { if (harness.leaveError) throw harness.leaveError; }),
+    selfPubkey: 'me-pubkey',
+    originRelayUrl: 'wss://relay.test',
+    getBrowserHost: () => browserHost,
+    isJoined: () => joined,
+    join: vi.fn(() => pending ??= new Promise<void>((resolve) => { harness.releaseJoin = resolve; })),
+    leave: vi.fn(async () => { joined = false; if (harness.leaveError) throw harness.leaveError; }),
     setEvents: vi.fn(),
     setExpectSfu: vi.fn(),
     setPassiveParticipantHints: vi.fn(),
@@ -73,8 +81,8 @@ vi.mock('@/services/voice/active-client', () => ({
   setActiveVoiceClient: harness.setActiveVoiceClient,
 }));
 vi.mock('@/services/voice/client', () => ({
-  VoiceClient: vi.fn().mockImplementation(function VoiceClientMock(channelId: string) {
-    const client = makeClient(channelId);
+  VoiceClient: vi.fn().mockImplementation(function VoiceClientMock(channelId: string, options: { browserHost?: string }) {
+    const client = makeClient(channelId, options.browserHost);
     harness.built.push(client);
     return client;
   }),
@@ -96,6 +104,39 @@ afterEach(() => {
 });
 
 describe('VoiceRoom call ownership', () => {
+  it('does not show controls or revive a cancelled call when a late AUTH response lands', async () => {
+    const first = renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
+    fireEvent.click(await screen.findByTestId('host-voice-btn'));
+    await screen.findByRole('button', { name: /cancel/i });
+    first.unmount();
+    renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
+    const cancel = await screen.findByRole('button', { name: /cancel/i });
+    expect(harness.built).toHaveLength(1);
+    expect(screen.queryByTestId('leave-btn')).toBeNull();
+    fireEvent.click(cancel);
+    await act(async () => { harness.releaseJoin?.(); });
+    expect(await screen.findByTestId('join-voice-btn')).toBeInTheDocument();
+    expect(harness.activeClient).toBeNull();
+    expect(useVoiceStore.getState().currentVoiceChannelId).toBeNull();
+    expect(useVoiceStore.getState().isConnecting).toBe(false);
+  });
+
+  it('does not rejoin a call that ended while the user was browsing elsewhere', async () => {
+    const active = makeClient('old-voice', 'host');
+    harness.activeClient = active;
+    useVoiceStore.getState().setVoiceChannel('old-voice', active.originRelayUrl);
+    const { rerender } = renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
+    await screen.findByTestId('leave-btn');
+    rerender(<VoiceRoom channelId="new-voice" channelName="New Voice" />);
+    await screen.findByTestId('join-voice-btn');
+    await act(async () => { await active.leave(); active.setEvents.mock.calls.at(-1)?.[0].onLeft(); });
+    expect(harness.activeClient).toBeNull();
+    expect(useVoiceStore.getState().currentVoiceChannelId).toBeNull();
+    rerender(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
+    await screen.findByTestId('join-voice-btn');
+    expect(harness.built).toHaveLength(0);
+  });
+
   it('records the live call in the store even when the user navigated away before join() settled', async () => {
     const { rerender } = renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
     fireEvent.click(await screen.findByTestId('join-voice-btn'));

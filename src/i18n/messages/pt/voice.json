@@ -117,6 +117,8 @@
   "meshSyncDetail": "{count, plural, one {Participante detectado; os canais de mídia WebRTC ainda estão sincronizando em segundo plano.} other {# participantes detectados; os canais de mídia WebRTC ainda estão sincronizando em segundo plano.}}",
   "error": {
     "hostRemoved": "O anfitrião removeu você desta chamada.",
+    "hostLeft": "O anfitrião saiu e a chamada terminou.",
+    "hostUnavailable": "Não foi possível alcançar o anfitrião. Tente entrar novamente quando ele estiver online.",
     "notLoggedIn": "Faça login para entrar na voz.",
     "membership": "Não foi possível carregar a associação do canal. Este ID de canal é válido?",
     "notMember": "Você não é membro deste canal de voz.",

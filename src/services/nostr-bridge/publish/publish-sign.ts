@@ -7,7 +7,6 @@
  */
 import { CodedError, codeOrMessage, type ActivityCode } from '@/utils/errors/codes';
 import { finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
-import { KIND_VOICE_PRESENCE } from '@/constants/nostr/nip-kinds';
 import { failActivity, pushActivity, resolveActivity } from '@/services/feedback/activity-log';
 import { pushRelayDebug } from '../relay/relay-debug';
 import { eventKindDescription } from '../common/kind-description';
@@ -22,8 +21,6 @@ export interface SignDeps {
     operation: (signer: RemoteSigner) => Promise<T>,
     opts?: { lane?: SignerLane; label?: string; startDeadlineMs?: number },
   ): Promise<T>;
-  /** A kind 20078 the session just signed is its own presence; ingested before the publish. */
-  onSigned(event: NostrEvent): void;
 }
 
 export type SignableTemplate = { kind: number; content: string; tags: string[][]; created_at: number };
@@ -42,11 +39,12 @@ export async function signForSession(
   session: PersistedSession,
   deps: SignDeps,
   template: SignableTemplate,
-  opts: { quiet?: boolean; startDeadlineMs?: number } = {},
+  opts: { quiet?: boolean; startDeadlineMs?: number; assertCurrent?: () => void } = {},
 ): Promise<NostrEvent> {
   const assertCurrent = deps.captureSessionGuard?.() ?? (() => {});
   const checked = async (operation: () => Promise<NostrEvent>) => {
     assertCurrent();
+    opts.assertCurrent?.();
     const result = await operation();
     assertCurrent();
     if (result.pubkey !== session.pubKeyHex) throw new DOMException('Signing identity changed', 'AbortError');
@@ -84,7 +82,6 @@ export async function signForSession(
     } else {
       throw new CodedError('signer-unsupported', `Login method ${session.loginMethod} cannot sign events in this build`); // i18n-exempt: developer message; readers get the code
     }
-    if (template.kind === KIND_VOICE_PRESENCE) deps.onSigned(event);
     if (signId != null) resolveActivity(signId);
     pushRelayDebug({ kind: 'sign-ok', eventKind: template.kind, status: description });
   } catch (e) {

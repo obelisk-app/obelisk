@@ -22,14 +22,14 @@ export function useFeedList({
   onAtTopChange?: (atTop: boolean) => void;
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const { loadMore, refresh, exhausted, notes, pageError, refreshing, loadingMore } = state;
+  const { loadMore, refresh, exhausted, notes, partial, pageError, refreshing, loadingMore } = state;
 
   // Page as the sentinel approaches. `loadMore` already no-ops while a page
   // is in flight or the feed is exhausted, so a burst of intersections
   // during a fast scroll can't stack requests.
   useEffect(
-    () => (exhausted || pageError || refreshing || loadingMore ? undefined : watchSentinel(sentinelRef.current, loadMore)),
-    [loadMore, exhausted, pageError, refreshing, loadingMore, notes.length],
+    () => (exhausted || partial || pageError || refreshing || loadingMore ? undefined : watchSentinel(sentinelRef.current, loadMore)),
+    [loadMore, exhausted, partial, pageError, refreshing, loadingMore, notes.length],
   );
 
   const findScroller = useCallback(

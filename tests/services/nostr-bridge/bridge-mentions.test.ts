@@ -82,6 +82,16 @@ describe('nostr-bridge', () => {
       expect(getChannelPref(relay, channelId).unfollowed).toBe(true);
     });
 
+    it('rejects a mention with ambiguous channel tags even on a subscribed stream', async () => {
+      const groupId = 'ambiguous';
+      const { impl, pkHex, useNotificationsStore } = await loginAndSubscribe(groupId);
+      const event = await fakeRelayMessageWithTags({ groupId, content: 'two destinations', tags: [['h', 'other'], ['p', pkHex]] });
+      deliver(event);
+      await flush();
+      expect(impl.messagesByGroup.get()[groupId]?.some(row => row.id === event.id) ?? false).toBe(false);
+      expect(useNotificationsStore.getState().mentionsByRelay[impl.currentRelayUrl.get()] ?? []).toHaveLength(0);
+    });
+
     it('pushes a card for an explicit @-mention, stamped with the active relay', async () => {
       const groupId = 'notif-mention';
       const { impl, pkHex, useNotificationsStore } = await loginAndSubscribe(groupId);

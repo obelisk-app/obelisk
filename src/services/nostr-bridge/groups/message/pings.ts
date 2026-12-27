@@ -87,7 +87,7 @@ export class PingsModule {
   private readonly backgroundWatcher: BackgroundRelayWatcher;
   private stopActivity: (() => void) | undefined;
   private readonly metadataPending = new Set<string>();
-  private lastMentionAlert = 0;
+  private readonly lastMentionAlert = new Map<string, number>();
 
   constructor(
     private readonly ctx: PingsContext,
@@ -129,6 +129,7 @@ export class PingsModule {
   }
 
   stop(): void {
+    this.lastMentionAlert.clear();
     this.backgroundWatcher.stop();
     this.stopActivity?.();
     this.stopActivity = undefined;
@@ -203,7 +204,7 @@ export class PingsModule {
     const sub = this.ctx.subscribeWatched(
       this.ctx.relays(),
       { kinds: [KIND_GROUP_CHAT_MESSAGE], since: liveSince },
-      (ev) => this.ingestPing(relay, ev, 'active'),
+      (ev) => { if (current()) this.ingestPing(relay, ev, 'active'); },
       refresh,
       { affectsRelayAccess: false },
     );
@@ -221,7 +222,7 @@ export class PingsModule {
     if (source === 'background' && isActive) return;
     if (source === 'active' && !isActive) return;
     const channelId = getTag(ev, 'h');
-    if (!channelId) return;
+    if (!channelId || ev.tags.filter(t => t[0] === 'h').length !== 1) return;
     const owner = this.ctx.session()?.pubKeyHex;
     if (owner && !this.deps.isMuted(ev.pubkey)) {
       const participated = ev.pubkey === owner;
@@ -301,9 +302,11 @@ export class PingsModule {
       });
       if (!added) return;
       this.deps.ensureUserMetadata(ev.pubkey);
-      if (quiet || ev.created_at * 1000 < Date.now() - 30000 || Date.now() - this.lastMentionAlert < 3000
+      const scope = JSON.stringify([me, normalizeRelayUrl(relay)]);
+      if (quiet || ev.created_at * 1000 < Date.now() - 30000 || Date.now() - (this.lastMentionAlert.get(scope) ?? 0) < 3000
         || ev.tags.filter(tag => tag[0] === 'p').length > 12) return;
-      this.lastMentionAlert = Date.now();
+      for (const [key, time] of this.lastMentionAlert) if (time <= Date.now() - 3000) this.lastMentionAlert.delete(key);
+      this.lastMentionAlert.set(scope, Date.now());
       announceIncoming({
         kind: reason,
         target: { relay, channelId, id: ev.id },
@@ -314,7 +317,7 @@ export class PingsModule {
       });
       return;
     }
-    if (level !== 'all' || pref.unfollowed || quiet) return;
+    if (level !== 'all' || pref.unfollowed || quiet || ev.created_at * 1000 < Date.now() - 30000) return;
     announceIncoming({
       kind: 'mention',
       target: { relay, channelId, id: ev.id },

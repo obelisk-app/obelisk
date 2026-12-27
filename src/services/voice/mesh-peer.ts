@@ -48,6 +48,7 @@ export interface MeshPeerHost {
   runDialLoop(): void;
   /** The remote said the room is full; the owner leaves. */
   onRoomFull(): void;
+  endHostedCall?(reason: 'hostLeft'): void;
 }
 
 export function randomId(): string {
@@ -93,6 +94,19 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
     'polite=', polite, isSfuPeer ? '(sfu)' : isMeshTestPeer ? '(mesh-test-peer)' : '');
   host.openingPeers.add(remotePubkey);
   let peer: Peer | null = null;
+  const forwardGuests = () => {
+    if (!peer || room.browserHost !== room.selfPubkey) return;
+    for (const entry of room.getRemoteTracks()) {
+      if (entry.pubkey === remotePubkey) continue;
+      const track = entry.stream.getTracks().find(t => t.id === entry.trackId);
+      if (track) void peer.forward(track, entry.kind, entry.pubkey).catch(() => console.warn('[voice] forwarding failed'));
+    }
+  };
+  const attach = async () => {
+    if (!peer || room.peers.get(remotePubkey) !== peer || !host.isJoined()) return;
+    try { await host.localMedia.attachAllTo(peer); }
+    catch { pushVoiceDebug({ kind: 'pc-state', peer: remotePubkey, payload: { reason: 'media-attach-failed' } }); }
+  };
   try {
     const createdPeer = new Peer({
       remotePubkey,
@@ -117,6 +131,11 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
         selfBuild: SELF_BUILD_TAG,
         metrics: host.metrics,
         getCurrentPeers: () => host.meshKnownPubkeys(),
+        onMediaReady: room.browserHost ? () => {
+          if (!host.isJoined() || room.peers.get(remotePubkey) !== peer) return;
+          void attach();
+          forwardGuests();
+        } : undefined,
       },
       events: {
         onTransitivePeers: (peers, _build) => {
@@ -143,6 +162,10 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
         },
         onPeerDead: (reason) => {
           if (room.peers.get(remotePubkey) !== peer) return;
+          if (reason === 'bye:local-leave' && remotePubkey === room.browserHost && room.connectedPubkeys.has(remotePubkey)) {
+            host.endHostedCall?.('hostLeft');
+            return;
+          }
           // Active capacity rejection: the remote is telling us the room
           // is full. Surface a clean error and leave; without this, our
           // repeated redial attempts would loop trying to re-dial them.
@@ -173,7 +196,6 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
           if (reason.startsWith('bye:')) {
             host.metrics.signals.byeViaControl++;
           }
-          host.metrics.peers.tornDown++;
           pushVoiceDebug({
             kind: 'pc-state',
             peer: remotePubkey,
@@ -216,6 +238,8 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
           }, track);
         },
         onRemoteTrackEnded: (trackId) => {
+          // A replacement connection can receive the same microphone id.
+          if (room.peers.get(remotePubkey) !== peer) return;
           room.endRemoteTrack(trackId);
         },
         onConnectionEstablished: () => {
@@ -224,13 +248,7 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
             host.metrics.peers.connected = room.connectedPubkeys.size + 1;
           }
           room.connectedPubkeys.add(remotePubkey);
-          if (room.browserHost === room.selfPubkey) {
-            for (const entry of room.getRemoteTracks()) {
-              if (entry.pubkey === remotePubkey) continue;
-              const track = entry.stream.getTracks().find(t => t.id === entry.trackId);
-              if (track) void peer.forward(track, entry.kind, entry.pubkey).catch(e => console.warn('[voice] forwarding failed', e));
-            }
-          }
+          forwardGuests();
           host.metrics.peers.ever++;
           pushVoiceDebug({ kind: 'pc-state', peer: remotePubkey, payload: 'connected' });
           host.scheduleBeaconRefresh();
@@ -259,10 +277,14 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
           host.runDialLoop();
         },
         onQualitySample: (sample) => {
+          if (room.peers.get(remotePubkey) !== peer) return;
           room.ui.setPeerQuality(remotePubkey, sample);
         },
         onConnectionStateChange: (state) => {
           if (room.peers.get(remotePubkey) !== peer) return;
+          if (state !== 'connected') pushVoiceDebug({ kind: 'pc-state', peer: remotePubkey, payload: {
+            reason: state, ice: peer.pc.iceConnectionState, signaling: peer.pc.signalingState,
+          } });
           room.emitPeerConnectionStates();
           if (state === 'closed') {
             // Drop the peer so a future signal/beacon from the same pubkey
@@ -287,16 +309,18 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
   }
   if (!peer) return;
 
-  // Push existing local tracks to the new peer. Muted joins still need
+  // Browser hosting uses the same initial handshake on a rebuild as on
+  // a muted join. Re-read active tracks only after exchanging hellos.
+  // Other peers keep their usual up-front capture. Muted joins still need
   // recv-only media sections on at least one side of the pair; otherwise
   // a listener can see the roster/control state but have no audio/video
   // m-lines to receive a peer who was already publishing mic audio.
   // The impolite side drives that initial recv-only offer for ordinary
   // browser peers. Special peers can force it regardless of polarity.
   const opened = peer;
-  void host.localMedia.attachAllTo(opened).then(() => {
-    if (shouldKickRecvOnly || !polite) {
-      void opened.kickInitialOffer();
-    }
-  });
+  const initial = room.browserHost && !isSfuPeer ? Promise.resolve() : attach();
+  void initial.then(() => {
+    if (room.peers.get(remotePubkey) !== opened || !host.isJoined()) return;
+    if (shouldKickRecvOnly || !polite) return opened.kickInitialOffer();
+  }).catch(() => console.warn('[voice] initial offer failed'));
 }

@@ -27,7 +27,12 @@ export function watchMentionNavigation(deps: {
           if (!current(target)) continue;
           if (outcome === 'declined') { useChatStore.setState({ mentionJump: null }); continue; }
           if (outcome === 'failed') throw new Error('relay switch failed');
-          const onRelay = () => current(target) && normalizeRelayUrl(bridge.currentRelayUrl.get()) === normalizeRelayUrl(target.relay);
+          const relay = normalizeRelayUrl(target.relay);
+          const onRelay = () => {
+            const access = bridge.relayAccess.get()[relay];
+            return current(target) && normalizeRelayUrl(bridge.currentRelayUrl.get()) === relay
+              && access !== 'restricted' && access !== 'auth-required';
+          };
           if (!onRelay()) throw new Error('relay changed');
           if (!bridge.groups.get().some(g => g.id === target.channelId)) await bridge.fetchGroupMetadata(target.channelId);
           if (!current(target)) continue;
@@ -36,7 +41,7 @@ export function watchMentionNavigation(deps: {
           const found = await bridge.ensureGroupMessage(target.channelId, target.id);
           if (!current(target)) continue;
           if (!onRelay()) throw new Error('relay changed');
-          if (!found) throw new Error('message unavailable');
+          if (!found || !bridge.groups.get().some(g => g.id === target.channelId)) throw new Error('message unavailable');
           useChatStore.setState({
             pendingJump: { groupId: target.channelId, messageId: target.id },
             mentionJump: null,

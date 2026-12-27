@@ -1,3 +1,4 @@
+import { fetchPage } from '@/services/social/feed-source';
 import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
@@ -39,6 +40,15 @@ beforeEach(() => {
 });
 
 describe('loadProfileFeed - outbox model', () => {
+  it.each([true, false])('reports a failed leg without losing results or paging past it (has rows: %s)', async hasRows => {
+    const read = { signal: new AbortController().signal, onPartial: vi.fn() };
+    const rows = hasRows ? [note('reply', { tags: [['e', 'b'.repeat(64), '', 'reply']] })] : [];
+    mocks.querySocial.mockResolvedValueOnce(rows).mockRejectedValueOnce(new Error('offline'));
+    expect(await fetchPage({ kind: 'profile', pubkey: AUTHOR }, MINE, undefined, 'all', read)).toEqual(rows);
+    expect(read.onPartial).toHaveBeenCalledExactlyOnceWith([THEIRS[0]], []);
+    expect(mocks.querySocial).toHaveBeenCalledTimes(2);
+  });
+
   it('does not open a profile author’s local sockets on the visitor’s machine', async () => {
     mocks.relaysForAuthor.mockResolvedValue(['ws://localhost:4869', 'wss://127.0.0.1', ...THEIRS]);
     await loadProfileFeed(AUTHOR, { relays: MINE });

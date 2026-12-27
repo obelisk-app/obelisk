@@ -40,6 +40,10 @@ export class MessageIngest {
 
   ingest(groupId: string, ev: NostrEvent, exact = false, quietHistory = false): void {
     if (ev.kind !== KIND_GROUP_CHAT_MESSAGE) return;
+    // A channel stream may match one of several h tags. Such a message
+    // cannot identify a unique notification target or read receipt.
+    const channels = ev.tags.filter(t => t[0] === 'h');
+    if (channels.length !== 1 || channels[0][1] !== groupId) return;
     const expiresAt = expiration(ev);
     if (expired(expiresAt)) return;
     if (this.deps.isGroupDeleted?.(groupId)) return;

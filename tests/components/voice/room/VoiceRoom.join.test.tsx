@@ -7,11 +7,14 @@ import { fakeBridge } from '@tests/support/fake-bridge';
 import { groupFixture, userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 
-/** The slice of VoiceClient the room reaches; `join` only exists on a client the room built. */
+/** A remounted room can await the first client's pending join. */
 type FakeClient = {
   channelId: string;
+  selfPubkey: string;
+  originRelayUrl: string;
+  getBrowserHost: () => string | undefined;
   isJoined: () => boolean;
-  join?: ReturnType<typeof vi.fn>;
+  join: ReturnType<typeof vi.fn>;
   leave: ReturnType<typeof vi.fn>;
   setEvents: ReturnType<typeof vi.fn>;
   setExpectSfu: ReturnType<typeof vi.fn>;
@@ -75,9 +78,12 @@ vi.mock('@/services/voice/active-client', () => ({
 }));
 
 vi.mock('@/services/voice/client', () => ({
-  VoiceClient: vi.fn().mockImplementation(function VoiceClientMock(channelId: string) {
+  VoiceClient: vi.fn().mockImplementation(function VoiceClientMock(channelId: string, options: { browserHost?: string; originRelayUrl: string }) {
     const client = {
       channelId,
+      selfPubkey: 'me-pubkey',
+      originRelayUrl: options.originRelayUrl,
+      getBrowserHost: () => options.browserHost,
       isJoined: () => true,
       join: vi.fn(async () => {
         if (voiceHarness.joinError) throw voiceHarness.joinError;
@@ -98,9 +104,13 @@ vi.mock('@/services/voice/client', () => ({
 
 
 
-function makeActiveClient(channelId: string) {
+function makeActiveClient(channelId: string, originRelayUrl = 'wss://relay.test') {
   return {
     channelId,
+    selfPubkey: 'me-pubkey',
+    originRelayUrl,
+    getBrowserHost: () => undefined,
+    join: vi.fn(async () => {}),
     isJoined: () => true,
     leave: vi.fn(async () => {}),
     setEvents: vi.fn(),
@@ -147,7 +157,7 @@ describe('VoiceRoom join page', () => {
   it('does not leave the current call when browsing a different voice channel', async () => {
     const active = makeActiveClient('old-voice');
     voiceHarness.activeClient = active;
-    useVoiceStore.setState({ currentVoiceChannelId: 'old-voice' });
+    useVoiceStore.setState({ currentVoiceChannelId: 'old-voice', currentVoiceRelayUrl: active.originRelayUrl });
 
     const { rerender } = renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
     expect(await screen.findByTestId('voice-controls')).toBeInTheDocument();
@@ -160,6 +170,21 @@ describe('VoiceRoom join page', () => {
     expect(active.leave).not.toHaveBeenCalled();
     expect(voiceHarness.voiceClientCtor).not.toHaveBeenCalledWith('new-voice');
     expect(screen.getByText(/stay connected to your current call/i)).toBeInTheDocument();
+  });
+
+  it('waits for an explicit switch between identically named rooms on two relays', async () => {
+    const active = makeActiveClient('old-voice', 'wss://elsewhere.test');
+    voiceHarness.activeClient = active;
+    useVoiceStore.getState().setVoiceChannel('old-voice', active.originRelayUrl);
+    renderLocalized(<VoiceRoom channelId="old-voice" channelName="Old Voice" />);
+    const join = await screen.findByTestId('join-voice-btn');
+    expect(active.setEvents).not.toHaveBeenCalled();
+    expect(active.setExpectSfu).not.toHaveBeenCalled();
+    expect(active.leave).not.toHaveBeenCalled();
+    fireEvent.click(join);
+    expect(await screen.findByTestId('voice-controls')).toBeInTheDocument();
+    expect(active.leave).toHaveBeenCalledOnce();
+    expect(useVoiceStore.getState().currentVoiceRelayUrl).toBe('wss://relay.test');
   });
 
   it('passes detected mesh occupants into the media client immediately on join', async () => {
@@ -192,6 +217,12 @@ describe('VoiceRoom join page', () => {
     expect(await screen.findByTestId('join-voice-btn')).toBeInTheDocument();
     expect(screen.getByText('The relay refused the call. You may not have access on this relay.')).toBeInTheDocument();
     expect(voiceHarness.activeClient).toBeNull();
+    voiceHarness.joinError = null;
+    fireEvent.click(screen.getByTestId('host-voice-btn'));
+    expect(await screen.findByTestId('voice-controls')).toBeInTheDocument();
+    expect(voiceHarness.activeClient?.getBrowserHost()).toBe('me-pubkey');
+    expect(useVoiceStore.getState().error).toBeNull();
+    expect(screen.queryByText(/relay refused/i)).toBeNull();
   });
 
   it('previews a public closed room without authorizing a join or constructing a media client', async () => {

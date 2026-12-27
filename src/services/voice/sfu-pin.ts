@@ -24,6 +24,7 @@ import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { getBridge, getBridgeImpl, isImportableRelayUrl } from '@/services/nostr-bridge';
 import { KIND_NIP78_APP_DATA as KIND_NIP78 } from '@/constants/nostr/nip-kinds';
 import { VoiceError } from '@/utils/voice/errors';
+import { registerClientResetHook } from '@/services/common/reset';
 
 export interface SfuPin {
   pubkey: string;
@@ -48,7 +49,19 @@ export interface SfuEndpointInfo {
 }
 
 const cache = new Map<string, SfuPin>();
-const subscribed = new Set<string>();
+const subscribed = new Map<string, () => void>();
+let stopRelayWatch: (() => void) | undefined;
+let epoch = 0;
+
+function resetPins() {
+  epoch++;
+  stopRelayWatch?.();
+  stopRelayWatch = undefined;
+  for (const stop of subscribed.values()) stop();
+  subscribed.clear();
+  cache.clear();
+}
+registerClientResetHook(resetPins);
 
 export function dTagFor(channelId: string): string {
   return `obelisk-sfu:${channelId}`;
@@ -164,12 +177,16 @@ function ingest(channelId: string, ev: NostrEvent): void {
  */
 export async function ensureSfuPinSub(channelId: string): Promise<void> {
   if (subscribed.has(channelId)) return;
-  subscribed.add(channelId);
+  const generation = epoch;
+  const origin = getBridgeImpl()?.currentRelayUrl?.get();
   await getBridge();
   const impl = getBridgeImpl();
-  if (!impl) return;
+  if (!impl || epoch !== generation || subscribed.has(channelId) || impl.currentRelayUrl?.get() !== origin) return;
+  stopRelayWatch ??= impl.currentRelayUrl?.subscribe(url => { if (url !== origin) resetPins(); });
   const filter: Filter = { kinds: [KIND_NIP78], '#d': [dTagFor(channelId)] };
-  impl.subscribeFilter(filter, (ev) => ingest(channelId, ev));
+  subscribed.set(channelId, impl.subscribeFilter(filter, (ev) => {
+    if (epoch === generation) ingest(channelId, ev);
+  }));
 }
 
 export function getSfuPin(channelId: string): SfuPin | null {
@@ -182,14 +199,16 @@ export function getSfuPin(channelId: string): SfuPin | null {
  * `null` means no pin has been set for this channel.
  */
 export async function resolveSfuPin(channelId: string, coldWaitMs = 1500): Promise<SfuPin | null> {
+  const generation = epoch;
   await ensureSfuPinSub(channelId);
+  if (epoch !== generation) return null;
   const cached = cache.get(channelId);
   if (cached) return cached;
   // Cold-cache wait. Replaceable kinds are returned immediately by compliant
   // relays, so a short delay is enough, and keeping it short means a
   // missing pin doesn't block the join.
   await new Promise((r) => setTimeout(r, coldWaitMs));
-  return cache.get(channelId) ?? null;
+  return epoch === generation ? cache.get(channelId) ?? null : null;
 }
 
 /**
@@ -228,9 +247,6 @@ export async function publishSfuPin(
 
 /** Test-only reset. */
 export const __testing = {
-  reset(): void {
-    cache.clear();
-    subscribed.clear();
-  },
+  reset: resetPins,
   ingest,
 };

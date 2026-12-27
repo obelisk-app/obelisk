@@ -49,5 +49,7 @@ export interface PeerOptions {
     selfBuild: string;
     metrics: VoiceMetrics;
     getCurrentPeers: () => string[];
+    /** Hosted peers publish the current capture once signalling capabilities are known. */
+    onMediaReady?: () => void;
   };
 }

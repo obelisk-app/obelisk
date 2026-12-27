@@ -47,6 +47,7 @@ export function useSfuSupervisor({ active, expectSfu, channelId, republishCounte
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     let attempt = 0;
     const MAX_ATTEMPTS = 3;
     const SFU_JOIN_WATCHDOG_MS = 25000;
@@ -69,13 +70,13 @@ export function useSfuSupervisor({ active, expectSfu, channelId, republishCounte
       setSfuStatus((prev) => (prev === 'connected' ? prev : 'starting'));
       let sfuPubkey: string | null = null;
       try {
-        sfuPubkey = await ensureSfuRoomStarted(channelId, undefined, { force });
+        sfuPubkey = await ensureSfuRoomStarted(channelId, undefined, { force, signal: controller.signal });
       } catch (err) {
         console.warn('[voice] ensureSfuRoomStarted threw', err);
       }
       if (cancelled) return;
       if (!sfuPubkey) {
-        console.warn('[voice] no sfu available, mesh fallback; retrying in',
+        console.warn('[voice] SFU start unavailable; retrying in',
           UNAVAILABLE_RETRY_MS / 1000, 's');
         setSfuStatus((prev) => (prev === 'connected' ? prev : 'unavailable'));
         retryDelay = setTimeout(() => { void tryStart(true); }, UNAVAILABLE_RETRY_MS);
@@ -109,6 +110,7 @@ export function useSfuSupervisor({ active, expectSfu, channelId, republishCounte
     void tryStart(republishCounter > 0);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimers();
     };
   }, [active, expectSfu, channelId, republishCounter, setSfuStatus]);

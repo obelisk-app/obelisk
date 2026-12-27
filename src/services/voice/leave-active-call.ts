@@ -15,6 +15,7 @@ export async function leaveActiveVoiceCall(): Promise<void> {
     try { await client.leave(); }
     catch (err) { console.warn('[voice] leave failed; the call was dropped locally anyway', err); }
   }
+  if (getActiveVoiceClient() !== client) return;
   setActiveVoiceClient(null);
   useVoiceStore.getState().leaveVoice();
 }

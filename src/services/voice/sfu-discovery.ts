@@ -7,6 +7,7 @@ import type { Event as NostrEvent, Filter } from 'nostr-tools';
 
 import { getBridge, getBridgeImpl, isImportableRelayUrl } from '@/services/nostr-bridge';
 import { KIND_SFU_ADVERTISE } from '@/constants/nostr/nip-kinds';
+import { registerClientResetHook } from '@/services/common/reset';
 
 export interface SfuAdvertisement {
   pubkey: string;
@@ -24,6 +25,9 @@ export interface SfuAdvertisement {
 const advertisements = new Map<string, SfuAdvertisement>();
 let advertisementSubInflight: Promise<void> | null = null;
 let advertisementUnsub: (() => void) | null = null;
+let stopRelayWatch: (() => void) | undefined;
+let epoch = 0;
+registerClientResetHook(resetDiscovery);
 
 function tagValues(ev: NostrEvent, name: string): string[] {
   return ev.tags.filter((t) => t[0] === name).map((t) => t[1]).filter(Boolean);
@@ -69,16 +73,21 @@ export function ingestAdvertisement(ev: NostrEvent): void {
  */
 export async function ensureAdvertisementSub(): Promise<void> {
   if (advertisementSubInflight) return advertisementSubInflight;
+  const generation = epoch;
   advertisementSubInflight = (async () => {
     await getBridge();
     const impl = getBridgeImpl();
-    if (!impl) return;
+    if (!impl || epoch !== generation) return;
+    const origin = impl.currentRelayUrl?.get();
+    stopRelayWatch = impl.currentRelayUrl?.subscribe(url => { if (url !== origin) resetDiscovery(); });
     // 24h `since` window - the SFU re-publishes its 31313 every 5 minutes
     // (see services/sfu/src/advertise.ts), so any live SFU's advertisement
     // is well within that window. Wider would just inflate replay traffic.
     const since = Math.floor(Date.now() / 1000) - 24 * 60 * 60;
     const filter: Filter = { kinds: [KIND_SFU_ADVERTISE], since };
-    advertisementUnsub = impl.subscribeFilter(filter, ingestAdvertisement);
+    advertisementUnsub = impl.subscribeFilter(filter, ev => {
+      if (epoch === generation) ingestAdvertisement(ev);
+    });
   })();
   await advertisementSubInflight;
 }
@@ -100,8 +109,11 @@ export function snapshotAdvertisements(): readonly SfuAdvertisement[] {
   return [...advertisements.values()];
 }
 
-/** Test seam: forget every advertisement and close the subscription. */
+/** Advertisements belong to the relay and session where they arrived. */
 export function resetDiscovery(): void {
+  epoch++;
+  stopRelayWatch?.();
+  stopRelayWatch = undefined;
   advertisements.clear();
   advertisementSubInflight = null;
   advertisementUnsub?.();

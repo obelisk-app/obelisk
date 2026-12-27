@@ -138,10 +138,12 @@ Rules:
 - **Sound and OS popups.** A card that was actually added (the push
   actions return `true`) is handed to `announceIncoming`
   (`src/services/notifications/alert.ts`): a chime per kind (`sound.ts`) and,
-  when the page is hidden/unfocused and `preferences.desktopNotifications`
-  is on, a `Notification`. Only events < 2 minutes old alert, once per event
-  id, and chimes are throttled to one per 1.2s so a reconnect burst is one
-  sound. DM popups show the sender only, never plaintext.
+  when the page is hidden/unfocused and `preferences.browserNotifications`
+  is on, a `Notification`. Group alerts use a 30-second window and deduplicate
+  by normalized relay and event ID. DM alerts use a two-minute window and
+  deduplicate by ID across relays. The last 500 keys belong to the current
+  page session. Changing accounts retires outstanding popups and late clicks.
+  DM popups show a sender label and generic message, never plaintext.
 - **Cards persist per relay.** Leaving a relay and coming back restores
   its mention cards with their unread state intact.
 - **First connect starts at zero.** `registerRelay` runs before subscriptions
@@ -150,8 +152,10 @@ Rules:
   A bounded `#p` subscription starts alongside the live stream, up to the
   second before its window. Each hit can enter the channel before EOSE.
   Early hits wait in memory for their channel metadata on this connection.
-  The channel list can show `@` immediately. It adds the number when initial
-  receipts have been applied or after 500 ms, whichever comes first.
+  The channel list can show `@` immediately. It adds the number once the
+  initial receipts have been applied. Allow 500 ms after yielding for the
+  first request; if a valid receipt is already being opened at that point,
+  allow up to one more second. A later receipt can correct a local count.
   A tag from another person does not establish participation.
   Automatic V2 sync also retrieves up to 500 recent messages from the last
   day. This recovery is silent. Live mention alerts require a message no
@@ -312,10 +316,18 @@ Android uses NIP-55 background providers with signer-controlled permissions.
   only advances beyond the merged remote state require a publication.
   Ordinary reads batch for about three seconds and drain one group per
   second. Newly seen mentions go first with a 400 ms batch window.
-  A transaction in `obelisk-read-cursors` reserves the address,
-  merged payload and increasing timestamp across browser tabs. Failed
-  attempts retain local progress and retry with backoff up to five minutes.
-  A superseded session cannot apply or publish a delayed signer result.
+  When Web Locks are available, one tab at a time checks for advances and
+  signs for an account and relay. Contenders retry. Cancellation releases the
+  lock even if a signer is still waiting for input. A transaction in
+  `obelisk-read-cursors` reserves the address, merged payload and increasing
+  timestamp across tabs, including on browsers without Web Locks. Only a
+  successful relay acknowledgement for the current reservation records
+  `acknowledgedAt`. A concurrent subscription can reuse that acknowledgement
+  if there is no further progress, even when the relay sends no echo. New
+  subscriptions check the relay afresh. Failed publications retain local
+  progress and retry with backoff up to five minutes. External approvals are
+  serialized across reconnects. A refusal pauses the relay until an explicit
+  retry; a superseded session cannot apply or publish a delayed signer result.
 - Existing browser cursors, receipts, explicit marks and seen cards are
   folded in on first sync. A V1 whole-second message cursor
   without IDs can establish only earlier seconds. Android keeps its old

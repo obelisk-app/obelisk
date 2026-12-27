@@ -28,6 +28,7 @@ export interface QualitySample {
 }
 
 export interface StatsMonitorHandle {
+  checkInbound(): Promise<boolean>;
   stop(): void;
 }
 
@@ -36,6 +37,7 @@ const POLL_MS = 2000;
 export function startStatsMonitor(
   pc: RTCPeerConnection,
   onSample: (s: QualitySample) => void,
+  onInboundProgress?: () => void,
 ): StatsMonitorHandle {
   let lastOutbound: { bytes: number; ts: number; frames: number } | null = null;
   let lastInbound: { packetsLost: number; packetsReceived: number } | null = null;
@@ -46,7 +48,11 @@ export function startStatsMonitor(
     if (stopped) return;
     try {
       const report = await pc.getStats();
+      if (stopped) return;
       const sample = computeSample(report, lastOutbound, lastInbound);
+      if (lastInbound && sample._inboundCursor && sample._inboundCursor.packetsReceived > lastInbound.packetsReceived) {
+        onInboundProgress?.();
+      }
       lastOutbound = sample._outboundCursor;
       lastInbound = sample._inboundCursor;
       onSample(sample.sample);
@@ -62,6 +68,17 @@ export function startStatsMonitor(
   }, POLL_MS);
 
   return {
+    async checkInbound() {
+      if (stopped) return false;
+      try {
+        const stats = await pc.getStats();
+        if (stopped || pc.connectionState !== 'connected') return false;
+        const cursor = computeSample(stats, lastOutbound, lastInbound)._inboundCursor;
+        if (!cursor || cursor.packetsReceived <= (lastInbound?.packetsReceived ?? 0)) return false;
+        lastInbound = cursor;
+        return true;
+      } catch { return false; }
+    },
     stop() {
       stopped = true;
       clearInterval(timer);

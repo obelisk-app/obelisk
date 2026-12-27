@@ -70,6 +70,8 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
   private rosterUnsub: (() => void) | null = null;
   private signalsUnsub: (() => void) | null = null;
   private voiceRelayCapacityRelease: (() => void) | null = null;
+  private missingHost: ReturnType<typeof setTimeout> | null = null;
+  private announced = false;
 
   constructor(private readonly deps: MeshSessionDeps) {
     this.channelId = deps.channelId;
@@ -163,12 +165,12 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
     const signalsUnsub = await this.transport.subscribeSignals(
       this.channelId,
       this.selfPubkey,
-      (from, payload) => this.signals.onInbound(from, payload),
+      (from, payload) => { if (this.deps.isJoined()) this.signals.onInbound(from, payload); },
     );
     if (!this.deps.isJoined()) { signalsUnsub(); return; }
     this.signalsUnsub = signalsUnsub;
 
-    const rosterUnsub = await this.transport.subscribeRoster(this.channelId, (roster) => this.onRosterSnapshot(roster));
+    const rosterUnsub = await this.transport.subscribeRoster(this.channelId, (roster, departed) => this.onRosterSnapshot(roster, departed));
     if (!this.deps.isJoined()) {
       rosterUnsub();
       this.signalsUnsub?.(); this.signalsUnsub = null;
@@ -187,19 +189,40 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
 
     await this.announcer.publishBeacon();
     if (!this.deps.isJoined()) return;
+    this.announced = true;
     this.announcer.startCadence();
   }
 
-  private onRosterSnapshot(roster: VoicePresence[]): void {
+  private clearHostTimeout(): void {
+    if (this.missingHost) clearTimeout(this.missingHost);
+    this.missingHost = null;
+  }
+
+  endHostedCall(reason: 'hostLeft' | 'hostUnavailable'): void {
+    if (!this.deps.isJoined() || this.deps.sfuActive()) return;
+    this.clearHostTimeout();
+    try { this.room.events.onError?.(reason); }
+    finally { this.deps.onHostLeft?.(); }
+  }
+
+  private onRosterSnapshot(roster: VoicePresence[], departed?: string): void {
+    if (!this.deps.isJoined()) return;
     const host = this.room.browserHost;
     if (host && host !== this.selfPubkey) {
+      if (departed === host) return this.endHostedCall('hostLeft');
       const presence = roster.find(p => p.pubkey === host);
       if (presence) {
+        this.clearHostTimeout();
         this.room.hostedGuests = presence.connectedTo.filter(pk => pk !== this.selfPubkey && pk !== host).slice(0, 32);
         this.room.setRoster([...this.room.connectedPubkeys]);
-      } else if (this.known.roster().some(p => p.pubkey === host)) {
-        // A delayed signer or relay reconnect must not kill healthy WebRTC media.
-        if (!this.room.connectedPubkeys.has(host)) this.deps.onHostLeft?.();
+      } else {
+        // Keep the current negotiation and media through missing snapshots.
+        // A sweep must neither reset the deadline nor kill a working peer.
+        if (this.room.connectedPubkeys.has(host)) this.clearHostTimeout();
+        else this.missingHost ??= setTimeout(() => {
+          this.missingHost = null;
+          if (!this.room.connectedPubkeys.has(host)) this.endHostedCall('hostUnavailable');
+        }, 45_000);
         return;
       }
     }
@@ -234,6 +257,7 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
    * SFU transition (`setExpectSfu(true)`).
    */
   exit(): void {
+    this.announced = false;
     this.stopTimers();
     this.signalsUnsub?.(); this.signalsUnsub = null;
     this.rosterUnsub?.(); this.rosterUnsub = null;
@@ -246,24 +270,35 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
     this.deps.watcher.stop();
   }
 
-  /**
-   * The leave() half. `wasMeshMode` is read by the client before any
-   * teardown starts; when set, the terminal presence beacon goes out
-   * before the subscriptions close, so the relay delivers it on the
-   * sockets the other peers are still reading.
-   */
-  async closeForLeave(wasMeshMode: boolean): Promise<void> {
+  private async announceLeave(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.transport.publishLeavePresence(this.channelId).then(() => { this.metrics.signals.byeViaRelay++; }),
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 750); }),
+      ]);
+    } catch { console.warn('[voice] leave beacon failed'); }
+    finally { clearTimeout(timer); }
+  }
+
+  /** Start the terminal beacon while the relay is still reserved, but send
+   * the control bye before the first await: pagehide can freeze the tab. */
+  async closeForLeave(wasMeshMode: boolean, notifyRemote = true): Promise<void> {
     this.stopTimers();
     this.signals.clearDeferred();
     this.dialer.reset();
-    if (wasMeshMode) {
-      try {
-        await this.transport.publishLeavePresence(this.channelId);
-        this.metrics.signals.byeViaRelay++;
-      } catch (err) {
-        console.warn('[voice] leave beacon failed', err);
+    const announce = notifyRemote && wasMeshMode && this.announced;
+    this.announced = false;
+    const departure = announce ? this.announceLeave() : null;
+    const peers = [...this.room.peers.values()];
+    this.room.peers.clear();
+    for (const peer of peers) {
+      // A peer may have opened while the first beacon was being refused.
+      try { peer.close({ notifyRemote: announce }); } catch (err) {
+        console.warn('[voice] peer.close threw during leave', err);
       }
     }
+    if (departure) await departure;
     this.signalsUnsub?.();
     this.signalsUnsub = null;
     this.rosterUnsub?.();
@@ -271,13 +306,6 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
     this.voiceRelayCapacityRelease?.();
     this.voiceRelayCapacityRelease = null;
 
-    for (const peer of this.room.peers.values()) {
-      try { peer.close(); } catch (err) {
-        // One peer's teardown failing must not stop the rest of leave().
-        console.warn('[voice] peer.close threw during leave', err);
-      }
-    }
-    this.room.peers.clear();
     this.room.emitPeerConnectionStates();
   }
 
@@ -287,6 +315,7 @@ export class MeshSession implements MeshSignalHost, MeshDialHost {
   }
 
   private stopTimers(): void {
+    this.clearHostTimeout();
     this.dialBudget.clear();
     this.announcer.stop();
     this.dialer.stop();

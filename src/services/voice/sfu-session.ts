@@ -21,6 +21,7 @@ export interface SfuSessionDeps {
   room: RoomState;
   channelId: string;
   selfPubkey: string;
+  originRelayUrl?: string | null;
   metrics: VoiceMetrics;
   localMedia: LocalMedia;
   /** Armed once the client is up; the closure handler reads it. */
@@ -63,6 +64,7 @@ export class SfuSession {
    * surfaces `onError` and rethrows; there is no mesh fallback.
    */
   async enter(sfuPubkey: string, resolvedSfu?: SfuAdvertisement): Promise<void> {
+    if (!this.deps.isJoined()) return;
     if (this.pubkey === sfuPubkey && this.client) return;
 
     if (this.client) {
@@ -169,11 +171,11 @@ export class SfuSession {
       this.rejoinTimer = null;
       if (!this.deps.isJoined() || !this.deps.expectSfu() || this.active) return;
       void (async () => {
-        const picked = await pickSfu(this.deps.channelId).catch((err) => {
+        const picked = await pickSfu(this.deps.channelId, this.deps.originRelayUrl).catch((err) => {
           console.warn('[voice] pickSfu threw on SFU rejoin', err);
           return null;
         });
-        if (!this.deps.isJoined() || this.active) return;
+        if (!this.deps.isJoined() || !this.deps.expectSfu() || this.active) return;
         if (!picked) {
           try { this.events.onError?.('sfuClosed'); }
           catch (err) { console.warn('[voice] onError handler threw', err); }
@@ -193,7 +195,7 @@ export class SfuSession {
   }
 
   /** The leave() half: cancel the rejoin, close the client within its budget. */
-  async closeForLeave(): Promise<void> {
+  async closeForLeave(notifyRemote = true): Promise<void> {
     this.cancelRejoin();
     if (this.client) {
       // Bounded await so the SFU sees our `leave` RPC before its
@@ -201,7 +203,7 @@ export class SfuSession {
       // Capped at ~500 ms so a slow relay can't deadlock channel
       // switches; DTLS close-notify on transport.close() is the
       // deterministic fallback past that budget.
-      try { await this.client.close(); } catch { /* close() is best-effort by contract; leave must finish */ }
+      try { await this.client.close(notifyRemote ? undefined : null); } catch { /* close() is best-effort by contract; leave must finish */ }
       this.client = null;
     }
     this.pubkey = null;

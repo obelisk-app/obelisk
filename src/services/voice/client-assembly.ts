@@ -48,6 +48,7 @@ export function assembleVoiceRoom(
 ): VoiceRoomParts {
   const signer = options.signer ?? 'nsec';
   const transport = createVoiceTransport({
+    owner: selfPubkey,
     browserHost: options.browserHost,
     relayUrl: options.originRelayUrl ?? null,
     onSubscriptionDegraded: hooks.onSubscriptionDegraded,
@@ -75,11 +76,12 @@ export function assembleVoiceRoom(
     // A no-op without a live SfuClient (mesh mode, or a bootstrap that
     // has not finished): the session checks.
     onClosed: () => sfu.handleRemoteClosure(),
-  });
+  }, options.originRelayUrl);
   const sfu: SfuSession = new SfuSession({
     room,
     channelId,
     selfPubkey,
+    originRelayUrl: options.originRelayUrl,
     metrics,
     localMedia,
     watcher,

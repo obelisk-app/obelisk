@@ -69,9 +69,9 @@ describe('useFaviconBadge', () => {
     mockState.channelMessages = {};
     useReadStateStore.setState({ ...READ_STATE_INITIAL });
     useNotificationsStore.setState({ ...NOTIFICATIONS_INITIAL });
-    useChatStore.setState({ activeChannelId: null, isNearBottom: true } as any);
-    (faviconBadge.setBadgeCount as any).mockClear();
-    (faviconBadge.clearBadge as any).mockClear();
+    useChatStore.setState({ activeChannelId: null, isNearBottom: true });
+    vi.mocked(faviconBadge.setBadgeCount).mockClear();
+    vi.mocked(faviconBadge.clearBadge).mockClear();
   });
 
   afterEach(() => {
@@ -138,6 +138,20 @@ describe('useFaviconBadge', () => {
     renderHook(() => useFaviconBadge());
 
     expect(faviconBadge.setBadgeCount).toHaveBeenLastCalledWith(2);
+  });
+
+  it('keeps the count when streamed metadata replaces the title and releases the new title on logout', async () => {
+    useNotificationsStore.setState({ mentionsByRelay: { [RELAY]: [mention()] } });
+    const { unmount } = renderHook(() => useFaviconBadge());
+    document.title = 'Chat · Obelisk';
+    await Promise.resolve();
+    expect(document.title).toBe('(1) Chat · Obelisk');
+    unmount();
+    await Promise.resolve();
+    expect(document.title).toBe('Chat · Obelisk');
+    document.title = 'Other page';
+    await Promise.resolve();
+    expect(document.title).toBe('Other page');
   });
 
   it('ignores mentions belonging to a relay that is not active', () => {

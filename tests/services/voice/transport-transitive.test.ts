@@ -121,6 +121,28 @@ describe('publishPresenceBeacon with connectedTo and known peers', () => {
 });
 
 describe('subscribeRoster captures connectedTo and knownPeers', () => {
+  it('distinguishes a fresh departure of the selected host from stale, unrelated and expired beacons', async () => {
+    const observer = vi.fn();
+    const unsub = await subscribeRoster('hosted:ch1', observer, { browserHost: 'A' });
+    const now = Math.floor(Date.now() / 1000);
+    const send = (pubkey: string, created_at: number, ttl: number, left = false) => bridgeFake.inject({
+      pubkey, kind: KIND_VOICE_PRESENCE, content: '', created_at,
+      tags: [['e', 'hosted:ch1'], ['browser-host', 'A'], ['expiration', String(now + ttl)], ...(left ? [['status', 'left']] : [])],
+    });
+    send('A', now - 5, 1);
+    send('B', now, 10, true);
+    send('A', now - 8, 10, true);
+    vi.advanceTimersByTime(10_000);
+    expect(observer).toHaveBeenLastCalledWith([]);
+    send('A', now + 10, 30);
+    send('A', now + 10, 5, true);
+    expect(observer.mock.calls.every(args => args.length === 1)).toBe(true);
+    send('A', now + 11, 35);
+    send('A', now + 12, 20, true);
+    expect(observer).toHaveBeenLastCalledWith([], 'A');
+    unsub();
+  });
+
   it('exposes the publisher\'s p-tag list as connectedTo', async () => {
     let last: VoicePresence[] = [];
     const unsub = await subscribeRoster('ch1', (r) => { last = r; });

@@ -20,15 +20,8 @@ const BASE_TITLE = 'Obelisk';
  * signal would mean nothing. Per-channel unread dots in the sidebar are
  * a separate, quieter affordance driven by `groupCursors`.
  *
- * Mentions are only counted for the active relay, because mention
- * scanning only happens there (CLAUDE.md, "Single-relay rule for
- * groups"). There is no background cross-relay mention watch.
- *
- * No "subtract the active channel" correction is needed here: the bridge
- * already refuses to push a mention card when `isUserWatchingChannel` is
- * true, so a mention you're looking at never enters the count. The
- * focus/visibility listener remains because that gate is evaluated at
- * ingest time and the DM half still reads live cursors.
+ * Background server mentions belong to the rail. Only the active relay's
+ * cards contribute to this title, until witnessed or dismissed.
  */
 export function useFaviconBadge(): void {
   const activeRelay = useCurrentRelayUrl();
@@ -64,8 +57,19 @@ export function useFaviconBadge(): void {
     }
     if (total > 0) {
       const label = total > 99 ? '99+' : String(total);
-      document.title = `(${label}) ${originalTitleRef.current || BASE_TITLE}`;
+      const badge = `(${label}) `;
+      document.title = badge + (originalTitleRef.current || BASE_TITLE);
       void setBadgeCount(total);
+      // Streaming route metadata can replace the title after fast receipts
+      // have painted, without changing the count again.
+      const observer = new MutationObserver(() => {
+        const title = document.title;
+        if (!title || title.startsWith(badge)) return;
+        originalTitleRef.current = title.replace(/^\(\d+\+?\)\s*/, '') || BASE_TITLE;
+        document.title = badge + originalTitleRef.current;
+      });
+      observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+      return () => observer.disconnect();
     } else {
       document.title = originalTitleRef.current || BASE_TITLE;
       void clearBadge();

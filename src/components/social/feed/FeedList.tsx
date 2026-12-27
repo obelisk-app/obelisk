@@ -89,7 +89,7 @@ export default function FeedList({
     return (
       <Stack gap="3" align="center" className="min-h-48 justify-center px-6 text-center" data-testid="feed-empty">
         <Text as="p" variant="muted" className="max-w-xs">
-          {error ? t('social.loadFailed') : emptyLabel ?? t('social.profileFeed.empty')}
+          {error ? t('social.loadFailed') : state.partial ? t('social.partial') : emptyLabel ?? t('social.profileFeed.empty')}
         </Text>
         <Button variant="pillSecondary" size="xs" onClick={state.refresh}>
           {t('social.refresh')}
@@ -101,9 +101,9 @@ export default function FeedList({
   return (
     <div data-testid={grid ? 'feed-grid' : 'feed-list'}>
       {header}
-      {error && (
+      {(error || state.partial) && (
         <div role="status" className="flex items-center justify-center gap-3 p-3 text-sm text-lc-muted">
-          {t('social.refreshFailed')}
+          {error ? t('social.refreshFailed') : t('social.partial')}
           <Button variant="pillSecondary" size="xs" onClick={state.refresh}>{t('social.viewer.retry')}</Button>
         </div>
       )}

@@ -20,6 +20,7 @@ import { feedSimplePeer, newSimplePeer } from './peer-wrtc';
 import { PeerControlChannel, decodeControl } from './peer-control';
 import { PeerRemoteTracks } from './peer-remote-tracks';
 import { PeerSessionBinding } from './peer-session-binding';
+import { pushVoiceDebug } from './debug';
 import { applyAudioSenderParams, applyVideoSenderParams, type VideoCap } from './peer-sender-params';
 import type { ControlMessage } from '@/types/voice/control-channel';
 import { INITIAL_CONNECT_TIMEOUT_MS, INTERACTIVE_PEER_CONNECT_TIMEOUT_MS } from '@/constants/voice/peer';
@@ -56,13 +57,13 @@ export class Peer {
   private forwarded = new Map<string, MediaStream>();
 
   async forward(source: MediaStreamTrack, kind: VoiceTrackKind, originPubkey: string): Promise<void> {
-    if (this.closed || this.forwarded.has(source.id)) return;
+    if (this.closed || this.control.waitingForMedia() || this.forwarded.has(source.id)) return;
     const track = source.clone();
     track.enabled = true;
     const stream = new MediaStream([track]);
     this.forwarded.set(source.id, stream);
     try {
-      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind, originPubkey } });
+      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, streamId: stream.id, kind, originPubkey } });
       if (!this.closed && this.forwarded.get(source.id) === stream) this.simple.addTrack(track, stream);
     } catch (error) {
       if (this.forwarded.get(source.id) === stream) this.forwarded.delete(source.id);
@@ -106,10 +107,12 @@ export class Peer {
       events: this.events,
       sessionId: this.sessionId,
       isClosed: () => this.closed,
+      checkInbound: () => this.connected && this.pc.connectionState === 'connected' ? this.statsMonitor?.checkInbound() : undefined,
       onSignal: (payload) => { void this.handleSignal(payload).catch((error) => {
         console.warn('[voice] data-channel signal failed', error);
       }); },
     }, opts.control);
+    this.control.watchHosted(this.pc);
   }
 
   private createSimplePeer(): SimplePeerInstance {
@@ -137,7 +140,10 @@ export class Peer {
     });
     simple.on('data', (data) => this.control.handle(decodeControl(data)));
     simple.on('error', (error) => {
-      console.warn('[voice] simple-peer error for', this.remotePubkey.slice(0, 8), error);
+      const code = (error as { code?: string }).code;
+      const reason = code && /^ERR_[A-Z_]{1,48}$/.test(code) ? code : 'peer-error';
+      pushVoiceDebug({ kind: 'pc-state', peer: this.remotePubkey, payload: { reason } });
+      console.warn('[voice] simple-peer error for', this.remotePubkey.slice(0, 8), reason);
     });
     simple.on('close', () => {
       if (!this.closed) this.handleConnectionState('closed');
@@ -209,8 +215,11 @@ export class Peer {
       this.connectWatchdog = null;
     }
     this.events.onConnectionEstablished?.();
-    if (this.events.onQualitySample) {
-      this.statsMonitor = startStatsMonitor(this.pc, this.events.onQualitySample);
+    this.control.tryHostedStart();
+    if (this.events.onQualitySample && !this.statsMonitor) {
+      this.statsMonitor = startStatsMonitor(this.pc, this.events.onQualitySample, () => {
+        if (this.connected && this.pc.connectionState === 'connected') this.control.receivedMedia();
+      });
     }
   }
 
@@ -223,11 +232,12 @@ export class Peer {
   }
 
   async setLocalTrack(kind: VoiceTrackKind, track: MediaStreamTrack | null): Promise<void> {
-    if (this.closed) return;
+    if (this.closed || this.control.waitingForMedia()) return;
     const current = this.localMedia.get(kind);
     if (current?.track === track) return;
-    if (track) {
-      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, kind } });
+    const stream = current?.stream ?? (track ? new MediaStream([track]) : null);
+    if (track && stream) {
+      await this.sendSignal({ type: 'trackinfo', trackInfo: { trackId: track.id, streamId: stream.id, kind } });
       // Joining and enabling a device can attach the same track concurrently.
       if (this.closed || track.readyState === 'ended' || this.localMedia.get(kind) !== current) return;
     }
@@ -237,8 +247,7 @@ export class Peer {
     } else if (current) {
       this.simple.removeTrack(current.track, current.stream);
       this.localMedia.delete(kind);
-    } else if (track) {
-      const stream = new MediaStream([track]);
+    } else if (track && stream) {
       this.simple.addTrack(track, stream);
       this.localMedia.set(kind, { track, stream });
     }
@@ -265,7 +274,7 @@ export class Peer {
       return;
     }
     if (payload.type === 'trackinfo' && payload.trackInfo) {
-      this.remoteTracks.announce(payload.trackInfo.trackId, payload.trackInfo.kind, payload.trackInfo.originPubkey);
+      this.remoteTracks.announce(payload.trackInfo.trackId, payload.trackInfo.kind, payload.trackInfo.originPubkey, payload.trackInfo.streamId);
       return;
     }
     if (payload.type === 'qualityhint') {
@@ -290,7 +299,7 @@ export class Peer {
    * without a bye (open timeout, closed PC): otherwise the remote keeps
    * waiting on a connection that no longer exists until its own timeout.
    * A lost requestReset leaves the remote negotiating against a Peer that
-   * is gone until its 7 s heartbeat timeout, so a loss is said.
+   * is gone until its 20 s heartbeat timeout, so a loss is said.
    */
   requestReset(): void {
     if (this.closed) return;

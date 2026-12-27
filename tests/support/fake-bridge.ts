@@ -138,6 +138,7 @@ function reads(s: FakeStores) {
     getPublicKey: () => s.myPubkey.get(),
     getNipSigner: () => null,
     subscribeFilterWatched: () => () => {},
+    subscribeVoiceFilterWatched: () => () => {},
     getSessionGeneration: () => 0,
     captureSessionGuard: () => () => {},
     displayNameFor: (pk) => {

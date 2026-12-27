@@ -305,6 +305,22 @@ describe('per-account notifications store', () => {
   const stored = (pubkey: string) =>
     (JSON.parse(localStorage.getItem(`obelisk-notifications:${pubkey}`) ?? 'null') as
       { state: typeof NOTIFICATIONS_INITIAL } | null)?.state;
+  it('does not overwrite a newer tab on cursor refresh or repeated acknowledgements', () => {
+    const owner = freshPubkey();
+    ensureNotificationsStoreForAccount(owner);
+    const current = useNotificationsStore.getState();
+    current.registerRelay(RELAY_A);
+    current.pushMention(mention({ seen: true }));
+    const key = `obelisk-notifications:${owner}`;
+    const newer = JSON.parse(localStorage.getItem(key)!);
+    newer.state.mentionsByRelay[RELAY_A].unshift(mention({ id: 'live' }));
+    localStorage.setItem(key, JSON.stringify(newer));
+    current.applyRemoteMentionCursor(RELAY_A, 0);
+    current.registerRelay(RELAY_A);
+    current.markMentionSeen(RELAY_A, 'm1');
+    current.markChannelMentionsSeen(RELAY_A, 'ch1');
+    expect(stored(owner)?.mentionsByRelay[RELAY_A].map(card => card.id)).toEqual(['live', 'm1']);
+  });
   const persistedSlice = () => {
     const { mentionsByRelay, mentionCursorByRelay, dmNotifications } = useNotificationsStore.getState();
     return { mentionsByRelay, mentionCursorByRelay, dmNotifications };

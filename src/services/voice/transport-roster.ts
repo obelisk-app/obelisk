@@ -20,21 +20,18 @@ import { PRESENCE_TTL_SECONDS, PRESENCE_SWEEP_MS } from '@/constants/voice/trans
  */
 export async function subscribeRoster(
   channelId: string,
-  onChange: (roster: VoicePresence[]) => void,
+  onChange: (roster: VoicePresence[], departed?: string) => void,
   options: VoiceTransportOptions = {},
 ): Promise<() => void> {
   const b = await getBridge();
   const latest = new Map<string, VoicePresence>();
 
-  function emit() {
+  function emit(departed?: string) {
     const now = Math.floor(Date.now() / 1000);
     const live = Array.from(latest.values()).filter((p) => p.expiresAt > now);
-    onChange(live);
+    if (departed) onChange(live, departed);
+    else onChange(live);
   }
-
-  // Sweep independently of the lease so expiration never waits another half-TTL.
-  const sweep = (typeof window !== 'undefined' ? window : globalThis as unknown as { setInterval: typeof setInterval })
-    .setInterval(emit, PRESENCE_SWEEP_MS);
 
   // Use the WATCHED variant so the subscription auto-recovers when a relay's
   // WebSocket drops (network blip, server restart, NAT rebind). The raw
@@ -55,7 +52,8 @@ export async function subscribeRoster(
     },
     (ev) => {
       // Still checked: a relay may ignore tag filters on ephemeral kinds.
-      if (!ev.tags.some((t) => t[0] === 'e' && t[1] === channelId)) return;
+      const channels = ev.tags.filter((t) => t[0] === 'e');
+      if (channels.length !== 1 || channels[0][1] !== channelId) return;
       const expirationTag = ev.tags.find((t) => t[0] === 'expiration')?.[1];
       const expiresAt = expirationTag
         ? parseInt(expirationTag, 10)
@@ -69,7 +67,9 @@ export async function subscribeRoster(
       if (w.__obeliskVoiceMetrics) w.__obeliskVoiceMetrics.beacons.rcvd++;
       pushVoiceDebug({ kind: 'beacon-rcvd', peer: ev.pubkey });
       const status = ev.tags.find((t) => t[0] === 'status')?.[1];
-      const terminal = status === 'left' || status === 'closed' || expiresAt <= Math.floor(Date.now() / 1000);
+      const now = Math.floor(Date.now() / 1000);
+      const explicit = status === 'left' || status === 'closed';
+      const terminal = explicit || expiresAt <= now;
       const prev = latest.get(ev.pubkey);
       if (prev && (prev.createdAt > ev.created_at || (prev.createdAt === ev.created_at && !terminal))) return;
       const connectedTo = ev.tags
@@ -113,16 +113,20 @@ export async function subscribeRoster(
         isMeshTestPeer,
         interactiveSigner: ev.tags.some((t) => t[0] === 'signer' && t[1] === 'interactive'),
       });
-      emit();
+      // Only a fresh signed departure from a host actually seen in this
+      // subscription ends a hosted call. A lease sweep carries no such claim.
+      const hostLeft = explicit && ev.pubkey === options.browserHost && expiresAt > now && prev && prev.expiresAt > now;
+      emit(hostLeft ? ev.pubkey : undefined);
     },
     options,
   );
 
+  // A subscription that throws during setup must not leave a timer behind.
+  const sweep = setInterval(emit, PRESENCE_SWEEP_MS);
   emit();
 
   return () => {
-    (typeof window !== 'undefined' ? window : globalThis as unknown as { clearInterval: typeof clearInterval })
-      .clearInterval(sweep);
+    clearInterval(sweep);
     unsub();
   };
 }

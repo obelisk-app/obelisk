@@ -4,6 +4,7 @@ import type { Event as NostrEvent, Filter } from 'nostr-tools';
 const subs = vi.hoisted(() => [] as Array<{ filter: Filter; onEvent: (ev: NostrEvent) => void; opts: Record<string, unknown> }>);
 vi.mock('@/services/nostr-bridge/facade/client', () => {
   const bridge = {
+    getPublicKey: () => 'm'.repeat(64),
     subscribeFilterWatched: (filter: Filter, onEvent: (ev: NostrEvent) => void, opts: Record<string, unknown>) => {
       subs.push({ filter, onEvent, opts });
       return () => {};
@@ -19,7 +20,7 @@ const SFU = 's'.repeat(64);
 const ME = 'm'.repeat(64);
 
 function ev(pubkey: string, content: string, p: string[] = [ME]): NostrEvent {
-  return { id: 'id', pubkey, created_at: 1, kind: 25050, content, sig: 'sig', tags: p.map((pk) => ['p', pk]) };
+  return { id: 'id', pubkey, created_at: 1, kind: 25050, content, sig: 'sig', tags: [['e', CHANNEL], ...p.map((pk) => ['p', pk])] };
 }
 
 afterEach(() => {
@@ -55,6 +56,8 @@ describe('subscribeRelayRpc', () => {
     await done;
     const { onEvent, opts } = subs[0];
     expect(opts.relays).toEqual(['wss://trusted.example']);
+    expect(opts.relayMode).toBe('replace');
+    onEvent({ ...ev(SFU, '{"type":"response"}'), tags: [['e', 'another room']] });
     onEvent(ev('x'.repeat(64), '{"type":"response"}'));
     onEvent(ev(SFU, '{"type":"response"}', ['o'.repeat(64)]));
     onEvent(ev(SFU, 'not json'));

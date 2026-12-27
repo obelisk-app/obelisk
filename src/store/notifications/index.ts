@@ -157,15 +157,10 @@ export const useNotificationsStore = create<NotificationsStore>()(
     (set, get) => ({
       ...NOTIFICATIONS_INITIAL,
 
-      registerRelay: (relay) => set((state) => {
-        if (state.mentionCursorByRelay[relay] !== undefined) return state;
-        return {
-          mentionCursorByRelay: {
-            ...state.mentionCursorByRelay,
-            [relay]: 0,
-          },
-        };
-      }),
+      registerRelay: (relay) => {
+        const cursors = get().mentionCursorByRelay;
+        if (cursors[relay] === undefined) set({ mentionCursorByRelay: { ...cursors, [relay]: 0 } });
+      },
 
       pushMention: (n) => {
         const state = get();
@@ -204,27 +199,29 @@ export const useNotificationsStore = create<NotificationsStore>()(
         return true;
       },
 
-      markMentionSeen: (relay, id) => set((state) => {
+      markMentionSeen: (relay, id) => {
+        const state = get();
         const list = state.mentionsByRelay[relay];
-        if (!list?.some((m) => m.id === id && !m.seen)) return state;
-        return {
+        if (!list?.some((m) => m.id === id && !m.seen)) return;
+        set({
           mentionsByRelay: {
             ...state.mentionsByRelay,
             [relay]: list.map((m) => (m.id === id ? { ...m, seen: true } : m)),
           },
-        };
-      }),
+        });
+      },
 
-      markChannelMentionsSeen: (relay, channelId) => set((state) => {
+      markChannelMentionsSeen: (relay, channelId) => {
+        const state = get();
         const list = state.mentionsByRelay[relay];
-        if (!list?.some((m) => m.channelId === channelId && !m.seen)) return state;
-        return {
+        if (!list?.some((m) => m.channelId === channelId && !m.seen)) return;
+        set({
           mentionsByRelay: {
             ...state.mentionsByRelay,
             [relay]: list.map((m) => (m.channelId === channelId && !m.seen ? { ...m, seen: true } : m)),
           },
-        };
-      }),
+        });
+      },
 
       markMentionsSeen: (relay, channel, ids) => {
         const state = get();
@@ -263,12 +260,12 @@ export const useNotificationsStore = create<NotificationsStore>()(
         set({ dmNotifications: [] });
       },
 
-      applyRemoteMentionCursor: (relay, tsMs) => set((state) => {
-        if (tsMs <= (state.mentionCursorByRelay[relay] ?? 0)) return state;
-        return {
-          mentionCursorByRelay: { ...state.mentionCursorByRelay, [relay]: tsMs },
-        };
-      }),
+      // Zustand persist writes even when an updater returns the old state.
+      // An unchanged cursor from IndexedDB must not replace another tab's cards.
+      applyRemoteMentionCursor: (relay, tsMs) => {
+        const cursors = get().mentionCursorByRelay;
+        if (tsMs > (cursors[relay] ?? 0)) set({ mentionCursorByRelay: { ...cursors, [relay]: tsMs } });
+      },
 
       reset: () => set({ ...NOTIFICATIONS_INITIAL }),
     }),

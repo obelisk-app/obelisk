@@ -76,6 +76,17 @@ describe('startSfuClient', () => {
     expect(control.publishSfuStart).toHaveBeenCalledWith(deps.channelId, SFU, expect.objectContaining({ trustedRelays: ['wss://trusted.example'], force: true }));
   });
 
+  it('pins both legs to the original relay and keeps trusted-only relays out of RPC', async () => {
+    vi.useFakeTimers();
+    const { deps, target } = setup();
+    const originRelayUrl = 'wss://community.example';
+    const done = startSfuClient(target, { ...deps, originRelayUrl }, SFU, advert(null));
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(control.publishSfuStart).toHaveBeenCalledWith(deps.channelId, SFU, expect.objectContaining({ owner: deps.selfPubkey, originRelayUrl }));
+    expect(clients[0].opts.trustedRelays).toEqual(['wss://general.example', originRelayUrl]);
+  });
+
   it('a permanent failure clears the topology, says why, and does not fall back', async () => {
     startBehaviour.next = [async () => { throw new Error('not on the allow-list'); }];
     const { deps, target, events } = setup();

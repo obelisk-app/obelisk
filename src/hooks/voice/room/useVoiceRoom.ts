@@ -35,6 +35,9 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     [groups, channelId],
   );
   const currentVoiceChannelId = useVoiceStore((s) => s.currentVoiceChannelId);
+  const voiceRelay = useVoiceStore((s) => s.currentVoiceRelayUrl);
+  const connecting = useVoiceStore((s) => s.isConnecting);
+  const sameRoom = currentVoiceChannelId === channelId && voiceRelay === currentRelayUrl;
   const activeCall = useActiveCall(channelId);
   const expectSfu = useMemo(
     () => shouldUseSfuTopology(channelKind, activeCall?.mode),
@@ -45,10 +48,10 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
   const clientRef = useRef<VoiceClient | null>(null);
   const [error, setError] = useState<VoiceErrorCode | null>(null);
 
-  const { gate, selfPubkey } = useVoiceRoomGate(channelId, clientRef, setError);
+  const { gate, selfPubkey } = useVoiceRoomGate(channelId, clientRef, setError, currentRelayUrl);
   const {
     joined, join, joinHosted, browserHost, leave, participants, remoteTracks, peerConnectionStates, local, localVideo, sfuStatus,
-  } = useVoiceRoomClient({ channelId, clientRef, gate, expectSfu, activeCall, currentRelayUrl, loginMethod, setError });
+  } = useVoiceRoomClient({ channelId, selfPubkey, clientRef, gate, expectSfu, activeCall, currentRelayUrl, loginMethod, setError });
 
   const [pinned, setPinned] = useStagePin(joined);
   const canHost = channelKind === 'voice' && !!selfPubkey && !joined && gate.phase === 'ready';
@@ -85,6 +88,7 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     gate,
     error,
     joined,
+    joining: joined && (connecting || !sameRoom),
     moderation: joined && selfPubkey && browserHost === selfPubkey ? {
       guests: participants.filter(pk => pk !== selfPubkey),
       remove: (pk: string) => clientRef.current?.removeGuest(pk),
@@ -101,7 +105,7 @@ export function useVoiceRoom(channelId: string, channelName: string | undefined)
     passiveCount: passiveCallCount(activeCall),
     passiveParticipantPubkeys: activeCall?.participantPubkeys ?? [],
     /** In another channel's call while looking at this one. */
-    browsingWhileConnected: !!currentVoiceChannelId && currentVoiceChannelId !== channelId,
+    browsingWhileConnected: !!currentVoiceChannelId && !sameRoom,
     debugOverlay: typeof window !== 'undefined' && isVoiceDebugOn(window.location.search),
     stage: { activeStage, pinned, setPinned, videoPubkeys, audioPubkeys, selfPubkey, localCamStream, tracksByPubkey },
     back: () => router.push('/app'),
