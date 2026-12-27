@@ -4,6 +4,15 @@ import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import { WEB_RELEASES } from '@/constants/settings/releases';
 import { LocaleProvider, translator } from '@tests/support/intl';
 
+it('lists the channel, feed and voice fixes separately from the Public visitor release', () => {
+  const published = WEB_RELEASES.filter(entry => entry.status === 'available');
+  const fixes = published.findIndex(entry => entry.version === 'b3bb8585');
+  expect(fixes).toBeGreaterThanOrEqual(0);
+  expect(published[fixes].changes).toEqual(['readRecovery', 'alertTarget', 'partialFeed', 'hostedCall']);
+  expect(published[fixes + 1]).toMatchObject({ version: '01e744f0', changes: ['visitorAccess', 'visitorContact'] });
+  expect(published[fixes + 2].version).toBe('44e214cf');
+});
+
 it('uses distinct production revisions and at most one draft above them', () => {
   const versions = WEB_RELEASES.map(entry => entry.version);
   expect(new Set(versions).size).toBe(versions.length);
