@@ -1,15 +1,29 @@
 /**
  * The plain feed-source helpers `useFeed` keys, caches and tails by.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fetchPage } from '@/services/social/feed-source';
 import { profileFeedId } from '@/services/social/cache';
 import { FOLLOWING_FEED_ID, GLOBAL_FEED_ID } from '@/constants/social/cache';
 import { kindsForFilter } from '@/services/social/kinds';
 import { authorsFingerprint, cacheIdFor, liveTailFilters, sourceKey } from '@/services/social/feed-source';
 
 const pk = (c: string) => c.repeat(64);
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/services/social/pool', () => ({ querySocial: query }));
 
 describe('feed source helpers', () => {
+  it.each([{ kind: 'global' } as const, { kind: 'following', authors: [pk('a')] } as const])(
+    'keeps same-second siblings and pages beyond reposts in $kind', async source => {
+      const wrapper = { id: 'wrapper', pubkey: pk('a'), kind: 6, created_at: 100, tags: [['e', pk('e')]], content: '' };
+      const other = { ...wrapper, id: 'tie', kind: 16 };
+      const original = { ...wrapper, id: 'original', tags: [], content: 'a readable post', kind: 1, created_at: 99 };
+      query.mockReset().mockResolvedValueOnce([wrapper]).mockResolvedValueOnce([wrapper, other])
+        .mockResolvedValueOnce([wrapper, other]).mockResolvedValueOnce([original]);
+      const rows = await fetchPage(source, ['wss://example.org']);
+      expect(rows.map(n => n.id)).toEqual(['tie', 'wrapper', 'original']);
+      expect(query.mock.calls.map(([[f]]) => f.until)).toEqual([undefined, 100, 100, 99]);
+    });
   it('maps each source to its cache slot', () => {
     expect(cacheIdFor({ kind: 'global' })).toBe(`${GLOBAL_FEED_ID}:guest:all`);
     expect(cacheIdFor({ kind: 'following', authors: [pk('b')] }, 'media', pk('a'))).toBe(`${FOLLOWING_FEED_ID}:${pk('a')}:media`);

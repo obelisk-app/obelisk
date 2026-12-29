@@ -1,0 +1,64 @@
+.obelisk-home .lc-feature {
+  --tint: var(--color-lc-green);
+  background: radial-gradient(ellipse at 14% 15%, color-mix(in srgb, var(--tint) 10%, transparent), transparent 72%), #101310;
+  border: 1px solid color-mix(in srgb, var(--tint) 17%, #1d211e);
+  border-radius: 24px;
+}
+#feature-encryptedDMs { --tint: #81ebd6; }
+#feature-voice { --tint: #91c9ff; }
+#feature-selfHosted { --tint: #c7acff; }
+#feature-zaps { --tint: #ffc264; }
+#feature-games { --tint: #ff9eb1; }
+.obelisk-home .lc-feature:is(:hover,:focus-visible) { border-color: var(--tint); }
+.lc-feature .home-card-arrow { color:var(--tint); background:transparent; border-color:color-mix(in srgb,var(--tint) 30%,transparent); }
+.obelisk-home .lc-feature:is(:hover,:focus-visible) .home-card-arrow { color:#101310; background:var(--tint); }
+.feature-art {
+  color:var(--tint); fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round;
+  margin-left:-6px; overflow:visible;
+}
+.feature-art * { transform-box:fill-box; transform-origin:center; }
+.art-glass { fill:color-mix(in srgb,currentColor 14%,#101310); }
+.art-solid { fill:currentColor; stroke:none; }
+.art-ink { stroke:#101310; stroke-width:3.7; }
+.art-cutout { fill:#101310; stroke:none; }
+.art-bitcoin { stroke-width:3.3; transform:rotate(12deg); }
+.art-shackle { stroke-width:5; }
+.art-gap { stroke:#101310; stroke-width:10; }
+.art-bolt { stroke:#1c1b12; stroke-width:3; stroke-linejoin:round; }
+.art-second { --delay:120ms; }
+.art-third { --delay:240ms; }
+
+/* One sequence on arrival. Hover and keyboard focus separate the layers and replay the details. */
+@media (prefers-reduced-motion:no-preference) {
+  .lc-feature .home-card-arrow svg { transition:transform .24s ease; }
+  .lc-feature:is(:hover,:focus-visible) .home-card-arrow svg { transform:translateX(2px); }
+  .art-far, .art-near, .art-controller { transition:transform .42s cubic-bezier(.2,.85,.28,1.4); }
+  .lc-feature:is(:hover,:focus-visible,:active) .art-near { transform:translate(-2px,2px) rotate(-4deg); }
+  .lc-feature:is(:hover,:focus-visible,:active) .art-far { transform:translate(4px,-3px) rotate(5deg); }
+  .lc-feature:is(:hover,:focus-visible,:active) .art-controller { transform:rotate(-10deg) translateY(-3px); }
+  .art-bounce { --motion:feature-bounce; }
+  .art-shackle { --motion:feature-lock; }
+  .art-spark { --motion:feature-spark; --delay:260ms; }
+  .art-light { --motion:feature-blink; }
+  .art-check { --motion:feature-sign; stroke-dasharray:1; --delay:180ms; }
+  .art-wave path { --motion:feature-audio; }
+  .art-bolt { --motion:feature-strike; }
+  .art-key { --motion:feature-press; }
+  #features.animate-fade-in-up .feature-art :is(.art-bounce,.art-shackle,.art-spark,.art-light,.art-check,.art-wave path,.art-bolt,.art-key) {
+    animation:var(--motion) 1.35s ease-in-out calc(250ms + var(--delay,0ms));
+  }
+  #features .lc-feature:is(:hover,:focus-visible,:active) .feature-art :is(.art-bounce,.art-shackle,.art-spark,.art-light,.art-check,.art-wave path,.art-bolt,.art-key) {
+    animation:var(--motion) 1.2s ease-in-out var(--delay,0ms) infinite;
+  }
+  @keyframes feature-bounce { 0%,45%,100% { transform:none; } 22% { transform:translateY(-5px); } }
+  @keyframes feature-lock { 0%,55%,100% { transform:none; } 18%,35% { transform:translateY(-5px); } 48% { transform:translateY(2px); } }
+  @keyframes feature-spark { 0%,70%,100% { transform:none; } 20% { transform:scale(.35);opacity:.25; } 42% { transform:scale(1.16); } }
+  @keyframes feature-blink { 15%,45% { opacity:.25; } 0%,30%,60%,100% { opacity:1; } }
+  @keyframes feature-sign { 0% { stroke-dashoffset:1; } 50%,100% { stroke-dashoffset:0; } }
+  @keyframes feature-audio { 0%,100% { transform:none; } 20%,68% { transform:scaleY(.35); } 42%,85% { transform:scaleY(1.18); } }
+  @keyframes feature-strike { 0%,55%,100% { transform:none; } 22% { transform:translate(3px,-5px) scale(.94); } 31% { transform:translate(-2px,3px) scale(1.09); } }
+  @keyframes feature-press { 0%,45%,100% { transform:none; } 20%,30% { transform:scale(.55); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .obelisk-home .lc-feature:is(:hover,:focus-visible) { transform:none; transition:none; }
+}

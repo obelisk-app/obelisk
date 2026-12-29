@@ -1,4 +1,4 @@
-import { nostrActions } from '@/services/nostr-bridge';
+import { nostrActions, type BridgeImpl } from '@/services/nostr-bridge';
 import { useChatStore } from '@/store/chat';
 import type { FormSpec } from '@/types/common/form';
 import { allFilled } from '@/schemas/common/form';
@@ -22,6 +22,7 @@ export interface NewThreadTarget {
   /** Whether the signer can sign now (`useSignerReady`) and whose key it is (`useMyPubkey`). */
   signerReady: boolean;
   myPubkey: string | null;
+  captureOwner: () => (active?: BridgeImpl) => void;
   onCreated: (childId: string) => void;
 }
 
@@ -38,6 +39,8 @@ export function newThreadForm(target: NewThreadTarget): FormSpec<NewThreadValues
     initial: () => ({ title: target.initialTitle, body: '', tagIds: [] }),
     ready: (values) => target.signerReady && target.myPubkey !== null && allFilled(values.title, values.body),
     submit: async (values) => {
+      const assertCurrent = target.captureOwner();
+      assertCurrent();
       const childId = await nostrActions.createGroup({
         name: values.title.trim(),
         about: undefined,
@@ -48,9 +51,14 @@ export function newThreadForm(target: NewThreadTarget): FormSpec<NewThreadValues
         kind: 'text',
         parent: forumGroupId,
         topics: values.tagIds,
-      });
+      }, assertCurrent);
+      // The first message is a separate action. It must never follow a new
+      // session or another community with the same channel id.
+      assertCurrent();
       const text = values.body.trim();
-      await nostrActions.sendMessage(childId, text, null, emojiTagsForContent(text, useChatStore.getState().serverEmojis));
+      const tags = emojiTagsForContent(text, useChatStore.getState().serverEmojis);
+      await nostrActions.sendMessage(childId, text, null, tags, assertCurrent);
+      assertCurrent();
       return childId;
     },
     failure: 'chat.forum.createFailed',

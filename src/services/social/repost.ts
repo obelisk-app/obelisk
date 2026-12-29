@@ -16,8 +16,8 @@
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { validateEvent, verifyEvent } from 'nostr-tools/pure';
-import { fetchNote } from '@nostr-wot/data';
-import { KIND_GENERIC_REPOST, KIND_TEXT_NOTE, KIND_REPOST } from '@/constants/nostr/nip-kinds';
+import { isPublicReference } from '@/schemas/social/feed-cache';
+import { KIND_GENERIC_REPOST, KIND_TEXT_NOTE, KIND_REPOST, KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 
 export function isRepost(note: Pick<NostrEvent, 'kind'>): boolean {
   return note.kind === KIND_REPOST || note.kind === KIND_GENERIC_REPOST;
@@ -27,7 +27,8 @@ export function isRepost(note: Pick<NostrEvent, 'kind'>): boolean {
 export function repostTarget(
   note: Pick<NostrEvent, 'tags'>,
 ): { id: string; relayHint: string | null; author: string | null } | null {
-  const tag = note.tags.find((t) => t[0] === 'e' && !!t[1]);
+  const tag = note.tags.find((t) => t[0] === 'e' && !!t[1])
+    ?? note.tags.find(t => t[0] === 'a' && t[1]?.startsWith(`${KIND_LONG_FORM}:`));
   if (!tag) return null;
   const author = note.tags.find((t) => t[0] === 'p' && !!t[1])?.[1] ?? null;
   return { id: tag[1], relayHint: tag[2] || null, author };
@@ -123,33 +124,26 @@ export function embeddedRepostEvent(
   const raw = note.content?.trim();
   if (!raw) return null;
   const inner = parseVerifiedEmbed(raw);
-  if (!inner) return null;
+  if (!inner || !isPublicReference(inner)) return null;
 
-  const target = repostTarget(note);
-  if (target && target.id !== inner.id) return null;
-
-  const expectedKind = repostInnerKind(note);
-  if (expectedKind !== null && inner.kind !== expectedKind) return null;
-  return inner;
+  return matchesRepost(note, inner) ? inner : null;
 }
 
-/** Embedded first, network second. Returns null when the target is lost. */
-export async function resolveRepost(note: NostrEvent): Promise<NostrEvent | null> {
-  const embedded = embeddedRepostEvent(note);
-  if (embedded) return embedded;
+/** Both a verified embed and a relay result have to agree with the wrapper. */
+function matchesRepost(note: Pick<NostrEvent, 'kind' | 'tags'>, inner: NostrEvent) {
+  if (note.kind === KIND_REPOST && inner.kind !== KIND_TEXT_NOTE) return false;
+  const declared = note.kind === KIND_GENERIC_REPOST && note.tags.find(t => t[0] === 'k');
+  if (declared && declared[1] !== String(inner.kind)) return false;
   const target = repostTarget(note);
-  if (!target) return null;
-  const fetched = await fetchNote(target.id, target.relayHint ? [target.relayHint] : undefined);
-  if (!fetched) return null;
-  return {
-    id: fetched.id,
-    pubkey: fetched.pubkey,
-    content: fetched.content,
-    created_at: fetched.createdAt,
-    tags: fetched.tags,
-    kind: KIND_TEXT_NOTE,
-    sig: '',
-  };
+  if (!target) return !note.tags.some(t => t[0] === 'e' || t[0] === 'a');
+  if (target.id === inner.id) return true;
+  const d = inner.tags.find(t => t[0] === 'd')?.[1];
+  return d !== undefined && inner.kind === KIND_LONG_FORM && target.id === `${inner.kind}:${inner.pubkey}:${d}`;
+}
+
+/** A fallback comes exclusively from the shared, scoped reference reader. */
+export function resolveRepost(note: NostrEvent, fallback?: NostrEvent | null): NostrEvent | null {
+  return embeddedRepostEvent(note) ?? (fallback && repostTarget(note) && matchesRepost(note, fallback) ? fallback : null);
 }
 
 /** The note a repost row stands for, whether embedded or referenced. */
@@ -211,7 +205,13 @@ export function groupReposts(notes: readonly NostrEvent[]): GroupedFeed {
     repostersByTarget.set(targetId, reposters);
 
     // Already represented, by the original, or by an earlier repost row.
-    if (originals.has(targetId) || rowForTarget.has(targetId)) continue;
+    if (originals.has(targetId)) continue;
+    const index = rowForTarget.get(targetId);
+    if (index !== undefined) {
+      // A later wrapper may carry the only signed copy left on these relays.
+      if (!embeddedRepostEvent(out[index]) && embeddedRepostEvent(note)) out[index] = note;
+      continue;
+    }
 
     rowForTarget.set(targetId, out.length);
     out.push(note);

@@ -45,7 +45,7 @@ export type ParsedQuery =
  */
 export function parseQuery(raw: string): ParsedQuery {
   const trimmed = raw.trim();
-  if (!trimmed) return { kind: 'empty' };
+  if (!trimmed || /(?:nsec|ncryptsec)1/i.test(trimmed)) return { kind: 'empty' };
 
   if (trimmed.startsWith('#')) {
     // A lone `#` is someone mid-typing: searching full text for it burns a
@@ -103,7 +103,7 @@ export function noteMatchesQuery(note: Pick<NostrEvent, 'content' | 'tags'>, que
  */
 export async function searchNotes(
   text: string,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; signal?: AbortSignal } = {},
 ): Promise<NostrEvent[]> {
   const query = text.trim();
   if (!query) return [];
@@ -111,7 +111,7 @@ export async function searchNotes(
 
   const events = await querySocial(
     [{ kinds: [KIND_TEXT_NOTE, KIND_LONG_FORM], search: query, limit } as never],
-    { relays: textSearchRelays() },
+    { relays: textSearchRelays(), read: opts.signal && { signal: opts.signal } },
   );
 
   // Re-check every hit: see the module header.
@@ -126,7 +126,7 @@ export async function searchNotes(
  */
 export async function searchHashtag(
   tag: string,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; signal?: AbortSignal } = {},
 ): Promise<NostrEvent[]> {
   const clean = tag.trim().replace(/^#/, '').toLowerCase();
   if (!clean) return [];
@@ -134,7 +134,7 @@ export async function searchHashtag(
 
   const events = await querySocial(
     [{ kinds: [KIND_TEXT_NOTE, KIND_LONG_FORM], '#t': [clean], limit }],
-    { relays: textSearchRelays() },
+    { relays: textSearchRelays(), read: opts.signal && { signal: opts.signal } },
   );
 
   // Relays can over-deliver on tag filters too, and the shared coalescer

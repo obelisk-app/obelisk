@@ -38,12 +38,13 @@ export function createSessionActions(current: BridgeImpl | null): SessionActions
       clearConversationDrafts();
       await bridge.logout();
     },
-    async updateProfile(values, onUploading) {
+    async updateProfile(values, onUploading, signal) {
       const bridge = requireBridge(current);
-      const generation = bridge.getSessionGeneration();
+      const assertOwner = bridge.captureSessionGuard();
       const { updateSessionProfile } = await import('./profile');
-      if (bridge.getSessionGeneration() !== generation) throw new CodedError('signer-reset', 'Session changed');
-      await updateSessionProfile(bridge, values, onUploading);
+      signal?.throwIfAborted();
+      assertOwner();
+      await updateSessionProfile(bridge, values, onUploading, signal);
     },
     async publishGeneratedProfile(nsec, draft) {
       const { publishGeneratedProfile } = await import('./login');

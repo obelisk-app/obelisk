@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerBridge, unregisterBridge } from '@/services/nostr-bridge/facade/bridge-slot';
+import { fakeBridge } from '@tests/support/fake-bridge';
 
 const mocks = vi.hoisted(() => ({
   uploadToBlossom: vi.fn(),
@@ -7,7 +9,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/services/media/blossom', () => ({ uploadToBlossom: mocks.uploadToBlossom }));
-vi.mock('@/services/nostr-bridge', () => ({ nostrActions: { saveMediaPack: mocks.saveMediaPack } }));
 
 import { usePackEditor } from '@/hooks/media/library/usePackEditor';
 import { LocaleProvider } from '@tests/support/intl';
@@ -22,9 +23,44 @@ function fileList(files: File[]): FileList {
 beforeEach(() => {
   mocks.uploadToBlossom.mockReset();
   mocks.saveMediaPack.mockReset().mockResolvedValue(undefined);
+  registerBridge(fakeBridge({}, { saveMediaPack: mocks.saveMediaPack }));
 });
+afterEach(() => unregisterBridge());
 
 describe('usePackEditor', () => {
+  it('cannot upload a file for a pack owned by a different account', async () => {
+    const pack = { ...PACK, owner: 'b'.repeat(64) };
+    registerBridge(fakeBridge({ myPubkey: 'a'.repeat(64) }));
+    const { result } = renderHook(() => usePackEditor(pack, 'sticker', vi.fn()), { wrapper: LocaleProvider });
+    await act(() => result.current.addFiles([new File(['x'], 'cat.png', { type: 'image/png' })]));
+    expect(mocks.uploadToBlossom).not.toHaveBeenCalled();
+    expect(result.current.draft.items).toEqual([]);
+    expect(result.current.busy).toBe(false);
+  });
+
+  it('leaves the remaining files for explicit retry after a signer refusal', async () => {
+    mocks.uploadToBlossom.mockRejectedValueOnce(new Error('Declined'));
+    const files = ['a', 'b'].map(name => new File([name], `${name}.png`, { type: 'image/png' }));
+    const { result } = renderHook(() => usePackEditor(PACK, 'gif', vi.fn()), { wrapper: LocaleProvider });
+    await act(() => result.current.addFiles(files));
+    expect(mocks.uploadToBlossom).toHaveBeenCalledOnce();
+    expect(result.current.failedFiles).toEqual(files);
+    expect(result.current.busy).toBe(false);
+  });
+
+  it('does not attach the old URL or start another file after same-key session replacement', async () => {
+    mocks.uploadToBlossom.mockImplementationOnce(async () => {
+      registerBridge(fakeBridge());
+      return 'https://cdn/old.png';
+    });
+    const { result } = renderHook(() => usePackEditor(PACK, 'gif', vi.fn()), { wrapper: LocaleProvider });
+    await act(() => result.current.addFiles(['a', 'b'].map(name => new File([name], `${name}.png`, { type: 'image/png' }))));
+    expect(mocks.uploadToBlossom).toHaveBeenCalledOnce();
+    expect(result.current.draft.items).toEqual([]);
+    expect(result.current.failedFiles).toEqual([]);
+    expect(result.current.busy).toBe(false);
+  });
+
   it('uploads images only, with unique shortcodes in the chosen kind', async () => {
     mocks.uploadToBlossom.mockResolvedValueOnce('https://cdn/a.png').mockResolvedValueOnce('https://cdn/b.png');
     const { result } = renderHook(() => usePackEditor(PACK, 'gif', vi.fn()), { wrapper: LocaleProvider });
@@ -126,7 +162,7 @@ describe('usePackEditor', () => {
     const { result } = renderHook(() => usePackEditor(PACK, 'sticker', vi.fn()), { wrapper: LocaleProvider });
     let first!: Promise<void>;
     act(() => { first = result.current.save(); void result.current.save(); });
-    expect(mocks.saveMediaPack).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mocks.saveMediaPack).toHaveBeenCalledOnce());
     await act(async () => { reject(new Error('offline')); await first; });
     expect(result.current.draft.title).toBe(PACK.title);
     expect(result.current.error).toBe("Couldn't save the pack.");

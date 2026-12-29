@@ -33,12 +33,15 @@ describe('usePhoneShell', () => {
     expect(result.current.dmBadge).toBe(0);
   });
 
-  it('hands every screen the shell actions and hides the nav on a full-screen one', () => {
+  it('keeps the nav during search and hides it when the reader opens a full profile', () => {
     const { result } = run();
     act(() => result.current.screenProps.go('search'));
     expect(result.current.nav.screen).toBe('search');
-    expect(result.current.hideNav).toBe(true);
+    expect(result.current.hideNav).toBe(false);
     expect(result.current.hintSurface).toBeNull();
+    act(() => result.current.screenProps.exploreProfile('a'.repeat(64)));
+    expect(result.current.nav.screen).toBe('profile-view');
+    expect(result.current.hideNav).toBe(true);
   });
 
   it('separates locked and open DMs from channel traffic and counts a loaded mention once', () => {

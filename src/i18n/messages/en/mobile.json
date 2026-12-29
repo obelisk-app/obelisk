@@ -116,6 +116,8 @@
     "placeholder": "Search this server",
     "all": "All",
     "author": "Author",
+    "publicPeople": "People on Nostr",
+    "peopleHelp": "Search public Nostr profiles by name, address or npub. A full address also checks its domain.",
     "mentionsMe": "Mentions me",
     "images": "Images",
     "channelsHelp": "Type to filter channels.",

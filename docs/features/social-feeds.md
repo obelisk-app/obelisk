@@ -53,11 +53,12 @@ still read once on migration.
 | `cache.ts` | bridgeCache write-through (seed → paint → debounced write) |
 | `feed-query.ts` | abortable historical reads, early verified batches and per-relay completion |
 | `../../hooks/social/feed/useFeed.ts` | the React lifecycle: seed, fetch, live tail, paginate |
-| `engagement.ts` | batched reply/repost/reaction/zap counts |
+| `engagement.ts` | batched counts and the reader's pending or confirmed likes |
 | `publish.ts` | **every write, and the single source of truth for tag shapes** |
 | `nip27.ts` | `nostr:` URI parse/encode |
 | `imeta.ts` | NIP-92 parse |
 | `repost.ts` | kind 6/16 resolution + dedupe |
+| `note-preview.ts` | shared lookup, verification, retry and reuse of originals in cards and threads |
 | `sensitive.ts` | NIP-36 detection |
 | `kinds.ts` | which kinds a feed requests and how each renders |
 
@@ -77,25 +78,73 @@ and pauses automatic paging until retry. The window stops at 500 raw events.
 `obelisk-cache-v4/<socialRelayKey>/1/<feedId>` where `feedId` is
 `feed:v2:following`, `feed:v2:global`, or `profile:v2:<pubkey>` followed by
 `:<account pubkey or guest>:<filter>`. The full follow list identifies a
-visit in memory only. Cached posts must still match the current list, so
-an unresolved or empty list cannot show a previous Following window.
+visit in memory only. Until contacts arrive, Following may show this account's
+saved page. That snapshot cannot grant follow status or initiate an author
+query. A signed contact list filters it immediately, including an explicit
+empty list. A relay ending its response without a list leaves saved rows intact.
 
 - Seeded synchronously in a **layout** effect, so cached notes appear in the
   first frame rather than after a flash of skeletons.
-- Written through with a 200 ms debounce, capped at `FEED_CACHE_LIMIT` (50).
+- Written through with a 200 ms debounce and flushed on `pagehide` or when
+  the app is hidden. Each page holds up to `FEED_CACHE_LIMIT` (50) public
+  events in 192 KiB. Mixed feeds reserve up to 12 original posts, excluding
+  replies and reposts. Profiles also exclude articles from the reserved slots.
+  If the latest page contains only reposts or replies (also articles for
+  profiles), the reader checks up to two earlier pages, keeping ties at
+  the boundary second.
   A quick return sees queued writes before the storage flush. Repost wrappers
   survive ingestion; moderation precedes grouping and ranking on display.
-- Signatures are **not** stored: nothing re-verifies a cached note, and
-  `sig` roughly doubles the payload on a quota-limited origin.
+- Display pages omit signatures. A display copy can reopen its own thread
+  when its content still hashes to the ID. Only signed public originals
+  and wrappers enter the separate `feed:references:v1:<account>` page.
+  It has the same size limits. The reader verifies each saved reference
+  before use. Guests share previews in memory for their visit only.
 - Keyed by relay **set** (sorted, so member order doesn't split the cache).
   Notes read from one relay set are never painted for another.
 - Part of the "Messages and channel cache" local-data category (the
   `obelisk-cache-v4/` prefix; see [data-system.md §11](../architecture/data-system.md)), so
   Settings > Data on this device and the error panel's Clear cache remove it.
 
-The old behaviour, for contrast: notes lived in `useState` behind a
-`key={pubkey:relays}` remount, so any navigation threw them away. The shipped
-i18n string said "feed events are not cached".
+A verified session can reopen offline from saved Following, Global or own
+profile posts even without cached channels. The saved kind-3 contact list
+is verified against the account key before it can classify conversations
+or supply authors for Following. If Global is the only saved feed, it opens
+first offline. Offline pages pause feed reads, counts and paging, show which
+posts were saved or an explicit empty state, and refresh on reconnect. An
+empty response leaves previous posts visible.
+
+The installed PWA also needs a prior online visit to save the app and its
+assets. On an offline launch at `/app` the service worker uses the most
+recently visited app language and preserves the query string. Visiting the
+home page leaves the localized app copy intact. Clearing site data removes
+the offline copy. Remote portraits are outside the service worker cache;
+rows show initials if a photo fails, then retry on reconnect.
+
+### Opening a reference
+
+Reposts, quotes (including `q` tags), reply parents and threads share
+lookups by account, session and social relay set. The reader checks signed
+embeds against the wrapper, accepts exact event IDs and long-form article
+coordinates, and follows up to three levels. An untrusted relay hint never
+extends the configured relay list for this lookup. The thread reuses the
+original on the card and loads up to eight ancestors and the replies
+independently. Their absence leaves the original readable.
+
+The feed shows a short parent above each reply, with its author's portrait,
+name and an excerpt. The reply's timestamp stays beside its own author. Tap
+the parent name to see the profile or the excerpt to open that post. The
+thread omits the excerpt when that parent is already visible. A quote has
+its own bordered card with the original author's picture, name and text.
+A content warning replaces sensitive excerpts. Repeated references to the
+same event in reply tags, quote tags and inline links share a single preview.
+
+Only unresolved references retry. Batches shrink from 40 IDs to 10 and
+then 4, with six concurrent reads at most. Each has a 3.6 s deadline;
+the two retries wait 450 ms and 1.4 s. A miss lasts 30 seconds. The
+unavailable card offers **Retry** while online. The thread link becomes
+available once the original has been verified and passes moderation.
+Unmounting the last subscriber retires its lookup. Reconnecting retries
+outstanding misses.
 
 ---
 
@@ -108,7 +157,7 @@ up as a thread that Amethyst, Damus and Primal each scatter differently.
 | Action | Kind | Shape |
 |---|---|---|
 | Reply | 1 | Marked NIP-10 only. Top-level reply carries **root only**; nested carries root + reply. `p` = parent's whole `p` set ∪ parent author; dropping it is why a reply "doesn't notify". Never positional e-tags. |
-| Repost | 6 | `content` = stringified original (spec allows empty, but empty renders as a blank card); `e` + `p`. Keep the `e` tag even when embedding: Primal's empty-repost rescue path reads it. |
+| Repost | 6 | `content` = stringified original; `e` + `p`. The spec also allows empty content. Keep the `e` tag so readers can recover the signed original. |
 | Quote | 1 | `q` tag + inline `nostr:nevent…`. **Not** an `e` tag with a `mention` marker; that gets pulled into the thread as a reply. |
 | Reaction | 7 | content `"+"`. An emoji is explicitly *not* a like per NIP-25, so a heart undercounts the note elsewhere. `e` + `p` + `k`, plus `a` **alongside** `e` for addressable targets. |
 | Delete | 5 | `e` + `k`, own notes only. |
@@ -180,7 +229,8 @@ selected set can still be missing from Following.
 - **`NoteCard`**: shared row. Reply, repost, quote, react, zap, ⋯; per-kind
   rendering (reposts resolve their target, long-form is a card, highlights are
   attributed quotations, picture notes size themselves from `imeta`).
-- **`NoteThread`**: parent chain + replies, via `fetchThread`.
+- **`NoteThread`**: the selected post and parent chain use the shared
+  [reference reader](#opening-a-reference). `fetchThread` loads replies.
 
 Once rows are present, new notes are buffered behind a "N new notes" pill
 until the reader reveals them or refreshes. The pending window is bounded to
@@ -192,6 +242,29 @@ reshuffled the rows above it, and scrolling back up to re-read something
 replaced the page it was on. `applySort`'s settling window is bounded
 (`SETTLE_TICKS`) for the same reason: "Top" used to re-rank every four
 seconds for as long as the feed stayed mounted.
+
+### Liking a public post
+
+For a signed-in reader, one tap on the heart requests one public NIP-25 `+`
+reaction to the original post, including when viewed through a repost. The
+bridge uses the current signer. Extensions and remote signers decide when to
+ask for permission. `quiet` suppresses the activity bar for this action; the
+signer request stays interactive. `mode: 'replace'` limits delivery to the
+configured **Feed relays**. Anyone reading the reaction can identify the
+account and post. A like is free. Zaps and channel reactions have separate
+controls and routing. Guests still see the sign-in prompt.
+
+A saved feed page omits signatures. Before asking the signer, Obelisk checks
+the displayed post against its signed original, recovering it by ID from the
+reader's feed relays if necessary. A public link can suggest additional relays
+for opening that link only. Its hints never change where likes are sent.
+
+`NoteActionRow` subscribes by original ID, account, session generation and
+feed relay set. All copies share the immediate heart and one increment.
+Repeated taps cannot start another request. A relay acknowledgement confirms
+the like. Refusal or delivery failure restores the previous state and allows
+a retry. Local feedback leaves ranking, scroll, playback and carousel position
+alone. See **Learn > How Obelisk works** for the reader-facing explanation.
 
 ### Guarding what reaches a feed
 

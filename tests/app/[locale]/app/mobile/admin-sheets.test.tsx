@@ -437,7 +437,7 @@ describe('mobile DM search', () => {
     });
     const selectPeer = vi.fn();
     render(<LocaleProvider initialLocale="en"><ComposeDmScreen back={() => {}} selectPeer={selectPeer} /></LocaleProvider>);
-    fireEvent.change(screen.getByPlaceholderText('Name, NIP-05, or npub'), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByPlaceholderText('Name, Nostr address or npub'), { target: { value: 'alice' } });
     fireEvent.click(screen.getByTestId('mobile-user-search-result'));
     expect(selectPeer).toHaveBeenCalledWith(pubkey);
   });
@@ -459,7 +459,7 @@ describe('mobile sheet field labels', () => {
 
   it('ComposeDmScreen names the recipient field by its "To:" label', () => {
     render(<LocaleProvider initialLocale="en"><ComposeDmScreen back={() => {}} selectPeer={() => {}} /></LocaleProvider>);
-    expect(screen.getByLabelText('To:')).toBe(screen.getByPlaceholderText('Name, NIP-05, or npub'));
+    expect(screen.getByLabelText('To:')).toBe(screen.getByPlaceholderText('Name, Nostr address or npub'));
     expect(screen.getByLabelText('To:')).toHaveClass('compose-dm-to-input');
   });
 });

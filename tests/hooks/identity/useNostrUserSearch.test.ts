@@ -2,22 +2,21 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { nip19 } from 'nostr-tools';
 import { useNostrUserSearch } from '@/hooks/identity/useNostrUserSearch';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { bridgeWrapper } from '@tests/support/render-with-bridge';
+import { userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 
-// Mock the underlying NIP-50 hook so tests don't open real WebSockets.
-const mockUseNostrQuery = vi.fn();
-vi.mock('@nostr-wot/data/react', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@nostr-wot/data/react')>()),
-  useNostrQuery: (...args: unknown[]) => mockUseNostrQuery(...args),
-}));
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/services/social/pool', () => ({ querySocial: query }));
 
 beforeEach(() => {
-  mockUseNostrQuery.mockReset();
-  mockUseNostrQuery.mockReturnValue({ events: [], loading: false, error: null });
-  global.fetch = vi.fn();
+  query.mockReset().mockResolvedValue([]);
+  vi.stubGlobal('fetch', vi.fn());
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 /** The hook's SEARCH_DEBOUNCE_MS; the debounce tests fire it explicitly. */
@@ -29,7 +28,7 @@ describe('useNostrUserSearch', () => {
     const identity = format === 'npub' ? nip19.npubEncode(hex) : nip19.nprofileEncode({ pubkey: hex, relays: [] });
     const { result } = renderHook(() => useNostrUserSearch(identity));
     expect(result.current.directHit?.pubkey).toBe(hex);
-    expect(mockUseNostrQuery.mock.calls.at(-1)?.[0]).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
   });
 
   it('decodes a 64-hex pubkey as a directHit (no NIP-50 fired)', async () => {
@@ -37,16 +36,15 @@ describe('useNostrUserSearch', () => {
     const { result } = renderHook(() => useNostrUserSearch(hex));
     await waitFor(() => expect(result.current.directHit?.pubkey).toBe(hex));
     // When directHit is set, NIP-50 search is disabled.
-    const lastCallFilters = mockUseNostrQuery.mock.calls.at(-1)?.[0] as unknown[];
-    expect(lastCallFilters).toEqual([]);
+    expect(query).not.toHaveBeenCalled();
   });
 
-  it('passes a NIP-50 kind:0 search filter to useNostrQuery for free text', async () => {
+  it('searches only public profile events across the indexes', async () => {
     renderHook(() => useNostrUserSearch('alice'));
     await waitFor(() => {
-      const calls = mockUseNostrQuery.mock.calls;
+      const calls = query.mock.calls;
       const last = calls.at(-1);
-      expect(last?.[0]).toEqual([{ kinds: [0], search: 'alice', limit: 10 }]);
+      expect(last?.[0]).toEqual([{ kinds: [0], search: 'alice', limit: 40 }]);
       expect(last?.[1].relays).toContain('wss://relay.nostr.band');
     });
   });
@@ -60,11 +58,11 @@ describe('useNostrUserSearch', () => {
     });
     rerender({ q: 'al' });
     rerender({ q: 'ali' });
-    const hasAli = () => mockUseNostrQuery.mock.calls.some(
+    const hasAli = () => query.mock.calls.some(
       (c) => Array.isArray(c[0]) && (c[0] as Array<{ search?: string }>)[0]?.search === 'ali',
     );
     // Right after typing, debounced query is still the initial value (or empty),
-    // so useNostrQuery has not yet been called with `ali`.
+    // so no query has been sent for `ali`.
     expect(hasAli()).toBe(false);
     await act(async () => { await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1); });
     expect(hasAli()).toBe(false);
@@ -72,9 +70,9 @@ describe('useNostrUserSearch', () => {
     expect(hasAli()).toBe(true);
   });
 
-  it('parses kind:0 events from useNostrQuery into nostrResults, deduped by pubkey', async () => {
+  it('deduplicates profile events by pubkey', async () => {
     const ev = (pk: string, name: string) => ({
-      id: 'x',
+      id: name,
       pubkey: pk,
       kind: 0,
       created_at: 1,
@@ -85,9 +83,10 @@ describe('useNostrUserSearch', () => {
     const events = [
       ev('b'.repeat(64), 'Alice'),
       ev('b'.repeat(64), 'Alice (dup)'),
-      ev('c'.repeat(64), 'Bob'),
+      ev('c'.repeat(64), 'Alice B'),
+      ev('d'.repeat(64), 'Unrelated result from a relay ignoring search'),
     ];
-    mockUseNostrQuery.mockReturnValue({ events, loading: false, error: null });
+    query.mockResolvedValue(events);
     const { result } = renderHook(() => useNostrUserSearch('alice'));
     await waitFor(() => {
       expect(result.current.nostrResults).toHaveLength(2);
@@ -96,8 +95,73 @@ describe('useNostrUserSearch', () => {
     });
   });
 
+  it('matches an alias and a name with accents while rejecting unrelated results', async () => {
+    const profile = { name: 'maria', display_name: 'María López', nip05: 'mar@example.org' };
+    query.mockResolvedValue([profile, { ...profile, display_name: 'Someone else' }, { ...profile, name: 'another' }]
+      .map((data, i) => ({ id: String(i), kind: 0, pubkey: String(i).repeat(64), created_at: 1, content: JSON.stringify(data) })));
+    const { result } = renderHook(() => useNostrUserSearch('maria lopez'));
+    await waitFor(() => expect(result.current.nostrResults.map(row => row.pubkey)).toEqual(['0'.repeat(64), '2'.repeat(64)]));
+  });
+
+  it('cancels both transports on account change even if the typed query is the same', async () => {
+    query.mockReturnValue(new Promise(() => {}));
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    const bridge = fakeBridge({ myPubkey: 'a'.repeat(64) });
+    const { result } = renderHook(() => useNostrUserSearch('ana@example.org'), { wrapper: bridgeWrapper(bridge) });
+    const first = query.mock.calls.at(-1)![1].read;
+    const lookup = vi.mocked(global.fetch).mock.calls.at(-1)![1]!.signal!;
+    act(() => first.onBatch([{ id: 'u', kind: 0, pubkey: 'c'.repeat(64), content: '{"nip05":"ana@example.org"}' }]));
+    expect(result.current.nostrResults).toHaveLength(1);
+    act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    expect(first.signal.aborted).toBe(true);
+    expect(lookup.aborted).toBe(true);
+    expect(result.current.nostrResults).toEqual([]);
+  });
+
+  it('shows local addresses offline and resumes global lookup on reconnection', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const key = 'd'.repeat(64);
+      const bridge = fakeBridge({ userMetadata: { [key]: userMetadataFixture({ name: 'Alicia', nip05: 'ali@example.org' }) } });
+      const { result } = renderHook(() => useNostrUserSearch('ali@example.org'), { wrapper: bridgeWrapper(bridge) });
+      expect(result.current.nostrResults[0]).toMatchObject({ pubkey: key, nip05: 'ali@example.org' });
+      expect(result.current.loading).toBe(false);
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(query).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally { online.mockRestore(); }
+  });
+
+  it('streams more than ten matches and cancels a stale search while the next name is being typed', async () => {
+    query.mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = renderHook((q: string) => useNostrUserSearch(q), { initialProps: 'ana' });
+    const { read } = query.mock.calls[0][1];
+    const matches = Array.from({ length: 42 }, (_, i) => ({
+      id: String(i), pubkey: i.toString(16).padStart(64, '0'), kind: 0, created_at: 1, tags: [],
+      content: JSON.stringify({ display_name: `Ana ${i}`, picture: 'https://img.example/a', nip05: `ana${i}@example.com` }),
+    }));
+    act(() => read.onBatch(matches));
+    expect(result.current.nostrResults).toHaveLength(42);
+    expect(result.current.nostrResults[41]).toMatchObject({ displayName: 'Ana 41', picture: 'https://img.example/a', nip05: 'ana41@example.com' });
+    rerender('bob');
+    expect(read.signal.aborted).toBe(true);
+    act(() => read.onBatch(matches));
+    expect(result.current.nostrResults).toEqual([]);
+  });
+
+  it.each(['nsec1do-not-search', 'ncryptsec1do-not-search', 'nostr:npub1partial'])('keeps private and partial identifiers out of search: %s', (text) => {
+    renderHook(() => useNostrUserSearch(text));
+    expect(query).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('resolves NIP-05 identifiers via .well-known/nostr.json', async () => {
     const pk = 'd'.repeat(64);
+    query.mockResolvedValue([{ id: 'ana', kind: 0, pubkey: pk, created_at: 1, tags: [],
+      content: JSON.stringify({ display_name: 'Alice', picture: 'https://img.example/p', nip05: 'different@example.com' }) }]);
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ names: { alice: pk } }),
@@ -106,6 +170,8 @@ describe('useNostrUserSearch', () => {
     await waitFor(() => {
       expect(result.current.nip05Hit?.pubkey).toBe(pk);
       expect(result.current.nip05Hit?.nip05).toBe('alice@example.com');
+      expect(result.current.nip05Hit?.picture).toBe('https://img.example/p');
+      expect(result.current.nostrResults).toHaveLength(0);
     });
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('https://example.com/.well-known/nostr.json?name=alice'),
@@ -158,23 +224,25 @@ describe('useNostrUserSearch', () => {
     expect(result.current.directHit).toBeNull();
   });
 
-  it('discards non-text profile fields before they reach search rows', () => {
-    mockUseNostrQuery.mockReturnValue({ events: [{
+  it('discards non-text profile fields before they reach search rows', async () => {
+    query.mockResolvedValue([{
       kind: 0, pubkey: 'a'.repeat(64), created_at: 1,
       content: JSON.stringify({ displayName: { bad: true }, name: 'Alice', picture: [], nip05: 12 }),
-    }], loading: false });
+    }]);
     const { result } = renderHook(() => useNostrUserSearch('alice'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.nostrResults).toEqual([{
       pubkey: 'a'.repeat(64), displayName: 'Alice', picture: null, nip05: null,
     }]);
   });
 
-  it('uses the newest profile event for a person regardless of relay delivery order', () => {
-    mockUseNostrQuery.mockReturnValue({ events: [
-      { kind: 0, pubkey: 'a'.repeat(64), created_at: 1, content: '{"name":"Old"}' },
-      { kind: 0, pubkey: 'a'.repeat(64), created_at: 2, content: '{"name":"Current"}' },
-    ], loading: false });
-    const { result } = renderHook(() => useNostrUserSearch('alice'));
+  it('uses the newest profile event for a person regardless of relay delivery order', async () => {
+    query.mockResolvedValue([
+      { id: 'new', kind: 0, pubkey: 'a'.repeat(64), created_at: 2, content: '{"name":"Current"}' },
+      { id: 'old', kind: 0, pubkey: 'a'.repeat(64), created_at: 1, content: '{"name":"Old"}' },
+    ]);
+    const { result } = renderHook(() => useNostrUserSearch('current'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.nostrResults).toHaveLength(1);
     expect(result.current.nostrResults[0].displayName).toBe('Current');
   });

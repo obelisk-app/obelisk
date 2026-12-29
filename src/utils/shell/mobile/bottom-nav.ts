@@ -35,17 +35,9 @@ export function badgeLabel(count: number | undefined): string | null {
 }
 
 /**
- * Hide the bottom nav on screens that own the full viewport (profile-view,
- * search, compose-dm, profile-edit) and while the on-screen keyboard is
- * open, so it doesn't wedge between the composer and the keyboard. Sheets
- * float over the previous screen, so the nav under them stays.
+ * Both searches keep their parent tab available when the keyboard closes.
+ * Viewing or editing a profile still takes the full viewport.
  */
 export function shouldHideMobileBottomNav(screen: ScreenName, kbInset: number): boolean {
-  return (
-    screen === 'profile-view' ||
-    screen === 'search' ||
-    screen === 'compose-dm' ||
-    screen === 'profile-edit' ||
-    kbInset > 0
-  );
+  return screen === 'profile-view' || screen === 'profile-edit' || kbInset > 0;
 }

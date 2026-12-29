@@ -79,7 +79,8 @@ function shellKeyFor(url) {
 
 async function putIfCacheable(cache, key, response) {
   if (!isCacheableResponse(response)) return;
-  await cache.put(key, response.clone());
+  // A full device must still receive the successful network response.
+  try { await cache.put(key, response.clone()); } catch { /* Best effort. */ }
 }
 
 async function fetchAndCache(request, cache) {
@@ -141,9 +142,23 @@ async function handleNavigation(event, url) {
   const shellKey = shellKeyFor(url);
   try {
     const response = await fetch(event.request);
-    await putIfCacheable(cache, shellKey, response);
+    // The landing page can fall back to the app offline, but it must never
+    // overwrite the last working app shell for that language.
+    if (splitLocale(url.pathname).rest !== '/') await putIfCacheable(cache, shellKey, response);
     return response;
   } catch (err) {
+    // Installed PWAs launch at /app. Offline the server cannot apply the
+    // locale cookie. Cache.keys() is in insertion order, so prefer the last
+    // actual app navigation over a precached document with unvisited assets.
+    if (url.pathname === APP_SHELL_KEY) {
+      const pages = await cache.keys();
+      const last = pages.length && new URL(pages[pages.length - 1].url).pathname;
+      if (last === '/es/app' || last === '/pt/app') {
+        const target = new URL(last, url);
+        target.search = url.search;
+        return Response.redirect(target.href, 302);
+      }
+    }
     const cached = await cache.match(shellKey) || await caches.match(shellKey)
       || await cache.match(APP_SHELL_KEY) || await caches.match(APP_SHELL_KEY);
     if (cached) return cached;

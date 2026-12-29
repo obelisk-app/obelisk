@@ -11,6 +11,7 @@
 import { useEffect } from 'react';
 import { nostrActions, useUserMetadata } from '@/services/nostr-bridge';
 import { useSocialProfile } from './useSocialProfile';
+import { useBrowserOnline } from '@/hooks/common/useBrowserOnline';
 
 export type AuthorIdentity = {
   displayName: string | null;
@@ -26,15 +27,16 @@ export type AuthorIdentity = {
 export function useAuthor(pubkey: string | null | undefined): AuthorIdentity {
   const bridge = useUserMetadata(pubkey ?? '');
   const social = useSocialProfile(pubkey ?? null);
+  const online = useBrowserOnline();
 
   useEffect(() => {
-    if (!pubkey) return;
+    if (!pubkey || !online || navigator.onLine === false) return;
     // Warm the bridge too: it's the one that group surfaces read.
     // `Promise.resolve` because this is a fire-and-forget warm: the call is
     // allowed to be synchronous or absent, and a display name is not worth
     // throwing over.
     void Promise.resolve(nostrActions.ensureUserMetadata?.(pubkey)).catch(() => {});
-  }, [pubkey]);
+  }, [pubkey, online]);
 
   const latest = (social?.createdAt ?? 0) > (bridge?.createdAt ?? 0) ? social : bridge;
   const fallback = latest === social ? bridge : social;

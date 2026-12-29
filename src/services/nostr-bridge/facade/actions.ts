@@ -2,9 +2,20 @@
  * Promise-returning action wrappers around the bridge. Components import
  * from here instead of touching getBridge() directly.
  */
-import { getBridge } from './client';
+import { getBridge, getBridgeImpl, type BridgeImpl } from './client';
 import type { JsSearchOptions, JsSearchResponse } from '../common/types';
 import type { JsDmFile } from '@/utils/attachments/dm-file';
+
+type ActionGuard = (bridge: BridgeImpl) => void;
+
+// Resolve first, then check the owner in the same turn that starts the action.
+function checked(bridge: BridgeImpl, guard?: ActionGuard) {
+  if (guard) {
+    if (bridge !== getBridgeImpl()) throw new DOMException('Bridge was replaced', 'AbortError');
+    guard(bridge);
+  }
+  return bridge;
+}
 
 export const nostrActions = {
   connect: async () => (await getBridge()).connect(),
@@ -16,15 +27,16 @@ export const nostrActions = {
   saveMediaPack: async (pack: Parameters<Awaited<ReturnType<typeof getBridge>>['saveMediaPack']>[0]) =>
     (await getBridge()).saveMediaPack(pack),
   deleteMediaPack: async (address: string) => (await getBridge()).deleteMediaPack(address),
-  saveMediaFavorites: async (favorites: Parameters<Awaited<ReturnType<typeof getBridge>>['saveMediaFavorites']>[0]) =>
-    (await getBridge()).saveMediaFavorites(favorites),
+  saveMediaFavorites: async (favorites: Parameters<BridgeImpl['saveMediaFavorites']>[0], guard?: ActionGuard) =>
+    checked(await getBridge(), guard).saveMediaFavorites(favorites),
 
   sendMessage: async (
     groupId: string,
     content: string,
     replyTo?: { id: string; pubkey: string } | null,
     emojiTags?: ReadonlyArray<ReadonlyArray<string>>,
-  ) => (await getBridge()).sendMessage(groupId, content, replyTo, emojiTags),
+    guard?: ActionGuard,
+  ) => checked(await getBridge(), guard).sendMessage(groupId, content, replyTo, emojiTags),
   sendReaction: async (
     targetEventId: string,
     targetPubkey: string,
@@ -54,8 +66,8 @@ export const nostrActions = {
   channelAction: async (...args: Parameters<Awaited<ReturnType<typeof getBridge>>['channelAction']>) =>
     (await getBridge()).channelAction(...args),
   leaveGroup: async (groupId: string) => (await getBridge()).leaveGroup(groupId),
-  createGroup: async (opts: Parameters<Awaited<ReturnType<typeof getBridge>>['createGroup']>[0]) =>
-    (await getBridge()).createGroup(opts),
+  createGroup: async (opts: Parameters<BridgeImpl['createGroup']>[0], guard?: ActionGuard) =>
+    checked(await getBridge(), guard).createGroup(opts),
   editGroupMetadata: async (
     opts: Parameters<Awaited<ReturnType<typeof getBridge>>['editGroupMetadata']>[0],
   ) => (await getBridge()).editGroupMetadata(opts),
@@ -96,6 +108,7 @@ export const nostrActions = {
     (await getBridge()).setMuted(pubkey, muted),
 
   signEventTemplate: async (
-    template: Parameters<Awaited<ReturnType<typeof getBridge>>['signEventTemplate']>[0],
-  ) => (await getBridge()).signEventTemplate(template),
+    template: Parameters<BridgeImpl['signEventTemplate']>[0],
+    guard?: ActionGuard,
+  ) => checked(await getBridge(), guard).signEventTemplate(template),
 };

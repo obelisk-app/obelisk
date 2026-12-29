@@ -89,11 +89,11 @@ export default function FeedList({
     return (
       <Stack gap="3" align="center" className="min-h-48 justify-center px-6 text-center" data-testid="feed-empty">
         <Text as="p" variant="muted" className="max-w-xs">
-          {error ? t('social.loadFailed') : state.partial ? t('social.partial') : emptyLabel ?? t('social.profileFeed.empty')}
+          {state.offline ? t('social.offlineEmpty') : error ? t('social.loadFailed') : state.partial ? t('social.partial') : emptyLabel ?? t('social.profileFeed.empty')}
         </Text>
-        <Button variant="pillSecondary" size="xs" onClick={state.refresh}>
+        {!state.offline && <Button variant="pillSecondary" size="xs" onClick={state.refresh}>
           {t('social.refresh')}
-        </Button>
+        </Button>}
       </Stack>
     );
   }
@@ -148,7 +148,9 @@ export default function FeedList({
       </div>}
 
       <div ref={manualPagination ? undefined : sentinelRef} className="flex justify-center p-6" data-testid="feed-sentinel">
-        {exhausted ? (
+        {state.offline ? (
+          <span className="text-xs text-lc-muted">{t('social.offlineSaved')}</span>
+        ) : exhausted ? (
           <span className="text-xs text-lc-muted">{t(state.capped ? 'social.windowLimit' : 'social.endOfFeed')}</span>
         ) : loadingMore || state.refreshing ? (
           <span className="flex items-center gap-2 text-xs text-lc-muted" data-testid="feed-loading-more">

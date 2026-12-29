@@ -31,12 +31,14 @@ const bridge = vi.hoisted(() => ({
 }));
 
 const me = vi.hoisted(() => ({ pubkey: null as string | null }));
+const social = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/social/profile/useSocialProfile', () => ({ useSocialProfile: social }));
 
 vi.mock('@/services/nostr-bridge', async () => {
   const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
   return bridgeMock({
     useGroupMemberInfo: () => bridge.members,
-
+    nostrActions: { ensureUserMetadata: vi.fn().mockResolvedValue(undefined) },
     useUserMetadata: () => bridge.metadata,
   });
 });
@@ -90,6 +92,7 @@ describe('ProfilePopover', () => {
   });
 
   beforeEach(() => {
+    social.mockReset().mockReturnValue(null);
     me.pubkey = null;
     nip05.state = 'unchecked';
     nip05.calls = [];
@@ -131,6 +134,19 @@ describe('ProfilePopover', () => {
     expect(screen.getByTestId('profile-handle')).toHaveTextContent('andycreed@example.com');
     expect(screen.getByTestId('profile-about')).toHaveTextContent('Building stuff');
     expect(screen.getByText('Admin')).toBeInTheDocument();
+  });
+
+  it('keeps the selected public search result visible without community metadata', () => {
+    bridge.members = [];
+    bridge.metadata = null;
+    social.mockReturnValue({ pubkey: PUBKEY, createdAt: 2, displayName: 'Maria Sol',
+      picture: 'https://example.org/m.jpg', nip05: 'maria.sol@example.org' });
+    renderProfile();
+    expect(social).toHaveBeenCalledWith(PUBKEY);
+    expect(screen.getByTestId('profile-name')).toHaveTextContent('Maria Sol');
+    expect(screen.getByTestId('profile-nip05')).toHaveTextContent('maria.sol@example.org');
+    expect(screen.getByTestId('profile-name-row').querySelector('img')).toHaveAttribute('src', 'https://example.org/m.jpg');
+    expect(screen.queryByTestId('profile-roles')).toBeNull();
   });
 
   describe('NIP-05 handle', () => {

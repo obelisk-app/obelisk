@@ -55,7 +55,7 @@ export function ChannelSettingsSheet({
   const aboutId = useId();
   const sfuUrlId = useId();
   const newMemberId = useId();
-  const { meta, publicationsDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close, limited);
+  const { meta, publicationsDisabled, kindDisabled, member, sfu, adminSet, allPubkeys } = useChannelSettingsForm(group, close, limited);
   const { access, kind: channelKind } = meta.values;
 
   return (
@@ -134,7 +134,7 @@ export function ChannelSettingsSheet({
               key={k}
               aria-pressed={channelKind === k}
               className="flex min-h-12 items-center justify-center gap-2"
-              disabled={k === 'forum' && publicationsDisabled}
+              disabled={kindDisabled(k)}
               type="button"
               onClick={() => meta.set('kind', k)}
               style={kindPillStyle(channelKind === k)}

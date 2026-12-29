@@ -14,7 +14,11 @@
  */
 
 import type { Event as NostrEvent } from 'nostr-tools';
+import { getEventHash, verifyEvent } from 'nostr-tools/pure';
 import { getBridge } from '@/services/nostr-bridge';
+import { getPreferences } from '@/services/preferences/preferences';
+import { socialRelayKey } from '@/utils/social/relays';
+import { isPublicOriginal, loadNotePreview, type NoteScope } from './note-preview';
 import { KIND_TEXT_NOTE, KIND_REPOST, KIND_REACTION, KIND_EVENT_DELETION } from '@/constants/nostr/nip-kinds';
 import { hashtagTags } from './profile-feed';
 import { encodeEventRef, mentionedPubkeys, referencedEvents } from './nip27';
@@ -33,15 +37,30 @@ export type Attachment = {
 
 async function publish(
   template: { kind: number; content: string; tags: string[][] },
+  likeScope?: NoteScope,
 ): Promise<NostrEvent> {
   const bridge = await getBridge();
   // Appended centrally so a new publish helper cannot forget it.
   const tags = template.tags.some((tag) => tag[0] === 'client')
     ? template.tags
     : [...template.tags, CLIENT_TAG];
+  if (!likeScope) return bridge.publishEvent({ ...template, tags }, { extraRelays: socialRelays(), mode: 'replace' });
+
+  // A public viewer can read a link's hints. Only the reader's feed relays
+  // are approved for this write, even when the signer takes a while.
+  const guard = bridge.captureSessionGuard();
+  const assertCurrent = () => {
+    guard();
+    if (!likeScope.account || !bridge.isLoggedIn.get() || bridge.myPubkey.get() !== likeScope.account
+        || bridge.getSessionGeneration() !== likeScope.session || !likeScope.relays.length
+        || socialRelayKey(getPreferences().socialRelays) !== socialRelayKey(likeScope.relays)) {
+      throw new DOMException('Like context changed', 'AbortError');
+    }
+  };
+  assertCurrent();
+  // Only the action row presents feedback. Signer permissions are unchanged.
   return bridge.publishEvent({ ...template, tags }, {
-    extraRelays: socialRelays(),
-    mode: 'replace',
+    extraRelays: likeScope.relays, mode: 'replace', quiet: true, assertCurrent,
   });
 }
 
@@ -258,15 +277,25 @@ export function reactionTargetId(reaction: Pick<NostrEvent, 'tags'>): string | n
   return last;
 }
 
-export function publishReaction(
-  note: Pick<NostrEvent, 'id' | 'pubkey' | 'kind'> & { tags?: string[][] },
-  opts: { content?: string; relayHint?: string; emojiUrl?: string } = {},
+export async function publishReaction(
+  note: NostrEvent,
+  opts: { scope: NoteScope; content?: string; relayHint?: string; emojiUrl?: string },
 ): Promise<NostrEvent> {
   const content = opts.content ?? '+';
+  if (content === '+') {
+    // Saved pages omit signatures. Recover the original on the reader's own
+    // relays and verify the displayed fields without a cached verification flag.
+    if (!isPublicOriginal(note) || getEventHash(note) !== note.id) throw new Error('Invalid like target');
+    const signed = note.sig ? note : await loadNotePreview(note.id, opts.scope);
+    const { id, pubkey, created_at, kind, content, tags } = note;
+    if (!signed || signed.id !== id || !verifyEvent({ id, pubkey, created_at, kind, content, tags, sig: signed.sig })) {
+      throw new Error('Unverified like target');
+    }
+  }
   const tags = buildReactionTags(note, opts);
   const shortcode = /^:([a-z0-9_+-]+):$/i.exec(content)?.[1];
   if (shortcode && opts.emojiUrl) tags.push(['emoji', shortcode, opts.emojiUrl]);
-  return publish({ kind: KIND_REACTION, content, tags });
+  return publish({ kind: KIND_REACTION, content, tags }, content === '+' ? opts.scope : undefined);
 }
 
 /** NIP-09 delete request for one of the user's own notes. */

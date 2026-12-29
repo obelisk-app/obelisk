@@ -121,6 +121,9 @@ describe('nostr-bridge', () => {
     const stopR = bridge.subscribeReactions(id, rows => { reactions = Object.values(rows).flat().map(r => r.id); });
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     try {
+      await expect(bridge.createGroup({ name: 'No channel', kind: 'forum' })).rejects.toMatchObject({ code: 'channel-denied' });
+      await expect(bridge.editGroupMetadata({ groupId: id, name: 'No edit' })).rejects.toMatchObject({ code: 'channel-denied' });
+      expect(fake.state.published.some(e => e.kind === 9002 || e.kind === 9007)).toBe(false);
       await bridge.sendMessage(id, 'temporary');
       const msg = fake.state.published.find(e => e.kind === 9)!;
       expect(msg.tags).toContainEqual(['expiration', String(msg.created_at + 3540)]);
@@ -557,6 +560,8 @@ describe('nostr-bridge', () => {
     const bridge = await getBridge();
     await bridge.loginWithNsec(skHex, pkHex);
 
+    deliver(await fakeRelayMetadataWithT({ groupId: 'forum-container-1', name: 'Ideas', t: 'forum' }));
+    await flush();
     const childId = await bridge.createGroup({
       name: 'My thread',
       isPublic: true,
@@ -821,12 +826,42 @@ describe('nostr-bridge', () => {
     expect(fake.state.published.at(-1)?.tags).toContainEqual(['parent', 'outer']);
   });
 
+  it('only allows text discussions directly under the original Publications channel', async () => {
+    const { getBridge } = await import('@/services/nostr-bridge/facade/client');
+    const { skHex, pkHex } = makeKeypair();
+    const bridge = await getBridge();
+    await bridge.loginWithNsec(skHex, pkHex);
+    deliver(await fakeRelayMetadataWithT({ groupId: 'board', name: 'Projects', t: 'forum' }));
+    deliver(await fakeRelayMetadata({ groupId: 'thread', name: 'Web', parent: 'board' }));
+    deliver(await fakeRelayMetadataWithExtraTags({ groupId: 'legacy', name: 'Legacy', parent: 'board', extraTags: [['t', 'forum']] }));
+    deliver(await fakeRelayMetadata({ groupId: 'other', name: 'Other' }));
+    await flush();
+    const before = fake.state.published.length;
+    for (const parent of ['thread', 'legacy', 'unknown']) {
+      await expect(bridge.createGroup({ name: 'Third', kind: 'text', parent })).rejects.toMatchObject({ code: 'nested-publications' });
+    }
+    await expect(bridge.createGroup({ name: 'More', kind: 'forum', parent: 'board' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'thread', kind: 'forum' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'thread', kind: 'voice' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'other', kind: 'voice-sfu', parent: 'board' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'unknown', kind: 'forum' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'board', parent: 'other' })).rejects.toMatchObject({ code: 'nested-publications' });
+    await expect(bridge.editGroupMetadata({ groupId: 'other', parent: 'thread' })).rejects.toMatchObject({ code: 'nested-publications' });
+    expect(fake.state.published).toHaveLength(before);
+    const id = await bridge.createGroup({ name: 'Android', kind: 'text', parent: 'board', topics: ['apps'] });
+    expect(fake.state.published.at(-1)?.tags).toEqual(expect.arrayContaining([['h', id], ['parent', 'board'], ['t', 'text'], ['topic', 'apps']]));
+    await bridge.editGroupMetadata({ groupId: 'thread', name: 'Web app' });
+    expect(fake.state.published.at(-1)?.tags).toContainEqual(['name', 'Web app']);
+  });
+
   it('createGroup with topics emits one [topic,id] tag per entry on kind 9002', async () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const { skHex, pkHex } = makeKeypair();
     const bridge = await getBridge();
     await bridge.loginWithNsec(skHex, pkHex);
 
+    deliver(await fakeRelayMetadataWithT({ groupId: 'forum-1', name: 'News', t: 'forum' }));
+    await flush();
     const childId = await bridge.createGroup({
       name: 'tagged thread',
       isPublic: true,
@@ -851,6 +886,8 @@ describe('nostr-bridge', () => {
     const bridge = await getBridge();
     await bridge.loginWithNsec(skHex, pkHex);
 
+    deliver(await fakeRelayMetadataWithT({ groupId: 'forum-edit-1', name: 'News', t: 'forum' }));
+    await flush();
     await bridge.editGroupMetadata({
       groupId: 'forum-edit-1',
       name: 'Plaza',
@@ -882,6 +919,8 @@ describe('nostr-bridge', () => {
     const bridge = await getBridge();
     await bridge.loginWithNsec(skHex, pkHex);
 
+    deliver(await fakeRelayMetadataWithT({ groupId: 'forum-color-1', name: 'News', t: 'forum' }));
+    await flush();
     await bridge.editGroupMetadata({
       groupId: 'forum-color-1',
       name: 'Plaza',

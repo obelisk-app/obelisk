@@ -1,7 +1,8 @@
 {
   "generic": "Algo salió mal. Probá de nuevo.",
   "codes": {
-    "nested-publications": "Los canales de Publicaciones deben estar en el nivel principal.",
+    "nested-publications": "El canal de Publicaciones va en el primer nivel y sus discusiones en el segundo. No se pueden crear subcanales dentro de una discusión.",
+    "blossom-image-failed": "Ningún servidor de imágenes confirmó la subida. Conservamos tu borrador. Probá más tarde o elegí otra imagen.",
     "group-deleted": "Este canal fue eliminado. Ya no puedes enviar mensajes aquí.",
     "not-logged-in": "No iniciaste sesión. Entrá y probá de nuevo.",
     "not-ready": "Obelisk todavía está arrancando. Probá de nuevo en un momento.",

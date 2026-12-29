@@ -10,8 +10,8 @@ import type { ReactNode } from 'react';
 import { LocaleProvider } from '@tests/support/intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import type { JsGroup, JsMessage, JsUserMetadata, RelayAccessState } from '@/services/nostr-bridge';
-import { StateStore } from '@/services/nostr-bridge/common/state-store';
+import type { JsGroup, JsMessage, RelayAccessState } from '@/services/nostr-bridge';
+import { fakeBridge } from '@tests/support/fake-bridge';
 import { groupFixture, userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 
 const sendMessage = vi.fn();
@@ -25,11 +25,7 @@ const ALICE = 'a'.repeat(64);
 // A bridge impl whose metadata store knows Alice, so the mention picker has
 // a name to match against (it reads names from the raw store, not a hook).
 const METADATA = { [ALICE]: userMetadataFixture({ pubkey: ALICE, displayName: 'Alice', name: 'alice' }) };
-const bridgeImpl = {
-  userMetadata: new StateStore<Record<string, JsUserMetadata>>(METADATA),
-  membersByGroup: new StateStore<Record<string, string[]>>({ g: [ALICE] }),
-  subscribeUserMetadata: () => () => {},
-};
+const bridgeImpl = fakeBridge({ myPubkey: ME, userMetadata: METADATA, membersByGroup: { g: [ALICE] } });
 
 vi.mock('@/services/nostr-bridge', async () => {
   const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
@@ -210,6 +206,27 @@ describe('useChannelComposer: send', () => {
 });
 
 describe('useChannelComposer: channel change', () => {
+  it('aborts a pending upload even if the reader immediately returns to the original channel', async () => {
+    let finish!: (url: string) => void;
+    uploadToBlossom.mockReturnValueOnce(new Promise<string>(resolve => { finish = resolve; }));
+    const inputRef = createRef<HTMLTextAreaElement>();
+    const { result, rerender } = renderHook((groupId: string) => useChannelComposer({
+      groupId, group: GROUP, messages: [], replyingTo: null, setReplyingTo: vi.fn(), inputRef, onOpenNewGame: vi.fn(),
+    }), { initialProps: 'a', wrapper });
+    act(() => result.current.onInput('draft', 5));
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.onPickFiles([new File(['x'], 'a.png', { type: 'image/png' })]); });
+    await vi.waitFor(() => expect(uploadToBlossom).toHaveBeenCalledOnce());
+    const { signal } = uploadToBlossom.mock.calls[0][2];
+    rerender('b');
+    expect(signal.aborted).toBe(true);
+    expect(result.current.draft).toBe('');
+    rerender('a');
+    await act(async () => { finish('https://example.org/old.png'); await pending; });
+    expect(result.current.draft).toBe('draft');
+    expect(result.current.uploading).toBe(false);
+  });
+
   it('drops the open @-picker and the last send error in the render that switches channel', async () => {
     const inputRef = createRef<HTMLTextAreaElement>();
     const { result, rerender } = renderHook(

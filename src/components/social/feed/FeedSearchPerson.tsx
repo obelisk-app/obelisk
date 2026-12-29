@@ -9,13 +9,13 @@ import UserAvatar from '@/components/ui/media/UserAvatar';
 
 /** A person in the search results: avatar, name and NIP-05; opens their profile. */
 export default function FeedSearchPerson({ hit, onOpen }: { hit: UserHit; onOpen: (pubkey: string) => void }) {
-  const row = useIdentitySearchResult(hit);
+  const row = useIdentitySearchResult(hit, onOpen);
 
   return (
     <Button
       variant="bare"
       type="button"
-      onClick={() => onOpen(hit.pubkey)}
+      onClick={row.pick}
       className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-white/[0.03]"
       data-testid="search-person"
     >

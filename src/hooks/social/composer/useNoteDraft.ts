@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
-import { uploadToBlossom } from '@/services/media/blossom';
+import { useUploadBatch } from '@/hooks/media/upload/useUploadBatch';
 import { publishNote, publishQuote, publishReply, type Attachment } from '@/services/social/publish';
 import { errorText } from '@/utils/errors/error-text';
 import { filesFromDataTransfer } from '@/utils/social/data-transfer-files';
@@ -84,6 +84,7 @@ export function useNoteDraft({
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const start = useUploadBatch(mode.kind === 'note' ? 'note' : mode.kind === 'reply' ? `reply:${mode.parent.id}` : `quote:${mode.target.id}`);
 
   useEffect(() => {
     if (autoFocus) textareaRef.current?.focus();
@@ -105,29 +106,29 @@ export function useNoteDraft({
 
   const uploadFiles = async (files: FileList | File[] | null) => {
     if (!files?.length || busy) return;
+    const selection = start();
     setBusy(true);
     setError(null);
     try {
       const picked = [...files].slice(0, MAX_FILES);
-      const uploaded = await Promise.all(picked.map(async (file) => {
-        const dims = await measure(file);
-        const url = await uploadToBlossom(file);
-        return {
-          url,
-          mimeType: file.type || null,
-          width: dims?.width ?? null,
-          height: dims?.height ?? null,
-        } satisfies Attachment;
-      }));
+      const dimensions = await Promise.all(picked.map(measure));
+      const urls = await selection.uploadAll(picked);
+      const uploaded = picked.map((file, index) => ({
+        url: urls[index], mimeType: file.type || null,
+        width: dimensions[index]?.width ?? null, height: dimensions[index]?.height ?? null,
+      } satisfies Attachment));
+      if (!selection.isCurrent()) return;
       setAttachments((current) => [...current, ...uploaded]);
       // The bare URL stays in content: that's the universal read path for
       // every client that doesn't parse imeta.
       setDraft((current) => [current.trim(), ...uploaded.map((a) => a.url)].filter(Boolean).join('\n'));
     } catch (uploadError) {
-      setError(errorText(t, uploadError, 'social.uploadFailed'));
+      if (selection.isCurrent()) setError(errorText(t, uploadError, 'social.uploadFailed'));
     } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
+      if (selection.finish()) {
+        setBusy(false);
+        if (fileRef.current) fileRef.current.value = '';
+      }
     }
   };
 

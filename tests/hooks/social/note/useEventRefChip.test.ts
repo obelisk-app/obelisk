@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ preview: undefined as unknown }));
-vi.mock('@/hooks/social/note/useNotePreview', () => ({ useNotePreview: () => mocks.preview }));
+vi.mock('@/hooks/social/note/useNotePreview', () => ({ useNotePreview: () => ({ note: mocks.preview, loading: mocks.preview === undefined }) }));
 vi.mock('@/hooks/social/profile/useAuthor', () => ({
   useAuthor: (pubkey: string | null) => (pubkey ? { displayName: `name-of-${pubkey}` } : {}),
 }));

@@ -153,10 +153,9 @@ export interface PublishRelayOpts {
   readonly extraRelays?: readonly string[];
   readonly mode?: 'merge' | 'replace';
   /**
-   * Suppress the sign/publish entries in the activity log. For background
-   * writes the user did not ask for and cannot act on: a read-state cursor
-   * flush is the motivating case, since it fires on every channel open and
-   * made the app look like it was saving settings on navigation.
+   * Suppress sign/publish activity entries for background state sync or an
+   * action with its own feedback, such as a like. Signer permissions and
+   * queue priority are independent of this option.
    */
   readonly quiet?: boolean;
   /**

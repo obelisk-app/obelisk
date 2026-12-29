@@ -8,17 +8,32 @@ events.
 
 `@nostr-wot/blossom` owns the upload protocol (BUD-02 uploads and BUD-11 authorization). `src/services/media/blossom.ts` selects Obelisk’s signer and server lists and passes account-lifecycle checks to the SDK:
 
-1. Hash the file with SHA-256.
-2. Sign a short-lived kind `24242` Blossom authorization event.
-3. `PUT` the bytes to the configured Blossom servers, trying each until one
-   succeeds (`BLOSSOM_SERVERS` in `src/constants/media/blossom.ts`:
-   blossom.band, then blossom.primal.net; nostr.build is left out because
-   its upload preflight sends no CORS header, so a browser can never reach it).
-4. Validate the returned descriptor against the uploaded hash and size, including the hash in its URL path.
-5. Store the returned absolute HTTP(S) URL in the Nostr event.
+Public images (`BLOSSOM_IMAGE_SERVERS` in `src/constants/media/blossom.ts`):
 
-Public uploads use the active Nostr identity, or the generated key during signup. Account-bound profile uploads stop if their initiating session changes, including during signing or a server response. There is no cookie session, API route,
-Prisma model, SQL backfill, or site-relative `/uploads/...` URL.
+1. Read the selected image once. For each destination sign a separate kind
+   `24242` with `t=upload`, `x` containing the SHA-256 of those bytes, the
+   destination hostname in `server` and an expiration 300 seconds after creation.
+2. Try `https://blossom.band`, `https://blossom.primal.net`, then
+   `https://blossom.yakihonne.com`, in order. Each `PUT /upload` has a 40-second
+   timeout starting after signature approval. Redirects are disabled.
+3. Continue on network failure, storage refusal (including 401/403), timeout
+   or an invalid descriptor. Stop at the first HTTPS URL on the requested
+   origin whose filename, hash, size, MIME type and timestamp pass validation.
+   Only that URL goes into the draft. Cancelling the upload, declining a
+   signature or replacing the signing identity stops the sequence.
+
+Signup uses the backed-up generated identity. Choosing a photo starts an
+upload immediately. During profile editing, Save starts the upload with the
+active signer. Both forms list the destinations before upload. A failed
+upload leaves the draft available and does not publish a profile. Signup can
+continue without a photo. A storage refusal is independent of NIP-42 and
+relay membership: it never triggers login or changes relay access. The
+restricted `blossom.obelisk.ar` is outside this public image list.
+
+Other public files keep the two `BLOSSOM_SERVERS` destinations, Band and
+Primal, and the SDK's existing upload settings. Public relay visitors remain
+subject to the relay's text-only rules. Encrypted attachments have their own
+upload path below.
 
 ## URL and privacy contract
 
@@ -26,7 +41,9 @@ Blossom media URLs are public by possession. Anyone who receives a message,
 pack, profile, or relay-setting event can fetch its media URL, and retaining the
 URL may preserve access after relay membership changes. Do not use chat uploads
 for private documents, regulated data, or content that requires revocable
-access.
+access. An earlier destination may retain a copy even when the response times
+out or fails validation. Cancelling or leaving the editor cannot revoke bytes
+already received by a storage provider.
 
 Obelisk validates HTTP(S) URLs before accepting media-pack, sticker, and voice
 markers. Availability, retention, abuse controls, and deletion remain policies
@@ -46,8 +63,11 @@ without the key. See [direct-messages.md](direct-messages.md#files-voice-notes-s
 
 ## Media packs
 
-Emoji, GIF, and sticker pack files use this same flow. Named packs, item
-favorites, and server favorites store only Blossom URLs in Nostr tags. See
+Emoji, GIF, and sticker pack files use this same flow. For an individual
+favorite, the picker and library check the original session and the favorites
+revision again before saving the URL. Closing the picker or library cancels
+outstanding uploads. Named packs, item favorites, and server favorites store
+only Blossom URLs in Nostr tags. See
 [media-packs.md](media-packs.md) for the complete event contract and migration
 flow.
 

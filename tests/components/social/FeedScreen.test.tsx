@@ -19,6 +19,7 @@ const socialMocks = vi.hoisted(() => ({
   subscribeSocial: vi.fn((..._args: unknown[]) => () => {}),
   follows: ['f'.repeat(64)] as string[],
   contactsReady: true,
+  contacts: null as NostrEvent | null,
 }));
 
 vi.mock('@/services/social/pool', () => ({
@@ -40,9 +41,9 @@ vi.mock('@/services/social/pool', () => ({
 
 vi.mock('@/services/social/engagement', () => ({
   ensureCounts: vi.fn().mockResolvedValue(undefined),
-  getCounts: () => ({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
+  getCounts: vi.fn().mockReturnValue({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
   subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
+  recordRepost: vi.fn(),
   ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 
@@ -64,7 +65,7 @@ vi.mock('@/services/nostr-bridge', async () => {
     useCurrentRelayUrl: () => 'wss://relay.example',
 
     useMyFollows: () => socialMocks.follows,
-    useMyContactList: () => null,
+    useMyContactList: () => socialMocks.contacts,
     useMyContactListReady: () => socialMocks.contactsReady,
     useUserMetadata: () => userMetadataFixture({ displayName: 'Alice', name: 'alice' }),
   });
@@ -100,6 +101,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   socialMocks.follows = ['f'.repeat(64)];
   socialMocks.contactsReady = true;
+  socialMocks.contacts = null;
   socialMocks.loadFollowingFeed.mockResolvedValue([]);
   socialMocks.loadGlobalFeed.mockResolvedValue([]);
   socialMocks.subscribeSocial.mockReturnValue(() => {});
@@ -687,7 +689,7 @@ describe('FeedScreen', () => {
     expect(screen.queryByTestId('starter-packs-loading')).not.toBeInTheDocument();
   });
 
-  it('waits for the contact list before showing a cached Following window', async () => {
+  it('paints the saved Following window before contacts arrive, then applies the current list', async () => {
     socialMocks.loadFollowingFeed.mockResolvedValue([note('cached', 'from yesterday', 5000)]);
     const first = renderFeed();
     await waitFor(() => expect(screen.getByText('from yesterday')).toBeInTheDocument());
@@ -698,9 +700,68 @@ describe('FeedScreen', () => {
     socialMocks.follows = [];
     socialMocks.contactsReady = false;
     socialMocks.loadFollowingFeed.mockResolvedValue([]);
+    const calls = socialMocks.loadFollowingFeed.mock.calls.length;
+    const next = renderFeed();
+    expect(screen.getByText('from yesterday')).toBeVisible();
+    expect(screen.queryByTestId('feed-loading')).toBeNull();
+    expect(socialMocks.loadFollowingFeed).toHaveBeenCalledTimes(calls);
+    socialMocks.contactsReady = true;
+    socialMocks.follows = [STRANGER];
+    next.rerender(<LocaleProvider><FeedScreen /></LocaleProvider>);
+    await waitFor(() => expect(screen.queryByText('from yesterday')).toBeNull());
+  });
+
+  it('opens the saved Global page offline when Following has never loaded', async () => {
+    socialMocks.loadGlobalFeed.mockResolvedValue([note('world', 'saved global note', 5000)]);
+    const first = renderFeed();
+    fireEvent.click(screen.getByTestId('feed-tab-global'));
+    await screen.findByText('saved global note');
+    window.dispatchEvent(new Event('pagehide'));
+    first.unmount();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      socialMocks.loadGlobalFeed.mockRejectedValue(new Error('offline'));
+      socialMocks.loadGlobalFeed.mockClear();
+      socialMocks.contactsReady = false;
+      socialMocks.follows = [];
+      renderFeed();
+      expect(screen.getByText('saved global note')).toBeVisible();
+      await act(async () => {});
+      expect(screen.getByText('saved global note')).toBeVisible();
+      expect(socialMocks.loadGlobalFeed).not.toHaveBeenCalled();
+    } finally { online.mockRestore(); }
+  });
+
+  it('keeps a saved window after a contact EOSE but removes it on an explicit empty list', async () => {
+    socialMocks.loadFollowingFeed.mockResolvedValue([note('saved', 'saved while following')]);
+    const first = renderFeed();
+    await screen.findByText('saved while following');
+    flushFeedCacheWrites();
+    first.unmount();
+    socialMocks.follows = [];
+    const next = renderFeed();
+    expect(screen.getByText('saved while following')).toBeVisible();
+    socialMocks.contacts = { ...note('explicit', ''), kind: 3 };
+    next.rerender(<LocaleProvider><FeedScreen /></LocaleProvider>);
+    expect(screen.queryByText('saved while following')).toBeNull();
+    expect(await screen.findByText('La Crypta')).toBeInTheDocument();
+    next.unmount();
+    socialMocks.contacts = null;
+    socialMocks.contactsReady = false;
     renderFeed();
-    expect(screen.queryByText('from yesterday')).not.toBeInTheDocument();
-    expect(screen.getByTestId('feed-loading')).toBeInTheDocument();
+    expect(screen.queryByText('saved while following')).toBeNull();
+  });
+
+  it('gives an offline first visit a settled state even while waiting for contacts', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      socialMocks.contactsReady = false;
+      socialMocks.follows = [];
+      renderFeed();
+      expect(screen.getByTestId('feed-empty')).toHaveTextContent('No posts saved here yet');
+      expect(screen.queryByTestId('feed-loading')).toBeNull();
+      expect(socialMocks.loadFollowingFeed).not.toHaveBeenCalled();
+    } finally { online.mockRestore(); }
   });
 
   it('does not overwrite the cache with nothing while follows are unknown', async () => {

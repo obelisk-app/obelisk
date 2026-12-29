@@ -1,7 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
-import RemoteImage from '@/components/ui/media/RemoteImage';
+import UserAvatar from '@/components/ui/media/UserAvatar';
 import { shortHost } from '@/utils/relay-url/url-host';
 import { useCurrentRelayUrl, type JsGroup } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -10,7 +10,8 @@ import { useTranslations } from 'next-intl';
 import Input from '@/components/ui/forms/Input';
 import BackButton from '@/components/ui/buttons/BackButton';
 import { SearchResultRow } from '../../../search/SearchResultRow';
-import { CloseIcon, HashIcon, ImageIcon, SearchIcon, ServerIcon, UserIcon } from '@/assets/icons';
+import { UsersSection } from '../../../search/UsersSection';
+import { CloseIcon, GlobeIcon, HashIcon, ImageIcon, SearchIcon, ServerIcon, UserIcon } from '@/assets/icons';
 
 /**
  * Phone skin of relay search. The search itself (grammar, debounce, race
@@ -25,14 +26,17 @@ import { CloseIcon, HashIcon, ImageIcon, SearchIcon, ServerIcon, UserIcon } from
 export function SearchScreen({
   back,
   selectGroup,
+  openProfile,
 }: {
   back: () => void;
   selectGroup: (groupId: string, kind: JsGroup['kind']) => void;
+  openProfile: (pubkey: string) => void;
 }) {
   const t = useTranslations();
   const relay = useCurrentRelayUrl();
   const myPubkey = useMyPubkey();
-  const { search, inputRef, empty, showChannels, nothingAtAll, addToken, openHit, onKeyDown, suggestions, pickPerson, picking } = useSearchScreen({ back, selectGroup });
+  const { search, inputRef, empty, showChannels, nothingAtAll, addToken, openHit, onKeyDown, suggestions, pickPerson, picking,
+    findingPeople, findPeople, showAll, text, setText } = useSearchScreen({ back, selectGroup });
 
   return (
     <div className="screen search-screen active" data-screen="search">
@@ -45,24 +49,28 @@ export function SearchScreen({
             ref={inputRef}
             type="search"
             name="obelisk-mobile-search"
-            aria-label={t('mobile.search.aria')}
+            aria-label={t(findingPeople ? 'mobile.search.publicPeople' : 'mobile.search.aria')}
             inputMode="search"
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={t('mobile.search.placeholder')}
-            value={search.raw}
-            onChange={(e) => search.setRaw(e.target.value)}
+            placeholder={t(findingPeople ? 'dm.compose.placeholder' : 'mobile.search.placeholder')}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
             autoFocus
           />
-          {search.raw && <Button variant="bare" className="search-clear" aria-label={t('common.clear')} onClick={() => search.setRaw('')}><CloseIcon /></Button>}
+          {text && <Button variant="bare" className="search-clear" aria-label={t('common.clear')} onClick={() => setText('')}><CloseIcon /></Button>}
         </div>
       </div>
-      <div className="search-context-pill"><ServerIcon /><span className="truncate">{shortHost(relay)}</span></div>
+      <div className="search-context-pill">
+        {findingPeople ? <GlobeIcon /> : <ServerIcon />}
+        <span className="truncate">{findingPeople ? t('mobile.search.publicPeople') : shortHost(relay)}</span>
+      </div>
       <div className="search-filter-chips" data-no-swipe role="group" aria-label={t('shell.search.filters.title')}>
-        <Button variant="bare" className="search-chip" aria-pressed={!search.raw} onClick={() => search.setRaw('')} data-testid="mobile-search-chip-all">{t('mobile.search.all')}</Button>
+        <Button variant="bare" className="search-chip" aria-pressed={!findingPeople && !search.raw} onClick={showAll} data-testid="mobile-search-chip-all">{t('mobile.search.all')}</Button>
+        <Button variant="bare" className="search-chip" aria-pressed={findingPeople} onClick={findPeople} data-testid="mobile-search-chip-people"><GlobeIcon />{t('social.searchPeople')}</Button>
         <Button variant="bare" className="search-chip" onClick={() => addToken('from:')} data-testid="mobile-search-chip-from"><UserIcon />{t('mobile.search.author')}</Button>
         <Button variant="bare" className="search-chip" onClick={() => addToken('in:')} data-testid="mobile-search-chip-in"><HashIcon />{t('shell.search.channels')}</Button>
         {myPubkey && (
@@ -71,13 +79,19 @@ export function SearchScreen({
         <Button variant="bare" className="search-chip" onClick={() => addToken('has:image')} data-testid="mobile-search-chip-has"><ImageIcon />{t('mobile.search.images')}</Button>
       </div>
 
-      <div className="search-body">
+      {findingPeople ? <div className="search-body">
+        {text.trim().length >= 2
+          ? <UsersSection query={text} t={t} onPreviewUser={openProfile} />
+          : <div className="search-empty">{t('mobile.search.peopleHelp')}</div>}
+      </div> : <div className="search-body">
         {picking && <div className="search-section-label">{t('shell.search.users')}</div>}
         {suggestions.map(person => (
           <Button key={person.pubkey} variant="bare" className="ch-row" data-testid="mobile-search-person" onClick={() => pickPerson(person.pubkey)}>
-            {person.picture ? <RemoteImage src={person.picture} alt="" className="size-8 shrink-0 rounded-full object-cover" /> : <UserIcon size={20} />}
-            <span className="ch-name truncate">{person.displayName}</span>
-            <span className="shrink-0 text-xs text-lc-muted">{person.label}</span>
+            <UserAvatar pubkey={person.pubkey} name={person.displayName} size={9} picture={person.picture} />
+            <span className="flex min-w-0 flex-col text-left">
+              <span className="truncate">{person.displayName}</span>
+              {person.label !== person.displayName && <span className="truncate text-xs text-lc-muted">{person.label}</span>}
+            </span>
           </Button>
         ))}
         {picking && !suggestions.length && !search.parsed.unresolved.length && <div className="search-empty">{t('shell.search.noMatches')}</div>}
@@ -142,7 +156,7 @@ export function SearchScreen({
             {t('mobile.search.channelsHelp')}<br />{t('mobile.search.serverSideHelp')}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

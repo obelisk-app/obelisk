@@ -29,6 +29,8 @@ export default function NoteContentPart({
   }
   const ref = token.ref;
   if (ref.type === 'pubkey') return <MentionChip pubkey={ref.pubkey} onOpen={onOpenProfile} />;
-  if (ref.type === 'event') return <EventRefChip refValue={ref} onOpenNote={onOpenNote} />;
+  if (ref.type === 'event' || onOpenNote || ref.raw.includes(':') && !ref.raw.startsWith('nostr:')) {
+    return <EventRefChip refValue={ref} onOpenNote={onOpenNote} />;
+  }
   return <AddressRefChip refValue={ref} />;
 }

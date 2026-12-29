@@ -1,70 +1,49 @@
-/**
- * The "Replying to ..." line and the inline note chip ask for a preview by id.
- * When the same card is handed another id, it must not show the previous
- * note's text for the new one, not even for one render. It used to: the reset
- * ran in an effect after the switch.
- */
-import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotePreview } from '@/services/social/note-preview';
-
-const t = vi.hoisted(() => ({
-  cache: new Map<string, NotePreview | null>(),
-  pending: new Map<string, (preview: NotePreview | null) => void>(),
-  hints: [] as Array<readonly string[] | undefined>,
-}));
-
-vi.mock('@/services/social/note-preview', () => ({
-  getCachedNotePreview: (id: string) => t.cache.get(id),
-  loadNotePreview: (id: string, relays?: readonly string[]) => {
-    t.hints.push(relays);
-    return new Promise<NotePreview | null>((resolve) => {
-      t.pending.set(id, (preview) => { t.cache.set(id, preview); resolve(preview); });
-    });
-  },
-}));
-
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { finalizeEvent } from 'nostr-tools';
+import { __resetNotePreviewCache } from '@/services/social/note-preview';
 import { useNotePreview } from '@/hooks/social/note/useNotePreview';
 
-const note = (id: string, content: string): NotePreview => ({ id, pubkey: 'p', content });
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/services/social/pool', () => ({ querySocial: query }));
+const sign = (content: string) => finalizeEvent({ content, tags: [], kind: 1, created_at: 1 }, new Uint8Array(32).fill(8));
+const a = sign('first note'), b = sign('second note');
 
-beforeEach(() => {
-  t.cache.clear();
-  t.pending.clear();
-  t.hints = [];
-  t.cache.set('a', note('a', 'first note'));
+beforeEach(() => { __resetNotePreviewCache(); query.mockReset().mockResolvedValue([]); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it("never shows the previous note's preview for the next id, including the first render", async () => {
+  query.mockResolvedValueOnce([a]).mockResolvedValueOnce([b]);
+  const seen: [string | null, string | undefined][] = [];
+  const { result, rerender } = renderHook(({ id }) => {
+    const view = useNotePreview(id);
+    seen.push([id, view.note?.content]);
+    return view;
+  }, { initialProps: { id: a.id as string | null } });
+  expect(result.current.loading).toBe(true);
+  await waitFor(() => expect(result.current.note).toEqual(a));
+  rerender({ id: b.id });
+  expect(result.current.loading).toBe(true);
+  await waitFor(() => expect(result.current.note).toEqual(b));
+  rerender({ id: null });
+  expect(result.current.note).toBeNull();
+  expect(seen.filter(([id]) => id !== a.id).map(([, text]) => text)).not.toContain(a.content);
+  rerender({ id: a.id });
+  expect(result.current.note).toEqual(a);
+  expect(query).toHaveBeenCalledTimes(2);
 });
 
-describe('useNotePreview', () => {
-  it("never shows the previous note's preview for the next id", () => {
-    const seen: Array<[string | null, string | null | undefined]> = [];
-    const { rerender } = renderHook(({ id }) => {
-      const preview = useNotePreview(id);
-      seen.push([id, preview === undefined ? undefined : preview?.content ?? null]);
-    }, { initialProps: { id: 'a' as string | null } });
-    expect(seen.at(-1)).toEqual(['a', 'first note']);
-
-    rerender({ id: 'b' });
-    expect(seen.filter(([id]) => id === 'b').map(([, c]) => c)).not.toContain('first note');
-    rerender({ id: null });
-    expect(seen.filter(([id]) => id === null).map(([, c]) => c)).not.toContain('first note');
-  });
-
-  it('is undefined while loading, then the note, or null once it is known to be gone', async () => {
-    const { result, rerender } = renderHook(({ id }) => useNotePreview(id, ['wss://hint']), {
-      initialProps: { id: 'b' },
-    });
-    expect(result.current).toBeUndefined();
-    expect(t.hints).toEqual([['wss://hint']]);
-    await act(async () => t.pending.get('b')?.(note('b', 'second note')));
-    expect(result.current?.content).toBe('second note');
-
-    rerender({ id: 'c' });
-    expect(result.current).toBeUndefined();
-    await act(async () => t.pending.get('c')?.(null));
-    expect(result.current).toBeNull();
-
-    rerender({ id: 'a' });
-    expect(result.current?.content).toBe('first note');
-  });
+it('retries a failed lookup on reconnection and updates every subscriber', async () => {
+  vi.useFakeTimers();
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  const one = renderHook(() => useNotePreview(a.id)), two = renderHook(() => useNotePreview(a.id));
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(one.result.current.retry).toBeDefined();
+  act(() => { network.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
+  expect(two.result.current.retry).toBeUndefined();
+  query.mockResolvedValueOnce([a]);
+  await act(async () => { network.mockReturnValue(true); window.dispatchEvent(new Event('online')); });
+  expect(one.result.current.note).toEqual(a);
+  expect(two.result.current.note).toEqual(a);
+  expect(query).toHaveBeenCalledTimes(4);
 });

@@ -6,7 +6,7 @@
  * Replaces the two-button row in the old `ProfileNote` (reply + a
  * fire-and-forget heart with no count). This carries the full action set
  * (reply, repost, quote, react, zap), each with the live count from
- * `fetchEngagement`, plus the rendering modes a feed needs so posts from
+ * the shared engagement store, plus the rendering modes a feed needs so posts from
  * Amethyst and Primal don't show up as "unsupported".
  */
 

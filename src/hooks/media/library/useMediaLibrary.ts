@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { uploadToBlossom } from '@/services/media/blossom';
+import { useFavoriteUpload } from './useFavoriteUpload';
 import { normalizeCustomEmojiName } from '@/utils/media/tags/custom-emoji-tags';
 import { nostrActions, useBridge, useMediaPacks, useMyMediaFavorites } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -39,6 +39,7 @@ export function useMediaLibrary({
   const writePending = useRef(false);
   const packsByAddress = useMediaPacks();
   const favorites = useMyMediaFavorites();
+  const uploadItem = useFavoriteUpload(myPubkey, favorites);
   const [tab, setTab] = useState<LibraryTab>(initialTab);
   const [kindFilter, setKindFilter] = useState<MediaFilter>(initialKind);
   const [query, setQuery] = useState('');
@@ -88,14 +89,13 @@ export function useMediaLibrary({
         setMessage(t('media.error.loginToUpload'));
         return;
       }
-      const url = await uploadToBlossom(file);
-      const name = normalizeCustomEmojiName(file.name) || "media";
-      const kind = kindFilter === "all" ? inferMediaKind(url) : kindFilter;
       assertFavoritesCurrent();
-      await nostrActions.saveMediaFavorites({
-        items: mergePackItems(favorites.items, [{ name, url, kind }]),
-        packAddresses: favorites.packAddresses,
+      const name = normalizeCustomEmojiName(file.name) || "media";
+      const saved = await uploadItem(file, url => {
+        const kind = kindFilter === 'all' ? inferMediaKind(url) : kindFilter;
+        return mergePackItems(favorites.items, [{ name, url, kind }]);
       });
+      if (!saved) return;
       setTab("favorites");
       setMessage(t('media.notice.uploaded', { name }));
     } catch (error) {

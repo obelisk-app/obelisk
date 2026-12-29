@@ -82,7 +82,7 @@ export function MobileScreenBody({ nav, p }: { nav: NavState; p: MobileScreenPro
         ? <ComposeDmScreen back={() => p.go('dms-list', 'back')} selectPeer={p.selectPeer} />
         : <MobileDmOptInScreen secondaryLabel={p.t('common.back')} onSecondary={() => p.go('dms-list', 'back')} />;
     case 'search':
-      return <SearchScreen back={() => p.go('server', 'back')} selectGroup={p.selectGroup} />;
+      return <SearchScreen back={() => p.go('server', 'back')} selectGroup={p.selectGroup} openProfile={p.openProfile} />;
     case 'forum':
       return nav.groupId ? (
         <ForumScreen groupId={nav.groupId} back={() => p.go('server', 'back')} selectChild={p.selectGroup} />

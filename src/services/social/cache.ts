@@ -15,9 +15,10 @@
 
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { cacheGet, cacheSet } from '@/services/nostr-bridge';
-import { KIND_TEXT_NOTE } from '@/constants/nostr/nip-kinds';
-import { mergeNotes } from './feed';
+import { cacheDelete, cacheGet, cacheSet } from '@/services/nostr-bridge';
+import { KIND_GENERIC_REPOST, KIND_LONG_FORM, KIND_REPOST, KIND_TEXT_NOTE } from '@/constants/nostr/nip-kinds';
+import { isReplyNote, mergeNotes } from './feed';
+import { isCachedNote, isPublicReference, type CachedNote } from '@/schemas/social/feed-cache';
 import { socialRelayKey } from '@/utils/social/relays';
 import { FEED_CACHE_VERSION, FEED_CACHE_LIMIT } from '@/constants/social/cache';
 
@@ -29,23 +30,10 @@ export function profileFeedId(pubkey: string): FeedCacheId {
   return `profile:${FEED_CACHE_VERSION}:${pubkey}` as FeedCacheId;
 }
 
-/**
- * Only the fields a rendered note needs. Storing whole events (with `sig`)
- * would roughly double the payload for no benefit: nothing re-verifies a
- * signature on read, and a cached note is replaced by the relay copy within
- * a second anyway.
- */
-type CachedNote = {
-  id: string;
-  pubkey: string;
-  content: string;
-  created_at: number;
-  tags: string[][];
-  kind: number;
-};
-
-function toCached(note: NostrEvent): CachedNote {
+/** Display pages omit signatures. References are reverified before use. */
+function toCached(note: NostrEvent, keepSignature = false): CachedNote {
   return {
+    ...(keepSignature ? { sig: note.sig } : {}),
     id: note.id,
     pubkey: note.pubkey,
     content: note.content,
@@ -55,18 +43,26 @@ function toCached(note: NostrEvent): CachedNote {
   };
 }
 
-function fromCached(note: CachedNote): NostrEvent {
-  return { ...note, sig: '' } as NostrEvent;
-}
-
-function isCachedNote(value: unknown): value is CachedNote {
-  const note = value as CachedNote | null;
-  return !!note
-    && typeof note.id === 'string'
-    && typeof note.pubkey === 'string'
-    && typeof note.content === 'string'
-    && typeof note.created_at === 'number'
-    && Array.isArray(note.tags);
+function cacheWindow(id: FeedCacheId, notes: readonly NostrEvent[]) {
+  const references = id.startsWith('feed:references:');
+  const valid = notes.filter(references ? isPublicReference : isCachedNote);
+  // Keep the originals recovered on earlier pages even after a burst of
+  // replies and reposts. Articles have their own tab on a profile.
+  const posts = id.endsWith(':all')
+    ? valid.filter(n => n.kind !== KIND_REPOST && n.kind !== KIND_GENERIC_REPOST && !isReplyNote(n) &&
+        (!id.startsWith('profile:') || n.kind !== KIND_LONG_FORM)).slice(0, 12) : [];
+  const selected = new Set<NostrEvent>();
+  const encoder = new TextEncoder();
+  let remaining = 192 * 1024 - 2;
+  for (const note of [...posts, ...valid]) {
+    if (selected.has(note) || note.content.length > remaining) continue;
+    const size = encoder.encode(JSON.stringify(toCached(note, references))).length + (selected.size ? 1 : 0);
+    if (size > remaining) continue;
+    selected.add(note);
+    remaining -= size;
+    if (selected.size === FEED_CACHE_LIMIT) break;
+  }
+  return valid.filter(note => selected.has(note)).slice(0, FEED_CACHE_LIMIT);
 }
 
 /** Synchronous seed: call from a layout effect, before first paint. */
@@ -76,14 +72,28 @@ export function readFeedCache(
 ): NostrEvent[] {
   const relayKey = socialRelayKey(relays);
   const queued = pending.get(`${relayKey}|${id}`);
-  if (queued) return queued.slice();
+  if (queued) return cacheWindow(id, queued);
   const entry = cacheGet<CachedNote[]>(relayKey, KIND_TEXT_NOTE, id);
   if (!entry || !Array.isArray(entry.value)) return [];
-  return entry.value.filter(isCachedNote).map(fromCached);
+  const references = id.startsWith('feed:references:');
+  return entry.value.filter(references ? isPublicReference : isCachedNote).slice(0, FEED_CACHE_LIMIT).map(note => ({
+    ...note, sig: references ? (note as NostrEvent).sig : '',
+  }));
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const pending = new Map<string, NostrEvent[]>();
+
+/** A confirmed change of follows can invalidate the whole saved page. A
+ * queued older write must not restore it after this point. */
+export function discardFeedCache(relays: readonly string[], id: FeedCacheId): void {
+  const relayKey = socialRelayKey(relays);
+  const key = `${relayKey}|${id}`;
+  clearTimeout(timers.get(key));
+  timers.delete(key);
+  pending.delete(key);
+  cacheDelete(relayKey, KIND_TEXT_NOTE, id);
+}
 
 /**
  * Debounced write-through. A feed streams events one at a time, so writing on
@@ -96,14 +106,14 @@ export function writeFeedCache(
 ): void {
   const relayKey = socialRelayKey(relays);
   const key = `${relayKey}|${id}`;
-  pending.set(key, notes.slice(0, FEED_CACHE_LIMIT));
+  if (!notes.length) return;
+  pending.set(key, notes.slice());
   if (timers.has(key)) return;
   timers.set(key, setTimeout(() => {
     timers.delete(key);
     const latest = pending.get(key);
     pending.delete(key);
-    if (!latest) return;
-    cacheSet(relayKey, KIND_TEXT_NOTE, id, latest.map(toCached));
+    if (latest) persist(relayKey, id, latest);
   }, WRITE_DEBOUNCE_MS));
 }
 
@@ -116,7 +126,12 @@ export function seedFromCache(
   return mergeNotes(current, readFeedCache(relays, id));
 }
 
-/** Test/teardown helper: flushes pending writes so assertions are stable. */
+function persist(relayKey: string, id: FeedCacheId, notes: NostrEvent[]) {
+  const rows = cacheWindow(id, notes);
+  if (rows.length) cacheSet(relayKey, KIND_TEXT_NOTE, id, rows.map(note => toCached(note, id.startsWith('feed:references:'))));
+}
+
+/** Mobile browsers can suspend timers as soon as the application is hidden. */
 export function flushFeedCacheWrites(): void {
   for (const [key, timer] of timers) {
     clearTimeout(timer);
@@ -124,9 +139,14 @@ export function flushFeedCacheWrites(): void {
     const latest = pending.get(key);
     pending.delete(key);
     if (!latest) continue;
-    const [relayKey, id] = key.split('|');
-    cacheSet(relayKey, KIND_TEXT_NOTE, id, latest.map(toCached));
+    const split = key.lastIndexOf('|');
+    persist(key.slice(0, split), key.slice(split + 1) as FeedCacheId, latest);
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushFeedCacheWrites);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushFeedCacheWrites(); });
 }
 
 /** Cancel queued writes before account replacement or persistent cache deletion. */

@@ -9,6 +9,7 @@ vi.mock('@/services/identity/nip05-verify', () => ({
   recordNip05Resolution: (pk: string, nip05: string) => recorded.push([pk, nip05]),
 }));
 const nip05 = vi.hoisted(() => ({ state: 'unknown' }));
+vi.mock('@/services/social/pool', () => ({ socialRelays: () => ['wss://fake.example'], querySocial: async () => [] }));
 vi.mock('@/hooks/identity/useNip05Status', () => ({ useNip05Status: () => nip05.state }));
 
 import { useResultsPane } from '@/hooks/shell/search/useResultsPane';
@@ -59,10 +60,10 @@ describe('useUsersSection', () => {
 });
 
 describe('useUserResultRow', () => {
-  it('falls back to an npub for the name and the handle, and reports no check without one', () => {
+  it('shows a single shortened npub when no profile is available', () => {
     const { result } = renderHook(() => useUserResultRow({ pubkey: PK, displayName: null, picture: null, nip05: null } as never));
     expect(result.current.name).toMatch(/^npub1/);
-    expect(result.current.sub).toMatch(/^npub1/);
+    expect(result.current.sub).toBeNull();
     expect(result.current.initial).toBe('N');
     expect(result.current.nip05State).toBeUndefined();
   });
@@ -71,6 +72,12 @@ describe('useUserResultRow', () => {
     nip05.state = 'verified';
     const { result } = renderHook(() => useUserResultRow({ pubkey: PK, displayName: 'Ann', picture: null, nip05: 'ann@x.com' }));
     expect(result.current).toMatchObject({ name: 'Ann', sub: 'ann@x.com', verified: true, nip05State: 'verified' });
+  });
+
+  it('fills in a pasted key with the name, Nostr address and image from the active profile cache', () => {
+    const fake = fakeBridge({ userMetadata: { [PK]: { name: 'Ada', nip05: 'ada@example.com', picture: 'https://img.example/ada' } as never } });
+    const { result } = renderHook(() => useUserResultRow({ pubkey: PK, displayName: null, picture: null, nip05: null }), { wrapper: bridgeWrapper(fake) });
+    expect(result.current).toMatchObject({ name: 'Ada', sub: 'ada@example.com', picture: 'https://img.example/ada', verified: false });
   });
 });
 

@@ -56,16 +56,41 @@ describe('useSocialProfile', () => {
     expect(seen.filter(([pk]) => pk === null).map(([, name]) => name)).not.toContain('Alice');
   });
 
-  it('shows a known profile at once, resolves the rest and follows updates', () => {
+  it('shows a known profile at once, resolves the rest and follows updates', async () => {
     const { result, rerender } = renderHook(({ pubkey }) => useSocialProfile(pubkey), {
       initialProps: { pubkey: BOB },
     });
     expect(result.current).toBeNull();
+    await act(async () => {});
     expect(t.ensured).toContain(BOB);
     act(() => resolveProfile(BOB, profile('Bob')));
     expect(result.current?.name).toBe('Bob');
 
     rerender({ pubkey: ALICE });
     expect(result.current?.name).toBe('Alice');
+  });
+
+  it('groups duplicate rows and drops a row that disappeared before the batch', async () => {
+    const first = renderHook(() => useSocialProfile(ALICE));
+    renderHook(() => useSocialProfile(BOB));
+    renderHook(() => useSocialProfile(BOB));
+    first.unmount();
+    await act(async () => {});
+    expect(t.ensured).toEqual([BOB]);
+  });
+
+  it('uses saved names offline and resumes only the mounted profile rows', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const first = renderHook(() => useSocialProfile(ALICE));
+      renderHook(() => useSocialProfile(BOB));
+      await act(async () => {});
+      expect(first.result.current?.name).toBe('Alice');
+      expect(t.ensured).toEqual([]);
+      first.unmount();
+      online.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      expect(t.ensured).toEqual([BOB]);
+    } finally { online.mockRestore(); }
   });
 });

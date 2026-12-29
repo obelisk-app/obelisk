@@ -29,6 +29,33 @@ const ids = (vm: ReturnType<typeof useForumView>) => vm.visibleThreads.map((g) =
 beforeEach(() => window.localStorage.clear());
 
 describe('useForumView', () => {
+  it('preserves read access for Public visitors without offering channel creation', () => {
+    const bridge = seeded();
+    const pubkey = bridge.myPubkey.get()!;
+    bridge.stores.currentRelayUrl.set('wss://public.obelisk.ar');
+    bridge.stores.visitors.set({ [pubkey]: { pubkey, messages: 10, left: 2, hours: 48, interval: 30, characters: 500, until: 0 } });
+    const { result } = renderHook(() => useForumView(forum.id, vi.fn()), { wrapper: bridgeWrapper(bridge) });
+    expect(ids(result.current)).toEqual(['early', 'late']);
+    expect(result.current.composer.canCreate).toBe(false);
+    act(() => bridge.stores.visitors.set({}));
+    expect(result.current.composer.canCreate).toBe(true);
+  });
+
+  it('closes creation on navigation and never starts a publication inside a discussion', () => {
+    const { result, rerender } = renderHook((id: string) => useForumView(id, vi.fn()), {
+      wrapper: bridgeWrapper(seeded()), initialProps: forum.id,
+    });
+    act(() => result.current.composer.openBlank());
+    expect(result.current.composer.open).toBe(true);
+    rerender(early.id);
+    act(() => result.current.search.setQuery('another'));
+    act(() => { result.current.search.submit(); result.current.composer.openBlank(); });
+    expect(result.current.composer.canCreate).toBe(false);
+    expect(result.current.composer.open).toBe(false);
+    rerender(forum.id);
+    expect(result.current.composer.open).toBe(false);
+  });
+
   it('lists the children by last activity in list view', () => {
     const { result } = renderHook(() => useForumView('forum-1', vi.fn()), { wrapper: bridgeWrapper(seeded()) });
     expect(ids(result.current)).toEqual(['early', 'late']);

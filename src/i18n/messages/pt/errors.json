@@ -1,7 +1,8 @@
 {
   "generic": "Algo deu errado. Tente de novo.",
   "codes": {
-    "nested-publications": "Os canais de Publicações devem ficar no nível principal.",
+    "nested-publications": "O canal de Publicações fica no primeiro nível e as discussões no segundo. Não é possível criar subcanais dentro de uma discussão.",
+    "blossom-image-failed": "Nenhum servidor de imagens confirmou o envio. Seu rascunho continua aqui. Tente de novo mais tarde ou escolha outra imagem.",
     "group-deleted": "Este canal foi excluído. Você não pode mais enviar mensagens aqui.",
     "not-logged-in": "Você não está conectado. Entre e tente de novo.",
     "not-ready": "O Obelisk ainda está iniciando. Tente de novo em um instante.",

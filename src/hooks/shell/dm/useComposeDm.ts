@@ -1,11 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState, type RefObject } from 'react';
-import { useNostrUserSearch } from '@/hooks/identity/useNostrUserSearch';
-import { recordNip05Resolution } from '@/services/identity/nip05-verify';
+import { useEffect, useState, type RefObject } from 'react';
+import { useDmRecipients } from './useDmRecipients';
 import { clampActiveIndex, composeDmKeyAction } from '@/utils/shell/desktop/compose-dm';
-import { COMPOSE_DM_MAX_RESULTS } from '@/constants/shell/desktop';
-import { mergeUserHits } from '@/utils/identity/user-hits';
+import { rememberSelectedPerson } from '@/services/social/profiles';
 
 /**
  * The desktop "New message" search: the query, the merged people results,
@@ -20,19 +18,10 @@ export function useComposeDm({ onClose, onPicked, inputRef }: {
 }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const { directHit, nip05Hit, nostrResults, loading } = useNostrUserSearch(query);
-
-  // The NIP-05 hit came from the `.well-known` document itself (the reader
-  // typed the handle and it resolved to this pubkey), so the pair is
-  // established; record it so the row can show the badge without a second
-  // request.
-  useEffect(() => {
-    if (nip05Hit?.nip05) recordNip05Resolution(nip05Hit.pubkey, nip05Hit.nip05);
-  }, [nip05Hit]);
+  const { results, loading } = useDmRecipients(query);
 
   useEffect(() => { inputRef.current?.focus(); }, [inputRef]);
 
-  const results = useMemo(() => mergeUserHits(directHit, nip05Hit, nostrResults, COMPOSE_DM_MAX_RESULTS), [directHit, nip05Hit, nostrResults]);
   const selected = clampActiveIndex(active, results.length);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -41,7 +30,10 @@ export function useComposeDm({ onClose, onPicked, inputRef }: {
     e.preventDefault();
     if (action.kind === 'close') onClose();
     else if (action.kind === 'highlight') setActive(action.index);
-    else onPicked(results[action.index].pubkey);
+    else {
+      rememberSelectedPerson(results[action.index]);
+      onPicked(results[action.index].pubkey);
+    }
   };
 
   return {

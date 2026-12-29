@@ -31,6 +31,14 @@ describe('UserAvatar', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://x.example/new.png');
   });
 
+  it('retries a failed photo when connectivity returns', () => {
+    const { container } = render(<UserAvatar pubkey={HEX} name="Ana" picture="https://x.example/a.png" size={8} />);
+    fireEvent.error(container.querySelector('img')!);
+    expect(screen.getByText('A')).toBeVisible();
+    fireEvent(window, new Event('online'));
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://x.example/a.png');
+  });
+
   it('a named fallback shows the first letter of the name', () => {
     render(<UserAvatar pubkey={HEX} picture={null} size={8} name="bob smith" />);
     expect(screen.getByText('B')).toHaveClass('bg-lc-olive', 'text-lc-green', 'text-xs');

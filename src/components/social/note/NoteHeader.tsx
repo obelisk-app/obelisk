@@ -8,20 +8,17 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import type { AuthorIdentity } from '@/hooks/social/profile/useAuthor';
 import { useLocale, useTranslations } from 'next-intl';
 import type { renderModeFor } from '@/services/social/kinds';
-import type { replyParentOf } from '@/services/social/feed';
 import UserAvatar from '@/components/ui/media/UserAvatar';
-import ReplyLine from './ReplyLine';
 import NoteMenu from './NoteMenu';
 import { relativeTime } from '@/utils/format/relative-time';
 import TextButton from '@/components/ui/buttons/TextButton';
 
-/** Avatar, name, following badge, reply line, timestamp and the ⋯ menu. */
+/** Avatar, name, following badge, timestamp and the ⋯ menu. */
 export default function NoteHeader({
   note,
   meta,
   displayName,
   mode,
-  replyParent,
   quoted,
   isFollowed,
   isMine,
@@ -32,7 +29,6 @@ export default function NoteHeader({
   meta: AuthorIdentity;
   displayName: string;
   mode: ReturnType<typeof renderModeFor>;
-  replyParent: ReturnType<typeof replyParentOf>;
   quoted: boolean;
   isFollowed: boolean;
   isMine: boolean;
@@ -42,12 +38,7 @@ export default function NoteHeader({
   const t = useTranslations();
   const locale = useLocale();
 
-  /**
-   * The second header row only earns its space when it has something to say:
-   * who this answers, or what kind of thing it is. Otherwise the
-   * timestamp joins the name row rather than sitting alone under it.
-   */
-  const hasMetaRow = !!replyParent || mode === 'article' || mode === 'highlight';
+  const hasMetaRow = mode === 'article' || mode === 'highlight';
 
   const time = (
     <Text as="time" dateTime={new Date(note.created_at * 1000).toISOString()}>
@@ -112,15 +103,6 @@ export default function NoteHeader({
         </div>
         {hasMetaRow && (
           <div className="flex items-center gap-2 text-[11px] text-lc-muted">
-            {/* Names who is being answered and links to them: a reply
-                that only says "reply" is half a conversation. */}
-            {replyParent && (
-              <ReplyLine
-                parent={replyParent}
-                onOpenNote={onOpenNote}
-                onOpenProfile={onOpenProfile}
-              />
-            )}
             {mode === 'article' && <span>{t('social.article')}</span>}
             {mode === 'highlight' && <span>{t('social.highlight')}</span>}
             {timestamp}

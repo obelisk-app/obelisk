@@ -467,6 +467,7 @@
       "aboutOptional": "Sobre (opcional)",
       "suggestName": "Sugerir outro nome",
       "chooseImage": "Escolha um arquivo de imagem.",
+      "imageHosts": "Ao escolher uma imagem, ela é enviada na hora e fica pública. Se um servidor falhar, tentamos o próximo: {hosts}.",
       "uploading": "Enviando…",
       "change": "Trocar",
       "changeBanner": "Trocar banner",

@@ -41,26 +41,28 @@ describe('DmList', () => {
   beforeEach(() => setDmOptInEnabled(true));
   afterEach(() => setDmOptInEnabled(false));
 
-  it('opens on All and can narrow the list to either group', () => {
+  it('opens on Following and offers Other and All in that order', () => {
     renderList({ [ALICE]: [dm(ALICE, 'hi alice', 10)], [BOB]: [dm(BOB, 'hi bob', 20)] }, [ALICE]);
-    expect(screen.getByTestId('dm-tab-all')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('dm-tab-follows')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab').map(tab => tab.dataset.testid)).toEqual(['dm-tab-follows', 'dm-tab-others', 'dm-tab-all']);
     expect(within(screen.getByTestId('dm-tab-all')).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-follows')).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-others')).getByText('1')).toBeInTheDocument();
-    expect(screen.getByText('hi bob')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('dm-tab-follows'));
     expect(screen.getByText('hi alice')).toBeInTheDocument();
     expect(screen.queryByText('hi bob')).toBeNull();
     fireEvent.click(screen.getByTestId('dm-tab-others'));
     expect(screen.getByText('hi bob')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('dm-tab-all'));
+    expect(screen.getByText('hi alice')).toBeVisible();
+    expect(screen.getByText('hi bob')).toBeVisible();
   });
 
-  it('shows a first conversation even when no follow has written', () => {
+  it('points to Other when no follow has written', () => {
     renderList({ [BOB]: [dm(BOB, 'hi bob', 20)] }, [ALICE]);
-    expect(screen.getByTestId('dm-tab-all')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('dm-tab-follows')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Check Other/)).toBeVisible();
+    fireEvent.click(screen.getByTestId('dm-tab-others'));
     expect(screen.getByText('hi bob')).toBeVisible();
-    fireEvent.click(screen.getByTestId('dm-tab-follows'));
-    expect(screen.getByText('None of your follows have messaged you yet')).toBeInTheDocument();
   });
 
   it('offers discovery without claiming an undiscovered inbox is empty', () => {
@@ -73,6 +75,7 @@ describe('DmList', () => {
   it('keeps encrypted object addresses out of file previews', () => {
     const url = 'https://media.example/1234';
     renderList({ [ALICE]: [{ ...dm(ALICE, url, 42), file: { url, mimeType: 'image/png', algorithm: 'aes-gcm', key: 'k', nonce: 'n', x: 'hash' } }] });
+    fireEvent.click(screen.getByTestId('dm-tab-others'));
     expect(screen.getByText('Encrypted attachment')).toBeVisible();
     expect(document.body.textContent).not.toContain(url);
   });
@@ -80,7 +83,7 @@ describe('DmList', () => {
   it('says when everyone is in Follows', () => {
     renderList({ [ALICE]: [dm(ALICE, 'hi', 10)] }, [ALICE]);
     fireEvent.click(screen.getByTestId('dm-tab-others'));
-    expect(screen.getByText("Everyone you've messaged is in Follows")).toBeInTheDocument();
+    expect(screen.getByText('All your chats are with people you follow.')).toBeInTheDocument();
   });
 
   it('lists the newest conversation first and previews the last message', () => {
@@ -88,6 +91,7 @@ describe('DmList', () => {
       [ALICE]: [dm(ALICE, 'old', 10)],
       [BOB]: [dm(BOB, 'first', 5), dm(BOB, `  sent\n\nby   me ${'x'.repeat(80)}`, 30, true)],
     });
+    fireEvent.click(screen.getByTestId('dm-tab-all'));
     const previews = screen.getAllByText(/old|You:/).map((p) => p.textContent);
     // Whitespace runs collapse to one space (a leading run too), then 60 characters.
     expect(previews[0]).toBe(`You: ${` sent by me ${'x'.repeat(80)}`.slice(0, 60)}`);
@@ -96,6 +100,7 @@ describe('DmList', () => {
 
   it('opens the picked conversation', () => {
     const { onPick } = renderList({ [BOB]: [dm(BOB, 'hi bob', 20)] });
+    fireEvent.click(screen.getByTestId('dm-tab-others'));
     fireEvent.click(screen.getByText('hi bob'));
     expect(onPick).toHaveBeenCalledWith(BOB);
   });
@@ -131,7 +136,7 @@ describe('DmList', () => {
   it('marks unread conversations with a capped count', () => {
     const now = Math.floor(Date.now() / 1000);
     const many = Array.from({ length: 120 }, (_, i) => dm(BOB, `m${i}`, now - 120 + i));
-    renderList({ [BOB]: many });
+    renderList({ [BOB]: many }, [BOB]);
     expect(screen.getByText('99+')).toBeInTheDocument();
   });
 });

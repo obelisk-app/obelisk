@@ -7,6 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from '@/assets/icons';
 import Button from '@/components/ui/buttons/Button';
 import IconButton from '@/components/ui/buttons/IconButton';
 import { LANDING_VIDEOS } from '@/constants/marketing/videos';
+import GuideChat from './GuideChat';
 
 export default function VideoCarousel() {
   const t = useTranslations();
@@ -43,6 +44,7 @@ export default function VideoCarousel() {
           </Button>
         ))}
       </div>
+      <GuideChat key={current} video={current} />
     </div>
   );
 }

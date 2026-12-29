@@ -1,17 +1,7 @@
-vi.mock('@/hooks/session/useSession', async () => {
-  const { sessionMock } = await import('@tests/support/mocks/session');
-  return sessionMock({
-    useSignerReady: () => true,
-  });
-});
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { LocaleProvider } from '@tests/support/intl';
-
-vi.mock('@/services/nostr-bridge', async () => {
-  const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
-  return bridgeMock({  });
-});
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 
 vi.mock('@/app/[locale]/app/mobile/screens/forum/MobileTagDot', () => ({
   MobileTagDot: () => <span data-testid="tag-dot" />,
@@ -20,20 +10,19 @@ vi.mock('@/app/[locale]/app/mobile/screens/forum/MobileTagDot', () => ({
 import { NewThreadSheet } from '@/app/[locale]/app/mobile/sheets/forum/NewThreadSheet';
 
 function mount(close = vi.fn()) {
-  render(
-    <LocaleProvider initialLocale="en">
-      <NewThreadSheet
-        forumGroupId="rly/forum"
-        forumTags={[{ id: 'news', name: 'News', emoji: null, color: null }]}
-        initialTitle="Hello"
-        isPublic
-        isHidden={false}
-        isRestricted={false}
-        isOpen
-        close={close}
-        onCreated={() => {}}
-      />
-    </LocaleProvider>,
+  renderWithBridge(
+    <NewThreadSheet
+      forumGroupId="rly/forum"
+      forumTags={[{ id: 'news', name: 'News', emoji: null, color: null }]}
+      initialTitle="Hello"
+      isPublic
+      isHidden={false}
+      isRestricted={false}
+      isOpen
+      close={close}
+      onCreated={() => {}}
+    />,
+    fakeBridge(),
   );
   return { close };
 }

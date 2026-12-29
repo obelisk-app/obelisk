@@ -63,7 +63,7 @@ function resolveSpec(fromFile: string, spec: string): string {
   if (spec.startsWith('@/')) base = join(SRC, spec.slice(2));
   else if (spec.startsWith('.')) base = resolve(dirname(fromFile), spec);
   else return `pkg:${packageName(spec)}`;
-  if (/\.(tsx?|css|json|svg|png)$/.test(base) && existsSync(base)) return relative(ROOT, base);
+  if (/\.(tsx?|css|json|svg|png|webp)$/.test(base) && existsSync(base)) return relative(ROOT, base);
   for (const ext of EXTENSIONS) {
     if (existsSync(base + ext)) return relative(ROOT, base + ext);
   }

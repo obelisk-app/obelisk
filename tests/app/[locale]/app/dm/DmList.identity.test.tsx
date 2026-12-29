@@ -80,7 +80,7 @@ const renderList = () => render(
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.dms = { [ALICE]: [dm(ALICE, 'hey')], [BOB]: [dm(BOB, 'yo')] };
-  mocks.follows = [];
+  mocks.follows = [ALICE, BOB];
 });
 
 describe('DM list identity', () => {

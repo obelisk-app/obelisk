@@ -24,26 +24,38 @@ export function useProfileCounts(pubkey: string, onOpenProfile?: (key: string) =
     if (!node) return;
     const controller = new AbortController();
     const { signal } = controller;
+    let visible = false;
+    let pending = false;
     const load = async () => {
+      if (!visible || pending || signal.aborted) return;
+      if (navigator.onLine === false) {
+        setCounts({ followers: null, following: null });
+        return;
+      }
+      pending = true;
       try {
         const response = await fetch(`/api/profile-counts?pubkey=${encodeURIComponent(pubkey)}`, {
           signal, credentials: 'omit', referrerPolicy: 'no-referrer', priority: 'low',
         });
         if (!response.ok) throw new Error('Counts unavailable');
         const data: Counts = await response.json();
-        if (!signal.aborted) setCounts(data);
+        if (!signal.aborted) {
+          setCounts(data);
+          observer?.disconnect();
+          window.removeEventListener('online', load);
+        }
       } catch {
         if (!signal.aborted) setCounts({ followers: null, following: null });
-      }
+      } finally { pending = false; }
     };
     const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      observer?.disconnect();
-      void load();
+      visible = entries.some(entry => entry.isIntersecting);
+      if (visible) void load();
     });
+    window.addEventListener('online', load);
     if (observer) observer.observe(node);
-    else void load();
-    return () => { observer?.disconnect(); controller.abort(); };
+    else { visible = true; void load(); }
+    return () => { observer?.disconnect(); controller.abort(); window.removeEventListener('online', load); };
   }, [pubkey]);
   const number = (value?: number | null) => value != null && Number.isSafeInteger(value) && value >= 0
     ? formatNumber(value) : '–';

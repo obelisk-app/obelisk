@@ -13,7 +13,7 @@ export function NoMatchingThreads({
 }: {
   query: string;
   hasTagFilter: boolean;
-  onCreate: () => void;
+  onCreate?: () => void;
 }) {
   const t = useTranslations();
   const ready = useSignerReady();
@@ -28,7 +28,7 @@ export function NoMatchingThreads({
           ? t('chat.forum.noMatchTags')
           : t.rich(hasTagFilter ? 'chat.forum.noMatchQueryTags' : 'chat.forum.noMatchQuery', { query, q: quoted })}
       </div>
-      {ready && query && (
+      {ready && query && onCreate && (
         <Button
           variant="pill"
           size="xs"

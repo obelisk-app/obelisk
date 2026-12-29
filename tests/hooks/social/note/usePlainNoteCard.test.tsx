@@ -4,7 +4,6 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 
-vi.mock('@/hooks/social/note/useNoteEngagement', () => ({ useNoteEngagement: () => ({ counts: {} }) }));
 vi.mock('@/hooks/social/profile/useSocialProfile', () => ({ useSocialProfile: () => null }));
 
 import { usePlainNoteCard } from '@/hooks/social/note/usePlainNoteCard';
@@ -20,13 +19,13 @@ describe('usePlainNoteCard', () => {
   it('knows whose note it is and whether the reader follows them', () => {
     const wrapper = bridgeWrapper(fakeBridge({ myPubkey: ME, myContactList: contacts }));
     const { result } = renderHook(() => usePlainNoteCard({ note: note(), quoted: false, nested: false }), { wrapper });
-    expect(result.current).toMatchObject({ isMine: false, isFollowed: true, canInteract: true, mode: 'note' });
+    expect(result.current).toMatchObject({ isMine: false, isFollowed: true, scope: { account: ME }, mode: 'note' });
   });
 
   it('cannot interact signed out', () => {
     const wrapper = bridgeWrapper(fakeBridge({ myPubkey: null }));
     const { result } = renderHook(() => usePlainNoteCard({ note: note(), quoted: false, nested: false }), { wrapper });
-    expect(result.current.canInteract).toBe(false);
+    expect(result.current.scope.account).toBeNull();
   });
 
   it('hides a sensitive note until revealed', () => {
@@ -57,5 +56,14 @@ describe('usePlainNoteCard', () => {
       note: note({ tags: [['e', parent, '', 'reply']] }), quoted: false, nested: false,
     }), { wrapper });
     expect(result.current.replyParent?.id).toBe(parent);
+  });
+
+  it('leaves an empty post inert but keeps a tag-only quote readable', () => {
+    const wrapper = bridgeWrapper(fakeBridge());
+    const card = (tags: string[][]) => renderHook(() => usePlainNoteCard({
+      note: note({ content: '', tags }), quoted: false, nested: false, onOpenNote: vi.fn(),
+    }), { wrapper }).result.current;
+    expect(card([]).openThread).toBeUndefined();
+    expect(card([['q', 'a'.repeat(64)]]).openThread).toBeDefined();
   });
 });

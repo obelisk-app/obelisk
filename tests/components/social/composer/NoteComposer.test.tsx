@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 
 const mocks = vi.hoisted(() => ({
   uploadToBlossom: vi.fn().mockResolvedValue('https://cdn.example/pasted.png'),
@@ -26,9 +27,7 @@ const imageFile = (name = 'shot.png') => {
   return file;
 };
 
-const renderComposer = () => render(
-  <LocaleProvider initialLocale="en"><NoteComposer /></LocaleProvider>,
-);
+const renderComposer = () => renderWithBridge(<NoteComposer />, fakeBridge());
 
 beforeEach(() => {
   mocks.uploadToBlossom.mockClear();
@@ -47,7 +46,7 @@ describe('NoteComposer image input', () => {
 
     // Generous timeout: jsdom never fires image load/error, so dimension
     // measuring falls through its 3s guard before the upload runs.
-    await waitFor(() => expect(mocks.uploadToBlossom).toHaveBeenCalledWith(file), { timeout: 5000 });
+    await waitFor(() => expect(mocks.uploadToBlossom).toHaveBeenCalledWith(file, undefined, expect.objectContaining({ assertCurrent: expect.any(Function) })), { timeout: 5000 });
     await waitFor(() => {
       expect((screen.getByTestId('composer-input') as HTMLTextAreaElement).value)
         .toContain('https://cdn.example/pasted.png');
@@ -60,7 +59,7 @@ describe('NoteComposer image input', () => {
     fireEvent.drop(screen.getByTestId('note-composer'), {
       dataTransfer: { items: [], files: [file] },
     });
-    await waitFor(() => expect(mocks.uploadToBlossom).toHaveBeenCalledWith(file), { timeout: 5000 });
+    await waitFor(() => expect(mocks.uploadToBlossom).toHaveBeenCalledWith(file, undefined, expect.objectContaining({ assertCurrent: expect.any(Function) })), { timeout: 5000 });
   });
 
   it('leaves a plain text paste alone', async () => {

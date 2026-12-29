@@ -37,7 +37,7 @@ export function ForumChrome({
   onSearchChange: (v: string) => void;
   exactMatch: boolean;
   onSubmitSearch: () => void;
-  onClickNewThread: () => void;
+  onClickNewThread?: () => void;
   prefs: ForumPrefs;
   onPrefsChange: (p: Partial<ForumPrefs>) => void;
   forumTags: ReadonlyArray<JsForumTag>;
@@ -62,11 +62,11 @@ export function ForumChrome({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={t(vm.canCreate ? 'chat.forum.pressEnter' : 'chat.forum.searchOrCreate')}
+          placeholder={t(!onClickNewThread ? 'common.search' : vm.canCreate ? 'chat.forum.pressEnter' : 'chat.forum.searchOrCreate')}
           data-testid="forum-search-input"
-          aria-label={t('chat.forum.searchPlaceholder')}
+          aria-label={t(onClickNewThread ? 'chat.forum.searchPlaceholder' : 'common.search')}
         />
-        <Button
+        {onClickNewThread && <Button
           variant="pill"
           size="xs"
           onClick={onClickNewThread}
@@ -77,7 +77,7 @@ export function ForumChrome({
         >
           <ChatIcon size={14} strokeWidth={2} />
           <span className="hidden sm:inline">{t('chat.forum.new')}</span>
-        </Button>
+        </Button>}
       </Form>
 
       {/* Row 2: sort/view dropdown + tag chips + clear */}

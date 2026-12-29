@@ -32,6 +32,7 @@ import type { ProfileAppearanceValue } from '@/utils/settings/profile-image';
 import ProfileUrlField from './ProfileUrlField';
 import { EditIcon } from '@/assets/icons';
 import Text from '@/components/ui/layout/Text';
+import { BLOSSOM_IMAGE_HOSTS } from '@/constants/media/blossom';
 
 export type ImagePick = {
   /** The chosen file, or null when the user typed a URL instead. */
@@ -119,6 +120,9 @@ export default function ProfileAppearanceEditor({
         onChange={(event) => picked('picture', event.target)}
       />
 
+      {(value.pictureFile || value.bannerFile) && (
+        <Text as="p" size="xs" tone="muted" className="mb-3 break-words">{t('settings.profileAppearance.imageHosts', { hosts: BLOSSOM_IMAGE_HOSTS })}</Text>
+      )}
       {error && <Text as="p" size="xs" tone="danger" className="mb-2" role="alert">{error}</Text>}
 
       {/* The URL fields stay: uploading is the fast path, not the only one. */}

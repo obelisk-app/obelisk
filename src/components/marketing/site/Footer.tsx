@@ -13,6 +13,7 @@ import Row from '@/components/ui/layout/Row';
 import type { ReactElement } from 'react';
 import { InstagramIcon, XLogoIcon, YouTubeIcon } from '@/assets/icons';
 import { SOCIAL_ACCOUNTS, type SocialAccountId } from '@/constants/marketing/social';
+import CreatorLink from './CreatorLink';
 
 export const GUIDE_SLUGS = [
   { slug: 'what-is-obelisk', tKey: 'marketing.learn.card.whatIsObelisk.title' },
@@ -221,7 +222,9 @@ export default function Footer() {
 
         <div className="mt-12 pt-6 border-t border-lc-border/40 flex flex-wrap items-center justify-between gap-3">
           <Text as="p" variant="caption">{t('marketing.footer.tagline')}</Text>
-          <Text as="p" variant="caption">© {new Date().getFullYear()} Fabricio Acosta · AGPL-3.0</Text> {/* i18n-exempt: copyright line, a person's name and a license id */}
+          <Text as="p" variant="caption">
+            © {new Date().getFullYear()} <CreatorLink page="home" /> · AGPL-3.0 {/* i18n-exempt: copyright and license id */}
+          </Text>
         </div>
       </Container>
     </footer>

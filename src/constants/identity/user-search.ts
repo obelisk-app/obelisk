@@ -1,8 +1,12 @@
+import type { Event as NostrEvent } from 'nostr-tools';
+
 export interface UserHit {
   pubkey: string;
   displayName: string | null;
   picture: string | null;
   nip05: string | null;
+  /** Public relay result retained only until the person is selected. */
+  profileEvent?: NostrEvent;
 }
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -25,14 +29,8 @@ export const NIP50_RELAYS = [
   'wss://search.nos.today',
 ];
 
-/**
- * Deliberately short. `useNostrQuery` resolves only when *every* relay
- * EOSEs, so the slowest (or dead) relay sets the floor, and its cleanup
- * marks the query cancelled without closing the subscription, so a long
- * timeout also means a long-lived orphaned REQ per keystroke. Capping this
- * bounds both the spinner and the leak. Upstream fix belongs in
- * `@nostr-wot/data`.
- */
+/** Each index can contribute a full page. Results are deduplicated across relays. */
+export const SEARCH_RESULTS_PER_RELAY = 40;
 export const QUERY_TIMEOUT_MS = 3500;
 
 export const NIP05_RE = /^([a-z0-9._-]+)@([a-z0-9.-]+\.[a-z]{2,})$/i;

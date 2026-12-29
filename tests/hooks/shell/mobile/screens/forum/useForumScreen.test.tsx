@@ -13,6 +13,15 @@ const bridge = () => fakeBridge({
 const submitEvent = () => ({ preventDefault: vi.fn() }) as unknown as FormEvent;
 
 describe('useForumScreen', () => {
+  it('disables the plus button and search creation for a second-level discussion', () => {
+    const { result } = renderHook(() => useForumScreen('t1'), { wrapper: bridgeWrapper(bridge()) });
+    act(() => result.current.setSearchQuery('another'));
+    act(() => { result.current.submitSearch(submitEvent()); result.current.openNewThread('another'); });
+    expect(result.current.canCreate).toBe(false);
+    expect(result.current.canCreateFromSearch).toBe(false);
+    expect(result.current.showNewThread).toBe(false);
+  });
+
   it('opens the new-thread sheet from a submitted search only when no thread has that name', () => {
     const { result } = renderHook(() => useForumScreen('f1'), { wrapper: bridgeWrapper(bridge()) });
     act(() => result.current.setSearchQuery('hello'));

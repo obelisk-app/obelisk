@@ -5,11 +5,14 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getPublicKey, nip19 } from 'nostr-tools';
-import { uploadToBlossom } from '@/services/media/blossom';
-import { describe, expect, it, vi } from 'vitest';
+import { nip19, verifyEvent } from 'nostr-tools';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { BLOSSOM_IMAGE_HOSTS, BLOSSOM_IMAGE_SERVERS } from '@/constants/media/blossom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lastKeyFileName, saveNewKeyFile } from '@tests/support/login-key-file';
 import LoginModal from '@/app/[locale]/app/login/LoginModal';
+import AccountSetup from '@/app/[locale]/app/login/AccountSetup';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 
@@ -26,10 +29,18 @@ vi.mock('@nostr-wot/data', async (importOriginal) => ({
   ...await importOriginal<typeof import('@nostr-wot/data')>(),
   getPool: () => ({ publish }),
 }));
-vi.mock('@/services/media/blossom', () => ({ uploadToBlossom: vi.fn() }));
+const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRuoAAAAASUVORK5CYII='), c => c.charCodeAt(0));
+const hash = bytesToHex(sha256(png));
+const refused = { ok: false, status: 401, text: async () => 'Pubkey not authorized by any storage rule' };
+function pick(kind: string, type = 'image/png') {
+  const file = new File([png], 'pixel.png', { type });
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => png.slice().buffer });
+  fireEvent.change(document.querySelector(`[data-kind="${kind}"] input`)!, { target: { files: [file] } });
+}
 
-async function gotoProfileStep() {
-  renderLocalized(<LoginModal methods={['generate']} />);
+afterEach(() => { vi.unstubAllGlobals(); publish.mockClear(); });
+
+async function gotoProfileStep(rendered = renderLocalized(<LoginModal methods={['generate']} />)) {
 
   const generate = await screen.findByText(/create a new/i, {}, { timeout: 3000 });
   fireEvent.click(generate);
@@ -40,10 +51,34 @@ async function gotoProfileStep() {
   fireEvent.click(ack);
   fireEvent.click(await screen.findByRole('button', { name: /^continue$/i }));
 
-  return await screen.findByPlaceholderText('Builder, chef, occasional cyclist.');
+  return await rendered.findByPlaceholderText('Builder, chef, occasional cyclist.');
 }
 
 describe('generated-profile step (real SDK)', () => {
+  it('returns to backup and drops the previous draft when the generated identity changes', async () => {
+    const onDraftChange = vi.fn();
+    const setup = (seed: number) => <AccountSetup controls={{
+      nsec: nip19.nsecEncode(new Uint8Array(32).fill(seed)), downloaded: true, acknowledged: true,
+      download: vi.fn(), acknowledge: vi.fn(), back: vi.fn(), finish: vi.fn(),
+    }} onDraftChange={onDraftChange} />;
+    const view = renderLocalized(setup(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'First account' } });
+    const upload = vi.fn((_url, init: RequestInit) => new Promise((_, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+    }));
+    vi.stubGlobal('fetch', upload);
+    pick('picture');
+    await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+    view.rerender(setup(2));
+    expect(upload.mock.calls[0][1].signal?.aborted).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByLabelText('Display name')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /save profile/i })).toBeEnabled();
+    expect(upload).toHaveBeenCalledOnce();
+    expect(onDraftChange).not.toHaveBeenCalled();
+  });
+
   it('keeps the same backup, suggested name and draft when reviewing the previous step', async () => {
     const about = await gotoProfileStep();
     const name = screen.getByLabelText('Display name') as HTMLInputElement;
@@ -62,34 +97,70 @@ describe('generated-profile step (real SDK)', () => {
     expect(screen.getByPlaceholderText(suggestion)).toBeVisible();
   });
 
-  it('uploads with the backed-up key, serializes uploads and publishes the complete profile once', async () => {
-    publish.mockClear();
+  it('keeps the draft on three signed storage rejections and allows finishing without a photo', async () => {
     await gotoProfileStep();
-    const upload = vi.mocked(uploadToBlossom);
-    const pick = (kind: string, type = 'image/png') => fireEvent.change(document.querySelector(`[data-kind="${kind}"] input`)!, {
-      target: { files: [new File(['x'], 'image.png', { type })] },
-    });
+    const upload = vi.fn().mockResolvedValue(refused);
+    vi.stubGlobal('fetch', upload);
+    expect(document.body).toHaveTextContent(BLOSSOM_IMAGE_HOSTS);
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Alicia' } });
     pick('picture', 'text/plain');
     expect(screen.getByRole('alert')).toHaveTextContent('Choose an image file');
     expect(upload).not.toHaveBeenCalled();
-    upload.mockRejectedValueOnce(new Error('failed'));
     pick('picture');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Upload failed'));
-    for (const kind of ['picture', 'banner']) {
-      const url = `https://example.com/${kind}.png`;
-      upload.mockResolvedValueOnce(url);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('None of the image servers confirmed'));
+    expect(upload.mock.calls.map(([url]) => new URL(url).origin)).toEqual(BLOSSOM_IMAGE_SERVERS);
+    expect(screen.getByLabelText('Display name')).toHaveValue('Alicia');
+    expect(publish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
+    await screen.findByTestId('generated-npub-step');
+    await waitFor(() => expect(publish).toHaveBeenCalledOnce());
+    expect(JSON.parse(publish.mock.calls[0][1].content)).not.toHaveProperty('picture');
+  });
+
+  it('retries with the backed-up key, serializes uploads and publishes the complete profile once', async () => {
+    await gotoProfileStep();
+    const upload = vi.fn();
+    vi.stubGlobal('fetch', upload);
+    const urls = BLOSSOM_IMAGE_SERVERS.map(host => `${host}/${hash}.png`);
+    for (const [i, kind] of ['picture', 'banner'].entries()) {
+      const url = urls[i + 1];
+      for (let n = 0; n <= i; n++) upload.mockResolvedValueOnce(refused);
+      upload.mockResolvedValueOnce({ ok: true, json: async () => ({ url, sha256: hash, size: png.length, type: 'image/png', uploaded: 1_700_000_000 }) });
+      pick(kind);
       pick(kind);
       expect(screen.getByRole('button', { name: /save profile/i })).toBeDisabled();
       await waitFor(() => expect(document.querySelector(`[data-kind="${kind}"] img`)).toHaveAttribute('src', url));
     }
-    const key = upload.mock.calls.at(-1)?.[1] as Uint8Array;
-    expect(lastKeyFileName).toBe(`obelisk-${nip19.npubEncode(getPublicKey(key))}.txt`);
+    expect(upload).toHaveBeenCalledTimes(5);
+    for (const [url, init] of upload.mock.calls) {
+      const event = JSON.parse(atob(init.headers.Authorization.slice(6).replaceAll('-', '+').replaceAll('_', '/')));
+      expect(verifyEvent(event)).toBe(true);
+      expect(event.kind).toBe(24242);
+      expect(event.tags).toContainEqual(['server', new URL(url).hostname]);
+      expect(lastKeyFileName).toBe(`obelisk-${nip19.npubEncode(event.pubkey)}.txt`);
+    }
     const name = (screen.getByLabelText('Display name') as HTMLInputElement).placeholder;
     fireEvent.click(screen.getByRole('button', { name: /save profile/i }));
     await screen.findByTestId('generated-npub-step');
     await waitFor(() => expect(publish).toHaveBeenCalledOnce());
     const event = publish.mock.calls[0][1];
-    expect(JSON.parse(event.content)).toMatchObject({ name, picture: 'https://example.com/picture.png', banner: 'https://example.com/banner.png' });
+    expect(JSON.parse(event.content)).toMatchObject({ name, picture: urls[1], banner: urls[2] });
+  });
+
+  it('cancels the in-flight request when signup closes before the server answers', async () => {
+    const view = renderLocalized(<LoginModal methods={['generate']} />);
+    await gotoProfileStep(view);
+    const upload = vi.fn((_url, init: RequestInit) => new Promise((_, reject) => {
+      init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+    }));
+    vi.stubGlobal('fetch', upload);
+    pick('picture');
+    await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+    view.unmount();
+    expect(upload.mock.calls[0][1].signal?.aborted).toBe(true);
+    await Promise.resolve();
+    expect(upload).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it('lets the user type their display name', async () => {

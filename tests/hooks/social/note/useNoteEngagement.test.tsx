@@ -1,29 +1,20 @@
 import { act, renderHook } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { bridgeWrapper } from '@tests/support/render-with-bridge';
+import { _resetEngagement, recordRepost } from '@/services/social/engagement';
+import { noteScope } from '@/services/social/note-preview';
 
 const mocks = vi.hoisted(() => ({
   publishReaction: vi.fn(),
   publishRepost: vi.fn(),
-  bumpCounts: vi.fn(),
   pushToast: vi.fn(),
-  listeners: new Map<string, (value: unknown) => void>(),
 }));
 
 vi.mock('@/services/social/publish', () => ({
   publishReaction: mocks.publishReaction,
   publishRepost: mocks.publishRepost,
-}));
-
-vi.mock('@/services/social/engagement', () => ({
-  getCounts: () => ({ reactionCount: 1, repostCount: 2, zapTotalSats: 0, replyCount: 3 }),
-  subscribeCounts: (id: string, cb: (value: unknown) => void) => {
-    mocks.listeners.set(id, cb);
-    return () => mocks.listeners.delete(id);
-  },
-  bumpCounts: mocks.bumpCounts,
 }));
 
 vi.mock('@/store/feedback/toast', () => ({
@@ -33,26 +24,27 @@ vi.mock('@/store/feedback/toast', () => ({
 import { useNoteEngagement } from '@/hooks/social/note/useNoteEngagement';
 
 const NOTE = { id: 'a'.repeat(64), pubkey: 'b'.repeat(64), kind: 1, content: 'hi', tags: [], created_at: 1, sig: '' } as NostrEvent;
-const READER = 'c'.repeat(64);
+const READER = noteScope('c'.repeat(64), ['wss://feed.example'], 1);
 
-const wrapper = ({ children }: { children: ReactNode }) => <LocaleProvider initialLocale="en">{children}</LocaleProvider>;
+const wrapper = bridgeWrapper(fakeBridge({ myPubkey: READER.account }));
 
 beforeEach(() => {
   mocks.publishReaction.mockReset().mockResolvedValue({});
   mocks.publishRepost.mockReset().mockResolvedValue({});
-  mocks.bumpCounts.mockReset();
   mocks.pushToast.mockReset();
-  mocks.listeners.clear();
+  _resetEngagement();
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useNoteEngagement', () => {
   it('starts from the cached counts and follows live updates', () => {
+    const scope = READER.key;
+    recordRepost(NOTE.id, scope);
     const { result } = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
-    expect(result.current.counts.replyCount).toBe(3);
-    act(() => mocks.listeners.get(NOTE.id)!({ reactionCount: 9, repostCount: 0, zapTotalSats: 0, replyCount: 0 }));
-    expect(result.current.counts.reactionCount).toBe(9);
+    expect(result.current.counts.repostCount).toBe(1);
+    act(() => recordRepost(NOTE.id, scope));
+    expect(result.current.counts.repostCount).toBe(2);
   });
 
   it('likes once and bumps the count', async () => {
@@ -60,7 +52,7 @@ describe('useNoteEngagement', () => {
     await act(() => result.current.react());
     await act(() => result.current.react());
     expect(mocks.publishReaction).toHaveBeenCalledTimes(1);
-    expect(mocks.bumpCounts).toHaveBeenCalledWith(NOTE.id, { reactionCount: 1 });
+    expect(result.current.counts.reactionCount).toBe(1);
     expect(result.current.reacted).toBe(true);
   });
 
@@ -69,12 +61,12 @@ describe('useNoteEngagement', () => {
     await act(() => result.current.repost());
     await act(() => result.current.repost());
     expect(mocks.publishRepost).toHaveBeenCalledTimes(1);
-    expect(mocks.bumpCounts).toHaveBeenCalledWith(NOTE.id, { repostCount: 1 });
+    expect(result.current.counts.repostCount).toBe(1);
     expect(result.current.reposted).toBe(true);
   });
 
   it('does nothing for a signed-out reader', async () => {
-    const { result } = renderHook(() => useNoteEngagement(NOTE, null), { wrapper });
+    const { result } = renderHook(() => useNoteEngagement(NOTE, noteScope(null, [], 0)), { wrapper });
     await act(() => result.current.react());
     await act(() => result.current.repost());
     expect(mocks.publishReaction).not.toHaveBeenCalled();
@@ -87,7 +79,31 @@ describe('useNoteEngagement', () => {
     await act(() => result.current.react());
     expect(mocks.pushToast).toHaveBeenCalledTimes(1);
     expect(result.current.reacted).toBe(false);
-    expect(result.current.busy).toBe(false);
+    expect(result.current.counts.like).toBeUndefined();
+    expect(result.current.counts.reactionCount).toBe(0);
+    await act(() => result.current.react());
+    expect(result.current.counts.reactionCount).toBe(1);
+    expect(mocks.publishReaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('shares the pending heart, prevents synchronous double taps and keeps the accepted heart on remount', async () => {
+    let resolve!: () => void;
+    const published = new Promise<void>(done => { resolve = done; });
+    mocks.publishReaction.mockReturnValueOnce(published);
+    const a = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
+    const b = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
+    const other = renderHook(() => useNoteEngagement({ ...NOTE, id: 'e'.repeat(64) }, READER), { wrapper });
+    act(() => { void a.result.current.react(); void b.result.current.react(); });
+    expect(mocks.publishReaction).toHaveBeenCalledTimes(1);
+    expect(b.result.current).toMatchObject({ reacted: true, reposting: false, counts: { reactionCount: 1, like: 'pending' } });
+    expect(other.result.current.reacted).toBe(false);
+    a.unmount();
+    await act(async () => { resolve(); await published; });
+    expect(b.result.current).toMatchObject({ reacted: true, counts: { reactionCount: 1, like: 'sent' } });
+    b.unmount();
+    const remount = renderHook(() => useNoteEngagement(NOTE, READER), { wrapper });
+    expect(remount.result.current.reacted).toBe(true);
+    expect(mocks.pushToast).not.toHaveBeenCalled();
   });
 
   it('copies an Obelisk link when there is no share sheet', async () => {

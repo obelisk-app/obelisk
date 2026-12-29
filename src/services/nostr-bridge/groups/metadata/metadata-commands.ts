@@ -5,11 +5,41 @@
  */
 import { KIND_GROUP_CREATE, KIND_GROUP_EDIT_METADATA } from '@/constants/nostr/nip-kinds';
 import { CodedError } from '@/utils/errors/codes';
-import { generateGroupId } from '../../common/hex';
+import { allowsChannelKind, isPublicationRoot } from '@/utils/chat/channel/channel-hierarchy';
+import type { JsGroup } from '../../common/types';
 import type { BridgeContext } from '../../facade/context';
-import { editMetadataTags, type CreateGroupOptions, type EditGroupMetadataOptions } from './metadata-tags';
+import { editMetadataTags, type EditGroupMetadataOptions } from './metadata-tags';
 
 export type MetadataCommandsContext = Pick<BridgeContext, 'session' | 'signAndPublish'>;
+
+/** A 9002 patch can retain the previous type or parent. Check both together. */
+export function assertChannelPlacement(groups: readonly JsGroup[], opts: EditGroupMetadataOptions, creating: boolean, discussion: boolean) {
+  if (!opts.parent && !opts.kind) return;
+  const current = creating ? undefined : groups.find(g => g.id === opts.groupId);
+  const parent = opts.parent || current?.parent;
+  const kind = opts.kind ?? current?.kind ?? 'text';
+  if (current && parent === current.parent && kind === current.kind) return;
+  const invalid = () => new CodedError('nested-publications', 'Discussions must be directly under the original Publications channel');
+  if (!creating && !current) throw invalid();
+  const source = current ?? { id: opts.groupId, parent: null, kind: 'text' };
+  if (!allowsChannelKind(groups, source, kind)) throw invalid();
+  if (!parent || parent === current?.parent) return;
+  const byId = new Map(groups.map(g => [g.id, g]));
+  const container = byId.get(parent);
+  if (!container || parent === opts.groupId || kind === 'forum') throw invalid();
+  if (discussion || container.kind === 'forum') {
+    if (kind !== 'text' || !isPublicationRoot(container) || groups.some(g => g.parent === opts.groupId)) throw invalid();
+    return;
+  }
+  // Ordinary chains may be deep. Never extend a cycle or a legacy third level.
+  const seen = new Set([opts.groupId]);
+  for (let id: string | null = parent; id; ) {
+    const ancestor = byId.get(id);
+    if (!ancestor || seen.has(id) || ancestor.kind === 'forum') throw invalid();
+    seen.add(id);
+    id = ancestor.parent;
+  }
+}
 
 export async function editGroupMetadata(ctx: MetadataCommandsContext, opts: EditGroupMetadataOptions): Promise<void> {
   await ctx.signAndPublish({
@@ -24,10 +54,9 @@ export async function editGroupMetadata(ctx: MetadataCommandsContext, opts: Edit
 export async function createGroup(
   ctx: MetadataCommandsContext,
   recordCreator: (groupId: string, pubkey: string) => void,
-  opts: CreateGroupOptions,
+  opts: EditGroupMetadataOptions,
 ): Promise<string> {
-  if (opts.kind === 'forum' && opts.parent) throw new CodedError('nested-publications', 'Publications must be top-level channels');
-  const groupId = opts.groupId ?? generateGroupId();
+  const { groupId } = opts;
   await ctx.signAndPublish({
     kind: KIND_GROUP_CREATE,
     content: '',

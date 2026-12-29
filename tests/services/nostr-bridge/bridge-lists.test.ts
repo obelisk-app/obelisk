@@ -182,6 +182,26 @@ describe('nostr-bridge', () => {
   });
 
 
+  it.each(['valid', 'tampered', 'group', 'other account'])('checks a %s contact list on disk before classifying peers', async variant => {
+    const { getBridge } = await import('@/services/nostr-bridge/facade/client');
+    const { cacheSet } = await import('@/services/nostr-bridge/cache/cache');
+    const { PROFILE_RELAYS } = await import('@/constants/nostr-bridge/profile');
+    const { skHex, pkHex } = makeKeypair();
+    const peer = makeKeypair().pkHex;
+    const secret = Uint8Array.from(skHex.match(/.{2}/g)!.map(hex => parseInt(hex, 16)));
+    const tags = [['p', peer]];
+    if (variant === 'group') tags.push(['h', 'room']);
+    const list = finalizeEvent({ kind: 3, content: '', created_at: 22, tags }, variant === 'other account' ? generateSecretKey() : secret);
+    if (variant === 'tampered') list.tags.push(['p', makeKeypair().pkHex]);
+    const bridge = await getBridge();
+    cacheSet(PROFILE_RELAYS[0], 3, pkHex, list);
+    await bridge.loginWithNsec(skHex, pkHex);
+    const seen: Array<NostrEvent | null> = [];
+    const stop = bridge.subscribeMyContactList(event => seen.push(event));
+    expect(seen.at(-1)?.id ?? null).toBe(variant === 'valid' ? list.id : null);
+    stop();
+  });
+
   it('caches the newest contact list and updates it immediately after edits', async () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const { skHex, pkHex } = makeKeypair();

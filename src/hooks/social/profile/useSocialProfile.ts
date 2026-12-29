@@ -1,12 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useBrowserOnline } from '@/hooks/common/useBrowserOnline';
 import {
   ensureSocialProfiles,
   getSocialProfile,
   subscribeSocialProfile,
   type SocialProfile,
 } from '@/services/social/profiles';
+
+// A results list mounts its rows together. Let partial identities share one
+// batch, skipping rows replaced before React finishes the commit.
+const requests = new Set<{ key: string }>();
+function queueProfile(key: string) {
+  const row = { key };
+  if (!requests.size) queueMicrotask(() => {
+    const keys = new Set([...requests].map(r => r.key));
+    requests.clear();
+    if (keys.size) void ensureSocialProfiles([...keys]);
+  });
+  requests.add(row);
+  return () => { requests.delete(row); };
+}
 
 /**
  * One author's profile, resolving in the background.
@@ -20,6 +35,7 @@ import {
  * reset it in an effect, which painted the old name under the new pubkey once.
  */
 export function useSocialProfile(pubkey: string | null | undefined): SocialProfile | null {
+  const online = useBrowserOnline();
   const subscribe = useCallback(
     (onChange: () => void) => (pubkey ? subscribeSocialProfile(pubkey, onChange) : () => {}),
     [pubkey],
@@ -31,8 +47,8 @@ export function useSocialProfile(pubkey: string | null | undefined): SocialProfi
   );
 
   useEffect(() => {
-    if (pubkey) void ensureSocialProfiles([pubkey]);
-  }, [pubkey]);
+    if (pubkey && online) return queueProfile(pubkey);
+  }, [pubkey, online]);
 
   return profile;
 }

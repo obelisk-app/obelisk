@@ -1,10 +1,11 @@
 'use client';
 
-import { channelHierarchy } from '@/utils/chat/channel/channel-hierarchy';
+import { channelHierarchy, isPublicationRoot } from '@/utils/chat/channel/channel-hierarchy';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   useGroupMetadataEose,
   useGroups,
+  useVisitor,
   useMessagesByGroup,
   type JsForumTag,
 } from '@/services/nostr-bridge';
@@ -26,6 +27,8 @@ export function useForumScreen(groupId: string, selectChild: (childId: string) =
   const groupMetadataEose = useGroupMetadataEose();
   const messagesByGroup = useMessagesByGroup();
   const group = groups.find((g) => g.id === groupId);
+  const visitor = useVisitor();
+  const canCreate = !visitor && isPublicationRoot(group);
   const forumTags: ReadonlyArray<JsForumTag> = group?.forumTags ?? [];
   const { childrenByParent } = useMemo(() => channelHierarchy(groups), [groups]);
   const childIds = childrenByParent[groupId] ?? NO_CHILDREN;
@@ -46,6 +49,7 @@ export function useForumScreen(groupId: string, selectChild: (childId: string) =
   const [filtersForum, setFiltersForum] = useState(groupId);
   if (filtersForum !== groupId) {
     setFiltersForum(groupId);
+    setShowNewThread(false);
     setSearchQuery('');
     setSelectedTagIds([]);
   }
@@ -57,10 +61,11 @@ export function useForumScreen(groupId: string, selectChild: (childId: string) =
   );
 
   const openNewThread = (initial = '') => {
+    if (!canCreate) return;
     setPrefillTitle(initial);
     setShowNewThread(true);
   };
-  const canCreateFromSearch = !exactMatch && searchQuery.trim().length > 0;
+  const canCreateFromSearch = canCreate && !exactMatch && searchQuery.trim().length > 0;
 
   return {
     group,
@@ -85,7 +90,8 @@ export function useForumScreen(groupId: string, selectChild: (childId: string) =
       setSelectedTagIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     },
     canCreateFromSearch,
-    showNewThread,
+    canCreate,
+    showNewThread: canCreate && showNewThread,
     closeNewThread: () => setShowNewThread(false),
     prefillTitle,
     openNewThread,

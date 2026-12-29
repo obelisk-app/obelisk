@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const uploadToBlossom = vi.fn();
@@ -6,12 +6,11 @@ const uploadToBlossom = vi.fn();
 vi.mock('@/services/media/blossom', () => ({ uploadToBlossom }));
 
 import ChannelAppearanceInput from '@/components/media/upload/ChannelAppearanceInput';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 
 /** The component reads its copy from the dictionary, so it needs a provider. */
-const renderLocalized = (ui: React.ReactElement) => render(
-  <LocaleProvider initialLocale="en">{ui}</LocaleProvider>,
-);
+const renderLocalized = (ui: React.ReactElement) => renderWithBridge(ui, fakeBridge());
 
 
 describe('ChannelAppearanceInput', () => {

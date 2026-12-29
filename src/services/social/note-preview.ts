@@ -1,83 +1,257 @@
-/**
- * Just enough of another note to name it in one line.
- *
- * Two surfaces ask the same question and neither wants the whole event: the
- * "Replying to …" line above a reply, and the inline chip for a
- * `nostr:nevent…` reference. Both were printing a truncated hex id, which
- * tells a reader nothing about what is being pointed at: it is the id of a
- * thing, not the thing.
- *
- * The fetch is shared and cached process-wide, because a feed of replies asks
- * about the same parent many times over and each miss is a relay round trip.
- * Misses are cached too: a parent nobody still hosts should be asked about
- * once, not once per card that mentions it.
- *
- * The React side is `useNotePreview` in `src/hooks/social/`.
- */
-
+/** Shared by quotes, parents, reposts and the thread they open. Keep the
+ * complete event: opening a card must not depend on a second relay response. */
+import type { Event as NostrEvent, Filter } from 'nostr-tools';
+import { getEventHash, verifyEvent } from 'nostr-tools/pure';
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
-import { NOTE_PREVIEW_CACHE_LIMIT } from '@/constants/social/cache';
-import { fetchNote } from '@nostr-wot/data';
+import { FEED_CACHE_LIMIT, NOTE_PREVIEW_CACHE_LIMIT } from '@/constants/social/cache';
+import { FEED_KINDS } from '@/constants/social/kinds';
+import { KIND_FILE_METADATA, KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
+import { isPublicReference } from '@/schemas/social/feed-cache';
+import { isRepost, repostTarget, embeddedRepostEvent } from './repost';
+import { renderModeFor } from './kinds';
+import { parseImeta } from './imeta';
+import { socialRelayKey } from '@/utils/social/relays';
+import { readFeedCache, writeFeedCache, type FeedCacheId } from './cache';
+import { querySocial } from './pool';
 
-export interface NotePreview {
-  id: string;
-  pubkey: string;
-  content: string;
+export type NoteScope = { key: string; account: string | null; session: number; relays: readonly string[]; page: FeedCacheId | null };
+export function noteScope(account: string | null, relays: readonly string[], session: number): NoteScope {
+  return { key: JSON.stringify([account, session, socialRelayKey(relays)]), account, session, relays,
+    page: account ? `feed:references:v1:${account}` : null };
 }
 
-/** Resolved previews and the in-flight promises, keyed by event id. */
-const cache = new Map<string, NotePreview | null>();
-const inflight = new Map<string, Promise<NotePreview | null>>();
+type Lookup = { id: string; scope: NoteScope; promise: Promise<NostrEvent | null>; finish: (note: NostrEvent | null) => void };
+const cache = new Map<string, { note: NostrEvent | null; expires: number }>();
+const inflight = new Map<string, Lookup>();
+const listeners = new Map<string, Set<() => void>>();
+const queued = new Map<string, Lookup[]>();
+const controllers = new Map<AbortController, Lookup[]>();
+const retries = new Set<ReturnType<typeof setTimeout>>();
+const ready: { jobs: Lookup[]; round: number }[] = [];
+const keyOf = (scope: NoteScope, id: string) => `${scope.key}:${id}`;
+const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+const current = (job: Lookup) => inflight.get(keyOf(job.scope, job.id)) === job;
+const sizes = [40, 10, 4];
+let disk: { key: string; events: Map<string, NostrEvent> } | undefined;
+let opened: { key: string; note: NostrEvent } | undefined;
 
-let generation = 0;
+const hex = /^[a-f0-9]{64}$/;
+function coordinate(id: string) {
+  const [kind, pubkey, ...parts] = id.split(':');
+  const identifier = parts.join(':');
+  if (kind !== String(KIND_LONG_FORM) || !hex.test(pubkey) || !parts.length || identifier.length > 256 || /\p{Cc}/u.test(identifier)) return null;
+  return { pubkey, identifier };
+}
+export function validNoteTarget(id: string) { return hex.test(id) || !!coordinate(id); }
+function addressOf(note: NostrEvent) {
+  const d = note.kind === KIND_LONG_FORM ? note.tags.find(t => t[0] === 'd')?.[1] : undefined;
+  return d === undefined ? null : `${KIND_LONG_FORM}:${note.pubkey}:${d}`;
+}
+function newest(notes: NostrEvent[]) {
+  return notes.sort((a, b) => b.created_at - a.created_at || (a.id < b.id ? -1 : 1))[0];
+}
 
-/** Invalidate results and detach outstanding requests from the next account. */
 export function __resetNotePreviewCache(): void {
-  generation++;
-  cache.clear();
-  inflight.clear();
+  for (const timer of retries) clearTimeout(timer);
+  retries.clear();
+  for (const controller of controllers.keys()) controller.abort();
+  for (const job of inflight.values()) job.finish(null);
+  controllers.clear(); inflight.clear(); queued.clear(); cache.clear(); disk = opened = undefined; ready.length = 0;
+  listeners.forEach(group => group.forEach(notify => notify()));
 }
 
-export function getCachedNotePreview(id: string): NotePreview | null | undefined {
-  const value = cache.get(id);
-  if (value !== undefined) {
-    cache.delete(id);
-    cache.set(id, value);
+export function getCachedNotePreview(id: string, scope: NoteScope): NostrEvent | null | undefined {
+  const key = keyOf(scope, id);
+  const hit = cache.get(key);
+  if (!hit || hit.expires <= Date.now()) return undefined;
+  cache.delete(key); cache.set(key, hit);
+  return hit.note;
+}
+
+function settle(id: string, scope: NoteScope, note: NostrEvent | null) {
+  const key = keyOf(scope, id);
+  const waiting = inflight.get(key);
+  inflight.delete(key);
+  waiting?.finish(note);
+  if (cache.get(key)?.note && (!note || cache.get(key)?.note?.id === note.id)) return;
+  cache.delete(key);
+  cache.set(key, { note, expires: note ? Infinity : Date.now() + 30_000 });
+  while (cache.size > NOTE_PREVIEW_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+  listeners.get(key)?.forEach(notify => notify());
+}
+
+/** Feed pages omit signatures. A display copy may reopen its own thread only
+ * if the content still hashes to its id. It never becomes a saved original. */
+export function rememberVisibleNote(note: NostrEvent, scope: NoteScope, opening = false) {
+  if (!isPublicOriginal(note)) return;
+  try {
+    if (getCachedNotePreview(note.id, scope) === note) return;
+    if (note.sig && verifyEvent(note)) settle(note.id, scope, note);
+    else if (opening && !note.sig && getEventHash(note) === note.id) opened = { key: keyOf(scope, note.id), note };
+  } catch { /* Ignore a damaged presentation snapshot. */ }
+}
+
+export function openedSnapshot(id: string, scope: NoteScope) {
+  return opened?.key === keyOf(scope, id) ? opened.note : null;
+}
+
+export function isPublicOriginal(note: NostrEvent): boolean {
+  if (!isPublicReference(note) || isRepost(note)) return false;
+  if (note.content.trim()) return true;
+  const mode = renderModeFor(note.kind);
+  if (mode === 'picture' || mode === 'video') return parseImeta(note).size > 0;
+  if (mode === 'file') return note.tags.some(t => t[0] === 'url' && /^https?:\/\//.test(t[1]));
+  return (mode === 'note' || mode === 'comment') && note.tags.some(t => t[0] === 'q' && t[1] && validNoteTarget(t[1]));
+}
+
+function verified(note: NostrEvent) {
+  try {
+    return isPublicReference(note) && !!note.sig && verifyEvent(note) && (isPublicOriginal(note) ||
+      (isRepost(note) && (!!repostTarget(note) || !!embeddedRepostEvent(note))));
+  } catch { return false; }
+}
+
+function saved(scope: NoteScope) {
+  if (disk?.key !== scope.key) {
+    const rows = scope.page ? readFeedCache(scope.relays, scope.page) : [];
+    disk = { key: scope.key, events: new Map(rows.map(event => [event.id, event])) };
   }
-  return value;
+  return disk.events;
 }
 
-/** Fetch (once, shared) the preview of `id`; a miss is cached as `null`. */
-export async function loadNotePreview(id: string, relays?: readonly string[]): Promise<NotePreview | null> {
-  const existing = inflight.get(id);
-  if (existing) return existing;
+function saveReferences(scope: NoteScope, fresh: NostrEvent[]) {
+  if (!scope.page || !fresh.length) return;
+  const updated = new Set(fresh.map(n => n.id));
+  const page = [...fresh, ...[...saved(scope).values()].filter(n => !updated.has(n.id))].slice(0, FEED_CACHE_LIMIT);
+  disk = { key: scope.key, events: new Map(page.map(n => [n.id, n])) };
+  writeFeedCache(scope.relays, scope.page, page);
+}
 
-  const requestGeneration = generation;
-  const promise = fetchNote(id, relays ? [...relays] : undefined)
-    .then((entry) => {
-      const preview = entry
-        ? { id: entry.id, pubkey: entry.pubkey, content: entry.content }
-        : null;
-      if (generation !== requestGeneration) return null;
-      rememberPreview(id, preview);
-      return preview;
-    })
-    .catch(() => {
-      // A relay that refused is not proof the note is gone, but retrying on
-      // every render would be worse. One attempt per session.
-      if (generation === requestGeneration) rememberPreview(id, null);
-      return null;
-    })
-    .finally(() => { if (inflight.get(id) === promise) inflight.delete(id); });
+/** A visible signed post can fulfil another card's reference before that
+ * request reaches the network. Save it just like a direct relay response. */
+export function rememberReference(note: NostrEvent, scope: NoteScope) {
+  rememberVisibleNote(note, scope);
+  if (scope.page && note.sig && getCachedNotePreview(note.id, scope) === note && saved(scope).get(note.id) !== note) {
+    saveReferences(scope, [note]);
+  }
+}
 
-  inflight.set(id, promise);
+function ingest(batch: Lookup[], rows: NostrEvent[], address?: string) {
+  const { scope } = batch[0];
+  const ids = new Map(batch.map(job => [job.id, job]));
+  const fresh: NostrEvent[] = [];
+  for (const note of rows) {
+    const job = ids.get(address ?? note.id);
+    if (!job || !current(job) || !verified(note)) continue;
+    settle(note.id, scope, note);
+    if (address) settle(address, scope, note);
+    if (scope.page && note.sig) fresh.push(note);
+  }
+  saveReferences(scope, fresh);
+}
+
+function enqueue(job: Lookup, round: number) {
+  if (!current(job)) return;
+  const key = `${job.scope.key}:${round}`;
+  const group = queued.get(key);
+  if (group) { group.push(job); return; }
+  const jobs = [job];
+  queued.set(key, jobs);
+  queueMicrotask(() => {
+    if (queued.get(key) !== jobs) return;
+    queued.delete(key);
+    const pending = jobs.filter(current);
+    const ids = pending.filter(job => hex.test(job.id));
+    for (let i = 0; i < ids.length; i += sizes[round]) ready.push({ jobs: ids.slice(i, i + sizes[round]), round });
+    for (const job of pending) if (!hex.test(job.id)) ready.push({ jobs: [job], round });
+    drain();
+  });
+}
+
+function drain() {
+  while (controllers.size < 6 && ready.length) {
+    const { jobs, round } = ready.shift()!;
+    const batch = jobs.filter(current);
+    if (batch.length) void read(batch, round).finally(drain);
+  }
+}
+
+async function read(batch: Lookup[], round: number) {
+  const { relays } = batch[0].scope;
+  const controller = new AbortController();
+  controllers.set(controller, batch);
+  const article = coordinate(batch[0].id);
+  const filter: Filter = article
+    ? { kinds: [KIND_LONG_FORM], authors: [article.pubkey], '#d': [article.identifier], limit: 1 }
+    : { kinds: [...FEED_KINDS, KIND_FILE_METADATA], ids: batch.map(job => job.id), limit: batch.length };
+  try {
+    if (online() && relays.length) {
+      const rows = await querySocial([filter], { relays, timeoutMs: 3600,
+        read: { signal: controller.signal, onBatch: article ? undefined : rows => ingest(batch, rows) } });
+      if (article) {
+        const latest = newest(rows.filter(row => addressOf(row) === batch[0].id && verified(row)));
+        if (latest) ingest(batch, [latest], batch[0].id);
+      } else ingest(batch, rows);
+    }
+  } catch { /* An empty response and a failed request both merit another try. */ }
+  finally { controllers.delete(controller); }
+  const missing = batch.filter(current);
+  if (!missing.length) return;
+  if (round + 1 < sizes.length && online() && relays.length) {
+    const timer = setTimeout(() => {
+      retries.delete(timer);
+      missing.forEach(job => enqueue(job, round + 1));
+    }, round ? 1400 : 450);
+    retries.add(timer);
+  } else {
+    for (const job of missing) settle(job.id, job.scope, null);
+  }
+}
+
+/** Lookup only on the account's social relays. A hint in an untrusted post
+ * cannot enable a relay, including when all of the configured ones miss. */
+export function loadNotePreview(id: string, scope: NoteScope, retry = false): Promise<NostrEvent | null> {
+  if (!validNoteTarget(id)) return Promise.resolve(null);
+  const key = keyOf(scope, id);
+  const existing = inflight.get(key);
+  if (existing) return existing.promise;
+  const hit = getCachedNotePreview(id, scope);
+  if (hit || (hit === null && !retry)) return Promise.resolve(hit);
+  const events = saved(scope);
+  const stored = hex.test(id) ? events.get(id) : newest([...events.values()].filter(n => addressOf(n) === id && verified(n)));
+  if (stored) {
+    if (verified(stored)) {
+      if (stored.id !== id) settle(stored.id, scope, stored);
+      settle(id, scope, stored);
+      return Promise.resolve(stored);
+    }
+    events.delete(id);
+  }
+  if (!online()) return Promise.resolve(null);
+  let finish!: Lookup['finish'];
+  const promise = new Promise<NostrEvent | null>(resolve => { finish = resolve; });
+  const job = { id, scope, promise, finish };
+  inflight.set(key, job);
+  cache.delete(key);
+  listeners.get(key)?.forEach(notify => notify());
+  enqueue(job, 0);
   return promise;
 }
 
-function rememberPreview(id: string, preview: NotePreview | null): void {
-  cache.delete(id);
-  cache.set(id, preview);
-  while (cache.size > NOTE_PREVIEW_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+export function watchNotePreview(id: string, scope: NoteScope, notify: () => void) {
+  const key = keyOf(scope, id);
+  const group = listeners.get(key) ?? new Set();
+  group.add(notify); listeners.set(key, group);
+  return () => {
+    if (!group.delete(notify)) return;
+    if (!group.size) listeners.delete(key);
+    queueMicrotask(() => {
+      if (listeners.has(key)) return;
+      inflight.get(key)?.finish(null);
+      inflight.delete(key);
+      for (const [controller, batch] of controllers) if (!batch.some(current)) controller.abort();
+    });
+  };
 }
 
 registerRuntimeCache({

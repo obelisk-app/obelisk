@@ -53,7 +53,7 @@ export default function ForumView({ groupId, onSelectThread }: Props) {
         onSearchChange={vm.search.setQuery}
         exactMatch={vm.search.exactMatch}
         onSubmitSearch={vm.search.submit}
-        onClickNewThread={vm.composer.openFromSearch}
+        onClickNewThread={vm.composer.canCreate ? vm.composer.openFromSearch : undefined}
         prefs={vm.prefs}
         onPrefsChange={vm.updatePrefs}
         forumTags={vm.forumTags}
@@ -65,12 +65,12 @@ export default function ForumView({ groupId, onSelectThread }: Props) {
         {vm.listState === 'loading' ? (
           <LoadingThreads />
         ) : vm.listState === 'empty' ? (
-          <EmptyForum onNewThread={vm.composer.openBlank} />
+          <EmptyForum onNewThread={vm.composer.canCreate ? vm.composer.openBlank : undefined} />
         ) : vm.listState === 'no-match' ? (
           <NoMatchingThreads
             query={vm.search.trimmed}
             hasTagFilter={vm.tags.hasFilter}
-            onCreate={vm.composer.openFromSearch}
+            onCreate={vm.composer.canCreate ? vm.composer.openFromSearch : undefined}
           />
         ) : vm.listState === 'gallery' ? (
           <ThreadGallery

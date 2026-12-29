@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useModerationStore } from '@/store/moderation';
 import { useMyFollows } from '@/services/nostr-bridge';
+import { useNoteScope } from '@/hooks/social/note/useNoteScope';
 import { wotEngine } from '@/services/wot';
 import { applyModeration } from '@/services/social/feed';
 import { filterFeedHighlights } from '@/services/social/highlights';
@@ -24,28 +25,33 @@ const SETTLE_INTERVAL_MS = 4000;
 const SETTLE_TICKS = 5;
 
 /** Fetch the counts and names the cards on screen will ask for. */
-export function useFeedSignals(notes: readonly NostrEvent[], sort: FeedSort): void {
+export function useFeedSignals(notes: readonly NostrEvent[], sort: FeedSort, offline = false): void {
+  const scope = useNoteScope();
+  const targets = useMemo(() => notes.slice(0, sort === 'top' ? 100 : 40).map(note => {
+    if (!isRepost(note)) return note.id;
+    return embeddedRepostEvent(note)?.id ?? repostTarget(note)?.id ?? note.id;
+  }), [notes, sort]);
   // Engagement counts for whatever is on screen.
   useEffect(() => {
-    if (notes.length === 0) return;
-    void ensureCounts(notes.slice(0, 40).map((note) => note.id));
-  }, [notes]);
+    if (offline || notes.length === 0) return;
+    void ensureCounts(targets.slice(0, 40), scope);
+  }, [targets, notes.length, offline, scope]);
 
   // Ranking needs counts for more than the visible top. Warming the whole
   // window would be wasteful, but ranking on mostly-zero counts is just
   // chronological with extra steps.
   useEffect(() => {
-    if (sort !== 'top' || notes.length === 0) return;
-    void ensureCounts(notes.slice(0, 100).map((note) => note.id));
-  }, [notes, sort]);
+    if (offline || sort !== 'top' || notes.length === 0) return;
+    void ensureCounts(targets, scope);
+  }, [targets, notes.length, sort, offline, scope]);
 
   // Author names, in ONE query for the whole page. Resolving per card meant
   // ~50 round trips for data that fits in a single `authors` filter, and the
   // cards that lost the race just showed a truncated npub.
   useEffect(() => {
-    if (notes.length === 0) return;
+    if (offline || notes.length === 0) return;
     void ensureSocialProfiles(notes.map((note) => note.pubkey));
-  }, [notes]);
+  }, [notes, offline]);
 }
 
 export function useRankedFeed(
@@ -58,6 +64,7 @@ export function useRankedFeed(
   reading = false,
 ) {
   const follows = useMyFollows();
+  const scope = useNoteScope().key;
   const muted = useModerationStore(state => state.mutedPubkeys);
   const blocked = useModerationStore(state => state.blockedPubkeys);
   const project = useMemo(() => {
@@ -115,13 +122,13 @@ export function useRankedFeed(
 
   const ordered = useMemo(
     () => applySort(visible, sort, {
-      counts: getCounts,
+      counts: (id) => getCounts(id, scope),
       isFollowed: (pubkey) => followSet.has(pubkey),
       repostersOf: (noteId) => repostersByTarget.get(noteId) ?? [],
       wotDistance: (pubkey) => wotEngine.getDistance(pubkey),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visible, sort, followSet, repostersByTarget, signalTick],
+    [visible, sort, followSet, repostersByTarget, signalTick, scope],
   );
 
   return { ordered, repostersByTarget, pendingCount };

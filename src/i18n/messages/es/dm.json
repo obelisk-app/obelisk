@@ -14,7 +14,7 @@
     "continueWithout": "Continuar sin DMs"
   },
   "title": "Mensajes directos",
-  "newMessage": "Mensaje nuevo",
+  "newMessage": "Nuevo mensaje",
   "clearCache": "Limpiar caché de DMs",
   "clearCacheTitle": "Dónde se guardan tus mensajes directos",
   "clearCacheAlert": "Los mensajes directos que abriste se guardan en este dispositivo, cifrados con una clave que tu firmante abre una vez por visita. Para borrarlos, abrí Ajustes > Datos en este dispositivo.",
@@ -24,10 +24,10 @@
   "new": "Nuevo DM",
   "noConversations": "Todavía no hay conversaciones",
   "startConversation": "Iniciar una conversación",
-  "noFollows": "Ninguno de tus contactos te escribió todavía",
-  "everyoneInFollows": "Todas tus conversaciones están en Contactos",
+  "noFollows": "Todavía no hay chats con personas que seguís. Mirá en Otros para ver el resto.",
+  "everyoneInFollows": "Todos tus chats son con personas que seguís.",
   "all": "Todos",
-  "follows": "Contactos",
+  "follows": "Siguiendo",
   "others": "Otros",
   "youPrefix": "Vos: ",
   "encryptedPill": "Los mensajes están encriptados end-to-end",
@@ -50,7 +50,7 @@
     "recent": "Recientes",
     "noRecent": "Sin conversaciones recientes",
     "noRecentDescription": "Pegá un npub arriba y tocá Siguiente.",
-    "placeholder": "Nombre, NIP-05 o npub"
+    "placeholder": "Nombre, dirección Nostr o npub"
   },
   "emptyMobileDescription": "Tocá + para iniciar un DM encriptado con cualquier persona en Nostr.",
   "pickConversation": "Elegí o iniciá una conversación por DM.",
@@ -96,6 +96,7 @@
     "unavailable": "Todavía no está disponible para este mensaje."
   },
   "lock": {
+    "details": "Detalles de los mensajes",
     "messagesFailed": "{count, plural, one {No se pudo descifrar un mensaje.} other {No se pudieron descifrar # mensajes.}} Probá de nuevo cuando tu firmante esté listo.",
     "preview": "Mensaje encriptado · abrí el chat para leer",
     "discover": "Descubrir chats encriptados",

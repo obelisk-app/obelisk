@@ -48,10 +48,10 @@ export default async function Page() {
           <PreviewSection />
           <LearnSection guides={guides} />
           <PostQuantumSection />
-          <StackSection />
           <FeaturedSection />
           <SocialSection />
           <FaqSection />
+          <StackSection />
           <CtaSection />
         </div>
       </main>

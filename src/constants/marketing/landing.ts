@@ -3,7 +3,6 @@
  * the stack, the demo video, the guide cards and the FAQ ids. The copy is in
  * `marketing.json`; `FeatureGlyph` selects the feature illustrations.
  */
-import type { MessageKey } from '@/i18n/keys';
 
 /** The feature grid, in order; `id` picks the card's icon. */
 export const FEATURE_KEYS = [
@@ -29,20 +28,17 @@ export const ROADMAP_PHASES = [
   { key: 'phase7', num: '7', status: 'upcoming' as const },
 ] as const;
 
-/** `name` is the product's own name, the same in every language; `descKey` is its line of copy. */
-export const TECH_STACK: { name: string; descKey: MessageKey; color: string; icon?: string; img?: string; href: string }[] = [
-  { name: 'Next.js 16', descKey: 'marketing.stack.item.nextjs', color: 'text-white', icon: '▲', href: 'https://nextjs.org' }, // i18n-exempt: product and protocol names
-  { name: 'nostr-tools', descKey: 'marketing.stack.item.nostrTools', color: 'text-purple-400', icon: '⚡', href: 'https://github.com/nbd-wtf/nostr-tools' }, // i18n-exempt: product and protocol names
-  { name: 'NIP-29', descKey: 'marketing.stack.item.nip29', color: 'text-lc-green', icon: '◫', href: 'https://github.com/nostr-protocol/nips/blob/master/29.md' }, // i18n-exempt: product and protocol names
-  { name: 'NIP-17', descKey: 'marketing.stack.item.nip17', color: 'text-pink-400', icon: '✉', href: 'https://github.com/nostr-protocol/nips/blob/master/17.md' }, // i18n-exempt: product and protocol names
-  // Six packages ship from this SDK (data, ui, dm, pq, signers, wallet), so the card
-  // names the SDK rather than picking one of them. First entry to use `img` instead of
-  // `icon`: the mark is white-on-transparent, so it reads on the lc-black card as is.
-  { name: 'Nostr WoT SDK', descKey: 'marketing.stack.item.nostrWot', color: 'text-lc-green', img: '/nostr-wot-logo.svg', href: 'https://github.com/nostr-wot/nostr-wot-sdk' }, // i18n-exempt: product and protocol names
-  { name: 'NIP-57 + NIP-47', descKey: 'marketing.stack.item.zaps', color: 'text-orange-400', icon: '⚡', href: 'https://github.com/nostr-protocol/nips/blob/master/47.md' }, // i18n-exempt: product and protocol names
-  { name: 'Zustand', descKey: 'marketing.stack.item.zustand', color: 'text-amber-400', icon: '◇', href: 'https://github.com/pmndrs/zustand' }, // i18n-exempt: product and protocol names
-  { name: 'Tailwind v4', descKey: 'marketing.stack.item.tailwind', color: 'text-cyan-400', icon: '~', href: 'https://tailwindcss.com' }, // i18n-exempt: product and protocol names
-];
+/** Protocols first, then the SDK, signing tools and web interface. */
+export const TECH_STACK = [
+  { id: 'nip29', name: 'NIP-29', href: 'https://github.com/nostr-protocol/nips/blob/master/29.md' },
+  { id: 'nip17', name: 'NIP-17', href: 'https://github.com/nostr-protocol/nips/blob/master/17.md' },
+  { id: 'zaps', name: 'NIP-57 + NIP-47', href: 'https://github.com/nostr-protocol/nips/blob/master/47.md' }, // i18n-exempt: protocol names
+  { id: 'nostrWot', name: 'Nostr WoT SDK', href: 'https://github.com/nostr-wot/nostr-wot-sdk' }, // i18n-exempt: SDK name
+  { id: 'nostrTools', name: 'nostr-tools', href: 'https://github.com/nbd-wtf/nostr-tools' },
+  { id: 'nextjs', name: 'Next.js 16', href: 'https://nextjs.org' }, // i18n-exempt: product version
+  { id: 'zustand', name: 'Zustand', href: 'https://github.com/pmndrs/zustand' },
+  { id: 'tailwind', name: 'Tailwind v4', href: 'https://tailwindcss.com' }, // i18n-exempt: product version
+] as const;
 
 /**
  * The hero's two looping product clips (muted, no captions), recorded from the

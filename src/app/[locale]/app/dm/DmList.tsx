@@ -61,8 +61,6 @@ export default function DmList({
         </Row>
       </div>
 
-      <DmUnlock className="shrink-0 border-b border-lc-border" />
-
       {vm.composing && (
         <ComposeDm
           onClose={vm.closeComposer}
@@ -85,6 +83,7 @@ export default function DmList({
         />
       </div>
 
+      {!vm.composing && <DmUnlock className="shrink-0 border-b border-lc-border" />}
       {/*
         Same reservation as the channel list: `FloatingUserPanel` is absolute
         over the bottom of this column too, and this scroller had none - so

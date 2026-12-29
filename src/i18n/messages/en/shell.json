@@ -467,6 +467,7 @@
       "aboutOptional": "About (optional)",
       "suggestName": "Suggest another name",
       "chooseImage": "Choose an image file.",
+      "imageHosts": "Choosing a photo uploads it publicly right away. If a server fails, we try the next one: {hosts}.",
       "uploading": "Uploading…",
       "change": "Change",
       "changeBanner": "Change banner",

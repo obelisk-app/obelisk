@@ -102,6 +102,8 @@ describe('sameNoteCardProps', () => {
 
   it('re-renders for a new note, a new handler, a new variant or another reposter', () => {
     expect(sameNoteCardProps(base, { ...base, note: { ...note, id: 'm' } })).toBe(false);
+    expect(sameNoteCardProps(base, { ...base, note: { ...note, sig: 'from relay' } })).toBe(false);
+    expect(sameNoteCardProps(base, { ...base, onOpenReference: () => {} })).toBe(false);
     expect(sameNoteCardProps(base, { ...base, onReply: () => {} })).toBe(false);
     expect(sameNoteCardProps(base, { ...base, variant: 'quoted' })).toBe(false);
     expect(sameNoteCardProps(base, { ...base, reposters: ['a', 'b'] })).toBe(false);

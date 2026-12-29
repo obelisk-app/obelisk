@@ -6,27 +6,21 @@ import Button from '@/components/ui/buttons/Button';
 import type { UserHit } from '@/constants/identity/user-search';
 import { useUserResultRow } from '@/hooks/shell/search/useUserResultRow';
 import { CheckBadgeIcon } from '@/assets/icons';
-import RemoteImage from '@/components/ui/media/RemoteImage';
+import UserAvatar from '@/components/ui/media/UserAvatar';
 
 /** One person in the search dropdown: picture or initial, name, how they were found, and their handle. */
 export function UserResultRow({ hit, badge, onPick }: { hit: UserHit; badge?: string; onPick: () => void }) {
-  const row = useUserResultRow(hit);
+  const row = useUserResultRow(hit, onPick);
   return (
     <Button
       variant="bare"
       type="button"
-      onClick={onPick}
+      onClick={row.pick}
       className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-lc-card border-b border-lc-border/40 last:border-b-0"
       data-testid="search-user-row"
       data-pubkey={hit.pubkey}
     >
-      {hit.picture ? (
-        <RemoteImage src={hit.picture} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" />
-      ) : (
-        <div className="w-7 h-7 rounded-full bg-lc-olive flex items-center justify-center text-lc-green text-xs font-semibold shrink-0">
-          {row.initial}
-        </div>
-      )}
+      <UserAvatar size={9} pubkey={hit.pubkey} picture={row.picture} name={row.name} />
       <div className="min-w-0 flex-1">
         <Row gap="1.5" align="center">
           <Text size="sm" tone="default" className="truncate">{row.name}</Text>

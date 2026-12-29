@@ -24,11 +24,11 @@
   "new": "New DM",
   "noConversations": "No conversations yet",
   "startConversation": "Start a conversation",
-  "noFollows": "None of your follows have messaged you yet",
-  "everyoneInFollows": "Everyone you've messaged is in Follows",
+  "noFollows": "No chats with people you follow yet. Check Other for more conversations.",
+  "everyoneInFollows": "All your chats are with people you follow.",
   "all": "All",
-  "follows": "Follows",
-  "others": "Others",
+  "follows": "Following",
+  "others": "Other",
   "youPrefix": "You: ",
   "encryptedPill": "Messages are end-to-end encrypted",
   "protocol": {
@@ -50,7 +50,7 @@
     "recent": "Recent",
     "noRecent": "No recent conversations",
     "noRecentDescription": "Paste an npub above and tap Next.",
-    "placeholder": "Name, NIP-05, or npub"
+    "placeholder": "Name, Nostr address or npub"
   },
   "emptyMobileDescription": "Tap + to start an encrypted DM with anyone on Nostr.",
   "pickConversation": "Pick or start a DM conversation.",
@@ -96,6 +96,7 @@
     "unavailable": "Not available for this message yet."
   },
   "lock": {
+    "details": "Message details",
     "messagesFailed": "{count, plural, one {One message could not be decrypted.} other {# messages could not be decrypted.}} Retry when your signer is ready.",
     "preview": "Encrypted message · open chat to read",
     "discover": "Discover encrypted chats",

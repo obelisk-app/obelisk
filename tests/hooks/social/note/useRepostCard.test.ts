@@ -1,51 +1,69 @@
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { Event as NostrEvent } from 'nostr-tools';
-
-const mocks = vi.hoisted(() => ({ inner: null as unknown, target: null as unknown }));
-vi.mock('@/services/social/repost', () => ({
-  embeddedRepostEvent: () => mocks.inner,
-  repostTarget: () => mocks.target,
-}));
-
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
+import { useModerationStore } from '@/store/moderation';
+import { __resetNotePreviewCache } from '@/services/social/note-preview';
 import { useRepostCard } from '@/hooks/social/note/useRepostCard';
 
-const WRAPPER = { id: 'w', pubkey: 'alice', kind: 6, content: '', created_at: 1, sig: '', tags: [] } as NostrEvent;
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/services/social/pool', () => ({ querySocial: query }));
+const signed = (content: string, kind = 1, tags: string[][] = []) =>
+  finalizeEvent({ content, kind, tags, created_at: 1 }, new Uint8Array(32).fill(7));
+const original = signed('The original');
+const wrapper = (target: NostrEvent, embed = false) => signed(embed ? JSON.stringify(target) : '', 16,
+  [['e', target.id, 'wss://unapproved.example'], ['k', String(target.kind)]]);
 const click = () => ({ target: document.createElement('div') }) as never;
+
+beforeEach(() => { __resetNotePreviewCache(); query.mockReset().mockResolvedValue([]); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('useRepostCard', () => {
   it('lists the row author first, then the other reposters', () => {
-    const { result } = renderHook(() => useRepostCard({ note: WRAPPER, reposters: ['bob', 'alice'] }));
-    expect(result.current.everyone).toEqual(['alice', 'bob']);
+    const note = wrapper(original, true);
+    const { result } = renderHook(() => useRepostCard({ note, reposters: ['bob', note.pubkey] }));
+    expect(result.current.everyone).toEqual([note.pubkey, 'bob']);
   });
 
-  it('opens the verified embed, else the e-tag target', () => {
+  it('opens a verified embed without an additional request', () => {
     const onOpenNote = vi.fn();
-    mocks.inner = { id: 'inner' };
-    mocks.target = { id: 'target' };
-    renderHook(() => useRepostCard({ note: WRAPPER, onOpenNote })).result.current.openReposted!(click());
-    expect(onOpenNote).toHaveBeenLastCalledWith('inner');
-    mocks.inner = null;
-    renderHook(() => useRepostCard({ note: { ...WRAPPER, id: 'w2' }, onOpenNote })).result.current.openReposted!(click());
-    expect(onOpenNote).toHaveBeenLastCalledWith('target');
+    const note = wrapper(original, true);
+    renderHook(() => useRepostCard({ note, onOpenNote })).result.current.openReposted!(click());
+    expect(onOpenNote).toHaveBeenCalledWith(original.id);
+    expect(query).not.toHaveBeenCalled();
   });
 
-  it('has no row click with nothing to open or nowhere to open it', () => {
-    mocks.inner = null;
-    mocks.target = null;
-    expect(renderHook(() => useRepostCard({ note: WRAPPER, onOpenNote: vi.fn() })).result.current.openReposted).toBeUndefined();
-    mocks.target = { id: 't' };
-    expect(renderHook(() => useRepostCard({ note: WRAPPER })).result.current.openReposted).toBeUndefined();
+  it('preserves the kind and signature of a recovered generic repost and follows a bounded chain', async () => {
+    const article = signed('Full article', 30023, [['d', 'article']]);
+    const nested = wrapper(article);
+    const note = wrapper(nested);
+    query.mockResolvedValueOnce([nested]).mockResolvedValueOnce([article]);
+    const { result } = renderHook(() => useRepostCard({ note, onOpenNote: vi.fn() }));
+    expect(result.current.openReposted).toBeUndefined();
+    await waitFor(() => expect(result.current.inner).toEqual(article));
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0][1].relays).not.toContain('wss://unapproved.example');
   });
 
-  it('opens the target from the fallback button, and nothing without one', () => {
-    const onOpenNote = vi.fn();
-    mocks.inner = null;
-    mocks.target = null;
-    renderHook(() => useRepostCard({ note: WRAPPER, onOpenNote })).result.current.openTarget();
-    expect(onOpenNote).not.toHaveBeenCalled();
-    mocks.target = { id: 't' };
-    renderHook(() => useRepostCard({ note: { ...WRAPPER, id: 'w3' }, onOpenNote })).result.current.openTarget();
-    expect(onOpenNote).toHaveBeenCalledWith('t');
+  it('never enables the wrapper for a missing note, then retries in place', async () => {
+    vi.useFakeTimers();
+    const note = wrapper(original);
+    const { result } = renderHook(() => useRepostCard({ note, onOpenNote: vi.fn() }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(result.current.openReposted).toBeUndefined();
+    query.mockResolvedValueOnce([original]);
+    await act(async () => { result.current.retry?.(); });
+    expect(result.current.inner?.id).toBe(original.id);
+    expect(result.current.openReposted).toBeDefined();
+  });
+
+  it('has no row click without a destination and hides a muted original', () => {
+    const note = wrapper(original, true);
+    expect(renderHook(() => useRepostCard({ note })).result.current.openReposted).toBeUndefined();
+    const { result } = renderHook(() => useRepostCard({ note, onOpenNote: vi.fn() }));
+    act(() => useModerationStore.setState({ mutedPubkeys: [original.pubkey] }));
+    expect(result.current.inner).toBeNull();
+    expect(result.current.openReposted).toBeUndefined();
+    act(() => useModerationStore.setState({ mutedPubkeys: [] }));
   });
 });

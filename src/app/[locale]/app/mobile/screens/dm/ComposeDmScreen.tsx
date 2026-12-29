@@ -1,53 +1,51 @@
 'use client';
 
 import Button from '@/components/ui/buttons/Button';
-import { useId } from 'react';
+import BackButton from '@/components/ui/buttons/BackButton';
+import { SearchIcon, CloseIcon } from '@/assets/icons';
 import { useTranslations } from 'next-intl';
 import { useComposeDmScreen } from '@/hooks/shell/mobile/screens/dm/useComposeDmScreen';
 import Input from '@/components/ui/forms/Input';
-import { DmUnlock } from '@/components/chat/dm/unlock/DmUnlock';
 import { ComposeUserRow } from './ComposeUserRow';
 import { ComposeRecentRow } from './ComposeRecentRow';
 import Heading from '@/components/ui/layout/Heading';
-import Label from '@/components/ui/forms/Label';
 
 /** The phone new-message screen: a To: field, recent conversations, people search. */
 export function ComposeDmScreen({ back, selectPeer }: { back: () => void; selectPeer: (peer: string) => void }) {
   const t = useTranslations();
-  const toId = useId();
-  const { query, setQuery, recent, results, loading, searching, canNext, next } = useComposeDmScreen(selectPeer);
+  const { query, setQuery, recent, results, loading, searching, canNext, next, field, clear } = useComposeDmScreen(selectPeer);
 
   return (
     <div className="screen compose-dm-screen active" data-screen="compose-dm">
       <div className="compose-dm-header">
-        <Button variant="bare" className="compose-dm-cancel" onClick={back}>{t('common.cancel')}</Button>
+        <BackButton className="compose-dm-cancel" onClick={back} />
         <Heading as="h2">{t('dm.newMessage')}</Heading>
-        <Button
+        {canNext && <Button
           variant="bare"
-          className={`compose-dm-next ${canNext ? 'active' : ''}`}
-          disabled={!canNext}
+          className="compose-dm-next active"
           onClick={next}
         >
           {t('dm.compose.next')}
-        </Button>
+        </Button>}
       </div>
-      <DmUnlock />
-      <div className="compose-dm-to">
-        <Label htmlFor={toId} className="compose-dm-to-label">{t('dm.compose.to')}</Label>
+      <div className="compose-dm-to search-input-wrap">
+        <SearchIcon size={null} />
         <Input
           variant="bare"
-          id={toId}
+          autoFocus autoComplete="off" spellCheck={false} autoCorrect="off" autoCapitalize="none"
+          ref={field} type="search" inputMode="search" aria-label={t('dm.compose.to')}
           className="compose-dm-to-input"
           placeholder={t('dm.compose.placeholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-      </div>
-      <div className="search-section-label">
-        {searching ? t('shell.search.users') : t('dm.compose.recent')}
+        {query && <Button variant="bare" className="search-clear" aria-label={t('common.clear')} onClick={clear}><CloseIcon /></Button>}
       </div>
       <div className="compose-dm-body">
-        {searching && loading && <div className="empty-state-desc">{t('shell.search.searching')}</div>}
+        {(searching || recent.length > 0) && <Heading as="h3" className="compose-dm-section">
+          {searching ? t('mobile.search.publicPeople') : t('dm.compose.recent')}
+        </Heading>}
+        {searching && loading && results.length === 0 && <div className="empty-state-desc">{t('shell.search.searching')}</div>}
         {searching && !loading && results.length === 0 && (
           <div className="empty-state-desc">{t('shell.search.noMatches')}</div>
         )}

@@ -24,8 +24,8 @@ export function ForumChrome({ forum }: { forum: ForumScreenState }) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t(canCreateFromSearch ? 'mobile.forum.tapToCreate' : 'mobile.forum.searchPlaceholder')}
-            aria-label={t('chat.forum.searchPlaceholder')}
+            placeholder={t(!forum.canCreate ? 'common.search' : canCreateFromSearch ? 'mobile.forum.tapToCreate' : 'mobile.forum.searchPlaceholder')}
+            aria-label={t(forum.canCreate ? 'chat.forum.searchPlaceholder' : 'common.search')}
             data-testid="mobile-forum-search-input"
           />
           {searchQuery && (
@@ -40,7 +40,7 @@ export function ForumChrome({ forum }: { forum: ForumScreenState }) {
             </Button>
           )}
         </div>
-        <Button
+        {forum.canCreate && <Button
           variant="bare"
           type="button"
           className="forum-new-pill"
@@ -52,7 +52,7 @@ export function ForumChrome({ forum }: { forum: ForumScreenState }) {
           aria-label={t('chat.forum.new')}
         >
           <PlusIcon size={null} strokeWidth={2} />
-        </Button>
+        </Button>}
       </Form>
       <div className="forum-filter-row">
         <Button

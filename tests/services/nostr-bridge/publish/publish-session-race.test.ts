@@ -6,6 +6,21 @@ import { signForSession } from '@/services/nostr-bridge/publish/publish-sign';
 
 vi.mock('@/services/nostr-bridge/publish/publish-sign', () => ({ signForSession: vi.fn() }));
 
+it('cancels a like when the feed relay selection changes during signer approval', async () => {
+  const session = { pubKeyHex: 'a'.repeat(64), loginMethod: 'nip07' as const, relayUrl: 'wss://group.example.com' };
+  const publisher = new PublishModule({ session: () => session } as BridgeContext, {} as PublishDeps);
+  const publish = vi.spyOn(publisher, 'publishSignedEvent').mockImplementation(async event => event);
+  const template = { kind: 7, content: '+', tags: [['e', 'b'.repeat(64)]], created_at: 1 };
+  vi.mocked(signForSession).mockResolvedValueOnce({ ...template, pubkey: session.pubKeyHex, id: 'id', sig: 'sig' });
+  let current = true;
+  const pending = publisher.publishEvent(template, { quiet: true, extraRelays: ['wss://feed.example'], mode: 'replace',
+    assertCurrent: () => { if (!current) throw new DOMException('Relay selection changed', 'AbortError'); },
+  });
+  current = false;
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(publish).not.toHaveBeenCalled();
+});
+
 it('never forwards a signed channel invite to the relay selected during approval', async () => {
   const session = { pubKeyHex: 'a'.repeat(64), loginMethod: 'nip07' as const, relayUrl: 'wss://first.example.com' };
   const ctx = { session: () => session, relays: () => [session.relayUrl] } as BridgeContext;

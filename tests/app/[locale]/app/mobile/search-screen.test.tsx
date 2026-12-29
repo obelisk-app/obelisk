@@ -28,16 +28,18 @@ vi.mock('@/services/nostr-bridge', async () => {
       searchMessages: (...a: unknown[]) => mockSearchMessages(...a),
     },
     useGroups: () => mockGroups,
-    useRelayPeople: () => [{ pubkey: 'a'.repeat(64), displayName: 'Alice', role: 'member' }],
+    useRelayPeople: () => [{ pubkey: 'a'.repeat(64), displayName: 'Alice', nip05: 'alice@example.org', picture: 'https://img.example/a', role: 'member' }],
     useCurrentRelayUrl: () => 'wss://relay.test',
 
     useConfiguredRelays: () => ['wss://relay.test'],
   });
 });
 
-vi.mock('@/hooks/identity/useNostrUserSearch', () => ({
-  useNostrUserSearch: () => ({ directHit: null, nip05Hit: null, nostrResults: [], loading: false }),
-}));
+const people = vi.hoisted(() => vi.fn((q: string) => ({
+  directHit: null, nip05Hit: null, loading: false,
+  nostrResults: q === 'mar' ? [{ pubkey: 'c'.repeat(64), displayName: 'María', picture: 'https://img.example/m', nip05: 'mar@example.org' }] : [],
+})));
+vi.mock('@/hooks/identity/useNostrUserSearch', () => ({ useNostrUserSearch: people }));
 
 vi.mock('@/services/relay/relay-info', () => ({
   faviconFor: (url: string) => `https://favicon/${url}`,
@@ -91,12 +93,13 @@ const ok = (hits: unknown[]) => ({ hits, partial: false, relayFiltered: true });
 
 function renderScreen(selectGroup = vi.fn()) {
   const back = vi.fn();
+  const openProfile = vi.fn();
   render(
     <LocaleProvider initialLocale="en">
-      <SearchScreen back={back} selectGroup={selectGroup} />
+      <SearchScreen back={back} selectGroup={selectGroup} openProfile={openProfile} />
     </LocaleProvider>,
   );
-  return { back, selectGroup, input: screen.getByLabelText(/Search messages/) };
+  return { back, selectGroup, openProfile, input: screen.getByLabelText(/Search messages/) };
 }
 
 async function type(input: HTMLElement, value: string) {
@@ -107,6 +110,7 @@ async function type(input: HTMLElement, value: string) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   mockSearchMessages.mockReset().mockResolvedValue(ok([]));
+  people.mockClear();
   mockGroups = [g('rly/abc', 'General'), g('rly/btc', 'Bitcoin')];
   useChatStore.getState().reset();
 });
@@ -116,10 +120,33 @@ afterEach(() => {
 });
 
 describe('mobile SearchScreen', () => {
+  it('opens a public profile without exchanging terms between the server and public indexes', async () => {
+    const { input, openProfile } = renderScreen();
+    await type(input, 'project notes');
+    expect(people).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('mobile-search-chip-people'));
+    expect(input).toHaveValue('');
+    mockSearchMessages.mockClear();
+    await type(input, 'mar');
+    expect(people.mock.calls.every(([q]) => q === 'mar')).toBe(true);
+    const row = screen.getByTestId('search-user-row');
+    expect(row).toHaveTextContent('María');
+    expect(row).toHaveTextContent('mar@example.org');
+    expect(row.querySelector('img')).toHaveAttribute('src', 'https://img.example/m');
+    fireEvent.click(row);
+    expect(openProfile).toHaveBeenCalledWith('c'.repeat(64));
+    fireEvent.click(screen.getByTestId('mobile-search-chip-all'));
+    expect(input).toHaveValue('');
+    expect(mockSearchMessages).not.toHaveBeenCalled();
+  });
+
   it('opens relay people from the author chip instead of listing channels', () => {
     renderScreen();
     fireEvent.click(screen.getByTestId('mobile-search-chip-from'));
     expect(screen.getByTestId('mobile-search-person')).toHaveTextContent('Alice');
+    expect(screen.getByTestId('mobile-search-person')).toHaveTextContent('alice@example.org');
+    expect(screen.getByTestId('mobile-search-person').querySelector('img')).toHaveAttribute('src', 'https://img.example/a');
+    expect(people).not.toHaveBeenCalled();
     expect(screen.queryByText('General')).toBeNull();
   });
 

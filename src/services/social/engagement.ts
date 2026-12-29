@@ -1,22 +1,23 @@
 /**
  * Engagement counts (replies / reposts / reactions / zaps) for feed notes.
  *
- * Today's profile feed shows a heart that publishes a kind 7 and then forgets
- * it: `reacted` is local component state, so it resets the moment you
- * navigate away, and no count is ever displayed. Next to Primal or Damus the
- * feed looks inert.
- *
- * `fetchEngagement` from the SDK batches kinds 6/7/9735 for a list of note
- * ids into three parallel subs. We put a `createKeyedObservable` in front so
- * the numbers are shared by every card showing that note and survive
- * remounts, and so a second card doesn't refire the query.
+ * Only the action rows subscribe. The same post in a feed, profile and
+ * thread shares one request and one heart within this account and relay set.
  */
 
-import { createKeyedObservable, fetchEngagement, type Engagement } from '@nostr-wot/data';
-import { KIND_TEXT_NOTE } from '@/constants/nostr/nip-kinds';
+import { createKeyedObservable, parseZapMsats, type Engagement } from '@nostr-wot/data';
+import { KIND_REACTION, KIND_REPOST, KIND_TEXT_NOTE, KIND_ZAP_RECEIPT } from '@/constants/nostr/nip-kinds';
+import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
+import type { NoteScope } from './note-preview';
 import { querySocial } from './pool';
+import { reactionTargetId } from './publish';
 
-export type NoteCounts = Engagement & { replyCount: number };
+export type NoteCounts = Engagement & {
+  replyCount: number;
+  like?: 'pending' | 'sent';
+  /** Undefined until we have a relay batch. Local taps alone cannot fill it. */
+  includesLike?: boolean;
+};
 
 const ZERO_COUNTS: NoteCounts = {
   reactionCount: 0,
@@ -26,51 +27,76 @@ const ZERO_COUNTS: NoteCounts = {
 };
 
 const counts = createKeyedObservable<string, NoteCounts>({
-  equal: (a, b) => a.reactionCount === b.reactionCount
+  equal: (a, b) => a.like === b.like && a.includesLike === b.includesLike && a.reactionCount === b.reactionCount
     && a.repostCount === b.repostCount
     && a.zapTotalSats === b.zapTotalSats
     && a.replyCount === b.replyCount,
 });
 
 const inFlight = new Set<string>();
+let generation = 0;
 
-export function getCounts(noteId: string): NoteCounts {
-  return counts.get(noteId).value ?? ZERO_COUNTS;
+export function getCounts(noteId: string, scope: string): NoteCounts {
+  return counts.get(`${scope}:${noteId}`).value ?? ZERO_COUNTS;
 }
 
-export function subscribeCounts(noteId: string, cb: (value: NoteCounts) => void): () => void {
-  return counts.subscribe(noteId, (slot) => cb(slot.value ?? ZERO_COUNTS));
+export function subscribeCounts(noteId: string, scope: string, notify: () => void): () => void {
+  return counts.subscribe(`${scope}:${noteId}`, notify);
 }
 
-/**
- * Optimistic bump after the local user acts, so the number moves before the
- * relay round-trip. The next real fetch overwrites it.
- */
-export function bumpCounts(noteId: string, delta: Partial<NoteCounts>): void {
-  const current = getCounts(noteId);
-  counts.set(noteId, {
-    reactionCount: current.reactionCount + (delta.reactionCount ?? 0),
-    repostCount: current.repostCount + (delta.repostCount ?? 0),
-    zapTotalSats: current.zapTotalSats + (delta.zapTotalSats ?? 0),
-    replyCount: current.replyCount + (delta.replyCount ?? 0),
-  });
+/** Keep the reader's heart separate from the batch used for ranking. It adds
+ * one to the displayed total, including when a pre-tap read finishes late. */
+export async function likeNote(noteId: string, scope: string, publish: () => Promise<unknown>): Promise<void> {
+  const previous = getCounts(noteId, scope);
+  if (previous.like || previous.includesLike) return;
+  const key = `${scope}:${noteId}`;
+  const token = generation;
+  counts.set(key, { ...previous, like: 'pending' });
+  try {
+    await publish();
+    if (token !== generation) return;
+    counts.set(key, { ...getCounts(noteId, scope), like: 'sent' });
+  } catch (error) {
+    if (token !== generation) return;
+    counts.set(key, { ...getCounts(noteId, scope), like: undefined });
+    throw error;
+  }
 }
 
-/**
- * Reply counts aren't part of `fetchEngagement` (which covers 6/7/9735), so
- * we count kind-1 events that `#e`-reference the notes. One extra filter for
- * the whole batch.
- */
-async function fetchReplyCounts(noteIds: string[]): Promise<Map<string, number>> {
-  const tally = new Map<string, number>();
-  if (noteIds.length === 0) return tally;
-  const events = await querySocial([{ kinds: [KIND_TEXT_NOTE], '#e': noteIds }]);
+export function recordRepost(noteId: string, scope: string): void {
+  const current = getCounts(noteId, scope);
+  counts.set(`${scope}:${noteId}`, { ...current, repostCount: current.repostCount + 1 });
+}
+
+/** Read the same four filters together. The SDK's aggregate alone can't tell
+ * whether a late batch already includes the reader's own reaction. The pool
+ * deduplicates signed event IDs across the selected relays. */
+async function readCounts(noteIds: string[], scope: NoteScope) {
+  const tally = new Map<string, NoteCounts>(noteIds.map(id => [id, { ...ZERO_COUNTS, includesLike: false }]));
+  const filters = [KIND_REACTION, KIND_REPOST, KIND_ZAP_RECEIPT, KIND_TEXT_NOTE]
+    .map(kind => ({ kinds: [kind], '#e': noteIds }));
+  const events = await querySocial(filters, { relays: scope.relays });
   for (const event of events) {
-    for (const tag of event.tags) {
-      if (tag[0] !== 'e' || !tag[1]) continue;
-      // A reply carries both root and reply e-tags; counting each referenced
-      // id once per event keeps a nested reply from inflating its root.
-      if (noteIds.includes(tag[1])) tally.set(tag[1], (tally.get(tag[1]) ?? 0) + 1);
+    if (event.tags.some(tag => tag[0] === 'h')) continue;
+    if (event.kind === KIND_TEXT_NOTE) {
+      for (const id of new Set(event.tags.filter(t => t[0] === 'e').map(t => t[1]))) {
+        const row = tally.get(id);
+        if (row) row.replyCount++;
+      }
+      continue;
+    }
+    const target = event.kind === KIND_REACTION ? reactionTargetId(event) : event.tags.find(t => t[0] === 'e')?.[1];
+    const row = target && tally.get(target);
+    if (!row) continue;
+    if (event.kind === KIND_REACTION && event.content !== '-') {
+      if (event.pubkey === scope.account && (event.content === '+' || event.content === '')) {
+        if (row.includesLike) continue;
+        row.includesLike = true;
+      }
+      row.reactionCount++;
+    } else if (event.kind === KIND_REPOST) row.repostCount++;
+    else if (event.kind === KIND_ZAP_RECEIPT) {
+      row.zapTotalSats += Math.floor(parseZapMsats(event) / 1000);
     }
   }
   return tally;
@@ -80,25 +106,25 @@ async function fetchReplyCounts(noteIds: string[]): Promise<Map<string, number>>
  * Fetch counts for any of `noteIds` not already loaded or in flight.
  * Safe to call on every render of a feed page.
  */
-export async function ensureCounts(noteIds: readonly string[]): Promise<void> {
+export async function ensureCounts(noteIds: readonly string[], scope: NoteScope): Promise<void> {
+  const token = generation;
+  const key = (id: string) => `${scope.key}:${id}`;
   const wanted = [...new Set(noteIds)].filter((id) => {
-    if (inFlight.has(id)) return false;
-    return counts.get(id).value === undefined;
+    if (inFlight.has(key(id))) return false;
+    return counts.get(key(id)).value?.includesLike === undefined;
   });
   if (wanted.length === 0) return;
-  wanted.forEach((id) => inFlight.add(id));
+  wanted.forEach((id) => inFlight.add(key(id)));
   try {
-    const [engagement, replies] = await Promise.all([
-      fetchEngagement(wanted),
-      fetchReplyCounts(wanted),
-    ]);
+    const engagement = await readCounts(wanted, scope);
+    if (token !== generation) return;
     for (const id of wanted) {
-      const base = engagement.get(id);
-      counts.set(id, {
-        reactionCount: base?.reactionCount ?? 0,
-        repostCount: base?.repostCount ?? 0,
-        zapTotalSats: base?.zapTotalSats ?? 0,
-        replyCount: replies.get(id) ?? 0,
+      const base = engagement.get(id)!;
+      const current = getCounts(id, scope.key);
+      counts.set(key(id), {
+        ...base,
+        like: current.like,
+        repostCount: Math.max(current.repostCount, base.repostCount),
       });
     }
   } catch {
@@ -106,12 +132,17 @@ export async function ensureCounts(noteIds: readonly string[]): Promise<void> {
     // feed readable, not blank it. Clear the in-flight marks so a later
     // page or a refresh can retry.
   } finally {
-    wanted.forEach((id) => inFlight.delete(id));
+    if (token === generation) wanted.forEach((id) => inFlight.delete(key(id)));
   }
 }
 
-/** Test helper. */
 export function _resetEngagement(): void {
-  counts._reset();
+  generation++;
   inFlight.clear();
+  counts.clear();
 }
+
+registerRuntimeCache({
+  id: 'social-engagement', category: 'channels', scope: 'account', sensitive: true,
+  invalidate: _resetEngagement,
+});

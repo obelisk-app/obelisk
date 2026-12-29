@@ -147,6 +147,23 @@ describe('landing route', async () => {
     expect(video.compareDocumentPosition(desktopPreview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('shows both conference photos and keeps the technical links after FAQ in a native disclosure', async () => {
+    const { container } = render(<LocaleProvider>{await Page()}</LocaleProvider>);
+    const photos = container.querySelectorAll('#featured article img');
+    expect(photos).toHaveLength(2);
+    expect(photos[0]).toHaveAttribute('alt', expect.stringContaining('LABITCONF'));
+    expect(photos[0]).toHaveAttribute('width', '800');
+    expect(photos[0]).toHaveAttribute('height', '602');
+    expect(photos[1]).toHaveAttribute('alt', '');
+    expect(photos[1].parentElement).toHaveTextContent('Fabricio Acosta');
+    const stack = container.querySelector('#faq + #stack details');
+    expect(stack?.querySelector('summary')).toHaveTextContent('What is Obelisk built with?');
+    expect(stack).not.toHaveAttribute('open');
+    expect(stack?.querySelectorAll('a[target="_blank"]')).toHaveLength(8);
+    expect(stack?.querySelector('a[href="/guides/how-obelisk-works"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('#features .lc-feature svg.feature-art[aria-hidden="true"]')).toHaveLength(6);
+  });
+
   it('shows first-party demo posters without fetching video or starting sound', async () => {
     render(
       <LocaleProvider initialLocale="en">
@@ -172,7 +189,10 @@ describe('landing route', async () => {
     );
 
     const video = screen.getByTestId('landing-demo-video');
+    const original = screen.getByTestId('guide-message').textContent;
     await user.click(within(video).getByRole('button', { name: 'From server to chat' }));
+    expect(screen.getByTestId('guide-message').textContent).not.toEqual(original);
+    expect(screen.getByTestId('guide-message')).toHaveTextContent('Nostr identity');
     expect(video.querySelector('video')).toHaveAttribute('src', '/landing/pocket.mp4');
     expect(video.querySelector('video')).not.toHaveAttribute('autoplay');
   });

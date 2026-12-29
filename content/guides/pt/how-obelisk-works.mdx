@@ -5,7 +5,7 @@ seoTitle: 'Como o Obelisk funciona: um chat sem backend'
 seoDescription: 'O Obelisk não tem backend: assina eventos Nostr com sua chave e os envia a relays NIP-29. O que acontece quando você entra, posta ou entra num grupo.'
 heroComponent: how-obelisk-works
 publishedAt: '2026-04-16'
-updatedAt: '2026-10-06'
+updatedAt: '2026-12-27'
 tags: [architecture, how-it-works, nostr, nip-29]
 ---
 
@@ -70,6 +70,12 @@ Perfis e mensagens diretas não ficam no seu servidor. O app busca sozinho outro
 Os dois são cifrados ponta a ponta: só quem envia e quem recebe têm as chaves para decifrar.
 
 <Clip name="app/profile" caption="Seu nome, foto e capa são um evento de perfil do Nostr que você assina; qualquer app de Nostr consegue ler." />
+
+## O que acontece quando curto uma publicação?
+
+Toque no coração uma vez. Ele fica preenchido na hora e o contador aumenta em um. Se você usa uma extensão ou um aplicativo de assinatura, as permissões dele determinam quando pedir confirmação. Se você recusar a assinatura ou o envio falhar, o coração volta ao estado anterior e você pode tentar de novo.
+
+Curtir é grátis e a curtida é pública. Sua conta assina uma reação do Nostr (NIP-25) com um `+` que identifica a publicação original e o autor. Quem vê a reação pode saber que você curtiu a publicação. Na web e no PWA, o Obelisk envia a reação aos **Relays do feed** que você escolheu nas configurações.
 
 ## E a voz?
 

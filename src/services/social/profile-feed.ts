@@ -1,6 +1,6 @@
 import type { Event as NostrEvent } from 'nostr-tools';
 import { isVideoUrl } from '@/utils/attachments/attachments';
-import { extractUrls, isImageUrl } from '@/utils/message-text/markdown';
+import { extractUrls, isPublicImageUrl } from '@/utils/message-text/markdown';
 
 export type ProfileFeedTab = 'posts' | 'replies' | 'media' | 'articles';
 
@@ -19,7 +19,7 @@ import { KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 export { isReplyNote as isReply };
 
 export function mediaUrls(note: Pick<NostrEvent, 'content'>): string[] {
-  return extractUrls(note.content).filter((url) => isImageUrl(url) || isVideoUrl(url));
+  return extractUrls(note.content).filter((url) => isPublicImageUrl(url) || isVideoUrl(url));
 }
 
 const HASHTAG_PATTERN = /(^|[\s(])#([\p{L}\p{N}_]+)/gu;

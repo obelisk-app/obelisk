@@ -5,6 +5,7 @@ import { hexToNpub } from '@nostr-wot/data';
 import { useNostrUserSearch } from './useNostrUserSearch';
 import { useDismiss } from '@/hooks/common/useDismiss';
 import { mergeUserHits } from '@/utils/identity/user-hits';
+import { rememberSelectedPerson } from '@/services/social/profiles';
 
 /** Shared identity selection; search text never silently selects a name match. */
 export function useNostrUserPicker(value: string, onChange: (value: string) => void, excludedPubkeys: readonly string[], rootRef: RefObject<HTMLDivElement | null>) {
@@ -33,6 +34,7 @@ export function useNostrUserPicker(value: string, onChange: (value: string) => v
       setOpen(false);
     } else if (results.length && event.key === 'Enter') {
       event.preventDefault();
+      rememberSelectedPerson(results[selected]);
       pick(results[selected].pubkey);
     } else if (results.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();

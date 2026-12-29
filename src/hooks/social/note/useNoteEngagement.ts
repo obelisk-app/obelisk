@@ -1,27 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
 import {
   getCounts,
   subscribeCounts,
-  bumpCounts,
+  likeNote,
+  recordRepost,
   type NoteCounts,
 } from '@/services/social/engagement';
 import { publishReaction, publishRepost } from '@/services/social/publish';
-import { usePreferences } from '@/hooks/preferences/usePreferences';
+import type { NoteScope } from '@/services/social/note-preview';
 import { noteShareUrl } from '@/services/social/note-links';
 import { useToastStore } from '@/store/feedback/toast';
 
 /**
- * The live counts under one note and the three actions that move them:
- * react, repost, share. `busy` is shared between react and repost so a
- * double tap cannot publish both at once.
+ * The action row owns feedback. A pending like leaves every other action alone.
  */
 export interface NoteEngagement {
   counts: NoteCounts;
-  busy: boolean;
+  reposting: boolean;
   reacted: boolean;
   reposted: boolean;
   share: () => Promise<void>;
@@ -29,19 +28,19 @@ export interface NoteEngagement {
   repost: () => Promise<void>;
 }
 
-export function useNoteEngagement(note: NostrEvent, myPubkey: string | null): NoteEngagement {
+export function useNoteEngagement(note: NostrEvent, context: NoteScope): NoteEngagement {
   const t = useTranslations();
-  const relays = usePreferences().socialRelays;
-  const [counts, setCounts] = useState<NoteCounts>(() => getCounts(note.id));
-  const [busy, setBusy] = useState(false);
-  // A public card stays mounted across sign-in and logout. Its counts are
-  // public, but the pressed buttons belong to the reader who acted.
-  const [reactedBy, setReactedBy] = useState<string | null>(null);
-  const [repostedBy, setRepostedBy] = useState<string | null>(null);
-  const reacted = !!myPubkey && reactedBy === myPubkey;
-  const reposted = !!myPubkey && repostedBy === myPubkey;
-
-  useEffect(() => subscribeCounts(note.id, setCounts), [note.id]);
+  const { key: scope, relays, account: myPubkey } = context;
+  const read = useCallback(() => getCounts(note.id, scope), [note.id, scope]);
+  const counts = useSyncExternalStore(
+    useCallback(notify => subscribeCounts(note.id, scope, notify), [note.id, scope]), read, read,
+  );
+  const [sendingRepost, setSendingRepost] = useState<string | null>(null);
+  const [repostedKey, setRepostedKey] = useState<string | null>(null);
+  const key = `${scope}:${note.id}`;
+  const reacted = !!myPubkey && !!(counts.like || counts.includesLike);
+  const reposted = !!myPubkey && repostedKey === key;
+  const reposting = !!myPubkey && sendingRepost === key;
 
   // Native share sheet where available, clipboard otherwise: both end with
   // an Obelisk URL, never a third-party viewer.
@@ -57,34 +56,31 @@ export function useNoteEngagement(note: NostrEvent, myPubkey: string | null): No
   };
 
   const react = async () => {
-    if (!myPubkey || busy || reacted) return;
-    setBusy(true);
+    if (!myPubkey || reacted) return;
     try {
-      // "+": NIP-25 says an emoji is explicitly NOT a like, so a heart
-      // would undercount this note in every other client.
-      await publishReaction(note);
-      setReactedBy(myPubkey);
-      bumpCounts(note.id, { reactionCount: 1 });
-    } catch {
+      await likeNote(note.id, scope, () => publishReaction(note, { scope: context }));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       useToastStore.getState().pushToast({ title: t('social.actionFailed'), body: '' });
-    } finally {
-      setBusy(false);
     }
   };
 
   const repost = async () => {
-    if (!myPubkey || busy || reposted) return;
-    setBusy(true);
+    if (!myPubkey || reposting || reposted) return;
+    setSendingRepost(key);
     try {
       await publishRepost(note);
-      setRepostedBy(myPubkey);
-      bumpCounts(note.id, { repostCount: 1 });
+      setRepostedKey(key);
+      recordRepost(note.id, scope);
     } catch {
       useToastStore.getState().pushToast({ title: t('social.actionFailed'), body: '' });
     } finally {
-      setBusy(false);
+      setSendingRepost(current => current === key ? null : current);
     }
   };
 
-  return { counts, busy: !!myPubkey && busy, reacted, reposted, share, react, repost };
+  return {
+    counts: reacted && !counts.includesLike ? { ...counts, reactionCount: counts.reactionCount + 1 } : counts,
+    reposting, reacted, reposted, share, react, repost,
+  };
 }

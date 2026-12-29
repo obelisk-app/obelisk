@@ -1,5 +1,5 @@
-import { fetchPage } from '@/services/social/feed-source';
 import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
+import { fetchPage } from '@/services/social/feed-source';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 
@@ -47,6 +47,15 @@ describe('loadProfileFeed - outbox model', () => {
     expect(await fetchPage({ kind: 'profile', pubkey: AUTHOR }, MINE, undefined, 'all', read)).toEqual(rows);
     expect(read.onPartial).toHaveBeenCalledExactlyOnceWith([THEIRS[0]], []);
     expect(mocks.querySocial).toHaveBeenCalledTimes(2);
+  });
+
+  it('finds a root post after an initial page of replies and a repeated last second', async () => {
+    mocks.relaysForAuthor.mockResolvedValue(MINE);
+    const reply = note('reply', { tags: [['e', 'b'.repeat(64), '', 'reply']] });
+    mocks.querySocial.mockResolvedValueOnce([reply]).mockResolvedValueOnce([reply]).mockResolvedValueOnce([note('root', { created_at: 99 })]);
+    const rows = await fetchPage({ kind: 'profile', pubkey: AUTHOR }, MINE);
+    expect(rows.map(n => n.id)).toEqual(['reply', 'root']);
+    expect(mocks.querySocial.mock.calls.map(([filters]) => filters[0].until)).toEqual([undefined, 100, 99]);
   });
 
   it('does not open a profile author’s local sockets on the visitor’s machine', async () => {

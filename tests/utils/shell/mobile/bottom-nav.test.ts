@@ -44,8 +44,19 @@ describe('badgeLabel', () => {
 });
 
 describe('shouldHideMobileBottomNav', () => {
+  it.each(['compose-dm', 'dms-list', 'search', 'feed'] as const)('restores the bar on %s when the keyboard closes', screen => {
+    expect(shouldHideMobileBottomNav(screen, 0)).toBe(false);
+    expect(shouldHideMobileBottomNav(screen, 286)).toBe(true);
+    expect(shouldHideMobileBottomNav(screen, 0)).toBe(false);
+  });
+
+  it('highlights the tab the search came from', () => {
+    expect(activeTabFor({ ...initialNav, screen: 'compose-dm' })).toBe('dms-list');
+    expect(activeTabFor({ ...initialNav, screen: 'search', parentScreen: 'server' })).toBe('server');
+  });
+
   it('hides on the full-viewport screens and while the keyboard is open', () => {
-    expect(shouldHideMobileBottomNav('compose-dm', 0)).toBe(true);
+    expect(shouldHideMobileBottomNav('profile-view', 0)).toBe(true);
     expect(shouldHideMobileBottomNav('profile-edit', 0)).toBe(true);
     expect(shouldHideMobileBottomNav('server', 1)).toBe(true);
     expect(shouldHideMobileBottomNav('channel', 0)).toBe(false);

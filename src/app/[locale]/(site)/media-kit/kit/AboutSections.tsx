@@ -1,3 +1,4 @@
+import CreatorLink from '@/components/marketing/site/CreatorLink';
 import Link from '@/components/ui/navigation/Link';
 import Card from '@/components/ui/layout/Card';
 import Image from 'next/image';
@@ -31,6 +32,9 @@ export function AboutSections() {
             </Card>
           ))}
         </div>
+        <Text as="p" variant="muted" className="mt-4">
+          {t.rich('mediaKit.creatorCredit', { creator: () => <CreatorLink page="project" /> })}
+        </Text>
       </Section>
 
       {/* Logos */}

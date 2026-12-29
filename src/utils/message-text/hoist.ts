@@ -4,7 +4,7 @@
  * finder is pure; `useMessageBody` memoises them and strips what they found
  * from the markdown body.
  */
-import { isImageUrl, extractYouTubeId, extractUrls, markdownProse, mapMarkdownProse } from '@/utils/message-text/markdown';
+import { isPublicImageUrl, extractYouTubeId, extractUrls, markdownProse, mapMarkdownProse } from '@/utils/message-text/markdown';
 import { isVideoUrl, isAudioUrl } from '@/utils/attachments/attachments';
 import { isSameOriginMediaUrl } from '@/utils/url/same-origin';
 import { INVOICE_REGEX } from '@/constants/wallet/bolt11';
@@ -32,7 +32,7 @@ export interface WelcomeBannerMatch {
  */
 export function hoistUrls(content: string, hasVoiceNote: boolean): HoistedUrls {
   const urls = hasVoiceNote ? [] : extractUrls(markdownProse(content));
-  const images = urls.filter(isImageUrl);
+  const images = urls.filter(isPublicImageUrl);
   const videos = urls.filter(isVideoUrl);
   const audio = urls.filter(isAudioUrl);
   const youtube = urls.filter((u) => !!extractYouTubeId(u));

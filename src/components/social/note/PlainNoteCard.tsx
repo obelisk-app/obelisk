@@ -4,6 +4,7 @@ import Button from '@/components/ui/buttons/Button';
 import { useTranslations } from 'next-intl';
 import { usePlainNoteCard } from '@/hooks/social/note/usePlainNoteCard';
 import NoteHeader from './NoteHeader';
+import ReplyLine from './ReplyLine';
 import NoteBody from './NoteBody';
 import NoteActionRow from './NoteActionRow';
 import type { NoteCardProps } from '../../../utils/social/note-card';
@@ -13,6 +14,8 @@ export default function PlainNoteCard({
   note,
   onOpenProfile,
   onOpenNote,
+  onOpenReference,
+  visibleParentId,
   onReply,
   onQuote,
   onZap,
@@ -38,17 +41,23 @@ export default function PlainNoteCard({
       data-testid="note-card"
       data-kind={note.kind}
     >
+      {vm.replyParent && vm.replyParent.id !== visibleParentId && !vm.hidden && (
+        <ReplyLine
+          parent={vm.replyParent}
+          onOpenNote={onOpenReference ?? vm.openNote}
+          onOpenProfile={onOpenProfile}
+        />
+      )}
       <NoteHeader
         note={note}
         meta={vm.meta}
         displayName={vm.displayName}
         mode={vm.mode}
-        replyParent={vm.replyParent}
         quoted={quoted}
         isFollowed={vm.isFollowed}
         isMine={vm.isMine}
         onOpenProfile={onOpenProfile}
-        onOpenNote={onOpenNote}
+        onOpenNote={vm.openNote}
       />
 
       {vm.hidden ? (
@@ -69,7 +78,7 @@ export default function PlainNoteCard({
           mode={vm.mode}
           imetaCount={vm.imetaCount}
           onOpenProfile={onOpenProfile}
-          onOpenNote={onOpenNote}
+          onOpenNote={onOpenReference ?? vm.openNote}
           onOpenArticle={onOpenArticle}
           onOpenTag={onOpenTag}
         />
@@ -78,9 +87,8 @@ export default function PlainNoteCard({
       {!quoted && (
         <NoteActionRow
           note={note}
-          canInteract={vm.canInteract}
-          engagement={vm.engagement}
-          onOpenNote={onOpenNote}
+          scope={vm.scope}
+          onOpenNote={vm.openNote}
           onReply={onReply}
           onQuote={onQuote}
           onZap={onZap}

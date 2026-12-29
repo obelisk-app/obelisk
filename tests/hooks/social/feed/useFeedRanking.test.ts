@@ -37,7 +37,7 @@ const note = (id: string, pubkey: string, created_at: number): NostrEvent => ({
 describe('useRankedFeed', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
-    useModerationStore.setState({ mutedPubkeys: [], blockedPubkeys: [] });
+    act(() => useModerationStore.setState({ mutedPubkeys: [], blockedPubkeys: [] }));
     vi.useRealTimers();
   });
 

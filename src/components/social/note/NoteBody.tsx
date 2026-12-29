@@ -36,7 +36,7 @@ export default function NoteBody({
   const vm = useNoteBody({ note, mode });
 
   if (mode === 'article') {
-    return <ArticleCard note={note} onOpen={() => onOpenArticle?.(note)} />;
+    return <ArticleCard note={note} onOpen={onOpenArticle ? () => onOpenArticle(note) : () => onOpenNote?.(note.id)} />;
   }
 
   if (mode === 'highlight') {
@@ -113,6 +113,7 @@ export default function NoteBody({
       <div className={`note-media ${vm.clamped ? 'note-clamp' : ''}`} data-testid={vm.clamped ? 'note-clamped' : undefined}>
         <NoteContent
           content={note.content}
+          tags={note.tags}
           noteId={note.id}
           onOpenProfile={onOpenProfile}
           onOpenNote={onOpenNote}

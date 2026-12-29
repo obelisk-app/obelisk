@@ -1,5 +1,24 @@
 import type { JsGroup } from '@/services/nostr-bridge';
 
+/** Recovered legacy rows are readable, but cannot create a third level. */
+export function isPublicationRoot(group?: JsGroup | null): boolean {
+  return group?.kind === 'forum' && !group.parent;
+}
+
+/** Changing a type must also leave the existing children in valid positions. */
+export function allowsChannelKind(groups: readonly JsGroup[], group: Pick<JsGroup, 'id' | 'parent' | 'kind'>, kind: JsGroup['kind']) {
+  if (kind === group.kind) return true;
+  if (group.parent) {
+    const parent = groups.find(g => g.id === group.parent);
+    if (!parent || kind === 'forum') return false;
+    return parent.kind !== 'forum' || (isPublicationRoot(parent) && kind === 'text' && !groups.some(g => g.parent === group.id));
+  }
+  if (kind !== 'forum') return true;
+  const children = groups.filter(g => g.parent === group.id);
+  const ids = new Set(children.map(g => g.id));
+  return children.every(g => g.kind === 'text') && !groups.some(g => g.parent && ids.has(g.parent));
+}
+
 /** Navigation projection of relay metadata. Publications are roots and their rows are leaves. */
 export function channelHierarchy(groups: ReadonlyArray<JsGroup>) {
   const byId = new Map(groups.map((group) => [group.id, group]));

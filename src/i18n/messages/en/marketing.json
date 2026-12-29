@@ -262,17 +262,18 @@
     "phaseLabel": "Phase {n}"
   },
   "stack": {
-    "heading": "Tech stack",
-    "subtitle": "Modern, open-source, no proprietary backend.",
+    "heading": "What is Obelisk built with?",
+    "subtitle": "Nostr protocols, Lightning and open-source tools.",
+    "guide": "Read the guide: how Obelisk works",
     "item": {
-      "nextjs": "React framework (frontend only)",
-      "nostrTools": "SimplePool, signing, encryption",
+      "nextjs": "Web interface built with React",
+      "nostrTools": "Nostr event signing and encryption",
       "nip29": "Relay-managed groups",
-      "nip17": "Gift-wrapped DMs",
-      "nostrWot": "Profiles, WoT, gift wrap, post-quantum",
+      "nip17": "Private messages in encrypted envelopes",
+      "nostrWot": "Profiles, Web of Trust and post-quantum encryption",
       "zaps": "Lightning zaps over NWC or WebLN",
-      "zustand": "Client state",
-      "tailwind": "Styling"
+      "zustand": "App state in the browser",
+      "tailwind": "Interface layout and styling"
     }
   },
   "cta": {
@@ -316,7 +317,20 @@
       "night": "A night in the Plaza",
       "pocket": "From server to chat",
       "duo": "Mate and Alfajor live",
-      "play": "Play with music"
+      "play": "Play with music",
+      "ask": "Ask AI",
+      "chatgpt": "ChatGPT",
+      "claude": "Claude",
+      "copy": "Copy message",
+      "copyFailed": "Couldn't copy. Select the message below and copy it manually.",
+      "preview": "View message and guides",
+      "paste": "If the chat opens without the question, copy this message and paste it there.",
+      "questions": {
+        "night": "How do I join an Obelisk community and send my first message?",
+        "pocket": "How do I switch servers on my phone and keep my Nostr identity?",
+        "duo": "How do I start a video call in Obelisk, and who can join?"
+      },
+      "instructions": "Walk me through it in English with an example. Use these Obelisk guides and cite your sources. If you can't read them, let me know. Finish with a question to keep the conversation going."
     },
     "preview": {
       "heading": "One identity, two screens",
@@ -354,7 +368,8 @@
       "date": "Saturday, October 31",
       "time": "14:50 – 15:10 (ART) · 20 min",
       "abstract": "What if we could build digital communities without relying on big platforms? Obelisk is a free, open-source, decentralized app built on Nostr that brings together chats, calls, games and Bitcoin payments. Discover a new way to connect, share and build communities without intermediaries.",
-      "speaker": "Speaker"
+      "speaker": "Speaker",
+      "photoAlt": "Fabricio Acosta presenting Obelisk at LABITCONF 2026 beside a screen showing the community."
     },
     "hero": {
       "desktopVideoAlt": "Five friends plan a radio show in the Plaza channel on Obelisk desktop.",

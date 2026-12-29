@@ -53,9 +53,9 @@ vi.mock('@/services/social/pool', () => ({
 
 vi.mock('@/services/social/engagement', () => ({
   ensureCounts: socialMocks.ensureCounts,
-  getCounts: () => ({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
+  getCounts: vi.fn().mockReturnValue({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
   subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
+  recordRepost: vi.fn(),
   ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 
@@ -178,6 +178,20 @@ describe('NostrProfile', () => {
     fireEvent.click(screen.getByText('River'));
     await waitFor(() => expect(onOpenProfile).toHaveBeenCalledWith(other));
     expect(screen.queryByTestId('profile-connections')).toBeNull();
+  });
+
+  it('opens offline without starting post or count reads and resumes both on reconnect', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      renderProfile({ mainView: true, mobile: true });
+      expect(screen.getByTestId('profile-counts')).toHaveAttribute('aria-busy', 'false');
+      expect(socialMocks.loadProfileFeed).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/profile-counts'), expect.anything());
+      online.mockReturnValue(true);
+      fireEvent(window, new Event('online'));
+      await screen.findByText('184');
+      expect(socialMocks.loadProfileFeed).toHaveBeenCalledTimes(1);
+    } finally { online.mockRestore(); }
   });
 
   it('keeps the compact preview free of counts and social graph requests', async () => {

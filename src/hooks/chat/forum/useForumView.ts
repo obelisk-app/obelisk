@@ -1,10 +1,11 @@
 'use client';
 
-import { channelHierarchy } from '@/utils/chat/channel/channel-hierarchy';
+import { channelHierarchy, isPublicationRoot } from '@/utils/chat/channel/channel-hierarchy';
 import { useMemo, useState } from 'react';
 import {
   useGroupMetadataEose,
   useGroups,
+  useVisitor,
   useMessagesByGroup,
   type JsForumTag,
 } from '@/services/nostr-bridge';
@@ -35,6 +36,8 @@ export function useForumView(groupId: string, onSelectThread: (childGroupId: str
   const { childrenByParent } = useMemo(() => channelHierarchy(groups), [groups]);
   const childIds = childrenByParent[groupId] ?? NO_CHILDREN;
   const forum = useMemo(() => groups.find((g) => g.id === groupId) ?? null, [groups, groupId]);
+  const visitor = useVisitor();
+  const canCreate = !visitor && isPublicationRoot(forum);
   const forumTags: ReadonlyArray<JsForumTag> = forum?.forumTags ?? [];
   const childGroups = useMemo(() => resolveChildGroups(childIds, groups), [childIds, groups]);
 
@@ -52,6 +55,7 @@ export function useForumView(groupId: string, onSelectThread: (childGroupId: str
   const [filtersForum, setFiltersForum] = useState(groupId);
   if (filtersForum !== groupId) {
     setFiltersForum(groupId);
+    setShowNewThread(false);
     setSearchQuery('');
     setSelectedTagIds([]);
   }
@@ -64,6 +68,7 @@ export function useForumView(groupId: string, onSelectThread: (childGroupId: str
   const exactMatch = useMemo(() => hasExactThreadMatch(childGroups, searchQuery), [childGroups, searchQuery]);
 
   const openNewThread = (initialTitle: string) => {
+    if (!canCreate) return;
     setPrefillTitle(initialTitle);
     setShowNewThread(true);
   };
@@ -102,7 +107,8 @@ export function useForumView(groupId: string, onSelectThread: (childGroupId: str
       clear: () => setSelectedTagIds([]),
     },
     composer: {
-      open: showNewThread,
+      canCreate,
+      open: canCreate && showNewThread,
       prefillTitle,
       /** Takes no arguments, so it can be handed straight to an onClick. */
       openBlank: () => openNewThread(''),

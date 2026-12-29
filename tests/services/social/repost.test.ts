@@ -1,10 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { inspectRuntimeCaches, invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { finalizeEvent, getPublicKey } from 'nostr-tools/pure';
 
-const data = vi.hoisted(() => ({ fetchNote: vi.fn() }));
-vi.mock('@nostr-wot/data', () => ({ fetchNote: data.fetchNote }));
 
 import {
   dedupeReposts,
@@ -122,6 +120,29 @@ describe('embeddedRepostEvent', () => {
     expect(embeddedRepostEvent(wrapper)?.id).toBe(original.id);
   });
 
+  it('distinguishes absent tags from malformed or unsupported targets', () => {
+    const original = signedNote();
+    for (const tag of [['a', `0:${original.pubkey}:`], ['e', ''], ['k', '1x']]) {
+      expect(embeddedRepostEvent(repostOf(original, { kind: 16, tags: [tag] }))).toBeNull();
+    }
+  });
+
+  it('does not follow a signed wrapper that belongs to a room or mail stream', () => {
+    for (const kind of [4, 16]) {
+      const inner = finalizeEvent({ kind, created_at: 1, content: 'hidden', tags: kind === 16 ? [['h', 'room']] : [] }, AUTHOR_SK);
+      const wrapper = repostOf(inner, { kind: 16, tags: [['e', inner.id], ['k', String(kind)]] });
+      expect(embeddedRepostEvent(wrapper)).toBeNull();
+    }
+  });
+
+  it('matches the full article coordinate when the generic repost has no event id', () => {
+    const article = finalizeEvent({ kind: 30023, created_at: 1, tags: [['d', 'at:sea']], content: 'Waves' }, AUTHOR_SK);
+    const wrapper = repostOf(article, { kind: 16, tags: [['a', `30023:${article.pubkey}:at:sea`], ['k', '30023']] });
+    expect(embeddedRepostEvent(wrapper)?.id).toBe(article.id);
+    expect(embeddedRepostEvent({ ...wrapper, tags: [['a', `30023:${article.pubkey}:at`]] })).toBeNull();
+    expect(embeddedRepostEvent({ ...wrapper, tags: [...wrapper.tags, ['e', 'a'.repeat(64)]] })).toBeNull();
+  });
+
   describe('forgeries', () => {
     // The point of the change. Before it, any JSON with string `id` and
     // `pubkey` rendered as a full note card attributed to that pubkey.
@@ -204,36 +225,34 @@ describe('embeddedRepostEvent', () => {
 });
 
 describe('resolveRepost', () => {
-  beforeEach(() => {
-    data.fetchNote.mockReset();
-  });
-
-  it('returns the verified embed without touching the network', async () => {
+  it('returns the verified embed without a fallback', () => {
     const original = signedNote();
-    const result = await resolveRepost(repostOf(original));
+    const result = resolveRepost(repostOf(original));
     expect(result?.id).toBe(original.id);
-    expect(data.fetchNote).not.toHaveBeenCalled();
   });
 
-  it('falls through to the pool-verified fetch when the embed is forged', async () => {
+  it('uses only a matching pool result when the embed is forged', () => {
     // The failure mode: not a blank, not a "could not verify" card under
     // the forged name: the note the e tag names, fetched through the pool.
     const real = signedNote('what the author actually wrote');
     const forged = asWire({ ...real, content: 'what the attacker wants you to read' });
-    data.fetchNote.mockResolvedValue({
-      id: real.id,
-      pubkey: real.pubkey,
-      content: real.content,
-      createdAt: real.created_at,
-      tags: real.tags,
-    });
-    const result = await resolveRepost(repostOf(forged, { tags: [['e', real.id]] }));
-    expect(data.fetchNote).toHaveBeenCalledWith(real.id, undefined);
+    const wrapper = repostOf(forged, { tags: [['e', real.id]] });
+    expect(resolveRepost(wrapper, signedNote('another id'))).toBeNull();
+    const result = resolveRepost(wrapper, real);
+    expect(result?.sig).toBe(real.sig);
     expect(result?.content).toBe('what the author actually wrote');
   });
 });
 
 describe('groupReposts', () => {
+  it('uses a signed copy from a duplicate wrapper when the first one is empty', () => {
+    const original = signedNote();
+    const withCopy = repostOf(original);
+    const empty = { ...withCopy, content: '', pubkey: getPublicKey(ATTACKER_SK) };
+    const { notes, repostersByTarget } = groupReposts([empty, withCopy]);
+    expect(notes).toEqual([withCopy]);
+    expect(repostersByTarget.get(original.id)).toEqual([empty.pubkey, withCopy.pubkey]);
+  });
   it('keeps every reposter of the same note, not just the first', () => {
     // The old dedupe discarded duplicates outright, so the count (the whole
     // signal a repost carries) was lost.

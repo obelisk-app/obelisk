@@ -92,6 +92,24 @@ describe('session operation ownership', () => {
     expect(bridge.isRestoringSession.get()).toBe(false);
   });
 
+  it.each(['global', 'profile', 'following'] as const)('restores the verified account offline with only its %s feed saved', async kind => {
+    const { bridge, connect } = await prepare();
+    connect.mockRejectedValueOnce(new Error('offline'));
+    const me = 'a'.repeat(64);
+    const { getPreferences } = await import('@/services/preferences/preferences');
+    const { cacheIdFor } = await import('@/services/social/feed-source');
+    const { writeFeedCache, flushFeedCacheWrites } = await import('@/services/social/cache');
+    const id = cacheIdFor({ kind, authors: [me], pubkey: me }, 'all', me);
+    writeFeedCache(getPreferences().socialRelays, id, [{ id: 'b'.repeat(64), pubkey: me, kind: 1, tags: [], created_at: 3, content: 'saved', sig: '' }]);
+    flushFeedCacheWrites();
+    localStorage.setItem('obelisk-dex/session', JSON.stringify({ v: 2, pubKeyHex: me, loginMethod: 'nip07', relayUrl: 'wss://relay.example.com' }));
+    await bridge.initialize();
+    expect(bridge.isRestoringSession.get()).toBe(false);
+    expect(bridge.isLoggedIn.get()).toBe(true);
+    expect(bridge.myPubkey.get()).toBe(me);
+    await bridge.logout();
+  });
+
   it('does not leave corrupt storage behind a permanent restoring gate', async () => {
     const { bridge } = await prepare();
     localStorage.setItem('obelisk-dex/session', '{}');

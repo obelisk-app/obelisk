@@ -116,6 +116,8 @@
     "placeholder": "Buscar en el servidor",
     "all": "Todo",
     "author": "Autor",
+    "publicPeople": "Personas en Nostr",
+    "peopleHelp": "Buscá perfiles públicos de Nostr por nombre, dirección o npub. Si escribís una dirección completa, también se consulta su dominio.",
     "mentionsMe": "Me menciona",
     "images": "Imágenes",
     "channelsHelp": "Escribí para filtrar canales.",

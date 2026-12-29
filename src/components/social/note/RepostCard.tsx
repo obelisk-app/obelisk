@@ -5,12 +5,12 @@
  * they reposted.
  *
  * The embedded note is only rendered after `embeddedRepostEvent` has checked
- * its signature and its id against the wrapper's `e` tag. Anything else
- * (an empty repost, or a forged blob) gets a button that opens the real
- * note by id instead.
+ * its signature and its id against the wrapper's `e` tag. Otherwise we
+ * resolve the original in place before enabling the thread.
  */
 
-import Button from '@/components/ui/buttons/Button';
+import TextButton from '@/components/ui/buttons/TextButton';
+import Skeleton from '@/components/ui/animations/Skeleton';
 import { useTranslations } from 'next-intl';
 import { useRepostCard } from '@/hooks/social/note/useRepostCard';
 import PlainNoteCard from './PlainNoteCard';
@@ -20,7 +20,7 @@ import { RepostIcon } from '@/assets/icons';
 
 export default function RepostCard(props: NoteCardProps) {
   const t = useTranslations();
-  const { inner, everyone, openReposted, openTarget } = useRepostCard(props);
+  const { inner, everyone, openReposted, loading, retry } = useRepostCard(props);
 
   return (
     <article
@@ -52,19 +52,16 @@ export default function RepostCard(props: NoteCardProps) {
         // replying or liking from a repost targets the note that was
         // reposted, which is what the reader means by those buttons.
         <PlainNoteCard {...props} note={inner} nested />
+      ) : loading ? (
+        <div className="space-y-2 py-2" data-testid="repost-loading" aria-busy="true">
+          <Skeleton className="h-4 w-1/3 rounded" />
+          <Skeleton className="h-4 w-4/5 rounded" />
+        </div>
       ) : (
-        // Empty-content repost, or an embed that failed verification: the
-        // target has to be fetched. Rather than block the row, link out to
-        // what we know; the thread view fetches by id through the pool,
-        // which verifies it.
-        <Button
-          variant="bare"
-          type="button"
-          className="w-full rounded-xl border border-lc-border bg-lc-dark p-3 text-left text-xs text-lc-muted"
-          onClick={openTarget}
-        >
-          {t('social.openRepostedNote')}
-        </Button>
+        <div data-testid="repost-unavailable" className="flex min-h-11 items-center justify-between gap-3 text-sm text-lc-muted">
+          {t('social.postUnavailable')}
+          {retry && <TextButton className="min-h-11" onClick={retry}>{t('common.retry')}</TextButton>}
+        </div>
       )}
     </article>
   );

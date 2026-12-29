@@ -19,6 +19,8 @@ import type { LoginDeps } from './login';
 import type { SessionPersistence } from './persistence';
 import { installSessionIdentity } from './identity';
 import { readExtensionPubkey } from './extension-identity';
+import { hasSavedFeed } from '../cache/seed';
+import { getPreferences } from '@/services/preferences/preferences';
 
 export interface RestoreDeps extends Pick<LoginDeps, 'connect' | 'restoreConfiguredRelays' | 'ensureRelayInList'> {
   /** The record on disk: opens the sealed secrets, migrates a plaintext record, writes it back. */
@@ -105,6 +107,7 @@ export async function restoreSession(t: LifecycleTargets, deps: RestoreDeps): Pr
     // state instantly while the live REQs catch up. Stale-while-revalidate:
     // arriving relay events overwrite via each module's newest-wins ingest.
     const hasRenderableCache = t.seedCacheForRelay(parsed.relayUrl);
+    t.lists.seedContactListCache(parsed.pubKeyHex);
     // For NIP-46 (bunker) sessions: pre-warm the BunkerSigner so the first
     // NIP-42 AUTH challenge from the relay doesn't trigger a cold
     // BunkerSigner.fromBunker + first RPC round-trip from inside
@@ -141,7 +144,7 @@ export async function restoreSession(t: LifecycleTargets, deps: RestoreDeps): Pr
       // otherwise leave the app behind useIsRehydrating so a cache-free
       // user never sees an empty chat shell as the "successful" first paint.
       if (!isCurrent()) return;
-      if (hasRenderableCache) {
+      if (hasRenderableCache || hasSavedFeed(parsed.pubKeyHex, getPreferences().socialRelays)) {
         state.myPubkey.set(parsed.pubKeyHex);
         state.myLoginMethod.set(parsed.loginMethod);
         state.isLoggedIn.set(true);

@@ -285,7 +285,8 @@
     "changeAvatar": "Change profile picture",
     "notImage": "That file isn't an image.",
     "tooLarge": "Images must be under 10 MB.",
-    "fileSelected": "File selected, saves on publish"
+    "fileSelected": "File selected, saves on publish",
+    "imageHosts": "Saving uploads your images publicly. If a server fails, we try the next one: {hosts}. Each server needs a separate signature."
   },
   "moderation": {
     "title": "Muted & blocked",

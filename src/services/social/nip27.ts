@@ -14,6 +14,8 @@
  */
 
 import { nip19 } from 'nostr-tools';
+import { findReplyParentId } from '@nostr-wot/data';
+import { KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 
 /**
  * A bech32 entity, with the `nostr:` scheme optional.
@@ -104,6 +106,35 @@ export function tokenizeContent(content: string): ContentToken[] {
     lastIndex = index + match[0].length;
   }
   if (lastIndex < content.length) tokens.push({ kind: 'text', value: content.slice(lastIndex) });
+  return tokens;
+}
+
+/** A note may carry the same reference as a reply, a q tag and an inline
+ * URI. The reply context owns the parent; each other quote gets one card. */
+export function noteContentTokens(content: string, tags?: string[][], self?: string): ContentToken[] {
+  const seen = new Set([self, tags && findReplyParentId(tags)]);
+  const tokens = tokenizeContent(content).filter(token => {
+    if (token.kind !== 'ref' || token.ref.type === 'pubkey') return true;
+    const ref = token.ref;
+    const id = ref.type === 'event' ? ref.id : `${ref.kind}:${ref.pubkey}:${ref.identifier}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  if (!tags?.length) return tokens;
+  let added = 0;
+  for (const [name, id] of tags) {
+    if (name !== 'q' || !id || seen.has(id)) continue;
+    if (/^[a-f0-9]{64}$/.test(id)) {
+      tokens.push({ kind: 'ref', ref: { type: 'event', id, author: null, relays: [], raw: id } });
+    } else {
+      const [kind, pubkey, ...parts] = id.split(':');
+      if (kind !== String(KIND_LONG_FORM) || !/^[a-f0-9]{64}$/.test(pubkey) || !parts.length) continue;
+      tokens.push({ kind: 'ref', ref: { type: 'address', kind: KIND_LONG_FORM, pubkey, identifier: parts.join(':'), raw: id } });
+    }
+    seen.add(id);
+    if (++added === 3) break;
+  }
   return tokens;
 }
 

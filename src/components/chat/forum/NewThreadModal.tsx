@@ -1,11 +1,9 @@
 'use client';
 
 import { type JsForumTag } from '@/services/nostr-bridge';
-import { useMyPubkey, useSignerReady } from '@/hooks/session/useSession';
-import { newThreadForm } from '@/services/chat/forum/new-thread-form';
+import { useNewThreadForm } from '@/hooks/chat/forum/useNewThreadForm';
 import { threadTagChoice, toggleThreadTag } from '@/utils/chat/forum/forum-tags';
 import { useTranslations } from 'next-intl';
-import { useForm } from '@/hooks/common/useForm';
 import { MAX_THREAD_TAGS } from '@/constants/chat/forum';
 import { NewThreadTagChip } from './NewThreadTagChip';
 import Form from '@/components/ui/forms/Form';
@@ -39,11 +37,9 @@ export function NewThreadModal({
   onCreated: (childId: string) => void;
 }) {
   const t = useTranslations();
-  const signerReady = useSignerReady();
-  const myPubkey = useMyPubkey();
-  const form = useForm(newThreadForm({
-    forumGroupId, access: { isPublic, isHidden, isRestricted, isOpen }, initialTitle, signerReady, myPubkey, onCreated,
-  }));
+  const form = useNewThreadForm({
+    forumGroupId, access: { isPublic, isHidden, isRestricted, isOpen }, initialTitle, onCreated,
+  });
   const { tagIds } = form.values;
 
   return (

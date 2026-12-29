@@ -467,6 +467,7 @@
       "aboutOptional": "Sobre mí (opcional)",
       "suggestName": "Sugerir otro nombre",
       "chooseImage": "Elegí un archivo de imagen.",
+      "imageHosts": "Al elegir una imagen, se sube en el momento y queda pública. Si falla un servidor, probamos el siguiente: {hosts}.",
       "uploading": "Subiendo…",
       "change": "Cambiar",
       "changeBanner": "Cambiar banner",

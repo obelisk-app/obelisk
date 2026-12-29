@@ -41,7 +41,7 @@ describe('useFeedSearch', () => {
   it('searches the seeded query at once and names the authors', async () => {
     const { result } = renderHook(() => useFeedSearch('#nostr'));
     await act(async () => { await Promise.resolve(); });
-    expect(mocks.searchHashtag).toHaveBeenCalledWith('nostr');
+    expect(mocks.searchHashtag).toHaveBeenCalledWith('nostr', { signal: expect.any(AbortSignal) });
     expect(result.current.notes.map((n) => n.id)).toEqual(['h1']);
     expect(mocks.ensureSocialProfiles).toHaveBeenCalled();
   });
@@ -51,7 +51,29 @@ describe('useFeedSearch', () => {
     act(() => result.current.setRaw('bitcoin'));
     expect(mocks.searchNotes).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(300); await Promise.resolve(); });
-    expect(mocks.searchNotes).toHaveBeenCalledWith('bitcoin');
+    expect(mocks.searchNotes).toHaveBeenCalledWith('bitcoin', { signal: expect.any(AbortSignal) });
+  });
+
+  it('stops in-flight reads offline, then searches only the current term on reconnect', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    try {
+      const { result } = renderHook(() => useFeedSearch('#nostr'));
+      await act(async () => {});
+      const { signal } = mocks.searchHashtag.mock.calls[0][1];
+      online.mockReturnValue(false);
+      act(() => { window.dispatchEvent(new Event('offline')); });
+      expect(signal.aborted).toBe(true);
+      expect(result.current.notes[0].id).toBe('h1');
+      act(() => result.current.setRaw('bitcoin'));
+      await act(async () => { vi.advanceTimersByTime(300); });
+      expect(result.current.busy).toBe(false);
+      expect(result.current.notes).toEqual([]);
+      expect(mocks.searchNotes).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      expect(mocks.searchNotes).toHaveBeenCalledTimes(1);
+      expect(result.current.notes[0].id).toBe('n1');
+    } finally { online.mockRestore(); }
   });
 
   it('hands profile opens to the host through one stable handler', () => {

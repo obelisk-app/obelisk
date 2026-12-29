@@ -26,7 +26,7 @@ export type { ProfileUploading } from './profile';
 export interface SessionActions {
   login(args: LoginArgs): Promise<void>;
   logout(): Promise<void>;
-  updateProfile(values: ProfileFormValues, onUploading?: (which: ProfileUploading) => void): Promise<void>;
+  updateProfile(values: ProfileFormValues, onUploading?: (which: ProfileUploading) => void, signal?: AbortSignal): Promise<void>;
   publishGeneratedProfile(nsec: string, draft: GeneratedProfileDraft): Promise<void>;
 }
 

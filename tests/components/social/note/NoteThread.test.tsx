@@ -5,7 +5,7 @@ vi.mock('@/hooks/session/useSession', async () => {
   });
 });
 import { act, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { LocaleProvider } from '@tests/support/intl';
 
@@ -59,9 +59,21 @@ const sdk = vi.hoisted(() => {
   };
 });
 
-vi.mock('@nostr-wot/data', () => ({
-  fetchNote: (id: string) => { sdk.noteRequests.push(id); return sdk.note(id).promise; },
+vi.mock('@nostr-wot/data', async orig => ({
+  ...await orig<object>(),
   fetchThread: (id: string) => sdk.thread(id).promise,
+}));
+
+// These deferred fixtures use fixed ids for cyclic-parent cases. Signature
+// verification with signed events is covered at the shared reader boundary.
+vi.mock('nostr-tools/pure', async orig => ({ ...await orig<object>(), verifyEvent: () => true }));
+vi.mock('@/services/social/pool', () => ({
+  querySocial: async ([filter]: { ids: string[] }[]) => {
+    const [id] = filter.ids;
+    sdk.noteRequests.push(id);
+    const note = await sdk.note(id).promise;
+    return note ? [{ ...note, created_at: note.createdAt, sig: 'fixture', kind: 1 }] : [];
+  },
 }));
 
 vi.mock('@/services/nostr-bridge', async () => {
@@ -96,6 +108,7 @@ vi.mock('@/components/social/composer/NoteComposer', () => ({
 }));
 
 import NoteThread from '@/components/social/note/NoteThread';
+import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 
 const entry = (id: string, content: string, replyTo?: string): Entry => ({
   id,
@@ -124,7 +137,12 @@ const renderedIds = () =>
   screen.queryAllByTestId(/^note-[0-9a-f]{64}$/).map((el) => el.getAttribute('data-testid')!.slice('note-'.length));
 
 describe('NoteThread', () => {
-  beforeEach(() => sdk.reset());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    invalidateRuntimeCaches({ scope: 'account' });
+    localStorage.clear(); sdk.reset();
+  });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('shows a skeleton until the note arrives, then the chain oldest first, then the replies', async () => {
     renderThread(ROOT);
@@ -150,13 +168,15 @@ describe('NoteThread', () => {
   it('shows the not-found message when the note cannot be fetched', async () => {
     renderThread(ROOT);
     await resolveNote(ROOT, null);
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
     expect(screen.getByTestId('thread-error').textContent).toBe('That note could not be found on your feed relays.');
     expect(screen.queryByTestId('thread-loading')).toBeNull();
   });
 
   it('shows the not-found message when the fetch itself fails', async () => {
     renderThread(ROOT);
-    await act(async () => { sdk.note(ROOT).reject(new Error('relay down')); });
+    await settle();
+    await act(async () => { sdk.note(ROOT).reject(new Error('relay down')); await vi.advanceTimersByTimeAsync(2000); });
     expect(screen.getByTestId('thread-error')).toBeTruthy();
   });
 

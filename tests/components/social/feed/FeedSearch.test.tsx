@@ -54,9 +54,9 @@ vi.mock('@/services/nostr-bridge', async () => {
 
 vi.mock('@/services/social/engagement', () => ({
   ensureCounts: vi.fn().mockResolvedValue(undefined),
-  getCounts: () => ({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
+  getCounts: vi.fn().mockReturnValue({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
   subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
+  recordRepost: vi.fn(),
   ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 
@@ -113,14 +113,14 @@ describe('FeedSearch', () => {
 
     // One query for the settled value, not one per keystroke.
     await waitFor(() => expect(mocks.searchNotes).toHaveBeenCalledTimes(1));
-    expect(mocks.searchNotes).toHaveBeenCalledWith('lightning');
+    expect(mocks.searchNotes).toHaveBeenCalledWith('lightning', { signal: expect.any(AbortSignal) });
   });
 
   it('routes a #tag to the tag search, which every relay can answer', async () => {
     renderSearch();
     type('#coffee');
 
-    await waitFor(() => expect(mocks.searchHashtag).toHaveBeenCalledWith('coffee'));
+    await waitFor(() => expect(mocks.searchHashtag).toHaveBeenCalledWith('coffee', { signal: expect.any(AbortSignal) }));
     expect(mocks.searchNotes).not.toHaveBeenCalled();
   });
 

@@ -14,7 +14,8 @@
  * maps it to inline width/height so callers can pass any value without
  * needing a Tailwind class for it.
  */
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
+import { useAvatarImage } from '@/hooks/identity/useAvatarImage';
 import { avatarInitials } from '@/utils/identity/display-name';
 import RemoteImage from './RemoteImage';
 
@@ -59,16 +60,16 @@ export default function UserAvatar({
 }: UserAvatarProps) {
   const px = `${size * 4}px`;
   const style: CSSProperties = { width: px, height: px };
-  const [failed, setFailed] = useState<string>();
-  if (picture && failed !== picture) {
+  const image = useAvatarImage(picture);
+  if (image.src) {
     return (
       <RemoteImage
-        src={picture}
+        src={image.src}
         alt={alt}
         style={style}
         className={`shrink-0 rounded-full bg-lc-olive object-cover ${className}`}
         key={picture}
-        onError={() => setFailed(picture)}
+        onError={image.onError}
       />
     );
   }

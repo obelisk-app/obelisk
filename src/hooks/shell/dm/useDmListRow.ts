@@ -13,7 +13,7 @@ import { dmPreview, unreadBadgeLabel } from '@/utils/shell/desktop/dm-list';
  * kind 0 for people in your NIP-29 rooms. A DM peer is usually someone from
  * the wider network who has no reason to have published there, which is why
  * every row once showed an npub and a letter avatar while the same person
- * resolved fine in the feed. `useAuthor` merges both tiers field by field.
+ * resolved fine in the feed. `useAuthor` picks the newest public profile.
  */
 export function useDmListRow(pubkey: string, last: JsDirectMessage | undefined, youPrefix: string) {
   const t = useTranslations();
@@ -21,6 +21,7 @@ export function useDmListRow(pubkey: string, last: JsDirectMessage | undefined, 
   const unread = useDMUnreadCount(pubkey);
   return {
     name: displayNameFor(pubkey, meta),
+    nip05: meta?.nip05 ?? null,
     picture: meta?.picture ?? null,
     preview: dmPreview(last, youPrefix, t),
     unread: unread > 0,

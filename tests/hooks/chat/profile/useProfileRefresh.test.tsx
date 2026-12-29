@@ -6,6 +6,20 @@ import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { PROFILE_OPEN_REFRESH_MS } from '@/constants/nostr-bridge/profile';
 afterEach(() => vi.useRealTimers());
 describe('opened profile revalidation', () => {
+  it('does not spend the refresh interval offline and refreshes on reconnect', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      const refreshUserMetadata = vi.fn(async () => null);
+      const wrapper = bridgeWrapper(fakeBridge({}, { refreshUserMetadata }));
+      renderHook(() => useProfileRefresh('a'.repeat(64)), { wrapper });
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(refreshUserMetadata).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event('online')); });
+      expect(refreshUserMetadata).toHaveBeenCalledTimes(1);
+    } finally { online.mockRestore(); }
+  });
+
   it('refreshes on open and focus, throttles remounts, and cleans up its listener', async () => {
     vi.useFakeTimers();
     const refreshUserMetadata = vi.fn(async () => null);

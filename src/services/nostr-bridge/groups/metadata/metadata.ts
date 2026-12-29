@@ -12,15 +12,17 @@ import { KIND_GROUP_DELETE, KIND_GROUP_METADATA } from '@/constants/nostr/nip-ki
 import { cacheGet, cacheSet } from '../../cache/cache';
 import { groupEqual, parseGroupMetadataTags } from './group-metadata';
 import { StateStore } from '../../common/state-store';
+import { generateGroupId } from '../../common/hex';
 import type { BridgeContext } from '../../facade/context';
 import type { JsGroup } from '../../common/types';
 import { GROUP_SUB_WATCHDOG_MS } from '@/constants/nostr-bridge/groups';
 import { MetadataEoseLadder } from './metadata-eose';
 import { GroupNesting } from './nesting';
-import { CodedError } from '@/utils/errors/codes';
-import { createGroup, editGroupMetadata } from './metadata-commands';
+import { assertChannelPlacement, createGroup, editGroupMetadata } from './metadata-commands';
 import type { CreateGroupOptions, EditGroupMetadataOptions } from './metadata-tags';
 import { GroupDeletions } from './deletions';
+import { visitorFor } from '../../relay/visitors';
+import { CodedError } from '@/utils/errors/codes';
 
 export type GroupMetadataContext = Pick<
   BridgeContext,
@@ -71,10 +73,20 @@ export class GroupMetadataModule {
     });
   }
 
-  private commandContext(): GroupMetadataContext {
+  private commandContext(channel: EditGroupMetadataOptions, creating: boolean): GroupMetadataContext {
     const epoch = this.epoch;
+    const relay = this.ctx.currentRelayUrl.get();
+    const session = this.ctx.session();
+    // A publication remains a publication request even if the parent changes type mid-signature.
+    const discussion = creating && !!channel.parent && (channel.topics !== undefined
+      || this.groups.get().some(g => g.id === channel.parent && g.kind === 'forum'));
     const assertCurrent = () => {
-      if (epoch !== this.epoch) throw new DOMException('Channel command was superseded', 'AbortError');
+      if (epoch !== this.epoch || relay !== this.ctx.currentRelayUrl.get() || session !== this.ctx.session()) {
+        throw new DOMException('Channel command was superseded', 'AbortError');
+      }
+      if (visitorFor(relay, session?.pubKeyHex)) throw new CodedError('channel-denied', 'Visitors cannot manage channels');
+      if (this.isDeleted(channel.groupId)) throw new CodedError('group-deleted', 'This channel was deleted');
+      assertChannelPlacement(this.groups.get(), channel, creating, discussion);
     };
     return {
       ...this.ctx,
@@ -92,16 +104,14 @@ export class GroupMetadataModule {
 
   /** Create a channel (kind 9007) and set its metadata (`./metadata-commands.ts`). */
   createGroup(opts: CreateGroupOptions): Promise<string> {
-    return createGroup(this.commandContext(), (groupId, pubkey) => this.deps.recordCreator(groupId, pubkey), opts);
+    const channel = { ...opts, groupId: opts.groupId ?? generateGroupId() };
+    return createGroup(this.commandContext(channel, true), (groupId, pubkey) => this.deps.recordCreator(groupId, pubkey), channel);
   }
 
   /** Edit a channel's metadata (kind 9002). */
   editGroupMetadata(opts: EditGroupMetadataOptions): Promise<void> {
-    const current = this.groups.get().find((group) => group.id === opts.groupId);
-    if (opts.kind === 'forum' && opts.parent && (current?.kind !== 'forum' || current.parent !== opts.parent)) {
-      return Promise.reject(new CodedError('nested-publications', 'Publications must be top-level channels'));
-    }
-    return editGroupMetadata(this.commandContext(), opts);
+    const channel = { ...opts };
+    return editGroupMetadata(this.commandContext(channel, false), channel);
   }
 
   /**

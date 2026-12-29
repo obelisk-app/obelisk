@@ -25,6 +25,10 @@ export type NoteCardProps = {
   note: NostrEvent;
   onOpenProfile?: (pubkey: string) => void;
   onOpenNote?: (id: string) => void;
+  /** A thread's focus has no link back to itself, but its quotes still open. */
+  onOpenReference?: (id: string) => void;
+  /** The thread already shows this post in full above the reply. */
+  visibleParentId?: string;
   onReply?: (note: NostrEvent) => void;
   onQuote?: (note: NostrEvent) => void;
   onZap?: (note: NostrEvent) => void;
@@ -62,12 +66,15 @@ export type NoteCardProps = {
 export function sameNoteCardProps(prev: NoteCardProps, next: NoteCardProps): boolean {
   return (
     prev.note.id === next.note.id
+    && !!prev.note.sig === !!next.note.sig
     && prev.variant === next.variant
     && prev.nested === next.nested
     && prev.onReply === next.onReply
     && prev.onQuote === next.onQuote
     && prev.onZap === next.onZap
     && prev.onOpenNote === next.onOpenNote
+    && prev.onOpenReference === next.onOpenReference
+    && prev.visibleParentId === next.visibleParentId
     && prev.onOpenProfile === next.onOpenProfile
     && prev.onOpenArticle === next.onOpenArticle
     && prev.onOpenTag === next.onOpenTag

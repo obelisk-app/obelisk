@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNoteScope } from './useNoteScope';
+import { isPublicOriginal, rememberVisibleNote } from '@/services/social/note-preview';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useMyFollowSet } from '@/services/nostr-bridge';
-import { useMyPubkey } from '@/hooks/session/useSession';
 import { useAuthor } from '@/hooks/social/profile/useAuthor';
-import { useNoteEngagement } from '@/hooks/social/note/useNoteEngagement';
 import { replyParentOf } from '@/services/social/feed';
 import { parseImeta } from '@/services/social/imeta';
 import { renderModeFor } from '@/services/social/kinds';
@@ -13,8 +13,7 @@ import { bodyClickHandler } from '@/utils/social/note-card';
 
 /**
  * A plain note card's view model: the author, how the note renders, its
- * content warning, the reply it answers, the reader's relation to it and
- * the live engagement counts, each derived once per note.
+ * content warning, the reply it answers and the reader's relation to it.
  */
 export function usePlainNoteCard({
   note,
@@ -28,14 +27,18 @@ export function usePlainNoteCard({
   onOpenNote?: (id: string) => void;
 }) {
   const meta = useAuthor(note.pubkey);
-  const myPubkey = useMyPubkey();
   const followSet = useMyFollowSet();
   const [revealed, setRevealed] = useState(false);
+  const scope = useNoteScope();
+  useEffect(() => { rememberVisibleNote(note, scope); }, [note, scope]);
+  const openNote = onOpenNote && (note.content.trim() || isPublicOriginal(note)) ? (id: string) => {
+    if (id === note.id) rememberVisibleNote(note, scope, true);
+    onOpenNote(id);
+  } : undefined;
 
   const warning = useMemo(() => sensitiveInfo(note), [note]);
   const imeta = useMemo(() => parseImeta(note), [note]);
   const replyParent = useMemo(() => replyParentOf(note), [note]);
-  const engagement = useNoteEngagement(note, myPubkey);
 
   return {
     meta,
@@ -46,10 +49,9 @@ export function usePlainNoteCard({
     reveal: () => setRevealed(true),
     imetaCount: imeta.size,
     replyParent,
-    canInteract: !!myPubkey,
-    isMine: myPubkey === note.pubkey,
+    scope,
+    isMine: scope.account === note.pubkey,
     isFollowed: followSet.has(note.pubkey),
-    engagement,
     /**
      * The card opens its thread.
      *
@@ -61,8 +63,9 @@ export function usePlainNoteCard({
      * `nested` is excluded because the repost wrapper around it owns the
      * click for the whole row; two handlers would fire on one tap.
      */
-    openThread: onOpenNote && !quoted && !nested
-      ? bodyClickHandler(() => onOpenNote(note.id))
+    openNote,
+    openThread: openNote && !quoted && !nested
+      ? bodyClickHandler(() => openNote(note.id))
       : undefined,
   };
 }

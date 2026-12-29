@@ -38,6 +38,19 @@ describe('DmUnlock', () => {
     expect(unlockDirectMessages).toHaveBeenCalledWith(undefined, { retryFailed: true });
   });
 
+  it('keeps multiple failed envelopes collapsed and requires a separate retry', () => {
+    setPreference('directMessagesEnabled', true);
+    const { unlockDirectMessages } = mount({ status: 'unlocked', unopened: [], failedDecryptions: 18,
+      encryptedMessages: Array.from({ length: 18 }, (_, i) => ({
+        id: `wrap${i}`, counterparty: null, status: 'failed', encryption: 'nip44', outgoing: false,
+      })) });
+    expect(screen.getByTestId('dm-failure-details')).not.toHaveAttribute('open');
+    expect(screen.getByText('wrap17')).not.toBeVisible();
+    fireEvent.click(screen.getByText('Message details'));
+    expect(screen.getByText('wrap17')).toBeVisible();
+    expect(unlockDirectMessages).not.toHaveBeenCalled();
+  });
+
   it('offers discovery from a known thread when unidentified envelopes remain', () => {
     setPreference('directMessagesEnabled', true);
     const unlockDirectMessages = vi.fn(async () => undefined);

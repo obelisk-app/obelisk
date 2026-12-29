@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
-import { npubToHex } from '@nostr-wot/data';
-import { useDirectMessages } from '@/services/nostr-bridge';
-import { useNostrUserSearch } from '@/hooks/identity/useNostrUserSearch';
-import { mergeUserHits } from '@/utils/identity/user-hits';
+import { useRef, useState } from 'react';
+import { useDmRecipients } from '@/hooks/shell/dm/useDmRecipients';
+import { rememberSelectedPerson } from '@/services/social/profiles';
 
 /**
  * The phone new-message screen: recent conversations until two characters
@@ -11,21 +9,22 @@ import { mergeUserHits } from '@/utils/identity/user-hits';
  */
 export function useComposeDmScreen(selectPeer: (peer: string) => void) {
   const [query, setQuery] = useState('');
-  const dms = useDirectMessages();
-  const { directHit, nip05Hit, nostrResults, loading } = useNostrUserSearch(query);
-  const recent = useMemo(() => Object.keys(dms).slice(0, 20), [dms]);
-  const results = useMemo(() => mergeUserHits(directHit, nip05Hit, nostrResults), [directHit, nip05Hit, nostrResults]);
-  const decoded = npubToHex(query);
+  const field = useRef<HTMLInputElement>(null);
+  const { recent, results, loading, decoded } = useDmRecipients(query);
   return {
     query,
     setQuery,
+    field,
+    clear: () => { setQuery(''); field.current?.focus(); },
     recent,
     results,
     loading,
     searching: query.trim().length >= 2,
     canNext: !!decoded,
     next: () => {
-      if (decoded) selectPeer(decoded);
+      if (!decoded) return;
+      rememberSelectedPerson(decoded);
+      selectPeer(decoded.pubkey);
     },
   };
 }

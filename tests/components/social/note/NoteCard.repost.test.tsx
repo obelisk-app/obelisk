@@ -9,30 +9,24 @@ vi.mock('@/hooks/session/useSession', async () => {
     useSessionProfile: () => readProfile((() => 'me'.padEnd(64, '0'))()),
   });
 });
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { LocaleProvider } from '@tests/support/intl';
 
 // Hoisted: vi.mock factories run before module-level consts exist.
 const mocks = vi.hoisted(() => ({
+  query: vi.fn(),
   publishReaction: vi.fn().mockResolvedValue({}),
   publishRepost: vi.fn().mockResolvedValue({}),
 }));
+vi.mock('@/services/social/pool', async orig => ({ ...await orig<object>(), querySocial: mocks.query }));
 
 vi.mock('@/services/social/publish', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/social/publish')>()),
   publishReaction: mocks.publishReaction,
   publishRepost: mocks.publishRepost,
   publishDelete: vi.fn().mockResolvedValue({}),
-}));
-
-vi.mock('@/services/social/engagement', () => ({
-  ensureCounts: vi.fn(),
-  getCounts: () => ({ reactionCount: 4, repostCount: 2, zapTotalSats: 0, replyCount: 1 }),
-  subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
-  ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 
 // Real keys: the embedded note is signature-verified before it renders, so
@@ -59,6 +53,7 @@ vi.mock('@/components/chat/message/MessageContent', () => ({
 
 import { finalizeEvent, getPublicKey } from 'nostr-tools/pure';
 import NoteCard from '@/components/social/note/NoteCard';
+import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 
 const AUTHOR_SK = new Uint8Array(32).fill(1);
 const REPOSTER_SK = new Uint8Array(32).fill(2);
@@ -84,6 +79,9 @@ const renderRepost = (props = {}) => render(
 );
 
 beforeEach(() => {
+  invalidateRuntimeCaches({ scope: 'account' });
+  localStorage.clear();
+  mocks.query.mockReset().mockResolvedValue([]);
   mocks.publishReaction.mockClear();
   mocks.publishRepost.mockClear();
 });
@@ -136,14 +134,17 @@ describe('repost rendering', () => {
     expect(screen.getByTestId('note-zap')).toBeInTheDocument();
   });
 
-  it('acts on the ORIGINAL note, not the repost wrapper', () => {
+  it('acts on the ORIGINAL note, not the repost wrapper', async () => {
     // Liking a repost has to like the note that was reposted: otherwise the
     // count lands on a kind-6 wrapper nobody reads.
     renderRepost();
     fireEvent.click(screen.getByTestId('note-react'));
     expect(mocks.publishReaction).toHaveBeenCalledWith(
       expect.objectContaining({ id: ORIGINAL.id, pubkey: ORIGINAL.pubkey }),
+      expect.objectContaining({ scope: expect.objectContaining({ account: 'me'.padEnd(64, '0') }) }),
     );
+    await waitFor(() => expect(screen.getByTestId('note-react')).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.getByTestId('note-react')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('replies to the original note', () => {
@@ -258,13 +259,15 @@ describe('a forged embedded note', () => {
     expect(screen.queryByTestId('note-reply')).not.toBeInTheDocument();
   });
 
-  it('falls back to opening the real note the e tag names', () => {
-    // Same path an empty-content repost takes: the thread view fetches by
-    // id through the pool, which verifies what it gets.
+  it('keeps the row inert until the original arrives, then opens only that note', async () => {
     const onOpenNote = vi.fn();
+    mocks.query.mockResolvedValue([ORIGINAL]);
     renderForged({ onOpenNote });
-    fireEvent.click(screen.getByRole('button', { name: 'Open the reposted note' }));
+    fireEvent.click(screen.getByTestId('repost-loading'));
+    expect(onOpenNote).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText(ORIGINAL.content));
     expect(onOpenNote).toHaveBeenCalledWith(ORIGINAL.id);
+    expect(screen.getByTestId('note-reply')).toBeInTheDocument();
   });
 
   it('still attributes the repost itself to the reposter', () => {

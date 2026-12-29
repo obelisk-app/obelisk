@@ -5,7 +5,7 @@ seoTitle: 'How Obelisk works: a chat app with no backend'
 seoDescription: 'Obelisk has no backend: it signs Nostr events with your key and sends them to NIP-29 relays. What happens when you log in, post a message or join a group.'
 heroComponent: how-obelisk-works
 publishedAt: '2026-04-16'
-updatedAt: '2026-10-06'
+updatedAt: '2026-12-27'
 tags: [architecture, how-it-works, nostr, nip-29]
 ---
 
@@ -70,6 +70,12 @@ Profiles and direct messages don't live on your server. The app reaches other No
 Both are end-to-end encrypted: only the sender and the recipient hold the keys to decrypt.
 
 <Clip name="app/profile" caption="Your name, picture and banner are a Nostr profile event you sign; every Nostr app can read it." />
+
+## What happens when I like a post?
+
+Tap the heart once. It fills in right away and the count goes up by one. If you use an extension or a signer app, its permissions determine when it asks for confirmation. If you decline or delivery fails, the heart resets and you can try again.
+
+Likes are free and public. Your account signs a Nostr reaction (NIP-25) with a `+` that points to the original post and its author. Anyone who sees the reaction can tell you liked that post. On the web and in the PWA, Obelisk sends it to the **Feed relays** you chose in settings.
 
 ## What about voice?
 

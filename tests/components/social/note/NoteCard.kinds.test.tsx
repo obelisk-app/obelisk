@@ -14,9 +14,9 @@ import { LocaleProvider } from '@tests/support/intl';
 
 vi.mock('@/services/social/engagement', () => ({
   ensureCounts: vi.fn(),
-  getCounts: () => ({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
+  getCounts: vi.fn().mockReturnValue({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 }),
   subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
+  recordRepost: vi.fn(),
   ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 

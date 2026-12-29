@@ -1,28 +1,21 @@
-vi.mock('@/hooks/session/useSession', () => ({ useMyPubkey: () => 'a'.repeat(64) }));
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nostrActions } from '@/services/nostr-bridge';
 import MessageMediaPicker from '@/components/chat/picker/MessageMediaPicker';
 import { useChatStore } from '@/store/chat';
 import { useToastStore } from '@/store/feedback/toast';
 import { CodedError } from '@/utils/errors/codes';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
+import { bridgeSlot } from '@/services/nostr-bridge/facade/bridge-slot';
 
-/** The component reads its copy from the dictionary, so it needs a provider. */
-const renderLocalized = (ui: React.ReactElement) => render(
-  <LocaleProvider initialLocale="en">{ui}</LocaleProvider>,
-);
+const author = 'a'.repeat(64);
+const renderLocalized = (ui: React.ReactElement, bridge = fakeBridge({ myPubkey: author })) => renderWithBridge(ui, bridge);
 
 
 vi.mock('@/services/media/blossom', () => ({
   uploadToBlossom: vi.fn().mockResolvedValue('https://cdn.example/mine.webp'),
 }));
-
-vi.mock('@/services/nostr-bridge', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/nostr-bridge')>();
-  const { bridgeOverrides } = await import('@tests/support/mocks/nostr-bridge');
-  return { ...actual, ...bridgeOverrides({ useMyPubkey: () => 'a'.repeat(64) }) };
-});
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -241,9 +234,10 @@ describe('MessageMediaPicker', () => {
     ["gif", "gif", "Create GIF"],
     ["sticker", "sticker", "Create sticker"],
   ] as const)("creates an individual %s and opens favorites", async (initialTab, kind, buttonName) => {
-    const saveFavorites = vi.spyOn(nostrActions, "saveMediaFavorites").mockResolvedValue(undefined);
-    const savePack = vi.spyOn(nostrActions, "saveMediaPack").mockResolvedValue(undefined);
-    renderLocalized(<MessageMediaPicker initialTab={initialTab} onPick={() => {}} onClose={() => {}} customEmojis={{}} />);
+    const saveFavorites = vi.fn().mockResolvedValue(undefined);
+    const savePack = vi.fn().mockResolvedValue(undefined);
+    const bridge = fakeBridge({ myPubkey: author }, { saveMediaFavorites: saveFavorites, saveMediaPack: savePack });
+    renderLocalized(<MessageMediaPicker initialTab={initialTab} onPick={() => {}} onClose={() => {}} customEmojis={{}} />, bridge);
 
     expect(screen.getByRole("button", { name: buttonName })).toBeInTheDocument();
     const input = document.querySelector<HTMLInputElement>("input[type=\"file\"]");
@@ -255,8 +249,28 @@ describe('MessageMediaPicker', () => {
       packAddresses: [],
     }));
     expect(savePack).not.toHaveBeenCalled();
-    expect(screen.getByTestId("media-library-modal")).toBeInTheDocument();
+    expect(await screen.findByTestId("media-library-modal")).toBeInTheDocument();
     expect((await screen.findAllByRole("button", { name: "Favorites" })).some((button) => button.className.includes("text-lc-green"))).toBe(true);
+  });
+
+  it.each(['account', 'session', 'close', 'favorites'])('cancels a pending sticker save on %s change while awaiting the bridge', async (change) => {
+    let generation = 0;
+    const saveMediaFavorites = vi.fn();
+    const bridge = fakeBridge({ myPubkey: author }, { saveMediaFavorites, getSessionGeneration: () => generation });
+    const { unmount } = renderLocalized(<MessageMediaPicker initialTab="sticker" onPick={() => {}} onClose={() => {}} customEmojis={{}} />, bridge);
+    let resume!: () => void;
+    bridgeSlot().promise = new Promise(resolve => { resume = () => resolve(bridge); });
+    const save = vi.spyOn(nostrActions, 'saveMediaFavorites');
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(['image'], 'cat.webp', { type: 'image/webp' })] } });
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    if (change === 'account') act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    if (change === 'session') generation++;
+    if (change === 'favorites') act(() => bridge.stores.myMediaFavorites.set({ items: [], packAddresses: ['other'], createdAt: 1 }));
+    if (change === 'close') unmount();
+    await act(async () => { resume(); await Promise.allSettled([save.mock.results[0].value]); });
+    expect(saveMediaFavorites).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('media-library-modal')).not.toBeInTheDocument();
   });
 
   it('says why creating media failed instead of failing silently', async () => {

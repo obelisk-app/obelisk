@@ -7,7 +7,7 @@ import { useMyPubkey } from '@/hooks/session/useSession';
 import { useKeyedValue } from '@/hooks/common/useKeyedValue';
 import { filterForSource, noteMatchesSource, mergeNotes, nextCursor } from '@/services/social/feed';
 import { widenedRelays } from '@/utils/social/relays';
-import { readFeedCache, writeFeedCache } from '@/services/social/cache';
+import { discardFeedCache, readFeedCache, writeFeedCache } from '@/services/social/cache';
 import type { ContentFilter } from '@/services/social/kinds';
 import type { FeedSort } from '@/services/social/rank';
 import { subscribeSocial } from '@/services/social/pool';
@@ -25,6 +25,7 @@ export type FeedState = {
   partial?: boolean;
   pageError?: boolean;
   refreshing?: boolean;
+  offline?: boolean;
   canPage?: boolean;
   capped?: boolean;
   exhausted: boolean;
@@ -58,39 +59,45 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
   const cacheId = cacheIdFor(feed, filter, account);
   const key = `${identity}|${relayKey}|${cacheId}`;
   const empty = feed.kind === 'following' && !feed.authors.length;
+  const snapshotOnly = !!account && feed.kind === 'following' && empty && !!feed.waitingForContacts;
   const allowed = useMemo(() => feed.kind === 'following' ? new Set(feed.authors) : undefined, [feed]);
   const guard = useCallback((events: readonly NostrEvent[]) => filterForSource(events, feed, allowed, filter), [feed, allowed, filter]);
   const [visit, setVisit] = useState(() => startVisit(key, mergeNotes([], guard(initialNotes ?? []))));
   const [nonce, setNonce] = useState(0);
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const page = useRef<AbortController | null>(null);
   const seed = useKeyedValue(initialNotes, key);
   const seededKey = useRef<string | null>(null);
   const isReading = useRef(reading);
   useLayoutEffect(() => { isReading.current = reading; }, [reading]);
 
-  // Server rows, the warm cache and the wire all go through the same source
-  // checks and moderation. Never seed Following with an unresolved list.
+  // While contacts are unresolved, only this account's previously filtered
+  // Following page can paint. It cannot seed live queries or grant follow status.
   useLayoutEffect(() => {
     if (seededKey.current === key) return;
     seededKey.current = key;
-    const cached = empty ? [] : guard(readFeedCache(relayList, cacheId));
+    const saved = readFeedCache(relayList, cacheId);
+    const cached = snapshotOnly ? filterForSource(saved, { kind: 'global' }, undefined, filter) : guard(saved);
+    if (account && feed.kind === 'following' && !feed.waitingForContacts && saved.length && !cached.length) {
+      discardFeedCache(relayList, cacheId);
+    }
     setVisit(startVisit(key, mergeNotes(cached, guard(seed ?? []))));
-  }, [key, empty, guard, relayList, cacheId, seed]);
+  }, [key, account, feed, snapshotOnly, guard, relayList, cacheId, seed, filter]);
 
   useLayoutEffect(() => () => { page.current?.abort(); page.current = null; }, [key]);
 
   useEffect(() => {
-    if (visit.key === key && visit.notes.length) writeFeedCache(relayList, cacheId, visit.notes);
-  }, [visit.notes, visit.key, key, relayList, cacheId]);
+    if (!empty && visit.key === key && visit.notes.length) writeFeedCache(relayList, cacheId, visit.notes);
+  }, [visit.notes, visit.key, key, relayList, cacheId, empty]);
 
   useEffect(() => {
-    if (empty) return;
+    if (empty || offline) return;
     const controller = new AbortController();
     const { signal } = controller;
     let partial = false;
     const accept = (events: NostrEvent[], complete: boolean) => {
       if (signal.aborted) return;
-      const incoming = mergeNotes([], guard(events), FEED_PAGE_SIZE);
+      const incoming = mergeNotes([], guard(events), complete || feed.kind === 'profile' ? FEED_PAGE_SIZE * 3 : FEED_PAGE_SIZE);
       const buffer = isReading.current;
       setVisit(current => {
         if (current.key !== key) return current;
@@ -114,10 +121,10 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
         if (!signal.aborted) setVisit(v => v.key === key ? { ...v, refreshing: false, error: true } : v);
       });
     return () => controller.abort();
-  }, [key, nonce, empty, guard, feed, relayList, filter, account]);
+  }, [key, nonce, empty, offline, guard, feed, relayList, filter, account]);
 
   useEffect(() => {
-    if (empty) return;
+    if (empty || offline) return;
     let live = true;
     const since = Math.floor(Date.now() / 1000);
     const stop = subscribeSocial(liveTailFilters(feed, filter, since), event => {
@@ -129,12 +136,12 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
       });
     }, { relays: relayList });
     return () => { live = false; stop(); };
-  }, [key, empty, feed, filter, allowed, relayList]);
+  }, [key, empty, offline, feed, filter, allowed, relayList]);
 
   const { notes, cursor, exhausted, refreshing, widened } = visit;
   const capped = notes.length >= FEED_MAX_NOTES;
   const loadMore = useCallback(() => {
-    if (page.current || exhausted || refreshing || capped) return;
+    if (empty || offline || page.current || exhausted || refreshing || capped) return;
     const until = cursor ?? nextCursor(notes);
     if (until === undefined) return;
     const controller = new AbortController();
@@ -170,30 +177,48 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     void older().catch(() => {
       if (!signal.aborted) setVisit(v => v.key === key ? { ...v, loadingMore: false, pageError: true } : v);
     }).finally(() => { if (page.current === controller) page.current = null; });
-  }, [notes, cursor, exhausted, refreshing, capped, widened, feed, relayList, filter, guard, key, account]);
+  }, [notes, cursor, exhausted, refreshing, capped, widened, feed, relayList, filter, guard, empty, offline, key, account]);
 
   const showPending = useCallback(() => {
     setVisit(v => v.pending.length ? { ...ingest(v, v.pending), pending: [], exhausted: false } : v);
   }, []);
   const refresh = useCallback(() => {
+    if (offline || empty) return;
     page.current?.abort();
     page.current = null;
     showPending();
     setVisit(v => ({ ...v, refreshing: true, loadingMore: false, error: false, partial: false, pageError: false, exhausted: false }));
     setNonce(n => n + 1);
-  }, [showPending]);
+  }, [showPending, offline, empty]);
   useEffect(() => {
-    if ((!visit.error && !visit.partial) || empty) return;
-    window.addEventListener('online', refresh);
-    return () => window.removeEventListener('online', refresh);
-  }, [visit.error, visit.partial, refresh, empty]);
+    const disconnect = () => {
+      page.current?.abort();
+      page.current = null;
+      setOffline(true);
+    };
+    // Reconcile even if an empty EOSE or a partial response beat the outage.
+    // Automatic refresh still buffers new rows when the reader has scrolled.
+    const reconnect = () => {
+      setOffline(false);
+      page.current?.abort();
+      page.current = null;
+      setVisit(v => ({ ...v, refreshing: true, loadingMore: false, error: false, partial: false, pageError: false, exhausted: false }));
+      setNonce(n => n + 1);
+    };
+    window.addEventListener('offline', disconnect);
+    window.addEventListener('online', reconnect);
+    return () => {
+      window.removeEventListener('offline', disconnect);
+      window.removeEventListener('online', reconnect);
+    };
+  }, []);
 
   const { ordered, repostersByTarget, pendingCount } = useRankedFeed(notes, sort, key, showHighlights, visit.pending, reading);
-  useFeedSignals(ordered, sort);
+  useFeedSignals(ordered, sort, offline);
   return {
-    notes: ordered, repostersByTarget, partial: !refreshing && visit.partial, loading: !empty && refreshing && !ordered.length,
-    refreshing: !empty && refreshing, loadingMore: visit.loadingMore, error: visit.error, pageError: visit.pageError,
-    exhausted: exhausted || capped, capped, canPage: !!notes.length && !exhausted && !capped,
+    notes: ordered, repostersByTarget, offline, partial: !offline && !refreshing && visit.partial, loading: !offline && !empty && refreshing && !ordered.length,
+    refreshing: !offline && !empty && refreshing, loadingMore: !offline && visit.loadingMore, error: !offline && visit.error, pageError: !offline && visit.pageError,
+    exhausted: offline || empty || exhausted || capped, capped, canPage: !offline && !empty && !!notes.length && !exhausted && !capped,
     pendingCount: pendingCount ?? visit.pending.length, refresh, loadMore, showPending,
   };
 }

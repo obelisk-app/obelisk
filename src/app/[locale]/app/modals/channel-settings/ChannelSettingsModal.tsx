@@ -29,7 +29,7 @@ import Label from '@/components/ui/forms/Label';
 export function ChannelSettingsModal({ group, onClose, limited = false, rights }: { group: JsGroup; onClose: () => void; limited?: boolean; rights?: ChannelRights }) {
   const t = useTranslations();
   const sfuUrlId = useId();
-  const { meta, publicationsDisabled, member, sfu, members, adminSet, allPubkeys } = useChannelSettingsForm(group, onClose, limited);
+  const { meta, publicationsDisabled, kindDisabled, member, sfu, members, adminSet, allPubkeys } = useChannelSettingsForm(group, onClose, limited);
   const { access, kind: channelKind } = meta.values;
 
   return (
@@ -111,6 +111,7 @@ export function ChannelSettingsModal({ group, onClose, limited = false, rights }
                 subtitle={t('shell.desktop.channel.textHint')}
               />
               <ToggleCard
+                disabled={kindDisabled('voice')}
                 active={channelKind === 'voice'}
                 onClick={() => meta.set('kind', 'voice')}
                 icon="🎙️"
@@ -118,6 +119,7 @@ export function ChannelSettingsModal({ group, onClose, limited = false, rights }
                 subtitle={t('shell.desktop.channel.voiceHint')}
               />
               <ToggleCard
+                disabled={kindDisabled('voice-sfu')}
                 active={channelKind === 'voice-sfu'}
                 onClick={() => meta.set('kind', 'voice-sfu')}
                 icon="📡"

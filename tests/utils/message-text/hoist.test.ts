@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { findInvoices, findWelcomeBanner, hoistUrls, stripHoisted } from '@/utils/message-text/hoist';
+import { splitDmImages } from '@/utils/chat/dm/dm-message-utils';
+import { BLOSSOM_IMAGE_SERVERS } from '@/constants/media/blossom';
 
 describe('hoistUrls', () => {
+  it('recognizes extensionless public image links only on the selected hosts and leaves DM text alone', () => {
+    const hash = 'a'.repeat(64);
+    const images = BLOSSOM_IMAGE_SERVERS.map(server => `${server}/${hash}`);
+    const links = [`https://blossom.band.example/${hash}`, `https://blossom.band/${hash}1`, `https://nostr.download/${hash}`];
+    expect(hoistUrls([...images, ...links].join(' '), false).imageUrls).toEqual(images);
+    expect(splitDmImages(images.join(' ')).images).toEqual([]);
+  });
+
   it('only hoists the bare occurrence when a link, an image and code use the same URL', () => {
     const url = 'https://example.com/test.png';
     const markdown = `[site](${url}) ![photo](${url}) \`${url}\`\n\n\`\`\`txt\n${url}\n\`\`\``;

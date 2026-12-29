@@ -1,8 +1,9 @@
 'use client';
 
 import type { Event as NostrEvent } from 'nostr-tools';
+import type { NoteScope } from '@/services/social/note-preview';
 import { useTranslations } from 'next-intl';
-import type { NoteEngagement } from '@/hooks/social/note/useNoteEngagement';
+import { useNoteEngagement } from '@/hooks/social/note/useNoteEngagement';
 import { useNoteActionRow } from '@/hooks/social/note/useNoteActionRow';
 import ActionButton from './ActionButton';
 import RepostButton from './RepostButton';
@@ -18,29 +19,28 @@ import { ZapIcon, HeartIcon, ChatIcon, ShareIcon } from '@/assets/icons';
  */
 export default function NoteActionRow({
   note,
-  canInteract,
-  engagement,
+  scope,
   onOpenNote,
   onReply,
   onQuote,
   onZap,
 }: {
   note: NostrEvent;
-  canInteract: boolean;
-  /** Owned by the card, so a quoted card keeps its count subscription too. */
-  engagement: NoteEngagement;
+  scope: NoteScope;
   onOpenNote?: (id: string) => void;
   onReply?: (note: NostrEvent) => void;
   onQuote?: (note: NostrEvent) => void;
   onZap?: (note: NostrEvent) => void;
 }) {
   const t = useTranslations();
-  const { counts, busy, reacted, reposted } = engagement;
+  // Count and signer updates stay below the card body and its media.
+  const engagement = useNoteEngagement(note, scope);
+  const { counts, reposting, reacted, reposted } = engagement;
   const act = useNoteActionRow({ note, engagement, onOpenNote, onReply, onQuote, onZap });
-  const unavailable = !canInteract && !act.canSignIn;
+  const unavailable = !scope.account && !act.canSignIn;
 
   return (
-    <div className="mt-2 flex items-center justify-between gap-1 pt-1 text-xs sm:justify-start">
+    <div data-no-thread="" className="mt-2 flex items-center justify-between gap-1 pt-1 text-xs sm:justify-start">
       <ActionButton
         kind="reply"
         label={t('social.replyAction')}
@@ -53,7 +53,7 @@ export default function NoteActionRow({
       <RepostButton
         count={counts.repostCount}
         active={reposted}
-        disabled={unavailable || busy}
+        disabled={unavailable || reposting}
         onRepost={act.repost}
         onQuote={act.quote}
       />
@@ -64,7 +64,8 @@ export default function NoteActionRow({
         count={counts.reactionCount}
         testId="note-react"
         active={reacted}
-        disabled={unavailable || busy || reacted}
+        busy={counts.like === 'pending'}
+        disabled={unavailable || reacted}
         onClick={act.react}
       />
       <ActionButton

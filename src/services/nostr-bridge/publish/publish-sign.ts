@@ -6,7 +6,8 @@
  * publish module holds only the relay round.
  */
 import { CodedError, codeOrMessage, type ActivityCode } from '@/utils/errors/codes';
-import { finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
+import { finalizeEvent, verifyEvent, type Event as NostrEvent } from 'nostr-tools';
+import { KIND_REACTION } from '@/constants/nostr/nip-kinds';
 import { failActivity, pushActivity, resolveActivity } from '@/services/feedback/activity-log';
 import { pushRelayDebug } from '../relay/relay-debug';
 import { eventKindDescription } from '../common/kind-description';
@@ -30,8 +31,7 @@ function messageOf(e: unknown): string {
 }
 
 /**
- * Sign `template` as `session`. `quiet` keeps the activity bar out of it
- * (a best-effort background write the user did not ask for);
+ * Sign `template` as `session`. `quiet` suppresses activity feedback;
  * `startDeadlineMs` gives up if a queued remote signer has not started on
  * it in time.
  */
@@ -45,9 +45,18 @@ export async function signForSession(
   const checked = async (operation: () => Promise<NostrEvent>) => {
     assertCurrent();
     opts.assertCurrent?.();
+    // An extension may mutate the object it receives. Bind the signature to
+    // the exact public like that was tapped, including its original target.
+    const like = template.kind === KIND_REACTION && template.content === '+' && !template.tags.some(t => t[0] === 'h')
+      ? { ...template, tags: template.tags.map(tag => [...tag]), pubkey: session.pubKeyHex } : undefined;
     const result = await operation();
     assertCurrent();
     if (result.pubkey !== session.pubKeyHex) throw new DOMException('Signing identity changed', 'AbortError');
+    if (like) {
+      const signed = { ...like, id: result.id, sig: result.sig };
+      if (!verifyEvent(signed)) throw new Error('Invalid signature for requested like');
+      return signed;
+    }
     return result;
   };
   assertCurrent();

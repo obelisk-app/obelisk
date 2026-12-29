@@ -22,8 +22,23 @@ import {
   KIND_GROUP_METADATA,
   KIND_METADATA,
   KIND_REACTION,
+  KIND_TEXT_NOTE,
 } from '@/constants/nostr/nip-kinds';
-import { cacheListIdsByKind } from './cache';
+import { cacheGet, cacheListIdsByKind } from './cache';
+import { FEED_CACHE_VERSION, FOLLOWING_FEED_ID, GLOBAL_FEED_ID } from '@/constants/social/cache';
+import { CONTENT_FILTERS } from '@/constants/social/kinds';
+import { isCachedNote } from '@/schemas/social/feed-cache';
+import { socialRelayKey } from '@/utils/social/relays';
+
+/** A valid session can have saved public posts without any joined channels. */
+export function hasSavedFeed(account: string, relays: readonly string[]): boolean {
+  const scope = socialRelayKey(relays);
+  const own = `profile:${FEED_CACHE_VERSION}:${account}`;
+  return [own, GLOBAL_FEED_ID, FOLLOWING_FEED_ID].some(base => CONTENT_FILTERS.some(filter => {
+    const page = cacheGet<unknown>(scope, KIND_TEXT_NOTE, `${base}:${account}:${filter}`)?.value;
+    return Array.isArray(page) && page.some(row => isCachedNote(row) && (base !== own || row.pubkey === account));
+  }));
+}
 
 type IdsFor = (kind: number) => string[];
 

@@ -1,61 +1,26 @@
-vi.mock('@/hooks/session/useSession', async () => {
-  const { sessionMock } = await import('@tests/support/mocks/session');
-  const readProfile: typeof import('@/services/nostr-bridge')['useUserMetadata'] = () => null;
-  return sessionMock({
-    useSignerReady: () => true,
-    useMyPubkey: () => 'a'.repeat(64),
-    useSessionProfile: () => readProfile((() => 'a'.repeat(64))()),
-  });
-});
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 import type { JsGroup, JsMessage, JsForumTag } from '@/services/nostr-bridge';
 import ForumView from '@/components/chat/forum/ForumView';
-import { LocaleProvider } from '@tests/support/intl';
-
-/** The component reads its copy from the dictionary, so it needs a provider. */
-const renderLocalized = (ui: React.ReactElement) => render(
-  <LocaleProvider initialLocale="en">{ui}</LocaleProvider>,
-);
-
-
-// -- Bridge mocks ---------------------------------------------------------
-// The bridge surface is large, so we use module-scoped mocks updated per
-// test. Each ForumView test sets up the forum container, its children, and
-// the per-child messages map before rendering.
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
 
 let mockGroups: JsGroup[] = [];
 let mockChildrenByParent: Record<string, string[]> = {};
 let mockMessagesByGroup: Record<string, JsMessage[]> = {};
 let mockGroupMetadataEose = true;
-// Default to 'empty-confirmed' so empty-thread cards behave the same way
-// they used to under `mockMessagesEoseByGroup.get(id) ?? true` (i.e. the
-// "EOSE has arrived" default). Override per-test if you need to render a
-// skeleton state ('loading' | 'empty-unconfirmed').
-const mockMessagesStatusByGroup = new Map<string, 'loading' | 'empty-unconfirmed' | 'empty-confirmed' | 'has-messages'>();
 
 const mockCreateGroup = vi.fn();
 const mockSendMessage = vi.fn();
 
-vi.mock('@/services/nostr-bridge', async () => {
-  const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
-  return bridgeMock({
-    useGroups: () => mockGroups,
-    useChildrenByParent: () => mockChildrenByParent,
-    useGroupMetadataEose: () => mockGroupMetadataEose,
-    useMessagesByGroup: () => mockMessagesByGroup,
-    useMessages: (groupId) => (groupId ? mockMessagesByGroup[groupId] ?? [] : []),
-    useMessagesStatus: (groupId) =>
-      (groupId ? mockMessagesStatusByGroup.get(groupId) : undefined) ?? 'empty-confirmed',
-
-
-    useUserMetadata: () => null,
-    nostrActions: {
-      createGroup: (...a: unknown[]) => mockCreateGroup(...a),
-      sendMessage: (...a: unknown[]) => mockSendMessage(...a),
-    },
-  });
-});
+function renderLocalized(ui: React.ReactElement) {
+  return renderWithBridge(ui, fakeBridge({
+    myPubkey: 'a'.repeat(64), groups: mockGroups, childrenByParent: mockChildrenByParent,
+    groupMetadataEose: mockGroupMetadataEose, messagesByGroup: mockMessagesByGroup,
+    messagesStatusByGroup: Object.fromEntries(mockGroups.map(({ id }) =>
+      [id, mockMessagesByGroup[id]?.length ? 'has-messages' : 'empty-confirmed'])),
+  }, { createGroup: mockCreateGroup, sendMessage: mockSendMessage }));
+}
 
 function makeForum(opts: {
   id: string;
@@ -124,7 +89,6 @@ beforeEach(() => {
   mockChildrenByParent = {};
   mockMessagesByGroup = {};
   mockGroupMetadataEose = true;
-  mockMessagesStatusByGroup.clear();
   mockCreateGroup.mockReset();
   mockSendMessage.mockReset();
   if (typeof window !== 'undefined') window.localStorage.clear();
@@ -593,7 +557,7 @@ describe('ForumView behaviour kept across the markup-only refactor', () => {
     fireEvent.change(screen.getByTestId('forum-search-input'), { target: { value: 'early' } });
     fireEvent.click(screen.getByTestId('forum-tag-tag-a'));
     expect(screen.getByTestId('forum-tag-tag-a').getAttribute('aria-pressed')).toBe('true');
-    rerender(<LocaleProvider initialLocale="en"><ForumView groupId="forum-2" onSelectThread={onSelectThread} /></LocaleProvider>);
+    rerender(<ForumView groupId="forum-2" onSelectThread={onSelectThread} />);
     expect((screen.getByTestId('forum-search-input') as HTMLInputElement).value).toBe('');
     expect(screen.getByTestId('forum-tag-all').getAttribute('aria-pressed')).toBe('true');
   });

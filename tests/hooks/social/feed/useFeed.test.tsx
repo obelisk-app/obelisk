@@ -61,6 +61,37 @@ beforeEach(() => {
 });
 
 describe('useFeed', () => {
+  it('stops the live tail and paging during an outage, discards late pages and resumes once', async () => {
+    const { result } = renderHook(() => useFeed({ kind: 'global' }, ['wss://r']));
+    await act(async () => t.pages[0].resolve([note('saved', ALICE, 30)]));
+    act(() => result.current.loadMore());
+    expect(t.pages).toHaveLength(2);
+    expect(t.live).toHaveLength(1);
+    act(() => { window.dispatchEvent(new Event('offline')); });
+    expect(t.live).toHaveLength(0);
+    expect(result.current).toMatchObject({ offline: true, loading: false, loadingMore: false, canPage: false });
+    act(() => { result.current.loadMore(); result.current.refresh(); });
+    expect(t.pages).toHaveLength(2);
+    await act(async () => t.pages[1].resolve([note('late', BOB, 60)]));
+    expect(ids(result.current.notes)).toEqual(['saved']);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(t.pages).toHaveLength(3);
+    expect(t.live).toHaveLength(1);
+    await act(async () => t.pages[2].resolve([note('new', ALICE, 1)]));
+    expect(ids(result.current.notes)).toEqual(['new', 'saved']);
+  });
+
+  it.each([{ kind: 'global' }, { kind: 'profile', pubkey: ALICE }] as const)('keeps $kind across empty EOSE, reconnects and merges new posts', async source => {
+    t.cache[cacheIdFor(source)] = [note('cached', ALICE, 50)];
+    const { result } = renderHook(() => useFeed(source, ['wss://r']));
+    await act(async () => t.pages[0].resolve([]));
+    expect(ids(result.current.notes)).toEqual(['cached']);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(result.current.loading).toBe(false);
+    await act(async () => t.pages[1].resolve([note('fresh', ALICE, 2), note('cached', ALICE, 50)]));
+    expect(ids(result.current.notes)).toEqual(['fresh', 'cached']);
+  });
+
   it('retains same-second siblings, retries a duplicate boundary and keeps failed pages retryable', async () => {
     const { result } = renderHook(() => useFeed({ kind: 'global' }, ['wss://r']));
     const first = note('first', ALICE, 50);

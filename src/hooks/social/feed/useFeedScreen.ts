@@ -2,7 +2,10 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { useMyContactListReady, useMyFollows } from '@/services/nostr-bridge';
+import { useMyContactList, useMyContactListReady, useMyFollows } from '@/services/nostr-bridge';
+import { useMyPubkey } from '@/hooks/session/useSession';
+import { readFeedCache } from '@/services/social/cache';
+import { cacheIdFor } from '@/services/social/feed-source';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
 import { useHistoryDismiss } from '@/hooks/common/useHistoryDismiss';
 import { useFeed, type FeedSource } from '@/hooks/social/feed/useFeed';
@@ -27,9 +30,18 @@ export function useFeedScreen({
   onOpenArticle?: (note: NostrEvent) => void;
 }) {
   const follows = useMyFollows();
+  const contacts = useMyContactList();
   const contactsReady = useMyContactListReady();
   const relays = usePreferences().socialRelays;
-  const [tab, setTab] = useState<FeedKind>('following');
+  const owner = useMyPubkey();
+  const [selection, select] = useState<{ owner: typeof owner; tab: FeedKind }>(() => {
+    const globalOnly = owner && typeof navigator !== 'undefined' && navigator.onLine === false
+      && !readFeedCache(relays, cacheIdFor({ kind: 'following', authors: [] }, 'all', owner)).length
+      && readFeedCache(relays, cacheIdFor({ kind: 'global' }, 'all', owner)).length > 0;
+    return { owner, tab: globalOnly ? 'global' : 'following' };
+  });
+  const tab = selection.owner === owner ? selection.tab : 'following';
+  const setTab = useCallback((tab: FeedKind) => select({ owner, tab }), [owner]);
   const [filter, setFilter] = useState<ContentFilter>('all');
   const [sort, setSort] = useState<FeedSort>('recent');
   // Only meaningful under the Articles filter, which is the one place a
@@ -46,12 +58,15 @@ export function useFeedScreen({
   // FeedList already measures the scroll position, so it reports it here.
   const [feedAtTop, setFeedAtTop] = useState(true);
 
+  // An EOSE without a kind 3 is not an explicit unfollow-all. It ends the
+  // skeleton, but only a contact event can invalidate a saved Following page.
+  const waitingForContacts = tab === 'following' && !contacts && !follows.length;
   const source = useMemo<FeedSource>(
-    () => (tab === 'following' ? { kind: 'following', authors: follows } : { kind: 'global' }),
-    [tab, follows],
+    () => (tab === 'following' ? { kind: 'following', authors: follows, waitingForContacts } : { kind: 'global' }),
+    [tab, follows, waitingForContacts],
   );
   const feed = useFeed(source, relays, filter, sort, showHighlights, undefined, !feedAtTop || searching || !!openNoteId || !!openArticle);
-  const state = tab === 'following' && !contactsReady && !follows.length ? { ...feed, loading: true } : feed;
+  const state = waitingForContacts && !contactsReady && !feed.offline && !feed.notes.length ? { ...feed, loading: true } : feed;
 
   // A fresh key follows nobody. "Try the Global tab" pointed at a firehose
   // of strangers and left the actual job (find people worth following) to
@@ -62,7 +77,7 @@ export function useFeedScreen({
   // is still in flight, and treating the second as the first showed the
   // starter packs to accounts with hundreds of follows, and kept showing
   // them if the list never landed on the current relay set.
-  const noFollows = tab === 'following' && contactsReady && follows.length === 0;
+  const noFollows = tab === 'following' && !feed.offline && contactsReady && !follows.length && !feed.notes.length;
 
   // Stable identities: NoteCard is memoised on its handlers, so inline
   // arrows here would re-render every card in the feed on each keystroke in

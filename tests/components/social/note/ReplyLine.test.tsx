@@ -1,22 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { finalizeEvent } from 'nostr-tools/pure';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LocaleProvider } from '@tests/support/intl';
 
-const AUTHOR = 'b'.repeat(64);
-const PARENT_ID = 'a'.repeat(64);
+const parent = finalizeEvent({ kind: 1, content: 'the parent', created_at: 1, tags: [] }, new Uint8Array(32).fill(9));
+const AUTHOR = parent.pubkey;
+const PARENT_ID = parent.id;
+const fetchNote = vi.fn(async () => [parent]);
+vi.mock('@/services/social/pool', () => ({ querySocial: () => fetchNote() }));
 
-const fetchNote = vi.fn(async () => ({
-  id: PARENT_ID, pubkey: AUTHOR, content: 'the parent', createdAt: 1, tags: [],
-}));
-
-vi.mock('@nostr-wot/data', () => ({
-  fetchNote: (...args: unknown[]) => fetchNote(...(args as [])),
+vi.mock('@nostr-wot/data', async orig => ({
+  ...await orig<object>(),
   shortNpub: (hex: string) => `npub1${hex.slice(0, 6)}…`,
 }));
 
 vi.mock('@/hooks/social/profile/useAuthor', () => ({
-  useAuthor: (pubkey: string | null) => (pubkey === AUTHOR ? { displayName: 'Alice' } : null),
+  useAuthor: (pubkey: string | null) => (pubkey === AUTHOR ? { displayName: 'Alice', picture: 'https://example.org/alice.png' } : null),
 }));
 
 import ReplyLine from '@/components/social/note/ReplyLine';
@@ -60,14 +60,24 @@ describe('ReplyLine', () => {
     expect(fetchNote).toHaveBeenCalled();
   });
 
-  it('opens the parent note when asked', async () => {
+  it('shows the real parent and portrait, then opens just that note from the excerpt', async () => {
     const user = userEvent.setup();
     const onOpenNote = vi.fn();
+    const onCardClick = vi.fn();
     renderLocalized(
-      <ReplyLine parent={{ id: PARENT_ID, author: AUTHOR, relay: null }} onOpenNote={onOpenNote} />,
+      <div onClick={onCardClick}>
+        <ReplyLine parent={{ id: PARENT_ID, author: 'b'.repeat(64), relay: null }} onOpenNote={onOpenNote} />
+      </div>,
     );
-    await user.click(screen.getByTestId('reply-line-open-parent'));
+    expect(screen.queryByTestId('reply-line-open-parent')).toBeNull();
+    const open = await screen.findByTestId('reply-line-open-parent');
+    expect(open).toHaveTextContent(parent.content);
+    expect(screen.getByTestId('reply-context').querySelector('img')).toHaveAttribute('src', 'https://example.org/alice.png');
+    expect(screen.getByTestId('reply-line-author')).toHaveTextContent('Alice');
+    expect(screen.queryByText('view note')).toBeNull();
+    await user.click(open);
     expect(onOpenNote).toHaveBeenCalledWith(PARENT_ID);
+    expect(onCardClick).not.toHaveBeenCalled();
   });
 
   it('opens the parent author profile without also opening the card', async () => {
@@ -87,7 +97,7 @@ describe('ReplyLine', () => {
   });
 
   it('still renders a line when the parent cannot be resolved', async () => {
-    fetchNote.mockResolvedValueOnce(null as never);
+    fetchNote.mockResolvedValueOnce([]);
     renderLocalized(<ReplyLine parent={{ id: PARENT_ID, author: null, relay: null }} />);
     expect(await screen.findByText('a note')).toBeTruthy();
   });

@@ -56,6 +56,7 @@ export default function ActionButton({
   onClick,
   disabled,
   active,
+  busy,
 }: {
   kind: ActionKind;
   label: string;
@@ -65,6 +66,7 @@ export default function ActionButton({
   onClick: () => void;
   disabled?: boolean;
   active?: boolean;
+  busy?: boolean;
 }) {
   const accent = ACCENT[kind];
   return (
@@ -73,13 +75,16 @@ export default function ActionButton({
       type="button"
       // `group/act` is named so the hover pad and the count can both react
       // without the nested NoteCard hover states interfering.
-      className={`group/act -m-1 flex items-center gap-1 rounded-full p-1 transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+      className={`group/act -m-1 flex items-center gap-1 rounded-full p-1 transition-colors disabled:pointer-events-none ${
+        active && kind === 'like' ? '' : 'disabled:opacity-40'
+      } ${
         active ? accent.on : 'text-lc-muted'
       }`}
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
       aria-pressed={active}
+      aria-busy={busy}
       title={label}
       data-testid={testId}
     >

@@ -4,7 +4,8 @@
  */
 
 /**
- * Public profile images, emoji and other recognizable media, tried in order.
+ * Public media, tried in order. Keep public signup independent of the
+ * storage allowlist on blossom.obelisk.ar and of relay membership.
  * Measured 2026-10-26: blossom.band and blossom.primal.net both answer a
  * signed BUD-02 `PUT /upload` with 200 and `Access-Control-Allow-Origin: *`.
  * nostr.build is not here: its `OPTIONS /upload` preflight carries no
@@ -14,12 +15,17 @@
 export const BLOSSOM_SERVERS = [
   'https://blossom.band',
   'https://blossom.primal.net',
-];
+] as const;
+
+/** The third destination is for public images only. Keep the UI in sync with this exact order. */
+export const BLOSSOM_IMAGE_SERVERS = [...BLOSSOM_SERVERS, 'https://blossom.yakihonne.com'] as const;
+export const BLOSSOM_IMAGE_HOSTS = BLOSSOM_IMAGE_SERVERS.join(' → ').replaceAll('https://', '');
+export const BLOSSOM_IMAGE_TIMEOUT_MS = 40_000;
 
 /**
  * Servers for encrypted DM attachments, a separate list on purpose.
  *
- * Every server above sniffs the upload and only stores recognisable media:
+ * The two general media servers sniff the upload and only store recognisable media:
  * measured 2026-09-26, primal and blossom.band answer 415 to
  * `application/octet-stream` (and 400 "does not match the file content" if
  * the ciphertext is labelled as an image). AES-GCM ciphertext is

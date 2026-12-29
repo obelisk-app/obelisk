@@ -2,8 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
+import { bridgeSlot, registerBridge } from '@/services/nostr-bridge/facade/bridge-slot';
 import { useChatStore } from '@/store/chat';
 import { useForm } from '@/hooks/common/useForm';
+import { useNewThreadForm } from '@/hooks/chat/forum/useNewThreadForm';
 import { newThreadForm, type NewThreadTarget } from '@/services/chat/forum/new-thread-form';
 import { toggleThreadTag } from '@/utils/chat/forum/forum-tags';
 
@@ -18,7 +20,7 @@ const ACCESS = { isPublic: true, isHidden: false, isRestricted: false, isOpen: t
 const ME = 'a'.repeat(64);
 
 function target(over: Partial<NewThreadTarget> = {}): NewThreadTarget {
-  return { forumGroupId: 'forum', access: ACCESS, initialTitle: '', signerReady: true, myPubkey: ME, onCreated: () => {}, ...over };
+  return { forumGroupId: 'forum', access: ACCESS, initialTitle: '', signerReady: true, myPubkey: ME, captureOwner: () => () => {}, onCreated: () => {}, ...over };
 }
 
 beforeEach(() => useChatStore.setState({ serverEmojis: { party: 'https://cdn/party.webp' } }));
@@ -28,6 +30,74 @@ afterEach(() => {
 });
 
 describe('newThreadForm', () => {
+  it('rechecks the relay when the bridge resolves just before creation', async () => {
+    const bridge = fakeBridge({ myPubkey: ME }, { createGroup, sendMessage });
+    const { result } = renderHook(() => useNewThreadForm({
+      forumGroupId: 'board', access: ACCESS, initialTitle: 'Title', onCreated: vi.fn(),
+    }), { wrapper: bridgeWrapper(bridge) });
+    act(() => result.current.set('body', 'First message'));
+    await act(async () => {
+      const pending = result.current.submit();
+      bridge.stores.currentRelayUrl.set('wss://other.example');
+      await pending;
+    });
+    expect(createGroup).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each(['relay', 'bridge', 'generation'])('rechecks the %s after waiting to send the opening message', async (change) => {
+    let generation = 0;
+    const bridge = fakeBridge({ myPubkey: ME }, { createGroup, sendMessage, getSessionGeneration: () => generation });
+    let resume!: () => void;
+    createGroup.mockImplementationOnce(async () => {
+      bridgeSlot().promise = new Promise(resolve => { resume = () => resolve(bridge); });
+      return 'child';
+    });
+    const onCreated = vi.fn();
+    const { result } = renderHook(() => useNewThreadForm({
+      forumGroupId: 'board', access: ACCESS, initialTitle: 'Title', onCreated,
+    }), { wrapper: bridgeWrapper(bridge) });
+    act(() => result.current.set('body', 'First message'));
+    let pending!: Promise<void>;
+    await act(async () => { pending = result.current.submit(); });
+    expect(createGroup).toHaveBeenCalledOnce();
+    try {
+      await act(async () => {
+        if (change === 'generation') generation++;
+        if (change === 'relay') bridge.stores.currentRelayUrl.set('wss://other.example');
+        if (change === 'bridge') registerBridge(fakeBridge({ myPubkey: ME }, { sendMessage }));
+        resume();
+        await pending;
+      });
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+    } finally {
+      registerBridge(bridge);
+    }
+  });
+
+  it.each(['relay', 'account', 'channel', 'close'])('does not post the body after a change of %s during creation', async (change) => {
+    let complete!: (id: string) => void;
+    const create = vi.fn(() => new Promise<string>(resolve => { complete = resolve; }));
+    const bridge = fakeBridge({ myPubkey: ME }, { createGroup: create, sendMessage });
+    const onCreated = vi.fn();
+    const { result, rerender, unmount } = renderHook((forumGroupId: string) => useNewThreadForm({
+      forumGroupId, access: ACCESS, initialTitle: 'Title', onCreated,
+    }), { initialProps: 'board', wrapper: bridgeWrapper(bridge) });
+    act(() => result.current.set('body', 'First message'));
+    let pending!: Promise<void>;
+    await act(async () => { pending = result.current.submit(); });
+    expect(create).toHaveBeenCalledOnce();
+    if (change === 'relay') act(() => bridge.stores.currentRelayUrl.set('wss://other.example'));
+    if (change === 'account') act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    if (change === 'channel') rerender('other');
+    if (change === 'close') unmount();
+    await act(async () => { complete('child'); await pending; });
+    if (change !== 'close') expect(result.current.values).toEqual({ title: '', body: '', tagIds: [] });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
   it('cannot submit until title and body are filled and the signer is ready', () => {
     let ready = true;
     const { result, rerender } = renderHook(() => useForm(newThreadForm(target({ signerReady: ready }))), { wrapper });

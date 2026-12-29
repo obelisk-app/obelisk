@@ -24,8 +24,8 @@
   "new": "Novo DM",
   "noConversations": "Nenhuma conversa ainda",
   "startConversation": "Começar uma conversa",
-  "noFollows": "Ninguém que você segue te mandou mensagem ainda",
-  "everyoneInFollows": "Todo mundo para quem você escreveu está em Seguindo",
+  "noFollows": "Ainda não há conversas com quem você segue. Veja as demais em Outros.",
+  "everyoneInFollows": "Todas as conversas são com pessoas que você segue.",
   "all": "Todos",
   "follows": "Seguindo",
   "others": "Outros",
@@ -50,7 +50,7 @@
     "recent": "Recentes",
     "noRecent": "Nenhuma conversa recente",
     "noRecentDescription": "Cole uma npub acima e toque em Avançar.",
-    "placeholder": "Nome, NIP-05 ou npub"
+    "placeholder": "Nome, endereço Nostr ou npub"
   },
   "emptyMobileDescription": "Toque em + para começar um DM criptografado com qualquer pessoa do Nostr.",
   "pickConversation": "Escolha ou comece uma conversa.",
@@ -96,6 +96,7 @@
     "unavailable": "Ainda não disponível para esta mensagem."
   },
   "lock": {
+    "details": "Detalhes das mensagens",
     "messagesFailed": "{count, plural, one {Não foi possível descriptografar uma mensagem.} other {Não foi possível descriptografar # mensagens.}} Tente novamente quando seu assinador estiver pronto.",
     "preview": "Mensagem criptografada · abra a conversa para ler",
     "discover": "Descobrir conversas criptografadas",

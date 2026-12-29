@@ -4,13 +4,10 @@ import { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { nip19 } from 'nostr-tools';
-import { fetchNote } from '@nostr-wot/data';
 import { initSocial, querySocial } from '@/services/social/pool';
-import { DEFAULT_SOCIAL_RELAYS } from '@/constants/social/relays';
 import { renderModeFor } from '@/services/social/kinds';
-import { KIND_TEXT_NOTE } from '@/constants/nostr/nip-kinds';
 import { getPreferences } from '@/services/preferences/preferences';
-import type { ViewerTarget } from '@/services/social/identifier';
+import { safeRelayHints, type ViewerTarget } from '@/services/social/identifier';
 import { localizedPath } from '@/utils/seo/alternates';
 
 export type NoteViewerState = 'loading' | 'ready' | 'missing';
@@ -23,11 +20,9 @@ export type NoteViewerState = 'loading' | 'ready' | 'missing';
  */
 async function loadNote(target: ViewerTarget): Promise<NostrEvent | null> {
   const configured = getPreferences().socialRelays;
-  const relays = [...new Set([
-    ...target.relays,
-    ...(configured.length ? configured : DEFAULT_SOCIAL_RELAYS),
-  ])];
-  initSocial(relays);
+  // Hints belong to this read only. They cannot become publish destinations.
+  initSocial(configured);
+  const relays = [...new Set([...safeRelayHints(target.relays), ...configured])];
 
   if (target.kind === 'address') {
     const events = await querySocial([{
@@ -41,17 +36,10 @@ async function loadNote(target: ViewerTarget): Promise<NostrEvent | null> {
 
   if (target.kind === 'profile') return null;
 
-  const entry = await fetchNote(target.id, relays);
-  if (!entry) return null;
-  return {
-    id: entry.id,
-    pubkey: entry.pubkey,
-    content: entry.content,
-    created_at: entry.createdAt,
-    tags: entry.tags,
-    kind: KIND_TEXT_NOTE,
-    sig: '',
-  };
+  // Keep the hub-verified event, including its kind and signature. A like
+  // can then use this exact original without a second read of the link.
+  const events = await querySocial([{ ids: [target.id], limit: 1 }], { relays });
+  return events.find(event => event.id === target.id) ?? null;
 }
 
 /**

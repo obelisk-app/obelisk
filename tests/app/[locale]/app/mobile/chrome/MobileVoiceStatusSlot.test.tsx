@@ -69,7 +69,8 @@ describe('MobileVoiceStatusSlot', () => {
 
 describe('shouldHideMobileBottomNav', () => {
   it('hides on full-screen/transient mobile routes and while the keyboard is open', () => {
-    expect(shouldHideMobileBottomNav('search', 0)).toBe(true);
+    expect(shouldHideMobileBottomNav('search', 0)).toBe(false);
+    expect(shouldHideMobileBottomNav('search', 280)).toBe(true);
     expect(shouldHideMobileBottomNav('channel', 280)).toBe(true);
   });
 

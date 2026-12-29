@@ -72,7 +72,8 @@ describe('Footer', () => {
     expect(links).toContain('https://github.com/obelisk-app/obelisk/blob/main/LICENSE');
     expect(links).toContain('https://github.com/obelisk-app/obelisk/blob/main/ABUSE.md');
     expect(links).toContain('https://github.com/obelisk-app/obelisk/blob/main/SECURITY.md');
-    expect(screen.getByText(/© \d{4} Fabricio Acosta · AGPL-3.0/)).toBeInTheDocument();
+    const author = screen.getByRole('link', { name: 'Fabricio Acosta' });
+    expect(author.closest('p')).toHaveTextContent(`© ${new Date().getFullYear()} Fabricio Acosta · AGPL-3.0`);
   });
 
   describe('the Google Analytics link', () => {

@@ -38,8 +38,6 @@ export function DmsListScreen({
           </Button>
         </div>
       </div>
-      <DmUnlock />
-
       {searching ? <div className="flex shrink-0 items-center gap-3 px-4 pb-3">
         <Input type="search" autoFocus autoComplete="off" spellCheck={false} aria-label={t('dm.searchConversations')}
           placeholder={t('dm.searchConversations')} value={query} onChange={e => setQuery(e.target.value)}
@@ -53,6 +51,7 @@ export function DmsListScreen({
         ))}
       </div>}
 
+      {!searching && <DmUnlock />}
       <div className="dms-list-rows native-scroll-y" ref={listRef}>
         {shown.length === 0 && (searching || ready) && (
           <div className="empty-state">
@@ -62,7 +61,7 @@ export function DmsListScreen({
           </div>
         )}
         {shown.map((p) => (
-          <DmRow key={p.pubkey} peer={p.pubkey} latest={p.last} latestAt={p.sortKey} youPrefix={t('dm.youPrefix')} onClick={() => selectPeer(p.pubkey)} />
+            <DmRow key={p.pubkey} peer={p.pubkey} latest={p.last} latestAt={p.sortKey} searching={searching} youPrefix={t('dm.youPrefix')} onClick={() => selectPeer(p.pubkey)} />
         ))}
       </div>
     </div>

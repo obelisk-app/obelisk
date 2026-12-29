@@ -19,7 +19,7 @@ import {
 import { mergeCustomEmojiMaps, type CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
 import type { MessageSticker } from '@/utils/media/tags/sticker-tags';
 import type { MessageVoiceNote } from '@/utils/media/tags/voice-note-tags';
-import { extractUrls, isImageUrl } from '@/utils/message-text/markdown';
+import { extractUrls, isPublicImageUrl } from '@/utils/message-text/markdown';
 import { clearSubmittedDraft } from '@/store/chat/composer-drafts';
 import { useChatStore } from '@/store/chat';
 import { slashCommandId, type SlashFilter } from '@/services/relay/bot-commands';
@@ -101,7 +101,7 @@ export function useChannelComposer({
   /** Caret owed to the input once a mention or command insert re-renders. */
   const pendingCaretRef = useRef<number | null>(null);
   const { uploading, onPickFiles, onVoiceRecorded } = useComposerUploads({
-    setDraft, setDraftSticker, setDraftVoiceNote, setSendError, isCurrent: () => entry.active,
+    setDraft, setDraftSticker, setDraftVoiceNote, setSendError, draftScope: entry, isCurrent,
   });
 
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -255,7 +255,7 @@ export function useChannelComposer({
   }
 
   const pendingImageUrls = useMemo(
-    () => extractUrls(draft).filter(isImageUrl).slice(0, MAX_COMPOSER_ATTACHMENTS),
+    () => extractUrls(draft).filter(isPublicImageUrl).slice(0, MAX_COMPOSER_ATTACHMENTS),
     [draft],
   );
   const send = useComposerSend({

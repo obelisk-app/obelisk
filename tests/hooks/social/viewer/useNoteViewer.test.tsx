@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { LocaleProvider } from '@tests/support/intl';
 
-const mocks = vi.hoisted(() => ({ fetchNote: vi.fn(), initSocial: vi.fn(), querySocial: vi.fn() }));
-vi.mock('@nostr-wot/data', async (orig) => ({ ...(await orig<object>()), fetchNote: mocks.fetchNote }));
+const mocks = vi.hoisted(() => ({ initSocial: vi.fn(), querySocial: vi.fn() }));
 vi.mock('@/services/social/pool', () => ({ initSocial: mocks.initSocial, querySocial: mocks.querySocial }));
 
 import { useNoteViewer } from '@/hooks/social/viewer/useNoteViewer';
@@ -24,20 +23,21 @@ describe('useNoteViewer', () => {
     expect(article.isArticle).toBe(true);
   });
 
-  it('turns a relay entry into a kind 1 event', async () => {
-    mocks.fetchNote.mockResolvedValue({ id: 'n', pubkey: PK, content: 'hey', createdAt: 7, tags: [['t', 'x']] });
+  it('keeps the original kind and signature for reactions and ignores unrelated coalesced rows', async () => {
+    const photo = event({ id: 'n', kind: 20, content: 'hey', created_at: 7, tags: [['t', 'x']], sig: 'signature' });
+    mocks.querySocial.mockResolvedValue([event({}), photo]);
     const { result } = renderHook(() => useNoteViewer({ target: { kind: 'event', id: 'n', relays: [] }, initialNote: null }), { wrapper });
     expect(result.current.state).toBe('loading');
     await waitFor(() => expect(result.current.state).toBe('ready'));
-    expect(result.current.note).toEqual({ id: 'n', pubkey: PK, content: 'hey', created_at: 7, tags: [['t', 'x']], kind: 1, sig: '' });
+    expect(result.current.note).toBe(photo);
   });
 
   it('keeps nothing once the page is gone', async () => {
     let resolve!: (v: unknown) => void;
-    mocks.fetchNote.mockReturnValue(new Promise((r) => { resolve = r; }));
+    mocks.querySocial.mockReturnValue(new Promise((r) => { resolve = r; }));
     const { result, unmount } = renderHook(() => useNoteViewer({ target: { kind: 'event', id: 'n', relays: [] }, initialNote: null }), { wrapper });
     unmount();
-    resolve({ id: 'n', pubkey: PK, content: '', createdAt: 1, tags: [] });
+    resolve([event({ id: 'n' })]);
     await Promise.resolve();
     expect(result.current.state).toBe('loading');
   });

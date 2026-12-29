@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { uploadToBlossom } from '@/services/media/blossom';
+import { useFavoriteUpload } from '@/hooks/media/library/useFavoriteUpload';
 import { loadPersonalStickers } from '@/services/chat/picker/personal-stickers';
 import { normalizeCustomEmojiName, type CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
 import { nostrActions, useMediaPacks, useMyMediaFavorites, type JsMediaItem, type JsMediaKind } from '@/services/nostr-bridge';
@@ -48,6 +48,7 @@ export function useMediaPicker({
   const mediaPacks = useMediaPacks();
   const mediaFavorites = useMyMediaFavorites();
   const myPubkey = useMyPubkey();
+  const uploadFavorite = useFavoriteUpload(myPubkey, mediaFavorites);
   const serverMediaKinds = useChatStore((state) => state.serverMediaKinds);
   const remote = useGiphyResults(tab, category, query);
 
@@ -66,20 +67,16 @@ export function useMediaPicker({
   const favoriteUrls = new Set(mediaFavorites.items.map((item) => item.url));
 
   const createMedia = async (file: File | undefined, kind: JsMediaKind) => {
-    if (!file) return;
+    if (!file || uploading) return;
     setUploading(true);
     try {
       if (!myPubkey) throw new CodedError('not-logged-in', 'Log in to create media.');
-      const url = await uploadToBlossom(file);
       const name = normalizeCustomEmojiName(file.name) || kind;
-      await nostrActions.saveMediaFavorites({
-        items: [
-          ...mediaFavorites.items.filter((item) => item.url !== url && item.name !== name),
-          { name, url, kind },
-        ],
-        packAddresses: mediaFavorites.packAddresses,
-      });
-      setLibraryOpen("favorites");
+      const saved = await uploadFavorite(file, url => [
+        ...mediaFavorites.items.filter((item) => item.url !== url && item.name !== name),
+        { name, url, kind },
+      ]);
+      if (saved) setLibraryOpen('favorites');
     } catch (err) {
       console.warn('[media] creating media from a file failed', err);
       useToastStore.getState().pushToast({ title: t('media.error.upload'), body: errorReason(t, err) });

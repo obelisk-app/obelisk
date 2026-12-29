@@ -13,7 +13,7 @@ vi.mock('@/services/relay/relay-info', async (orig) => ({
 function mount() {
   const back = vi.fn();
   renderWithBridge(
-    <SearchScreen back={back} selectGroup={vi.fn()} />,
+    <SearchScreen back={back} selectGroup={vi.fn()} openProfile={vi.fn()} />,
     fakeBridge({}, { searchMessages: vi.fn().mockResolvedValue({ hits: [], partial: false }) } as never),
   );
   return { back, input: screen.getByRole('searchbox') as HTMLInputElement };

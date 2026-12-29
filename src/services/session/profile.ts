@@ -8,19 +8,23 @@ export async function updateSessionProfile(
   bridge: BridgeImpl,
   values: ProfileFormValues,
   onUploading?: (which: ProfileUploading) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const pubkey = bridge.getPublicKey();
   const generation = bridge.getSessionGeneration();
   if (!pubkey || !bridge.isLoggedIn.get() || !bridge.myLoginMethod.get() || (bridge.myLoginMethod.get() === 'bunker' && !bridge.bunkerSignerReady.get())) {
     throw new CodedError('not-logged-in', 'Not logged in');
   }
+  const assertOwner = bridge.captureSessionGuard();
   const assertCurrent = () => {
+    signal?.throwIfAborted();
+    assertOwner();
     if (bridge.getSessionGeneration() !== generation || bridge.getPublicKey() !== pubkey || !bridge.isLoggedIn.get()) {
       throw new DOMException('Session operation was superseded', 'AbortError');
     }
   };
   const uploadOptions = {
-    assertCurrent,
+    assertCurrent, signal,
     signEventTemplate: async (template: Parameters<BridgeImpl['signEventTemplate']>[0]) => {
       assertCurrent();
       const event = await bridge.signEventTemplate(template);

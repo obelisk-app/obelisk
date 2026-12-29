@@ -9,6 +9,8 @@ import EditProfileBannerTap from './EditProfileBannerTap';
 import EditProfileAvatarTap from './EditProfileAvatarTap';
 import EditProfileFields from './EditProfileFields';
 import Heading from '@/components/ui/layout/Heading';
+import Text from '@/components/ui/layout/Text';
+import { BLOSSOM_IMAGE_HOSTS } from '@/constants/media/blossom';
 
 /**
  * The phone's profile editor: tap the banner or avatar to pick an image, or
@@ -46,6 +48,9 @@ export function EditProfileScreen({ go }: { go: (s: ScreenName, dir?: 'forward' 
           onFile={vm.onPictureFile}
         />
 
+        {(vm.pictureFilePicked || vm.bannerFilePicked) && (
+          <Text as="p" size="xs" tone="muted" className="mx-4 break-words">{t('settings.profileAppearance.imageHosts', { hosts: BLOSSOM_IMAGE_HOSTS })}</Text>
+        )}
         <EditProfileFields vm={vm} />
       </div>
       <div className="setup-actions">

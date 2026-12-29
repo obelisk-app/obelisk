@@ -20,11 +20,14 @@ vi.mock('@/components/chat/message/MessageContent', () => ({
 }));
 
 vi.mock('@/hooks/social/profile/useAuthor', () => ({
-  useAuthor: (pubkey: string | null) => (pubkey ? { displayName: 'Alice' } : {}),
+  useAuthor: (pubkey: string | null) => (pubkey ? { displayName: 'Alice', picture: `https://example.org/${pubkey}.jpg` } : {}),
 }));
 
-const preview = vi.hoisted(() => ({ value: undefined as unknown }));
-vi.mock('@/hooks/social/note/useNotePreview', () => ({ useNotePreview: () => preview.value }));
+const preview = vi.hoisted(() => ({ value: undefined as unknown, retry: vi.fn() }));
+vi.mock('@/hooks/social/note/useNotePreview', () => ({ useNotePreview: () => ({
+  note: preview.value, loading: preview.value === undefined, retry: preview.value === null ? preview.retry : undefined,
+  open: (go: (id: string) => void) => go((preview.value as { id: string }).id),
+}) }));
 
 import NoteContent from '@/components/social/note/NoteContent';
 
@@ -131,19 +134,66 @@ describe('people and notes in a note', () => {
     const { unmount } = renderNote(content, { onOpenNote });
     expect(screen.getByTestId('note-ref').querySelector('.lc-skeleton')).not.toBeNull();
     expect(screen.getByTestId('note-ref')).toHaveTextContent('Alice');
+    expect(screen.getByTestId('note-ref')).toBeDisabled();
     unmount();
-    preview.value = { id: ID, pubkey: PK, content: 'gm   everyone\n\nhave a day' };
+    const originalAuthor = 'b'.repeat(64);
+    preview.value = { id: ID, pubkey: originalAuthor, content: 'gm   everyone\n\nhave a day' };
     renderNote(content, { onOpenNote });
     expect(screen.getByTestId('note-ref')).toHaveTextContent('gm everyone have a day');
+    const portrait = screen.getByTestId('note-ref').querySelector('img')!;
+    expect(portrait).toHaveAttribute('src', `https://example.org/${originalAuthor}.jpg`);
+    expect(portrait).toHaveAttribute('referrerpolicy', 'no-referrer');
+    fireEvent.error(portrait);
+    expect(screen.getByTestId('note-ref')).toHaveTextContent('AAlice');
     fireEvent.click(screen.getByTestId('note-ref'));
+    expect(onOpenNote).toHaveBeenCalledWith(ID);
+    expect(onOpenNote).toHaveBeenCalledOnce();
+  });
+
+  it('hides the title and text of a sensitive quoted post', () => {
+    preview.value = { id: ID, pubkey: PK, content: 'private preview', tags: [['title', 'spoiler'], ['content-warning']] };
+    renderNote(`nostr:${nip19.noteEncode(ID)}`, { onOpenNote: vi.fn() });
+    const chip = screen.getByTestId('note-ref');
+    expect(chip).toHaveTextContent('Sensitive content');
+    expect(chip).not.toHaveTextContent(/spoiler|private preview/);
+  });
+
+  it('retries on the same card when no relay has the note', () => {
+    preview.value = null;
+    const onOpenNote = vi.fn();
+    renderNote(`nostr:${nip19.noteEncode(ID)}`, { onOpenNote });
+    expect(screen.getByTestId('note-ref')).toHaveTextContent('Post unavailable');
+    fireEvent.click(screen.getByTestId('note-ref'));
+    expect(preview.retry).toHaveBeenCalledOnce();
+    expect(onOpenNote).not.toHaveBeenCalled();
+    expect(screen.getByTestId('note-ref').querySelector('.lc-skeleton')).toBeNull();
+  });
+
+  it('deduplicates q tags, shows tag-only quotes and opens resolved articles by event id', () => {
+    preview.value = { id: ID, pubkey: PK, content: 'hello', tags: [['title', 'A day at sea']] };
+    const onOpenNote = vi.fn();
+    renderNote(`nostr:${nip19.noteEncode(ID)}`, { onOpenNote, tags: [['q', ID], ['q', `30023:${PK}:a:b`]] });
+    const cards = screen.getAllByTestId('note-ref');
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toHaveTextContent('A day at sea');
+    fireEvent.click(cards[1]);
     expect(onOpenNote).toHaveBeenCalledWith(ID);
   });
 
-  it('falls back to a short id when no relay has the note', () => {
-    preview.value = null;
-    renderNote(`nostr:${nip19.noteEncode(ID)}`);
-    expect(screen.getByTestId('note-ref')).toHaveTextContent(`${ID.slice(0, 12)}…`);
-    expect(screen.getByTestId('note-ref').querySelector('.lc-skeleton')).toBeNull();
+  it('leaves the reply context in charge of a parent also quoted by tag and URI', () => {
+    const uri = `nostr:${nip19.noteEncode(ID)}`;
+    renderNote(`Respuesta al paseo.\n${uri}`, { tags: [['e', ID, '', 'reply'], ['q', ID]] });
+    expect(screen.getByTestId('note-content')).toHaveTextContent('Respuesta al paseo.');
+    expect(screen.getByTestId('note-content')).not.toHaveTextContent(uri);
+    expect(screen.queryByTestId('note-ref')).toBeNull();
+  });
+
+  it('keeps a separate quote exactly once even if both note and nevent point to it', () => {
+    preview.value = { id: ID, pubkey: PK, content: 'Another note' };
+    renderNote(`nostr:${nip19.noteEncode(ID)} nostr:${nip19.neventEncode({ id: ID })}`, {
+      tags: [['e', 'f'.repeat(64), '', 'reply'], ['q', ID]],
+    });
+    expect(screen.getAllByTestId('note-ref')).toHaveLength(1);
   });
 
   it('drops whitespace-only text between references', () => {

@@ -1,5 +1,6 @@
 import { parseMentions, MemberInfo, EVERYONE_REGEX_GLOBAL } from './mentions';
 import { EVERYONE_PLACEHOLDER } from '@/constants/message-text/markdown';
+import { BLOSSOM_IMAGE_SERVERS } from '@/constants/media/blossom';
 import { replaceShortcodes } from './emoji-shortcodes';
 
 // Literal code and link destinations belong to Markdown. Never expand chips,
@@ -65,6 +66,12 @@ const IMAGE_REGEX = /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i;
 
 export function isImageUrl(url: string): boolean {
   return IMAGE_REGEX.test(url);
+}
+
+/** Some public Blossom descriptors use just the hash. Keep DM detection separate. */
+export function isPublicImageUrl(url: string): boolean {
+  return isImageUrl(url) || BLOSSOM_IMAGE_SERVERS.some(server =>
+    url.startsWith(`${server}/`) && /^[\da-f]{64}(?:[?#].*)?$/i.test(url.slice(server.length + 1)));
 }
 
 const YOUTUBE_REGEX = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/;

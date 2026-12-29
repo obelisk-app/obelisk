@@ -1,24 +1,16 @@
 'use client';
 
-/**
- * "Replying to <someone>", and a way to go read them.
- *
- * A reply used to be marked with a bare "↩ Reply" chip: it said that the
- * note answered *something*, named neither who nor what, and led nowhere.
- * Half a conversation with the other half withheld.
- *
- * The author usually costs nothing to show: NIP-10 puts the parent's pubkey
- * in the `e` tag's fifth slot, so it is already in hand. When a publisher
- * omitted it, the parent is fetched once and shared through
- * `useNotePreview`, and until it arrives the line still renders with a
- * neutral label rather than popping into existence a second later.
- */
-
 import { useTranslations } from 'next-intl';
 import { useReplyLine } from '@/hooks/social/note/useReplyLine';
 import type { ReplyParent } from '@/services/social/feed';
 import TextButton from '@/components/ui/buttons/TextButton';
+import Button from '@/components/ui/buttons/Button';
+import UserAvatar from '@/components/ui/media/UserAvatar';
+import Skeleton from '@/components/ui/animations/Skeleton';
+import { ReplyIcon } from '@/assets/icons';
 
+/** Short parent above the reply, connected by the two portraits. The excerpt
+ * opens the original; the author's name independently opens the profile. */
 export default function ReplyLine({
   parent,
   onOpenNote,
@@ -32,40 +24,39 @@ export default function ReplyLine({
   const vm = useReplyLine({ parent, onOpenNote, onOpenProfile });
 
   return (
-    <span className="flex min-w-0 items-center gap-1 text-[11px] text-lc-muted">
-      <span aria-hidden="true">↩</span>
-      <span className="shrink-0">{t('social.replyingTo')}</span>
-      {vm.canOpenAuthor ? (
-        <TextButton className="min-w-0 truncate font-medium"
-          onClick={vm.openAuthor}
-          data-testid="reply-line-author"
-        >
-          {vm.name}
-        </TextButton>
-      ) : (
-        <span className="min-w-0 truncate font-medium text-lc-white/80" data-testid="reply-line-author">
-          {vm.name}
-        </span>
-      )}
-      {/*
-        The thing the reader actually wants: the note being answered. Kept as
-        a separate control from the author: "who is this person" and "what
-        did they say" are different questions.
-      */}
-      {onOpenNote && (
-        <TextButton tone="muted" className="shrink-0 decoration-dotted"
-          onClick={vm.openParent}
-          title={t('social.openParent')}
-          data-testid="reply-line-open-parent"
-        >
-          {/*
-            Not `social.reply`: beside "Replying to Alice" a control simply
-            labelled "Reply" reads as the compose action repeated, and the
-            row came out as "Replying to Alice · Reply · 50m".
-          */}
-          {t('social.openParentShort')}
-        </TextButton>
-      )}
-    </span>
+    <div className="relative flex min-w-0 gap-3 text-[13px] leading-5 text-lc-muted" data-testid="reply-context" data-no-thread="true">
+      <div className="flex w-10 shrink-0 flex-col items-center gap-1" aria-hidden="true">
+        {vm.loading ? <Skeleton className="size-7 rounded-full" /> : vm.authorPubkey ? (
+          <UserAvatar pubkey={vm.authorPubkey} picture={vm.picture} name={vm.name} size={7} />
+        ) : <ReplyIcon size={20} />}
+        <span className="mb-1 w-0.5 flex-1 rounded-full bg-lc-white/20" />
+      </div>
+      <div className="min-w-0 flex-1 pb-3">
+        <div className="flex min-h-7 items-center gap-1">
+          <span className="shrink-0">{t('social.replyingTo')}</span>
+          {vm.canOpenAuthor ? (
+            <TextButton tone="plain" className="note-reply-author relative z-10 truncate font-semibold text-lc-white" onClick={vm.openAuthor} data-testid="reply-line-author">
+              {vm.name}
+            </TextButton>
+          ) : (
+            <span className="truncate font-semibold text-lc-white" data-testid="reply-line-author">{vm.name}</span>
+          )}
+        </div>
+        {vm.canOpenParent ? (
+          <Button variant="bare" className="note-reply-excerpt block w-full rounded-sm text-left text-sm leading-5 text-lc-white/85 after:absolute after:inset-0 hover:text-lc-white"
+            onClick={vm.openParent} title={t('social.openParent')} data-testid="reply-line-open-parent"
+          >
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">{vm.preview}</span>
+          </Button>
+        ) : onOpenNote && vm.loading ? (
+          <Skeleton className="my-1 h-3 w-2/3 rounded" />
+        ) : onOpenNote && (
+          <div className="flex flex-wrap items-center gap-x-2">
+            {t('social.postUnavailable')}
+            {vm.retry && <TextButton className="min-h-9 font-medium" onClick={vm.openParent} data-testid="reply-line-retry">{t('common.retry')}</TextButton>}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

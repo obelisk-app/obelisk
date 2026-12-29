@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { displayNameFor } from '@/utils/identity/display-name';
-import { useGroupMemberInfo, useUserMetadata } from '@/services/nostr-bridge';
+import { useGroupMemberInfo } from '@/services/nostr-bridge';
+import { useProfileMeta } from './useProfileMeta';
 import { useChatStore } from '@/store/chat';
 
 /**
@@ -15,7 +16,9 @@ import { useChatStore } from '@/store/chat';
 export function usePopoverMember(pubkey: string) {
   const activeGroupId = useChatStore((s) => s.activeChannelId);
   const memberFromList = useGroupMemberInfo(activeGroupId).find((m) => m.pubkey === pubkey);
-  const meta = useUserMetadata(pubkey);
+  // Use the same revision as the full profile, including a selected public
+  // search result that the active community has never seen.
+  const meta = useProfileMeta(pubkey, null);
   return useMemo(() => {
     if (!memberFromList && !meta) return undefined;
     return {

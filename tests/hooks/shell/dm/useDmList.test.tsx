@@ -46,14 +46,16 @@ describe('useDmList', () => {
     useDMStore.setState({ conversationIndex: {} });
   });
 
-  it('opens on All and counts conversations in each filter', () => {
+  it('opens on Following and counts conversations in each filter', () => {
     const { result } = setup();
-    expect(result.current.activeTab).toBe('all');
+    expect(result.current.activeTab).toBe('follows');
     expect(result.current.tabs).toEqual([
-      { id: 'all', count: 2, active: true },
-      { id: 'follows', count: 1, active: false },
+      { id: 'follows', count: 1, active: true },
       { id: 'others', count: 1, active: false },
+      { id: 'all', count: 2, active: false },
     ]);
+    expect(result.current.visible.map(p => p.pubkey)).toEqual([ALICE]);
+    act(() => result.current.setTab('all'));
     expect(result.current.visible.map((p) => p.pubkey)).toEqual([BOB, ALICE]);
     act(() => result.current.setTab('others'));
     expect(result.current.visible.map((p) => p.pubkey)).toEqual([BOB]);
@@ -63,7 +65,7 @@ describe('useDmList', () => {
     useModerationStore.setState({ blockedPubkeys: [BOB] });
     const { result } = setup();
     expect(result.current.visible.map(p => p.pubkey)).toEqual([ALICE]);
-    expect(result.current.tabs.map(t => t.count)).toEqual([1, 1, 0]);
+    expect(result.current.tabs.map(t => t.count)).toEqual([1, 0, 1]);
     expect(ensured).toEqual([[ALICE]]);
   });
 
@@ -71,12 +73,15 @@ describe('useDmList', () => {
     const locked = (createdAt: number) => ({ id: String(createdAt), createdAt, outgoing: false, counterparty: BOB, status: 'locked', encryption: 'nip04' } as const);
     const fake = fakeBridge({ dmsByPeer: { [ALICE]: [msg(5)] }, dmLock: { status: 'locked', unopened: [], encryptedMessages: [locked(1), locked(10)] } }, { disableDirectMessages: vi.fn() });
     const { result } = renderHook(() => useDmList(vi.fn()), { wrapper: bridgeWrapper(fake) });
+    act(() => result.current.setTab('all'));
     expect(result.current.visible[0]).toEqual({ pubkey: BOB, sortKey: 10, last: undefined });
   });
 
   it('resolves every peer in one batch', () => {
     setup();
     expect(ensured).toEqual([[BOB, ALICE]]);
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(ensured).toEqual([[BOB, ALICE], [BOB, ALICE]]);
   });
 
   it('opens and closes the search, and a pick from it opens the thread', () => {

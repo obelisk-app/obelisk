@@ -9,14 +9,14 @@ import { CheckBadgeIcon } from '@/assets/icons';
 
 /** One person in the desktop "New message" results. */
 export function ComposeDmResultRow({ hit, active, onPick, onHover }: { hit: UserHit; active: boolean; onPick: () => void; onHover: () => void }) {
-  const row = useIdentitySearchResult(hit);
+  const row = useIdentitySearchResult(hit, onPick);
   return (
     <Button
       variant="bare"
       type="button"
       role="option"
       aria-selected={active}
-      onClick={onPick}
+      onClick={row.pick}
       onMouseEnter={onHover}
       className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${active ? 'bg-lc-green/15' : 'hover:bg-white/5'}`}
       data-testid="dm-compose-result"

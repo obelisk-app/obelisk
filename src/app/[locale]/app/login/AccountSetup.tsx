@@ -9,6 +9,7 @@ import Form from '@/components/ui/forms/Form';
 import Checkbox from '@/components/ui/forms/Checkbox';
 import Text from '@/components/ui/layout/Text';
 import { useAccountSetup } from '@/hooks/session/useAccountSetup';
+import { BLOSSOM_IMAGE_HOSTS } from '@/constants/media/blossom';
 import type { GeneratedProfileDraft } from '@/types/session/login';
 import { LoginStepHeader } from './LoginStepHeader';
 import SecretKey from './SecretKey';
@@ -39,6 +40,7 @@ export default function AccountSetup({ controls: c, onDraftChange }: {
   </div>;
   return <Form className="login-stack login-profile" form={vm.form}>
     <LoginStepHeader step={2} title={t('sdk.profile.title')} detail={t('profile.help')} busy={vm.busy} onBack={() => vm.setProfile(false)} />
+    <Text as="p" size="xs" tone="muted" className="break-words">{t('profile.imageHosts', { hosts: BLOSSOM_IMAGE_HOSTS })}</Text>
     <div className="login-media-row"><MediaPicker vm={vm} kind="banner" /><MediaPicker vm={vm} kind="picture" /></div>
     {vm.uploading && <Text as="p" role="status">{t('profile.uploading')}</Text>}
     {vm.form.error && <Text as="p" className="nui-error" role="alert">{vm.form.error}</Text>}

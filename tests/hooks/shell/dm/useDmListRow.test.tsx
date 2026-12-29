@@ -17,7 +17,7 @@ describe('useDmListRow', () => {
   it('names the peer from the merged profile and previews the last message', () => {
     unread.n = 0;
     const { result } = renderHook(() => useDmListRow('a'.repeat(64), last, 'You: '));
-    expect(result.current).toEqual({ name: 'Alice', picture: 'a.png', preview: 'You: see you', unread: false, unreadLabel: '0' });
+    expect(result.current).toEqual({ name: 'Alice', nip05: null, picture: 'a.png', preview: 'You: see you', unread: false, unreadLabel: '0' });
   });
 
   it('flags unread conversations with a capped count', () => {

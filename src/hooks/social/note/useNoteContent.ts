@@ -1,5 +1,5 @@
 import { useMemo, type MouseEvent } from 'react';
-import { tokenizeContent } from '@/services/social/nip27';
+import { noteContentTokens } from '@/services/social/nip27';
 import { hashtagOfHref } from '@/utils/social/note-refs';
 
 /**
@@ -10,8 +10,8 @@ import { hashtagOfHref } from '@/utils/social/note-refs';
  * Delegated rather than per-link: the anchors are produced inside
  * `MessageContent`'s markdown renderer, which has no hook for this.
  */
-export function useNoteContent({ content, onOpenTag }: { content: string; onOpenTag?: (tag: string) => void }) {
-  const tokens = useMemo(() => tokenizeContent(content), [content]);
+export function useNoteContent({ content, tags, noteId, onOpenTag }: { content: string; tags?: string[][]; noteId?: string; onOpenTag?: (tag: string) => void }) {
+  const tokens = useMemo(() => noteContentTokens(content, tags, noteId), [content, tags, noteId]);
 
   const onClick = onOpenTag
     ? (event: MouseEvent<HTMLDivElement>) => {
@@ -28,7 +28,7 @@ export function useNoteContent({ content, onOpenTag }: { content: string; onOpen
   return {
     tokens,
     /** No references, so nothing to interleave: the whole body is one text run. */
-    plain: tokens.length === 1 && tokens[0].kind === 'text',
+    plain: tokens.length === 1 && tokens[0].kind === 'text' && tokens[0].value === content,
     onClick,
   };
 }

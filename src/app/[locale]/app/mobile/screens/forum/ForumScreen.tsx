@@ -62,7 +62,7 @@ export function ForumScreen({
         ) : children.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-title">{t('mobile.forum.empty')}</div>
-            <div className="empty-state-desc">{t('mobile.forum.emptyHint')}</div>
+            {forum.canCreate && <div className="empty-state-desc">{t('mobile.forum.emptyHint')}</div>}
           </div>
         ) : visibleThreads.length === 0 ? (
           <div className="empty-state" data-testid="mobile-forum-no-matches">
@@ -71,7 +71,7 @@ export function ForumScreen({
                 ? t('mobile.forum.noMatchesQuery', { query })
                 : t('mobile.forum.noMatchesTags')}
             </div>
-            {query && (
+            {forum.canCreate && query && (
               <Button
                 variant="bare"
                 type="button"

@@ -285,7 +285,8 @@
     "changeAvatar": "Cambiar foto de perfil",
     "notImage": "Ese archivo no es una imagen.",
     "tooLarge": "Las imágenes deben pesar menos de 10 MB.",
-    "fileSelected": "Archivo seleccionado, se guarda al publicar"
+    "fileSelected": "Archivo seleccionado, se guarda al publicar",
+    "imageHosts": "Al guardar, las imágenes se suben y quedan públicas. Si falla un servidor, probamos el siguiente: {hosts}. Cada servidor requiere una firma distinta."
   },
   "moderation": {
     "title": "Silenciados y bloqueados",

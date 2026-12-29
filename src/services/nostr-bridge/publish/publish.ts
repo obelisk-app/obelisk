@@ -116,9 +116,8 @@ export class PublishModule {
     // Explicitly pinned voice traffic owns its destination independently.
     const scoped = normalized.mode !== 'replace' && template.tags.some(([key]) => key === 'h');
     const channelRelay = scoped ? this.ctx.relays()[0] : undefined;
-    // `quiet`: best-effort background publish (e.g. lazy member self-add).
-    // Suppress the activity-bar lifecycle so the user doesn't see a
-    // Publishing/Failed toast for a write the relay routinely declines.
+    // `quiet` affects activity feedback only. Interactive requests, such as
+    // a like with its own pending state, keep their normal signer priority.
     const assertCurrent = this.deps.captureSessionGuard?.() ?? (() => {});
     assertCurrent();
     opts?.assertCurrent?.();

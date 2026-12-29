@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useAdmins, useMembers, type JsGroup } from '@/services/nostr-bridge';
+import { useAdmins, useGroups, useMembers, type JsGroup } from '@/services/nostr-bridge';
+import { allowsChannelKind } from '@/utils/chat/channel/channel-hierarchy';
 import type { SfuEndpointInfo } from '@/services/voice/sfu-pin';
 import { addMemberForm, channelMetaForm } from '@/services/chat/channel/channel-settings-form';
 import { useForm } from '@/hooks/common/useForm';
@@ -26,6 +27,8 @@ export interface SfuVerification {
 export function useChannelSettingsForm(group: JsGroup, onSaved: () => void, limited = false) {
   const t = useTranslations();
   const members = useMembers(group.id);
+  const groups = useGroups();
+  const kindDisabled = (kind: JsGroup['kind']) => !allowsChannelKind(groups, group, kind);
   const admins = useAdmins(group.id);
   const adminSet = useMemo(() => new Set(admins), [admins]);
   const allPubkeys = useMemo(() => Array.from(new Set<string>([...admins, ...members])), [admins, members]);
@@ -81,7 +84,8 @@ export function useChannelSettingsForm(group: JsGroup, onSaved: () => void, limi
 
   return {
     meta,
-    publicationsDisabled: !!group.parent && group.kind !== 'forum',
+    kindDisabled,
+    publicationsDisabled: kindDisabled('forum'),
     member,
     /** Only meaningful while the kind is `voice-sfu`. */
     sfu: { url: sfuUrl, setUrl: setSfuUrl, checking, verified, verify: verifySfu },

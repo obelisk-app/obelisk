@@ -14,9 +14,9 @@ import { LocaleProvider } from '@tests/support/intl';
 
 vi.mock('@/services/social/engagement', () => ({
   ensureCounts: vi.fn(),
-  getCounts: () => ({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 3 }),
+  getCounts: vi.fn().mockReturnValue({ reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 3 }),
   subscribeCounts: () => () => {},
-  bumpCounts: vi.fn(),
+  recordRepost: vi.fn(),
   ZERO_COUNTS: { reactionCount: 0, repostCount: 0, zapTotalSats: 0, replyCount: 0 },
 }));
 
@@ -149,13 +149,24 @@ describe('header layout', () => {
     expect(row).toContainElement(screen.getByText('Alice'));
   });
 
-  it('gives a reply its own row, because that row carries the attribution', () => {
+  it('shows the parent above the reply, leaving the timestamp on the author row', () => {
     renderNote(REPLY, { onOpenNote: vi.fn() });
     const stamp = screen.getByTestId('note-open-thread');
-    const row = stamp.closest('div');
-    // The timestamp joins the attribution rather than claiming a row of
-    // its own: that second row is already earning its space here.
-    expect(row).toContainElement(screen.getByTestId('reply-line-author'));
+    const context = screen.getByTestId('reply-context');
+    expect(context).toContainElement(screen.getByTestId('reply-line-author'));
+    expect(stamp.closest('header')).not.toContainElement(context);
+    expect(stamp.closest('div')).toHaveTextContent('Alice');
+    expect(context.nextElementSibling).toBe(stamp.closest('header'));
+  });
+
+  it('omits the parent preview when the thread has already rendered that parent', () => {
+    const { rerender } = renderNote(REPLY);
+    expect(screen.getByTestId('reply-context')).toBeInTheDocument();
+    rerender(<LocaleProvider initialLocale="en">
+      <NoteCard note={REPLY} visibleParentId={REPLY.tags[0][1]} />
+    </LocaleProvider>);
+    expect(screen.queryByTestId('reply-context')).toBeNull();
+    expect(screen.getByText(REPLY.content)).toBeInTheDocument();
   });
 
   it('still shows the time on a note with no thread handler', () => {

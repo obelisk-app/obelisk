@@ -18,12 +18,14 @@ import NoteContentPart from './NoteContentPart';
 
 export default function NoteContent({
   content,
+  tags,
   noteId,
   onOpenProfile,
   onOpenNote,
   onOpenTag,
 }: {
   content: string;
+  tags?: string[][];
   noteId?: string;
   onOpenProfile?: (pubkey: string) => void;
   onOpenNote?: (id: string) => void;
@@ -39,7 +41,7 @@ export default function NoteContent({
    */
   onOpenTag?: (tag: string) => void;
 }) {
-  const { tokens, plain, onClick } = useNoteContent({ content, onOpenTag });
+  const { tokens, plain, onClick } = useNoteContent({ content, tags, noteId, onOpenTag });
 
   // Fast path: no references, so nothing to interleave.
   if (plain) {

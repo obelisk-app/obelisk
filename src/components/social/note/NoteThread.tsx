@@ -4,13 +4,16 @@
  * A note with its context: the parent chain above it and the replies below.
  *
  * The old "Replies" tab showed a user's replies with no sign of what they
- * were replying to, which made half the feed unreadable. `fetchThread` from
- * the SDK does the heavy query; `fetchNote` walks the parent chain.
+ * were replying to, which made half the feed unreadable. The thread retains
+ * the same original the reader just saw while it loads context.
  */
 
 import { useTranslations } from 'next-intl';
 import { useNoteThread } from '@/hooks/social/note/useNoteThread';
 import NoteCard from './NoteCard';
+import ArticleReader from '../article/ArticleReader';
+import TextButton from '@/components/ui/buttons/TextButton';
+import { KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 import NoteComposer from '../composer/NoteComposer';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import EmptyState from '@/components/ui/feedback/EmptyState';
@@ -28,7 +31,7 @@ export default function NoteThread({
 }) {
   const t = useTranslations();
   const myPubkey = useMyPubkey();
-  const { root, ancestors, replies, loading, error, addReply } = useNoteThread(noteId);
+  const { root, ancestors, replies, loading, retry, addReply } = useNoteThread(noteId);
 
   if (loading) {
     return (
@@ -38,11 +41,12 @@ export default function NoteThread({
     );
   }
 
-  if (error || !root) {
+  if (!root) {
     return (
-      <EmptyState as="p" padding="none" className="p-6" data-testid="thread-error">
-        {t('social.noteNotFound')}
-      </EmptyState>
+      <div className="p-6 text-center">
+        <EmptyState as="p" padding="none" data-testid="thread-error">{t('social.noteNotFound')}</EmptyState>
+        {retry && <TextButton className="min-h-11" onClick={retry}>{t('common.retry')}</TextButton>}
+      </div>
     );
   }
 
@@ -56,17 +60,16 @@ export default function NoteThread({
     <div data-testid="note-thread">
       {ancestors.length > 0 && (
         <div className="divide-y divide-lc-border border-b border-lc-border opacity-80">
-          {ancestors.map((note) => (
-            <NoteCard key={note.id} note={note} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
+          {ancestors.map((note, index) => (
+            <NoteCard key={note.id} note={note} visibleParentId={ancestors[index - 1]?.id} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
           ))}
         </div>
       )}
 
       <div className="border-b border-lc-border bg-lc-dark/40" data-testid="thread-focus">
-        <NoteCard
-          note={root}
-          onOpenProfile={onOpenProfile}
-        />
+        {root.kind === KIND_LONG_FORM
+          ? <ArticleReader note={root} onOpenProfile={onOpenProfile} />
+          : <NoteCard note={root} visibleParentId={ancestors.at(-1)?.id} onOpenProfile={onOpenProfile} onOpenReference={onOpenNote} />}
       </div>
 
       {/*
@@ -88,7 +91,7 @@ export default function NoteThread({
       {replies.length > 0 ? (
         <div className="divide-y divide-lc-border">
           {replies.map((note) => (
-            <NoteCard key={note.id} note={note} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
+            <NoteCard key={note.id} note={note} visibleParentId={root.id} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
           ))}
         </div>
       ) : (

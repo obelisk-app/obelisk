@@ -1,7 +1,8 @@
 {
   "generic": "Something went wrong. Try again.",
   "codes": {
-    "nested-publications": "Publications must be top-level channels.",
+    "nested-publications": "Publications must be top-level channels. Discussions sit directly below them and cannot have subchannels.",
+    "blossom-image-failed": "None of the image servers confirmed the upload. Your draft is still here. Try again later or choose another image.",
     "group-deleted": "This channel was deleted. You can no longer send messages here.",
     "not-logged-in": "You are not logged in. Log in and try again.",
     "not-ready": "Obelisk is still starting. Try again in a moment.",

@@ -22,10 +22,15 @@ export function useProfileEditorForm(initial: ProfileEditorInitial | null, onSav
   const generation = useSessionGeneration();
   const account = useMemo(() => ({ pubkey, generation }), [pubkey, generation]);
   const currentAccount = useRef<typeof account | null>(account);
+  const pending = useRef<AbortController | null>(null);
   const [draftAccount, setDraftAccount] = useState(account);
   useLayoutEffect(() => {
     currentAccount.current = account;
-    return () => { currentAccount.current = null; };
+    return () => {
+      currentAccount.current = null;
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [account]);
   const { updateProfile } = useSessionActions();
   const [uploading, setUploading] = useState<ProfileUploading>(null);
@@ -37,7 +42,13 @@ export function useProfileEditorForm(initial: ProfileEditorInitial | null, onSav
   }, [account, onSaved]);
   const form = useForm({
     ...profileForm({ initial, signerReady: signerReady && draftAccount === account }),
-    submit: (values) => updateProfile(values, reportUploading),
+    submit: async (values) => {
+      if (currentAccount.current !== account) return;
+      const controller = new AbortController();
+      pending.current = controller;
+      try { await updateProfile(values, reportUploading, controller.signal); }
+      finally { if (pending.current === controller) pending.current = null; }
+    },
     onSuccess: saved,
   });
   const { adopt, reset } = form;

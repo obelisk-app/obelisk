@@ -23,17 +23,17 @@ export function useMobileNavState(currentRelayUrl: string | null | undefined) {
   // the single mechanism for "back", every back-button (device, browser,
   // swipe-back) pops one entry, and the listener replays the previous nav.
   const pushNav = useCallback((updater: (n: NavState) => NavState, dir: 'forward' | 'back' = 'forward') => {
+    // History belongs to the tap. React can replay a state updater, which
+    // would otherwise leave a duplicate screen behind the Back button.
+    const next = updater(navRef.current);
+    navRef.current = next;
     setSlideDir(dir);
-    setNav((n) => {
-      const next = updater(n);
-      navRef.current = next;
-      if (typeof window !== 'undefined') {
-        try {
-          window.history.pushState({ ...window.history.state, guard: false, nav: next, phoneHistory: true }, '', urlFor(next, relayRef.current));
-        } catch { /* ignore */ }
-      }
-      return next;
-    });
+    setNav(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ ...window.history.state, guard: false, nav: next, phoneHistory: true }, '', urlFor(next, relayRef.current));
+      } catch { /* ignore */ }
+    }
   }, []);
 
   return { nav, setNav, navRef, relayRef, slideDir, setSlideDir, pushNav };

@@ -35,6 +35,26 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('useProfileEditorForm', () => {
+  it('stops retries, the second image and profile publication when the editor is closed', async () => {
+    let finish!: (url: string) => void;
+    uploadToBlossom.mockReturnValueOnce(new Promise<string>(resolve => { finish = resolve; }));
+    const onSaved = vi.fn();
+    const { result, unmount } = renderHook(() => useProfileEditorForm(INITIAL, onSaved), { wrapper });
+    act(() => result.current.setValues({ pictureFile: file('photo.png'), bannerFile: file('banner.png') }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.submit();
+      await vi.waitFor(() => expect(uploadToBlossom).toHaveBeenCalledOnce());
+    });
+    const { signal } = uploadToBlossom.mock.calls[0][2];
+    unmount();
+    expect(signal.aborted).toBe(true);
+    await act(async () => { finish('https://example.org/old.png'); await pending; });
+    expect(uploadToBlossom).toHaveBeenCalledOnce();
+    expect(editUserMetadata).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it('discards dirty text and picked files when the active account changes', () => {
     const { result, rerender } = renderHook(({ initial }) => useProfileEditorForm(initial, () => {}), {
       wrapper, initialProps: { initial: INITIAL },

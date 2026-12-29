@@ -10,6 +10,21 @@ const social = vi.hoisted(() => ({ createdAt: 20, name: 'New', lud16: null, webs
 vi.mock('@/hooks/social/profile/useSocialProfile', () => ({ useSocialProfile: () => social }));
 afterEach(() => vi.restoreAllMocks());
 describe('author revision selection', () => {
+  it('keeps the saved author offline and refreshes the mounted author on reconnect', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const ensure = vi.spyOn(nostrActions, 'ensureUserMetadata').mockResolvedValue(undefined);
+    const pubkey = 'b'.repeat(64);
+    const bridge = fakeBridge({ userMetadata: { [pubkey]: userMetadataFixture({ pubkey, createdAt: 30, name: 'Saved' }) } });
+    const { result } = renderHook(() => useAuthor(pubkey), { wrapper: bridgeWrapper(bridge) });
+    expect(result.current.name).toBe('Saved');
+    expect(ensure).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(ensure).toHaveBeenCalledWith(pubkey);
+    act(() => bridge.stores.userMetadata.set({ [pubkey]: userMetadataFixture({ pubkey, createdAt: 40, name: 'Fresh' }) }));
+    expect(result.current.name).toBe('Fresh');
+  });
+
   it('prefers the newest profile and respects removed fields', () => {
     vi.spyOn(nostrActions, 'ensureUserMetadata').mockResolvedValue(undefined);
     const pubkey = 'a'.repeat(64);

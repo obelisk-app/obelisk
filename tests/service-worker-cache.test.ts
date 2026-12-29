@@ -34,6 +34,41 @@ describe('service worker cache policy', () => {
     expect(sw).toContain('const cached = await cache.match(shellKey) || await caches.match(shellKey)');
   });
 
+  it('keeps the Spanish app for an offline restart after visiting the home page or hitting quota', async () => {
+    const store = new Map<string, Response>();
+    let reply: string | null = 'app';
+    let full = false;
+    const cache = {
+      keys: async () => [...store.keys()].map(key => ({ url: `https://obelisk.test${key}` })),
+      put: async (key: string, value: Response) => { if (full) throw new Error('quota'); store.set(key, value); },
+      match: async (key: string) => store.get(key)?.clone(),
+    };
+    const fetch = async () => { if (!reply) throw new Error('offline'); return new Response(reply); };
+    const visit = new Function('self', 'caches', 'fetch', `${sw}; return handleNavigation;`)(
+      { addEventListener: () => {} }, { open: async () => cache, match: cache.match }, fetch,
+    );
+    const navigate = async (path: string) => (await visit({}, new URL(path, 'https://obelisk.test'))).text();
+    expect(await navigate('/es/app')).toBe('app');
+    reply = 'landing';
+    expect(await navigate('/es')).toBe('landing');
+    full = true;
+    reply = 'refreshed';
+    expect(await navigate('/es/app')).toBe('refreshed');
+    reply = null;
+    expect(await navigate('/es/app?tab=feed')).toBe('app');
+    expect(await navigate('/es')).toBe('app');
+    const launch = await visit({}, new URL('https://obelisk.test/app?tab=feed'));
+    expect(launch.status).toBe(302);
+    expect(launch.headers.get('Location')).toBe('https://obelisk.test/es/app?tab=feed');
+    store.set('/pt/app', new Response('português'));
+    const next = await visit({}, new URL('https://obelisk.test/app'));
+    expect(next.headers.get('Location')).toBe('https://obelisk.test/pt/app');
+    expect(await navigate('/pt/app')).toBe('português');
+    expect(await navigate('/es/app')).toBe('app');
+    store.set('/app', new Response('english'));
+    expect(await navigate('/app')).toBe('english');
+  });
+
   it('keeps one offline shell per language and never caches a redirect', async () => {
     // Evaluate the worker's pure helpers in isolation.
     const helpers = new Function(

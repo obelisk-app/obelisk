@@ -5,7 +5,7 @@ seoTitle: 'Cómo funciona Obelisk: un chat sin backend'
 seoDescription: 'Obelisk no tiene backend: firma eventos Nostr con tu clave y los manda a relays NIP-29. Qué pasa cuando entrás, mandás un mensaje o te unís a un grupo.'
 heroComponent: how-obelisk-works
 publishedAt: '2026-04-16'
-updatedAt: '2026-10-06'
+updatedAt: '2026-12-27'
 tags: [architecture, how-it-works, nostr, nip-29]
 ---
 
@@ -70,6 +70,12 @@ Los perfiles y los mensajes directos no viven en tu servidor. La app va a buscar
 Ambos son cifrados de punta a punta: solo el emisor y el receptor tienen las claves para descifrar.
 
 <Clip name="app/profile" caption="Tu nombre, foto y portada son un evento de perfil de Nostr que firmás vos; cualquier app de Nostr lo puede leer." />
+
+## ¿Qué pasa cuando doy Me gusta?
+
+Tocá el corazón una vez. Se marca enseguida y el contador sube en uno. Si usás una extensión o una app firmante, sus permisos determinan cuándo te pide confirmación. Si rechazás la firma o falla el envío, el corazón vuelve a su estado anterior y podés intentarlo de nuevo.
+
+Dar Me gusta es gratis y público. Tu cuenta firma una reacción de Nostr (NIP-25) con un `+` que apunta a la publicación original y a su autor. Quien vea la reacción puede saber que te gustó esa publicación. En la web y en la PWA, Obelisk la envía a los **Relays del feed** que elegiste en los ajustes.
 
 ## ¿Y la voz?
 

@@ -1,20 +1,10 @@
-vi.mock('@/hooks/session/useSession', async () => {
-  const { sessionMock } = await import('@tests/support/mocks/session');
-  return sessionMock({
-    useMyPubkey: () => author,
-  });
-});
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MediaLibraryModal from '@/components/media/library/MediaLibraryModal';
-import { LocaleProvider } from '@tests/support/intl';
+import { fakeBridge } from '@tests/support/fake-bridge';
+import { renderWithBridge } from '@tests/support/render-with-bridge';
+import { uploadToBlossom } from '@/services/media/blossom';
 import { ConfirmDialogHost } from '@/components/ui/overlays/ConfirmDialog';
-
-/** The component reads its copy from the dictionary, so it needs a provider. */
-const renderLocalized = (ui: React.ReactElement) => render(
-  <LocaleProvider initialLocale="en">{ui}</LocaleProvider>,
-);
-
 
 const author = 'a'.repeat(64);
 const pack = {
@@ -40,21 +30,19 @@ const mocks = vi.hoisted(() => ({
   favoriteItems: [] as Array<{ name: string; url: string; kind: "emoji" | "gif" | "sticker"; packAddress?: string }>,
 }));
 
-vi.mock('@/services/nostr-bridge', async () => {
-  const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
-  return bridgeMock({
-    nostrActions: {
-      saveMediaPack: (...args: unknown[]) => mocks.saveMediaPack(...args),
-      saveMediaFavorites: (...args: unknown[]) => mocks.saveMediaFavorites(...args),
-      deleteMediaPack: (...args: unknown[]) => mocks.deleteMediaPack(...args),
-    },
-    useMediaPacks: () => ({
-      [pack.address]: pack,
-    }),
-    useMyMediaFavorites: () => ({ items: mocks.favoriteItems, packAddresses: [], createdAt: 0 }),
-
+function renderLocalized(ui: React.ReactElement, locale: 'en' | 'es' = 'en') {
+  const bridge = fakeBridge({
+    myPubkey: author,
+    mediaPacks: { [pack.address]: pack },
+    myMediaFavorites: { items: mocks.favoriteItems, packAddresses: [], createdAt: 0 },
+  }, {
+    saveMediaPack: mocks.saveMediaPack,
+    saveMediaFavorites: mocks.saveMediaFavorites,
+    deleteMediaPack: mocks.deleteMediaPack,
+    loadMediaPacks: () => () => {},
   });
-});
+  return { ...renderWithBridge(ui, bridge, { locale }), bridge };
+}
 
 vi.mock('@/services/relay/relay-emojis', () => ({
   publishRelayEmojiSet: (...args: unknown[]) => mocks.publishRelayEmojiSet(...args),
@@ -67,6 +55,7 @@ vi.mock('@/services/media/blossom', () => ({ uploadToBlossom: vi.fn().mockResolv
 
 describe('MediaLibraryModal', () => {
   beforeEach(() => {
+    vi.mocked(uploadToBlossom).mockClear();
     mocks.saveMediaPack.mockClear();
     mocks.saveMediaFavorites.mockClear();
     mocks.deleteMediaPack.mockClear();
@@ -99,10 +88,10 @@ describe('MediaLibraryModal', () => {
     expect(within(modal).getByRole('button', { name: 'Close media library' })).toBeInTheDocument();
     expect(screen.getByText('Cat pack')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Cat pack' }));
-    expect(mocks.saveMediaFavorites).toHaveBeenCalledWith({
+    await waitFor(() => expect(mocks.saveMediaFavorites).toHaveBeenCalledWith({
       items: [],
       packAddresses: [pack.address],
-    });
+    }));
 
     expect(screen.queryByAltText(':cat_6:')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'View pack' }));
@@ -113,14 +102,14 @@ describe('MediaLibraryModal', () => {
     expect(within(menu).getByRole('button', { name: 'View Cat pack' })).toBeInTheDocument();
     await waitFor(() => expect(within(menu).getByRole('button', { name: 'Add item to favorites' })).not.toBeDisabled());
     fireEvent.click(within(menu).getByRole('button', { name: 'Add item to favorites' }));
-    expect(mocks.saveMediaFavorites).toHaveBeenLastCalledWith({
+    await waitFor(() => expect(mocks.saveMediaFavorites).toHaveBeenLastCalledWith({
       items: [pack.items[0]],
       packAddresses: [],
-    });
+    }));
   });
 
   it('speaks Spanish: tabs, filters, counts and the save chip', () => {
-    render(<LocaleProvider initialLocale="es"><MediaLibraryModal embedded onClose={() => {}} /></LocaleProvider>);
+    renderLocalized(<MediaLibraryModal embedded onClose={() => {}} />, 'es');
     expect(screen.getAllByRole('button', { name: 'Mercado' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'Mis packs' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Todos' })).toBeInTheDocument();
@@ -183,8 +172,22 @@ describe('MediaLibraryModal', () => {
       items: [{ name: "victory_dance", url: "https://cdn.example/uploaded.gif", kind: "gif" }],
       packAddresses: [],
     }));
-    expect(screen.getByText("Uploaded :victory_dance: to individual favorites.")).toBeInTheDocument();
+    expect(await screen.findByText("Uploaded :victory_dance: to individual favorites.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Favorites" }).some((button) => button.className.includes("text-lc-green"))).toBe(true);
+  });
+
+  it('cancels an individual upload on close, even if a URL arrives late', async () => {
+    let complete!: (url: string) => void;
+    vi.mocked(uploadToBlossom).mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    const { unmount } = renderLocalized(<MediaLibraryModal onClose={() => {}} initialTab="mine" />);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(['gif'], 'clip.gif', { type: 'image/gif' })] } });
+    await waitFor(() => expect(uploadToBlossom).toHaveBeenCalledOnce());
+    const options = vi.mocked(uploadToBlossom).mock.calls[0][2];
+    unmount();
+    expect(options?.signal?.aborted).toBe(true);
+    await act(async () => { complete('https://cdn.example/late.gif'); });
+    expect(mocks.saveMediaFavorites).not.toHaveBeenCalled();
   });
 
   it("opens an individual favorite from its thumbnail and only removes it from the star", async () => {
@@ -251,7 +254,7 @@ describe('MediaLibraryModal', () => {
     const onClose = vi.fn();
     renderLocalized(<MediaLibraryModal onClose={onClose} initialSelection={{ pack, item: pack.items[0] }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add item to favorites' }));
-    expect(mocks.saveMediaFavorites).toHaveBeenCalledWith({ items: [pack.items[0]], packAddresses: [] });
+    await waitFor(() => expect(mocks.saveMediaFavorites).toHaveBeenCalledWith({ items: [pack.items[0]], packAddresses: [] }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -275,6 +278,7 @@ describe('MediaLibraryModal', () => {
     fireEvent.click(within(screen.getByTestId('media-item-menu')).getByRole('button', { name: 'Add item to favorites' }));
     expect(screen.queryByTestId('media-item-menu')).toBeNull();
     expect(screen.getByTestId('media-library-modal')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.saveMediaFavorites).toHaveBeenCalledOnce());
   });
 
   it('a favourite saved without its pack address still finds its pack; the kind chips filter favourites', () => {

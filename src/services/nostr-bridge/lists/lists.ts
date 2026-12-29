@@ -4,7 +4,7 @@
  * sets. Pure move from `client.ts` (round 4 plan, step 8).
  */
 import { CodedError } from '@/utils/errors/codes';
-import type { Event as NostrEvent, Filter } from 'nostr-tools';
+import { verifyEvent, type Event as NostrEvent, type Filter } from 'nostr-tools';
 import { KIND_CONTACT_LIST, KIND_MUTE_LIST } from '@/constants/nostr/nip-kinds';
 import { getPreferences } from '@/services/preferences/preferences';
 import { wotEngine } from '@/services/wot/engine';
@@ -123,14 +123,19 @@ export class ListsModule {
 
   seedContactListCache(pubkey: string): void {
     const cached = cacheGet<NostrEvent>(PROFILE_RELAYS[0], KIND_CONTACT_LIST, pubkey)?.value;
-    if (!cached || cached.kind !== KIND_CONTACT_LIST || cached.pubkey !== pubkey) return;
+    if (!cached || cached.kind !== KIND_CONTACT_LIST || cached.pubkey !== pubkey || !Number.isSafeInteger(cached.created_at)
+      || !Array.isArray(cached.tags) || !cached.tags.every(tag => Array.isArray(tag) && tag.every(field => typeof field === 'string'))) return;
+    // Only a signed contact list can classify peers or authorize follow-based actions.
+    try { if (!verifyEvent(cached)) return; } catch { return; }
     this.ingestContactList(cached);
   }
 
   ingestContactList(ev: NostrEvent): void {
     const session = this.ctx.session();
     if (!session || ev.kind !== KIND_CONTACT_LIST || ev.pubkey !== session.pubKeyHex) return;
-    if (ev.created_at <= this.myContactListLatestAt) return;
+    if (ev.tags.some(tag => tag[0] === 'h') || ev.created_at < this.myContactListLatestAt) return;
+    const current = this.myContactList.get();
+    if (current && ev.created_at === current.created_at && ev.id >= current.id) return;
     this.myContactListLatestAt = ev.created_at;
     this.myContactList.set(ev);
     this.myContactListReady.set(true);

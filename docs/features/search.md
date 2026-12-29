@@ -1,10 +1,9 @@
-# Message Search
+# Message and people search
 
-Obelisk searches messages, users, and channels from one bar, over NIP-50
-(`search` filter) against the **active relay only**.
-
-There is no server, no API route, and no database. Everything below runs in
-the client against the relay.
+The client searches group messages on the **active relay only**, matches
+channels locally and looks up public profiles on Nostr. Searching existing
+[direct conversations](direct-messages.md#conversation-lists-and-phone-search)
+stays on the device.
 
 > Earlier revisions of this document described a Prisma/`GET /api/search`
 > stack. That stack no longer exists; see [data-system.md](../architecture/data-system.md).
@@ -14,14 +13,31 @@ the client against the relay.
 | Surface | File | Searches |
 |---|---|---|
 | Desktop bar | `src/app/[locale]/app/search/SearchBar.tsx` (its panes beside it, state in `src/hooks/shell/search/`) | messages + users + channels |
-| Mobile screen | `SearchScreen` in `src/app/[locale]/app/mobile/screens/search/SearchScreen.tsx` | messages + channels |
+| Mobile screen | `SearchScreen` in `src/app/[locale]/app/mobile/screens/search/SearchScreen.tsx` | messages + channels; separate **People** mode |
 | Publications search-or-create | `src/components/chat/forum/ForumView.tsx` | thread titles in the current container (local, no relay query) |
 
-Users are resolved separately by `src/hooks/identity/useNostrUserSearch.ts`: NIP-19
-decode, NIP-05 `.well-known` lookup, and a kind-0 NIP-50 query against
-indexer relays. That is profile discovery, so (like the bridge's
-`DEFAULT_PROFILE_LOOKUP_RELAYS`) it is allowed to leave the active relay.
-Message search never is.
+## Public people search
+
+On a phone, tap **People** and type a name or Nostr address. This starts a
+separate query. Text from the server search stays out of that field, and
+`from:` and `mentions:` suggestions use known members. The desktop bar shows
+people alongside channels and messages for unstructured text. Structured
+filters suppress the public lookup.
+
+`src/hooks/identity/useNostrUserSearch.ts` also powers **New message** and
+Feed. It decodes public keys, `npub` and `nprofile` locally. For names it
+requests public kind-0 metadata from three NIP-50 indexes (up to 40 results
+each). A full NIP-05 address also queries its domain's `.well-known/nostr.json`.
+Results appear as they arrive. The client checks names, aliases and addresses
+without regard to accents or case, merges matches by public key and excludes
+blocked people. Index coverage varies. Offline, known names and public keys
+remain searchable. Reconnecting resumes the current search.
+
+Rows show a picture, name and Nostr address when available. A short `npub`
+identifies someone without an address. Selecting an indexed profile makes
+its metadata available to the preview, full profile and conversation. A
+newer profile can replace it. An address gets a verification badge only
+after its domain confirms the key.
 
 ## Grammar
 

@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BridgeImpl } from '@/services/nostr-bridge';
 import { updateSessionProfile } from '@/services/session/profile';
 import { profileFormValues } from '@/utils/chat/profile/profile-form-values';
+import { BLOSSOM_IMAGE_SERVERS } from '@/constants/media/blossom';
+import { BlossomUploadError } from '@/services/media/blossom';
 
-function descriptor(bytes: Uint8Array) {
+function descriptor(bytes: Uint8Array, host: string = BLOSSOM_IMAGE_SERVERS[0]) {
   const hash = bytesToHex(sha256(bytes));
-  return { url: `https://cdn.example/${hash}.png`, sha256: hash, size: bytes.byteLength, type: 'image/png', uploaded: 1_700_000_000 };
+  return { url: `${host}/${hash}.png`, sha256: hash, size: bytes.byteLength, type: 'image/png', uploaded: 1_700_000_000 };
 }
 
 function deferred<T>() {
@@ -17,12 +19,16 @@ function deferred<T>() {
 }
 
 function setup() {
-  const account = { pubkey: 'a'.repeat(64), generation: 1, loggedIn: true };
+  const account = { pubkey: 'a'.repeat(64), generation: 1, loggedIn: true, extensionRevision: 1 };
   const sign = vi.fn(async (template) => ({ ...template, pubkey: account.pubkey, id: 'b'.repeat(64), sig: 'b'.repeat(128) }));
   const edit = vi.fn(async () => undefined);
   const bridge = {
     getPublicKey: () => account.pubkey,
     getSessionGeneration: () => account.generation,
+    captureSessionGuard: () => {
+      const revision = account.extensionRevision;
+      return () => { if (revision !== account.extensionRevision) throw new DOMException('Extension changed', 'AbortError'); };
+    },
     isLoggedIn: { get: () => account.loggedIn },
     myLoginMethod: { get: () => 'nip07' },
     bunkerSignerReady: { get: () => false },
@@ -35,6 +41,47 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('session profile action', () => {
+  it('stops when an extension changes identity before the bridge resolves the new key', async () => {
+    const { bridge, edit, account, sign } = setup();
+    const pictureFile = { type: 'image/png', arrayBuffer: async () => new Uint8Array([7]).buffer } as File;
+    const fetch = vi.fn(async () => {
+      account.extensionRevision++;
+      return { ok: false, status: 401, text: async () => 'storage rejected' };
+    });
+    vi.stubGlobal('fetch', fetch);
+    await expect(updateSessionProfile(bridge, { ...profileFormValues(null), pictureFile, bannerFile: pictureFile }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(sign).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it('publishes only the second image URL after a signed storage refusal', async () => {
+    const { bridge, edit, sign } = setup();
+    const image = new Uint8Array([1, 2, 3]);
+    const pictureFile = { type: 'image/png', arrayBuffer: async () => image.buffer } as File;
+    const uploaded = descriptor(image, BLOSSOM_IMAGE_SERVERS[1]);
+    const fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 401, text: async () => 'Pubkey not authorized by any storage rule' })
+      .mockResolvedValueOnce({ ok: true, json: async () => uploaded });
+    vi.stubGlobal('fetch', fetch);
+    await updateSessionProfile(bridge, { ...profileFormValues(null), name: 'Ada', pictureFile });
+    expect(edit).toHaveBeenCalledOnce();
+    expect(edit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ada', picture: uploaded.url }), expect.anything());
+    expect(sign.mock.calls.map(([event]) => event.tags.find(([k]: string[]) => k === 'server')[1]))
+      .toEqual(BLOSSOM_IMAGE_SERVERS.slice(0, 2).map(server => new URL(server).hostname));
+  });
+
+  it('keeps the original draft and publishes nothing if every host refuses', async () => {
+    const { bridge, edit, sign } = setup();
+    const bannerFile = { type: 'image/png', arrayBuffer: async () => new Uint8Array([2]).buffer } as File;
+    const draft = { ...profileFormValues(null), name: 'Ada', about: 'Bio', banner: 'https://example.org/old', bannerFile };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, text: async () => 'Forbidden' }));
+    await expect(updateSessionProfile(bridge, draft)).rejects.toBeInstanceOf(BlossomUploadError);
+    expect(sign).toHaveBeenCalledTimes(BLOSSOM_IMAGE_SERVERS.length);
+    expect(edit).not.toHaveBeenCalled();
+    expect(draft).toMatchObject({ name: 'Ada', about: 'Bio', banner: 'https://example.org/old', bannerFile });
+  });
+
   it('trims profile fields and uploads images before editing metadata', async () => {
     const { bridge, edit, sign } = setup();
     const uploading = vi.fn();

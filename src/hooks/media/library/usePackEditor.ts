@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { uploadToBlossom } from '@/services/media/blossom';
+import { errorCodeOf } from '@/utils/errors/codes';
+import { useUploadBatch } from '@/hooks/media/upload/useUploadBatch';
 import { nostrActions } from '@/services/nostr-bridge';
 import type { JsMediaItem, JsMediaKind } from '@/services/nostr-bridge';
 import { mergePackItems, uniqueName } from '@/utils/media/library/pack-utils';
@@ -25,6 +26,7 @@ export function usePackEditor(
   const [newItemKind, setNewItemKind] = useState<JsMediaKind>(initialKind);
   const [uploading, setUploading] = useState(false);
   const uploadLock = useRef(false);
+  const start = useUploadBatch(pack.identifier);
   const [failedFiles, setFailedFiles] = useState<File[]>([]);
   const [selected, setSelected] = useState<readonly number[]>([]);
   const busy = uploading || form.submitting;
@@ -39,20 +41,33 @@ export function usePackEditor(
     const items = [...draft.items];
     const used = new Set(items.map((item) => item.name));
     const failed: File[] = [];
-    for (const file of images) {
-      try {
-        const url = await uploadToBlossom(file);
-        const item = { name: uniqueName(file.name, used), url, kind: newItemKind };
-        items.splice(0, items.length, ...mergePackItems(items, [item]));
-        form.set('items', [...items]);
-      } catch {
-        failed.push(file);
+    const selection = start(pack.owner);
+    try {
+      for (const [index, file] of images.entries()) {
+        try {
+          const url = await selection.upload(file);
+          if (!selection.isCurrent()) return;
+          const item = { name: uniqueName(file.name, used), url, kind: newItemKind };
+          items.splice(0, items.length, ...mergePackItems(items, [item]));
+          form.set('items', [...items]);
+        } catch (error) {
+          if (!selection.isCurrent()) return;
+          // A failed storage attempt is per file. A signer rejection stops
+          // the rest of the selection until the user explicitly retries.
+          if (errorCodeOf(error) !== 'blossom-image-failed') {
+            failed.push(...images.slice(index));
+            break;
+          }
+          failed.push(file);
+        }
       }
+      setFailedFiles(failed);
+      if (failed.length) form.setError(t('media.error.uploadFailed'));
+    } finally {
+      selection.finish();
+      uploadLock.current = false;
+      setUploading(false);
     }
-    setFailedFiles(failed);
-    if (failed.length) form.setError(t('media.error.uploadFailed'));
-    uploadLock.current = false;
-    setUploading(false);
   };
   const updateItem = (index: number, patch: Partial<JsMediaItem>) => {
     form.set('items', draft.items.map((value, itemIndex) => itemIndex === index ? { ...value, ...patch } : value));

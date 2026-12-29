@@ -29,6 +29,7 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { cacheGet, cacheSet } from '@/services/nostr-bridge';
 import { querySocial, socialRelays } from './pool';
 import { KIND_METADATA } from '@/constants/nostr/nip-kinds';
+import type { UserHit } from '@/constants/identity/user-search';
 
 export type SocialProfile = {
   pubkey: string;
@@ -55,17 +56,27 @@ const CACHE_NS = 'social-profiles';
 /** Names change rarely; a day avoids re-querying on every session. */
 const TTL_MS = 24 * 60 * 60 * 1000;
 /** Relays cap filter values; a big feed page can exceed a naive single REQ. */
-const AUTHORS_PER_QUERY = 200;
+const AUTHORS_PER_QUERY = 50;
 
 const store = createKeyedObservable<string, SocialProfile>({
-  equal: (a, b) => a.fetchedAt === b.fetchedAt,
+  equal: (a, b) => a.fetchedAt === b.fetchedAt && a.createdAt === b.createdAt,
 });
 
 const inFlight = new Map<string, number>();
 const subscribers = new Map<string, number>();
 let generation = 0;
+let reads = new AbortController();
 let cachedEntries = 0;
 let seedFromPersistence = true;
+
+// A quick reconnect must be able to retry a missing author immediately,
+// even if the old sockets have not delivered their timeouts yet.
+function cancelReads() {
+  generation++;
+  inFlight.clear();
+  reads.abort();
+  reads = new AbortController();
+}
 
 function remember(profile: SocialProfile): void {
   if (!store.get(profile.pubkey).value) cachedEntries++;
@@ -76,8 +87,7 @@ registerRuntimeCache({
   id: 'social-profiles', category: 'profiles', scope: 'public', sensitive: false,
   inspect: () => ({ entries: cachedEntries, pending: inFlight.size }),
   invalidate: (reason) => {
-    generation++;
-    inFlight.clear();
+    cancelReads();
     cachedEntries = 0;
     // Notifications may synchronously read again before category removal deletes disk entries.
     // A manual clear also promises a fresh lookup, rather than reseeding yesterday's profile.
@@ -108,7 +118,7 @@ function fromEvent(event: NostrEvent): SocialProfile {
 
 function readCache(pubkey: string): SocialProfile | null {
   const entry = cacheGet<SocialProfile>(CACHE_NS, KIND_METADATA, pubkey);
-  if (!entry?.value || typeof entry.value.pubkey !== 'string') return null;
+  if (!entry?.value || entry.value.pubkey !== pubkey) return null;
   return entry.value;
 }
 
@@ -118,6 +128,17 @@ function writeCache(profile: SocialProfile): void {
 
 function isFresh(profile: SocialProfile | null): boolean {
   return !!profile && profile.website !== undefined && profile.fetchedAt > 0 && Date.now() - profile.fetchedAt < TTL_MS;
+}
+
+/** Carry the selected public index result into the thread or profile. Only the
+ * selected identity is cached. Keep the normal social lookup eligible to run. */
+export function rememberSelectedPerson({ pubkey, profileEvent: event }: UserHit): void {
+  if (!event?.sig || event.pubkey !== pubkey || event.kind !== KIND_METADATA || event.tags.some(tag => tag[0] === 'h')) return;
+  if ((getSocialProfile(pubkey)?.createdAt ?? 0) >= event.created_at) return;
+  const profile = { ...fromEvent(event), fetchedAt: 0 };
+  const owner = generation;
+  remember(profile);
+  if (owner === generation) writeCache(profile);
 }
 
 /** Synchronous read: memory, then localStorage. Never queries. */
@@ -142,40 +163,55 @@ export async function ensureSocialProfiles(pubkeys: readonly string[]): Promise<
     if (inFlight.has(pubkey)) return false;
     return !isFresh(getSocialProfile(pubkey));
   });
-  if (wanted.length === 0) return;
+  if (wanted.length === 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
 
   const owner = generation;
+  const { signal } = reads;
+  if (typeof window !== 'undefined') window.addEventListener('offline', cancelReads, { once: true });
   wanted.forEach((pubkey) => inFlight.set(pubkey, owner));
   // Aggregators exist precisely for kind-0 lookup, so ask them alongside the
   // user's own relays rather than instead of them.
   const relays = [...new Set([...socialRelays(), ...getProfileAggregators()])];
 
   try {
-    await Promise.all(chunkItems(wanted, AUTHORS_PER_QUERY).map(async (authors) => {
-      const events = await querySocial([{ kinds: [KIND_METADATA], authors }], { relays });
-      if (owner !== generation) return;
-      // Newest kind 0 wins; a pubkey legitimately has several in flight.
+    await Promise.allSettled(chunkItems(wanted, AUTHORS_PER_QUERY).map(async (authors) => {
+      const requested = new Set(authors);
       const newest = new Map<string, NostrEvent>();
-      for (const event of events) {
-        const existing = newest.get(event.pubkey);
-        if (!existing || event.created_at > existing.created_at) newest.set(event.pubkey, event);
-      }
-      for (const event of newest.values()) {
+      const accept = (events: NostrEvent[]) => {
         if (owner !== generation) return;
-        const existing = getSocialProfile(event.pubkey);
-        if ((existing?.createdAt ?? 0) > event.created_at) continue;
-        const profile = fromEvent(event);
-        remember(profile);
-        if (owner === generation) writeCache(profile);
-      }
+        const changed = new Set<string>();
+        for (const event of events) {
+          if (!requested.has(event.pubkey) || event.kind !== KIND_METADATA || event.tags.some(tag => tag[0] === 'h')) continue;
+          const prev = newest.get(event.pubkey);
+          if (prev && (prev.created_at > event.created_at || (prev.created_at === event.created_at && prev.id <= event.id))) continue;
+          try {
+            const raw = JSON.parse(event.content);
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+          } catch { continue; }
+          newest.set(event.pubkey, event);
+          changed.add(event.pubkey);
+        }
+        for (const key of changed) {
+          if (owner !== generation) return;
+          const event = newest.get(key)!;
+          if ((getSocialProfile(key)?.createdAt ?? 0) > event.created_at) continue;
+          const profile = fromEvent(event);
+          remember(profile);
+          if (owner === generation) writeCache(profile);
+        }
+      };
+      // Stream verified metadata before the slowest relay's EOSE, including
+      // partial results from a relay that never sends its final frame.
+      const events = await querySocial([{ kinds: [KIND_METADATA], authors, limit: authors.length * 3 }], {
+        relays, timeoutMs: 5000, read: { signal, onBatch: accept },
+      });
+      accept(events);
     }));
-  } catch {
-    // A name is decoration: a failed lookup should leave the npub fallback
-    // in place, not break the row.
   } finally {
     wanted.forEach((pubkey) => {
       if (inFlight.get(pubkey) === owner) inFlight.delete(pubkey);
     });
+    if (!inFlight.size && typeof window !== 'undefined') window.removeEventListener('offline', cancelReads);
   }
 }
 
@@ -199,9 +235,8 @@ export function subscribeSocialProfile(pubkey: string, onChange: (profile: Socia
 
 /** Test helper. */
 export function _resetSocialProfiles(): void {
-  generation++;
+  cancelReads();
   store._reset();
-  inFlight.clear();
   subscribers.clear();
   cachedEntries = 0;
   seedFromPersistence = true;

@@ -22,6 +22,7 @@ export function useProfileMeta(pubkey: string, initialMeta: Partial<JsUserMetada
   }, [initialMeta, live, social]);
 
   useEffect(() => {
+    if (navigator.onLine === false) return;
     void nostrActions.ensureUserMetadata(pubkey).catch(() => {});
   }, [pubkey]);
 
