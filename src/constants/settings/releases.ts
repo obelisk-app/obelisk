@@ -8,6 +8,10 @@ type WebRelease = {
 
 /** Newest first. Published identifiers are immutable. See docs/operations/release-notes.md. */
 export const WEB_RELEASES: readonly WebRelease[] = [
+  {
+    version: '191feb00', status: 'available', title: 'readingAndDiscovery',
+    changes: ['savedFeed', 'noteContext', 'publicLikes', 'dmFollowing', 'peopleLookup', 'publicImages', 'publicationTopics', 'guideQuestions'],
+  },
   { version: 'b3bb8585', status: 'available', title: 'channelUpdates', changes: ['readRecovery', 'alertTarget', 'partialFeed', 'hostedCall'] },
   { version: '01e744f0', status: 'available', title: 'publicVisitors', changes: ['visitorAccess', 'visitorContact'] },
   { version: '44e214cf', status: 'available', title: 'channelReactions', changes: ['freeReactions', 'confirmZaps', 'mobileProfile', 'changeServer', 'coverDownload'] },

@@ -4,6 +4,17 @@ import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import { WEB_RELEASES } from '@/constants/settings/releases';
 import { LocaleProvider, translator } from '@tests/support/intl';
 
+it('keeps the reading and discovery release next to the earlier channel fixes', () => {
+  const published = WEB_RELEASES.filter(entry => entry.status === 'available');
+  const index = published.findIndex(entry => entry.version === '191feb00');
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(published[index]).toMatchObject({
+    title: 'readingAndDiscovery',
+    changes: ['savedFeed', 'noteContext', 'publicLikes', 'dmFollowing', 'peopleLookup', 'publicImages', 'publicationTopics', 'guideQuestions'],
+  });
+  expect(published[index + 1].version).toBe('b3bb8585');
+});
+
 it('lists the channel, feed and voice fixes separately from the Public visitor release', () => {
   const published = WEB_RELEASES.filter(entry => entry.status === 'available');
   const fixes = published.findIndex(entry => entry.version === 'b3bb8585');
