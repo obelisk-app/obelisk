@@ -455,7 +455,7 @@ Preferences > Data on this device) and on `/help/local-data`:
 | `personal` | `obelisk:moderation:*`, `obelisk-channel-prefs:*`, `obelisk:personal-stickers` (exist only here) | reload |
 | `login` | `obelisk-dex/session`, `obelisk-dex/relays`, the `obelisk-vault` IndexedDB database | logout, delete the database, reload |
 | `wallet` | `obelisk-dex/nwc:*`, the sealed Nostr Wallet Connect link | `disconnectNwcWallet()` (memory and the `wallet-key`), then reload |
-| `offline` | the service worker's `obelisk-v*` caches, `obelisk-sw-version` | delete caches, unregister the worker |
+| `offline` | the service worker's `obelisk-v*` caches and the legacy `obelisk-sw-version` marker | delete caches and marker, unregister the worker |
 | `language` | the `locale` cookie | reload without the language prefix |
 | `analytics` | the Analytics answer (`obelisk:analytics-consent`) and, only if it is "allow", the `_ga` and `_ga_<id>` cookies gtag.js sets | `forgetAnalyticsConsent()` (opt-out flag, answer gone), expire the cookies; the question is asked again |
 
@@ -463,6 +463,8 @@ Preferences > Data on this device) and on `/help/local-data`:
 sessionStorage, deletes the vault and DM store databases, the offline
 caches and the service worker registration, forgets the Analytics answer, expires the
 language and analytics cookies, and reloads.
+
+**Offline startup.** `public/sw.js` takes control without reloading open tabs. On first install it caches the app shell for the current language, omitting query strings and fragments. `public/pwa-register.js` asks the new controller to cache the same-origin static scripts, styles and fonts that loaded before activation. The login form stays in the original document. Future navigations still try the network first.
 
 ### Runtime cache controls
 

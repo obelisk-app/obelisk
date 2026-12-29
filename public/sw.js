@@ -13,8 +13,8 @@
 //   - `/api/*`, auth/session/storage-looking routes, `/_next/data/*`, `/sw.js`
 //   - localStorage/IndexedDB state (service workers cannot read it)
 //
-// Bump CACHE_VERSION to force every installed client to re-evaluate the
-// cache namespace and reload once after activation.
+// Bump CACHE_VERSION for incompatible cache changes. A new worker takes
+// control in place; open documents keep running until the next navigation.
 const CACHE_VERSION = 'obelisk-v9-localized-shell-cache';
 const STATIC_CACHE = `${CACHE_VERSION}:static`;
 const SHELL_CACHE = `${CACHE_VERSION}:shell`;
@@ -22,7 +22,9 @@ const APP_SHELL_KEY = '/app';
 // Spanish and Portuguese live under a prefix; English is unprefixed.
 const LOCALE_PREFIX_RE = /^\/(es|pt)(?=\/|$)/;
 const PRECACHE_URLS = [
-  APP_SHELL_KEY,
+  '/appearance.js',
+  '/pwa-route-guard.js',
+  '/pwa-register.js',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -89,19 +91,27 @@ async function fetchAndCache(request, cache) {
   return response;
 }
 
-async function precache() {
-  const cache = await caches.open(STATIC_CACHE);
-  await Promise.allSettled(
-    PRECACHE_URLS.map(async (url) => {
-      const response = await fetch(url, { cache: 'reload', credentials: 'same-origin' });
-      await putIfCacheable(cache, url, response);
-    }),
-  );
+async function precache(cacheName, path) {
+  const cache = await caches.open(cacheName);
+  const response = await fetch(path, { cache: 'reload', credentials: 'same-origin', redirect: 'error' });
+  await putIfCacheable(cache, path, response);
+}
+
+async function precacheShell() {
+  // The first navigation predates clients.claim(). Use the most recently
+  // focused app's language, never its query string, fragment or deep link.
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const app = windows.map(client => new URL(client.url)).find(url =>
+    sameOrigin(url) && isAppShellNavigation(url) && splitLocale(url.pathname).rest !== '/');
+  if (!app) return precache(STATIC_CACHE, APP_SHELL_KEY);
+  const key = shellKeyFor(app);
+  const cache = await caches.open(SHELL_CACHE);
+  if (!await cache.match(key)) await precache(SHELL_CACHE, key);
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    await precache();
+    await Promise.allSettled([precacheShell(), ...PRECACHE_URLS.map(path => precache(STATIC_CACHE, path))]);
     await self.skipWaiting();
   })());
 });
@@ -117,10 +127,6 @@ self.addEventListener('activate', (event) => {
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
-      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of clients) {
-        client.postMessage({ type: 'OBELISK_SW_UPDATED', version: CACHE_VERSION });
-      }
     })(),
   );
 });

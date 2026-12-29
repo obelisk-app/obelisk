@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,6 +32,41 @@ describe('service worker cache policy', () => {
     expect(sw).toContain('const response = await fetch(event.request)');
     expect(sw).toContain('await putIfCacheable(cache, shellKey, response)');
     expect(sw).toContain('const cached = await cache.match(shellKey) || await caches.match(shellKey)');
+  });
+
+  it.each(['/app', '/es/app', '/pt/app'])('primes %s before claiming clients without asking any tab to reload', async (path) => {
+    const origin = 'https://obelisk.test';
+    const postMessage = vi.fn();
+    const matchAll = vi.fn(async () => [
+      { url: `${origin}/pt/`, postMessage }, { url: `${origin}${path}?relay=example.test#secret`, postMessage },
+    ]);
+    const claim = vi.fn();
+    const skipWaiting = vi.fn();
+    const listeners = new Map<string, (event: { waitUntil: (work: Promise<void>) => void }) => void>();
+    const self = { location: { origin }, clients: { matchAll, claim }, skipWaiting, addEventListener: listeners.set.bind(listeners) };
+    const put = vi.fn();
+    const caches = { keys: async () => ['unrelated', 'obelisk-v1:static'], delete: vi.fn(),
+      open: async (name: string) => ({ match: async () => undefined, put: (key: string) => put(name, key) }) };
+    const fetch = vi.fn(async (key: string) => {
+      if (key === '/icon-512.png') throw new Error('missing icon');
+      return new Response('fixture');
+    });
+    new Function('self', 'caches', 'fetch', sw)(self, caches, fetch);
+    for (const event of ['install', 'activate']) {
+      const waitUntil = vi.fn();
+      listeners.get(event)!({ waitUntil });
+      await waitUntil.mock.calls[0][0];
+    }
+    expect(matchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: true });
+    expect(put).toHaveBeenCalledWith(expect.stringMatching(/:shell$/), path);
+    for (const file of ['/appearance.js', '/pwa-route-guard.js', '/pwa-register.js']) {
+      expect(put).toHaveBeenCalledWith(expect.stringMatching(/:static$/), file);
+    }
+    expect(fetch.mock.calls.map(([key]) => key).filter(key => key.includes('app') && !key.endsWith('.js'))).toEqual([path]);
+    expect(caches.delete).toHaveBeenCalledExactlyOnceWith('obelisk-v1:static');
+    expect(skipWaiting).toHaveBeenCalledOnce();
+    expect(claim).toHaveBeenCalledOnce();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it('keeps the Spanish app for an offline restart after visiting the home page or hitting quota', async () => {
