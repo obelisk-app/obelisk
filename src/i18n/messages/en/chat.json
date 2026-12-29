@@ -14,7 +14,8 @@
     "clock": "Check the time on your device and send again.",
     "verify": "Complete the spam check in your browser, then resend from Obelisk. Never enter your private key.",
     "check": "Verify in browser",
-    "unavailable": "We couldn’t save your post. Try again in a few minutes."
+    "unavailable": "Obelisk Public couldn’t save your post. Your allowance is unchanged. Try again in a few minutes.",
+    "unknown": "Obelisk Public rejected your post. If this keeps happening, contact an admin."
   },
   "profile": {
     "title": "Profile",

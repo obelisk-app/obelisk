@@ -25,7 +25,8 @@ export function useVisitorNotice() {
       case 'clock': return t('chat.visitor.clock');
       case 'verify': return t('chat.visitor.verify');
       case 'channel': case 'access': return t('chat.visitor.access');
-      default: return t('chat.visitor.unavailable');
+      case 'unavailable': return t('chat.visitor.unavailable');
+      case 'unknown': return t('chat.visitor.unknown');
     }
   };
   const close = () => dismiss(key);

@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { VisitorSocket, visitorFailure, visitorFor, visitorTags } from '@/services/nostr-bridge/relay/visitors';
+import { VisitorRefusal } from '@/utils/errors/visitor-refusal';
+import { KIND_GROUP_CHAT_MESSAGE } from '@/constants/nostr/nip-kinds';
+import { dismissActivity, getActivitySnapshot } from '@/services/feedback/activity-log';
+import type { BridgeContext } from '@/services/nostr-bridge/facade/context';
+import { PublishModule, type PublishDeps } from '@/services/nostr-bridge/publish/publish';
 import { parseRelayRejection } from '@/services/nostr-bridge/publish/relay-rejection';
 import { ExpiryTimer, expired, expiration } from '@/services/nostr-bridge/groups/message/expiration';
 import { searchMessages } from '@/services/nostr-bridge/groups/message/search';
@@ -69,14 +74,66 @@ describe('Public visitor session', () => {
     expect(visitorFor(relay, key)).toEqual(quota);
     const nonce = 'f'.repeat(32);
     const reason = visitorFailure(relay, key, `rate-limited: visitor:verify 300 ${nonce}`);
-    expect(reason).toBe('rate-limited: visitor:verify 300');
-    expect(parseRelayRejection(reason)).toBeNull();
+    expect(reason).toBeInstanceOf(VisitorRefusal);
+    expect(reason.message).toBe('rate-limited: visitor:verify 300');
+    expect(parseRelayRejection(reason.message)).toBeNull();
     expect(visitorFor(relay, key)?.issue).toEqual({ reason: 'verify', seconds: 300, nonce });
     visitorFailure(relay, key, 'invalid: visitor:text');
     expect(visitorFor(relay, key)?.issue?.reason).toBe('text');
     expect(visitorFor(relay, key)?.issue?.nonce).toBeUndefined();
     b.close();
     expect(visitorFor(relay, key)).toBeUndefined();
+  });
+
+  it('keeps all ten slots on a storage refusal, shows one explanation, then accepts a manual retry', async () => {
+    const socket = new VisitorSocket();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const publish = vi.fn();
+    const access = vi.fn();
+    const publisher = new PublishModule(
+      { setRelayAccess: access, setRelayAccessDeferred: access } as unknown as BridgeContext,
+      { hub: { publish, onStatus: () => () => {} }, getAuthSigner: () => undefined } as unknown as PublishDeps,
+    );
+    const event = { kind: KIND_GROUP_CHAT_MESSAGE, pubkey: key, content: 'first', id: 'fixture', created_at: 1, sig: '', tags: [['h', 'general']] };
+    const refused = { url: relay + '/', status: 'rejected', reason: 'invalid: visitor:unavailable' };
+    try {
+      authenticate(socket);
+      socket.received(notice({ ...quota, left: 10 }));
+      publish.mockResolvedValueOnce([refused]);
+      await expect(publisher.publishSignedEvent(event, [relay])).rejects.toBeInstanceOf(VisitorRefusal);
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect(visitorFor(relay, key)).toMatchObject({ left: 10, issue: { reason: 'unavailable' } });
+      expect(getActivitySnapshot()).toHaveLength(0);
+      expect(access).not.toHaveBeenCalled();
+      publish.mockResolvedValueOnce([{ url: relay + '/', status: 'ok', reason: '' }]);
+      await expect(publisher.publishSignedEvent(event, [relay])).resolves.toBe(event);
+      socket.received(notice({ ...quota, left: 9 }));
+      expect(visitorFor(relay, key)).toEqual({ ...quota, left: 9 });
+      expect(getActivitySnapshot()[0].status).toBe('ok');
+      // A bare reason on another identity has no dialog and still needs feedback.
+      publish.mockResolvedValueOnce([refused]);
+      await expect(publisher.publishSignedEvent({ ...event, pubkey: 'b'.repeat(64) }, [relay]))
+        .rejects.toMatchObject({ name: 'CodedError', code: 'publish-rejected' });
+      expect(getActivitySnapshot()).toContainEqual(expect.objectContaining({ status: 'error', detail: 'publish-rejected' }));
+      expect(visitorFor(relay, key)?.issue).toBeUndefined();
+    } finally {
+      socket.close();
+      warn.mockRestore();
+      for (const row of getActivitySnapshot()) dismissActivity(row.id);
+    }
+  });
+
+  it('distinguishes unknown visitor codes from storage failures and ignores unrelated refusals', () => {
+    const socket = new VisitorSocket();
+    try {
+      authenticate(socket);
+      socket.received(notice(quota));
+      expect(visitorFailure('wss://other.example', key, 'invalid: visitor:unavailable')).not.toBeInstanceOf(VisitorRefusal);
+      expect(visitorFailure(relay, key, 'invalid: visitor:bad format')).not.toBeInstanceOf(VisitorRefusal);
+      expect(visitorFor(relay, key)?.issue).toBeUndefined();
+      visitorFailure(relay, key, 'invalid: visitor:newcode');
+      expect(visitorFor(relay, key)?.issue?.reason).toBe('unknown');
+    } finally { socket.close(); }
   });
 
   it('drains due rows on a timer and never returns a stale search hit', async () => {

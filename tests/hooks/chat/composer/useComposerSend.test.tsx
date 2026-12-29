@@ -30,6 +30,7 @@ vi.mock('@/services/nostr-bridge', async () => {
 });
 
 import { CodedError } from '@/utils/errors/codes';
+import { VisitorRefusal } from '@/utils/errors/visitor-refusal';
 import { useComposerSend, type ComposerDraftState } from '@/hooks/chat/composer/useComposerSend';
 
 function state(draft: string): ComposerDraftState {
@@ -64,12 +65,13 @@ function run(draft: string, group: JsGroup | null = groupFixture({ id: 'g', isOp
 describe('useComposerSend', () => {
   beforeEach(() => { vi.clearAllMocks(); members = []; visiting = false; });
 
-  it('keeps a refused visitor draft, skips the join and waits for one ACK before clearing', async () => {
+  it.each(['rate-limited: visitor:slow 27', 'invalid: visitor:unavailable'])('keeps the draft after %s and waits for one ACK before clearing', async reason => {
     visiting = true;
     const { send, s } = run('draft', groupFixture({ id: 'g', isOpen: true }));
-    sendMessage.mockRejectedValueOnce(new Error('rate-limited: visitor:slow 27'));
+    sendMessage.mockRejectedValueOnce(new VisitorRefusal(reason));
     await act(async () => { await send(); });
     expect(s.setDraft).not.toHaveBeenCalled();
+    expect(s.setSendError).toHaveBeenCalledExactlyOnceWith(null);
     let ack!: () => void;
     sendMessage.mockReturnValueOnce(new Promise<void>(resolve => { ack = resolve; }));
     await act(async () => {
@@ -82,6 +84,15 @@ describe('useComposerSend', () => {
     expect(joinGroup).not.toHaveBeenCalled();
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(s.setDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a generic error visible if the bridge did not open a visitor dialog', async () => {
+    visiting = true;
+    const { send, s } = run('draft');
+    sendMessage.mockRejectedValueOnce(new Error('unexpected visitor: response'));
+    await act(async () => { await send(); });
+    expect(s.setDraft).not.toHaveBeenCalled();
+    expect(s.setSendError).toHaveBeenLastCalledWith('No relay accepted this.');
   });
 
   it('preserves the draft and shows a deleted-channel error when enqueue is refused', async () => {

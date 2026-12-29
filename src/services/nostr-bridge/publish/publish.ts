@@ -10,6 +10,7 @@
  * each round's results `publish-results.ts`.
  */
 import { CodedError, type ActivityCode, type ErrorCode } from '@/utils/errors/codes';
+import { VisitorRefusal } from '@/utils/errors/visitor-refusal';
 import type { Event as NostrEvent } from 'nostr-tools';
 import type { PublishAuthMode, RelayHub } from '@nostr-wot/relay/hub';
 import { KIND_CONTACT_LIST, KIND_EMOJI_FAVORITES, KIND_EMOJI_SET, KIND_VOICE_PRESENCE } from '@/constants/nostr/nip-kinds';
@@ -258,9 +259,16 @@ export class PublishModule {
     if (accepted.length === 0 && !joined) {
       const msg = rejectionMessage(event, finalResults, targetRelays);
       console.warn('[publish] rejected', JSON.stringify({ eventKind: event.kind, eventId: event.id, reason: msg }));
+      pushRelayDebug({ kind: "publish-error", relays: targetRelays, eventKind: event.kind, reason: msg });
+      // A private refusal already opened the visitor dialog. Keep the failed
+      // send actionable without a second, generic activity error on top.
+      const only = finalResults.length === 1 ? finalResults[0] : undefined;
+      if (only?.status === 'rejected' && only.reason instanceof VisitorRefusal) {
+        if (pubId != null) dismissActivity(pubId);
+        throw only.reason;
+      }
       const code: ErrorCode = timedOutEverywhere(accepted, finalResults) ? 'publish-timeout' : refusalCode(finalResults);
       if (pubId != null) failActivity(pubId, code);
-      pushRelayDebug({ kind: "publish-error", relays: targetRelays, eventKind: event.kind, reason: msg });
       throw new CodedError(code, msg);
     }
     if (pubId != null) resolveActivity(pubId);

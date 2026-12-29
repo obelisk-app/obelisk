@@ -49,7 +49,7 @@ export function settledFor(targets: readonly string[], rows: readonly PublishRes
     if (event && row?.status === 'rejected' && row.reason?.includes('visitor:')
       && [KIND_GROUP_CHAT_MESSAGE, KIND_REACTION, KIND_EVENT_DELETION, KIND_GROUP_JOIN_REQUEST].includes(event.kind)
       && event.tags?.some(([k]) => k === 'h')) {
-      return settledOf({ ...row, reason: visitorFailure(target, event.pubkey, row.reason) });
+      return { status: 'rejected', reason: visitorFailure(target, event.pubkey, row.reason) };
     }
     return settledOf(row);
   });

@@ -12,6 +12,21 @@ const quota = { pubkey, left: 4, messages: 10, hours: 48, interval: 30, characte
 
 describe('Public allowance and refusal dialog', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it.each([
+    ['es', 'Tu cupo sigue intacto'], ['en', 'Your allowance is unchanged'], ['pt', 'Sua cota continua a mesma'],
+  ] as const)('explains a failed first write in %s without charging a slot', async (locale, prompt) => {
+    const full = { ...quota, left: 10 };
+    const bridge = fakeBridge({ myPubkey: pubkey, currentRelayUrl, visitors: { [pubkey]: {
+      ...full, issue: { reason: 'unavailable', seconds: 0 },
+    } } });
+    renderWithBridge(<><VisitorQuota /><VisitorNotice /></>, bridge, { locale });
+    expect(await screen.findByRole('dialog')).toHaveTextContent(prompt);
+    expect(screen.getByTestId('visitor-quota')).toHaveTextContent(/10.*10.*24.*48/);
+    expect(screen.getByTestId('relay-access-npub')).toHaveTextContent(safeNpub(pubkey));
+    act(() => bridge.stores.visitors.set({ [pubkey]: { ...full, left: 9 } }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('visitor-quota')).toHaveTextContent(/9.*10.*24.*48/);
+  });
   it.each([['es', 'seguir leyendo'], ['pt', 'continuar lendo'], ['en', 'keep reading']] as const)('keeps reading available in %s', async (locale, prompt) => {
     const bridge = fakeBridge({ myPubkey: pubkey, currentRelayUrl, visitors: { [pubkey]: quota } });
     renderWithBridge(<><VisitorQuota /><VisitorNotice /></>, bridge, { locale });

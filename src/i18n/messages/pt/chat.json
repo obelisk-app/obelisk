@@ -14,7 +14,8 @@
     "clock": "Confira a hora do dispositivo e envie novamente.",
     "verify": "Faça a verificação antispam no navegador e reenvie pelo Obelisk. Nunca informe sua chave privada.",
     "check": "Verificar no navegador",
-    "unavailable": "Não foi possível salvar o envio. Tente de novo em alguns minutos."
+    "unavailable": "O Obelisk Public não conseguiu salvar o envio. Sua cota continua a mesma. Tente de novo em alguns minutos.",
+    "unknown": "O Obelisk Public recusou o envio. Se isso continuar acontecendo, fale com um administrador."
   },
   "profile": {
     "title": "Perfil",

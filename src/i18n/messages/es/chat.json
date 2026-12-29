@@ -14,7 +14,8 @@
     "clock": "Revisá la hora de tu dispositivo y volvé a enviar el mensaje.",
     "verify": "Completá la verificación antispam en el navegador y volvé a enviar desde Obelisk. Nunca ingreses tu clave privada.",
     "check": "Verificar en el navegador",
-    "unavailable": "No pudimos guardar el envío. Volvé a intentar en unos minutos."
+    "unavailable": "Obelisk Public no pudo guardar el envío. Tu cupo sigue intacto. Volvé a intentarlo en unos minutos.",
+    "unknown": "Obelisk Public rechazó el envío. Si sigue pasando, consultá con un admin."
   },
   "profile": {
     "title": "Perfil",

@@ -12,6 +12,7 @@ import { zapCommandErrorKey } from '@/utils/chat/slash/zap-command-error';
 import { useMessageZapStore } from '@/store/chat/message-zap';
 import { outgoingTags } from '@/utils/chat/composer/draft-text';
 import { errorText } from '@/utils/errors/error-text';
+import { VisitorRefusal } from '@/utils/errors/visitor-refusal';
 
 /** The draft state `send` reads and clears. */
 export interface ComposerDraftState {
@@ -130,7 +131,7 @@ export function useComposerSend({
       if (visitor) inFlight.current = scope;
       await nostrActions.sendMessage(groupId, wire, replyToCopy, tags);
     } catch (err) {
-      if (state.isCurrent?.() !== false && !(visitor && err instanceof Error && err.message.includes('visitor:'))) {
+      if (state.isCurrent?.() !== false && !(visitor && err instanceof VisitorRefusal)) {
         state.setSendError(errorText(t, err, 'errors.codes.publish-rejected'));
       }
       return;

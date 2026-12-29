@@ -1,6 +1,7 @@
+import { VisitorRefusal } from '@/utils/errors/visitor-refusal';
 import { StateStore } from '../common/state-store';
 
-type Reason = 'messages' | 'reactions' | 'busy' | 'slow' | 'duplicate' | 'verify' | 'channel' | 'text' | 'clock' | 'access' | 'unavailable';
+type Reason = 'messages' | 'reactions' | 'busy' | 'slow' | 'duplicate' | 'verify' | 'channel' | 'text' | 'clock' | 'access' | 'unavailable' | 'unknown';
 export interface Visitor {
   pubkey: string;
   messages: number;
@@ -79,19 +80,18 @@ export class VisitorSocket {
   }
 }
 
-export function visitorFailure(relay: string, pubkey: string, reason: string): string {
+export function visitorFailure(relay: string, pubkey: string, reason: string): Error {
   const match = /^(?:rate-limited|invalid): visitor:(\w+)(?: (\d{1,5}))?(?: ([0-9a-f]{32}))?$/.exec(reason);
-  if (!match) return reason;
-  const visitor = visitorFor(relay, pubkey);
-  if (visitor) {
-    const code = match[1];
-    const normalized: Reason = code === 'expiration' ? 'clock'
-      : /^(messages|reactions|busy|slow|duplicate|verify|channel|text|clock|access)$/.test(code) ? code as Reason : 'unavailable';
-    const issue = { reason: normalized, seconds: Number(match[2] ?? 0), nonce: normalized === 'verify' ? match[3] : undefined };
-    store.set({ ...store.get(), [pubkey]: { ...visitor, issue } });
-  }
   // Never send a verification token to the debug panel or console.
-  return reason.replace(/ [0-9a-f]{32}$/, '');
+  const safe = reason.replace(/ [0-9a-f]{32}$/, '');
+  const visitor = visitorFor(relay, pubkey);
+  if (!match || !visitor) return new Error(safe);
+  const code = match[1];
+  const normalized: Reason = code === 'expiration' ? 'clock'
+    : /^(messages|reactions|busy|slow|duplicate|verify|channel|text|clock|access|unavailable)$/.test(code) ? code as Reason : 'unknown';
+  const issue = { reason: normalized, seconds: Number(match[2] ?? 0), nonce: normalized === 'verify' ? match[3] : undefined };
+  store.set({ ...store.get(), [pubkey]: { ...visitor, issue } });
+  return new VisitorRefusal(safe);
 }
 
 export function visitorTags(relay: string, key: string | undefined, created: number): string[][] {

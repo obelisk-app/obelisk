@@ -6,6 +6,8 @@ Visitors can post short text without links or files in open public text channels
 
 The visitor dialog shows your public address. Use **Copy npub** to paste it into a message to an admin, or **Share** to choose an app. Browsers without a share sheet copy the same address. You choose where to send it. Never share your private key.
 
+When Public reports that it could not reserve a slot (`visitor:unavailable`), the draft stays in the composer and the allowance is unchanged. Try again later. A quota or cooldown notice gives the wait time separately.
+
 ## Client behavior
 
 The page hub observes the private `obelisk-visitor` notice only after a successful NIP-42 exchange for the active identity on Public. It clears that state on promotion or disconnect. Visitors sign a NIP-40 expiration on each channel message and reaction, with one minute of clock tolerance. The relay enforces permissions and limits. The draft stays until a successful acknowledgment. Rejection of one post keeps the connection available for reading.
