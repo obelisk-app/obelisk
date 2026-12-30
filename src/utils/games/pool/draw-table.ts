@@ -1,16 +1,17 @@
 import { H, W, R, pockets, type Ball } from '@/lib/games/pool/physics';
+import { cueSpan } from './cue-drag';
 
 const colors = ['#10111b', '#ffcb21', '#295df0', '#e63541', '#7533c7', '#ff721c', '#138d3b', '#98203c'];
 
 /** Inverse of the felt transform. In portrait the break travels up the screen. */
 export function feltPoint(box: Pick<DOMRect, 'width' | 'height' | 'left' | 'top'>, x: number, y: number, vertical: boolean) {
   const u = (x - box.left) / box.width, v = (y - box.top) / box.height;
-  return { x: Math.round((vertical ? 1 - v : u) * (W + 80) - 40), y: Math.round((vertical ? u : v) * (H + 80) - 40) };
+  return { x: (vertical ? 1 - v : u) * (W + 80) - 40, y: (vertical ? u : v) * (H + 80) - 40 };
 }
 
 export function ballColor(id: number) { return colors[id % 8]; }
 
-export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: number, power = 0, placing = false) {
+export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: number, power = 0, placing = false, held = false) {
   const vertical = ctx.canvas.height > ctx.canvas.width;
   if (vertical) ctx.setTransform(0, -2, 2, 0, 80, 2 * (W + 40));
   else ctx.setTransform(2, 0, 0, 2, 80, 80);
@@ -76,11 +77,14 @@ export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: n
     ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 7]); ctx.beginPath();
     ctx.moveTo(R, 0); ctx.lineTo(distance, 0); ctx.stroke(); ctx.setLineDash([]);
     disk(distance, 0, R, '#ffffff35'); ctx.stroke();
-    const tip = -R - 5 - power * .26;
+    const span = cueSpan(power), tip = -span.tip;
+    if (held) {
+      ctx.fillStyle = '#b4f95366'; ctx.fillRect(-span.butt - 2, -10, span.butt - span.tip + 4, 20);
+    }
     const maple = ctx.createLinearGradient(0,-6,0,6);
     maple.addColorStop(0,'#87502e'); maple.addColorStop(.38,'#fff3cb'); maple.addColorStop(1,'#ba7944');
-    ctx.fillStyle=maple;ctx.fillRect(tip - 335,-5,335,10);
-    ctx.fillStyle='#15273e';ctx.fillRect(tip - 335,-6,204,12);
+    ctx.fillStyle=maple;ctx.fillRect(-span.butt,-5,span.butt - span.tip,10);
+    ctx.fillStyle='#15273e';ctx.fillRect(-span.butt,-6,204,12);
     ctx.fillStyle='#edbd78';for (const x of [136,144,180,184]) ctx.fillRect(tip-x,-6,3,12);
     ctx.fillStyle='#fcf7e8';ctx.fillRect(tip - 16,-5,14,10);ctx.fillStyle='#81cee6';ctx.fillRect(tip - 4,-5,4,10);
   } else {

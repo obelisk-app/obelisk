@@ -28,7 +28,8 @@ export default function PoolTable(props: DuelProps) {
       </div>
       <div className="pool-stage">
         <canvas ref={canvasRef} width={vm.width} height={vm.height} aria-label={t('games.pool.aim')} data-testid="pool-felt"
-          aria-describedby="pool-info" onPointerDown={vm.pick} onPointerMove={vm.pick} data-enabled={vm.enabled} />
+          aria-describedby="pool-info" onPointerDown={vm.pick} onPointerMove={vm.pick} onPointerUp={vm.release}
+          onPointerCancel={vm.release} onLostPointerCapture={vm.release} data-enabled={vm.enabled} data-held={vm.held} />
       </div>
       <div className="pool-controls">
         <div id="pool-info" className={vm.foul || !vm.mine || vm.showPots ? 'pool-hint' : 'pool-tip'} role="status">

@@ -93,7 +93,7 @@
     "vesta": "Empezá con un poblado y un camino en los puntos marcados. Tirá los dados para obtener recursos, comerciá y expandite. Ganás al llegar a 10 puntos de victoria.",
     "stacker": "Completá filas para borrarlas. Guardá una pieza para después o girala para cubrir huecos. Borrá varias filas juntas para mandar basura. Evitá que la pila llegue al techo.",
     "truco": "A 15, sin flor. Ganá dos bazas. Las pardas favorecen a quien ganó primero y después al mano. El envido suma las dos mejores del mismo palo más 20; las figuras valen cero. De mayor a menor: 1 de espada, 1 de basto, 7 de espada, 7 de oro, 3, 2, anchos falsos, 12, 11, 10, sietes falsos, 6, 5, 4.",
-    "pool": "Tocá el paño para apuntar, ajustá la fuerza y tirá. La primera bola que metés sin falta define lisas o rayadas. Tocá primero una de las tuyas y después meté una bola o tocá banda. Una falta da bola en mano. Meté la 8 en otro tiro legal después de limpiar tu grupo. Si entra antes, perdés.",
+    "pool": "Arrastrá el taco alrededor de la blanca para apuntar. Tiralo hacia atrás para darle más fuerza. También podés arrastrar desde la blanca o tocar el paño. Soltá para fijar la mira y tocá Tirar. La primera bola que metés sin falta define lisas o rayadas. Tocá primero una de las tuyas y después meté una bola o tocá banda. Una falta da bola en mano. Meté la 8 en otro tiro legal después de limpiar tu grupo. Si entra antes, perdés.",
     "zoom": "Ampliar tablero", "fit": "Ajustar tablero", "confirm": "Confirmar abandono", "danger": "Falta un orbe para explotar",
     "credit": "Referencia de Truco: Mariano Gappa", "notice": "Partida casual. Las cartas se ocultan en pantalla, pero el historial del canal permite reconstruir el reparto."
   },
@@ -104,7 +104,7 @@
     "won": "{name} +{points}", "answer": "{bid} · {points} puntos", "hide": "Ocultar mano"
   },
   "pool": {
-    "aim": "Apuntar", "place": "Ubicar la blanca", "invalid": "Elegí un lugar libre en el paño.", "power": "Fuerza", "shoot": "Tirar", "open": "Mesa abierta", "solids": "Lisas", "stripes": "Rayadas", "eight": "Bola 8", "scratch": "Entró la blanca", "miss": "Sin contacto", "wrong": "Tocaste otra bola primero", "rail": "Faltó tocar banda", "foul": "{reason} · Bola en mano", "potted": "Entraron: {balls}", "tip": "Tocá el paño para apuntar o ajustá el ángulo."
+    "aim": "Apuntar", "place": "Ubicar la blanca", "invalid": "Elegí un lugar libre en el paño.", "power": "Fuerza", "shoot": "Tirar", "open": "Mesa abierta", "solids": "Lisas", "stripes": "Rayadas", "eight": "Bola 8", "scratch": "Entró la blanca", "miss": "Sin contacto", "wrong": "Tocaste otra bola primero", "rail": "Faltó tocar banda", "foul": "{reason} · Bola en mano", "potted": "Entraron: {balls}", "tip": "Girá el taco para apuntar. Tiralo hacia atrás para darle fuerza."
   },
   "meta": {
     "truco": "Leé a tu rival, cantá envido y subí hasta vale cuatro. A 15 puntos.",

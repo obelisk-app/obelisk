@@ -13,6 +13,8 @@
   .pool-room[data-vertical=true] canvas { width: min(100cqw, 53.7037cqh); }
 }
 .pool-stage canvas[data-enabled=true] { cursor: crosshair; touch-action: none; }
+.pool-stage canvas[data-held=true] { cursor: grabbing !important; }
+.pool-stage canvas[data-enabled=false] { cursor: default !important; }
 .pool-players { grid-area: players; display: flex; gap: 1px; align-items: stretch; }
 .pool-player {
   flex: 1; min-width: 0; padding: 5px clamp(7px, 2vw, 32px); display: flex; gap: 8px; align-items: center;
@@ -63,7 +65,7 @@
   .pool-controls { grid-template: 'hint hint' auto 'aim fire' 40px 'power fire' 40px / minmax(0,1fr) minmax(80px,24%); padding-block: 3px 5px; }
   .pool-fire { flex-direction: column; }
   .pool-fire button { min-height: 0; }
-  .pool-tip { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .pool-tip { padding-block: 1px; }
   .pool-aim,.pool-power { gap: 4px; }
   .pool-aim button { height: 40px; width: 38px; }
 }

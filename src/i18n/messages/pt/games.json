@@ -93,7 +93,7 @@
     "vesta": "Comece com uma aldeia e uma estrada nos pontos marcados. Jogue os dados para obter recursos, negocie e expanda. Vence quem chegar primeiro a 10 pontos de vitória.",
     "stacker": "Complete linhas para eliminá-las. Guarde uma peça ou gire para preencher espaços. Elimine várias linhas juntas para enviar lixo. Evite que a pilha chegue ao teto.",
     "truco": "Até 15, sem flor. Ganhe duas vazas. Empates favorecem quem venceu primeiro e depois o mão. No envido, some as duas melhores do mesmo naipe mais 20; figuras valem zero. Ordem: 1 de espadas, 1 de paus, 7 de espadas, 7 de ouros, 3, 2, outros ases, 12, 11, 10, outros setes, 6, 5, 4.",
-    "pool": "Toque na mesa para mirar, ajuste a força e jogue. A primeira bola encaçapada sem falta define lisas ou listradas. Acerte uma das suas primeiro e depois encaçape uma bola ou toque a tabela. Uma falta dá bola na mão. Encaçape a 8 em outra jogada válida após limpar seu grupo. Antes disso, você perde.",
+    "pool": "Arraste o taco ao redor da branca para mirar. Puxe para trás para dar mais força. Você também pode arrastar a partir da branca ou tocar na mesa. Solte para fixar a mira e toque em Jogar. A primeira bola encaçapada sem falta define lisas ou listradas. Acerte uma das suas primeiro e depois encaçape uma bola ou toque a tabela. Uma falta dá bola na mão. Encaçape a 8 em outra jogada válida após limpar seu grupo. Antes disso, você perde.",
     "zoom": "Ampliar tabuleiro", "fit": "Ajustar tabuleiro", "confirm": "Confirmar desistência", "danger": "Falta uma esfera para explodir",
     "credit": "Referência de Truco: Mariano Gappa", "notice": "Partida casual. As cartas ficam ocultas na tela, mas é possível reconstruir a distribuição pelo histórico do canal."
   },
@@ -104,7 +104,7 @@
     "won": "{name} +{points}", "answer": "{bid} · {points} pontos", "hide": "Ocultar mão"
   },
   "pool": {
-    "aim": "Mirar", "place": "Posicionar a branca", "invalid": "Escolha um lugar livre na mesa.", "power": "Força", "shoot": "Jogar", "open": "Mesa aberta", "solids": "Lisas", "stripes": "Listradas", "eight": "Bola 8", "scratch": "A branca caiu", "miss": "Sem contato", "wrong": "Primeiro contato errado", "rail": "Faltou tocar a tabela", "foul": "{reason} · Bola na mão", "potted": "Caíram: {balls}", "tip": "Toque na mesa para mirar ou ajuste o ângulo."
+    "aim": "Mirar", "place": "Posicionar a branca", "invalid": "Escolha um lugar livre na mesa.", "power": "Força", "shoot": "Jogar", "open": "Mesa aberta", "solids": "Lisas", "stripes": "Listradas", "eight": "Bola 8", "scratch": "A branca caiu", "miss": "Sem contato", "wrong": "Primeiro contato errado", "rail": "Faltou tocar a tabela", "foul": "{reason} · Bola na mão", "potted": "Caíram: {balls}", "tip": "Arraste o taco para mirar. Puxe para trás para dar mais força."
   },
   "meta": {
     "truco": "Leia o adversário, peça envido e aumente até vale quatro. Até 15 pontos.",

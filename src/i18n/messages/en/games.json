@@ -93,7 +93,7 @@
     "vesta": "Start with a settlement and a road on the highlighted spots. Roll for resources, trade and expand. The first to reach 10 victory points wins.",
     "stacker": "Fill rows to clear them. Hold a piece for later or rotate it to fill gaps. Clear several rows at once to send garbage. Keep your stack below the top.",
     "truco": "First to 15, no flor. Win two tricks. Ties favor the first trick won, then mano. Envido compares the best two cards of one suit plus 20; faces are worth zero. High to low: 1 sword, 1 club, 7 sword, 7 coin, 3, 2, other aces, 12, 11, 10, other sevens, 6, 5, 4.",
-    "pool": "Aim by touching the felt. Adjust power and shoot. Your first legal pot sets solids or stripes. Hit your group first, then pocket a ball or touch a rail. A foul gives ball in hand. Sink the 8 on a separate legal shot after clearing your group. An early 8 loses.",
+    "pool": "Drag the cue around the white ball to aim. Pull back for more power. You can also drag from the white ball or tap the felt. Release to set your aim, then press Shoot. Your first legal pot sets solids or stripes. Hit your group first, then pocket a ball or touch a rail. A foul gives ball in hand. Sink the 8 on a separate legal shot after clearing your group. An early 8 loses.",
     "zoom": "Enlarge board", "fit": "Fit board", "confirm": "Confirm resignation", "danger": "One orb from bursting",
     "credit": "Truco reference: Mariano Gappa", "notice": "Casual play. Cards are hidden on screen, but the channel log can reconstruct the deal."
   },
@@ -104,7 +104,7 @@
     "won": "{name} +{points}", "answer": "{bid} · {points} points", "hide": "Hide hand"
   },
   "pool": {
-    "aim": "Aim", "place": "Place cue ball", "invalid": "Choose an open spot on the felt.", "power": "Power", "shoot": "Shoot", "open": "Open table", "solids": "Solids", "stripes": "Stripes", "eight": "8 ball", "scratch": "Cue ball pocketed", "miss": "No contact", "wrong": "Wrong first ball", "rail": "No rail after contact", "foul": "{reason} · Ball in hand", "potted": "Pocketed: {balls}", "tip": "Touch the felt to aim or use the angle control."
+    "aim": "Aim", "place": "Place cue ball", "invalid": "Choose an open spot on the felt.", "power": "Power", "shoot": "Shoot", "open": "Open table", "solids": "Solids", "stripes": "Stripes", "eight": "8 ball", "scratch": "Cue ball pocketed", "miss": "No contact", "wrong": "Wrong first ball", "rail": "No rail after contact", "foul": "{reason} · Ball in hand", "potted": "Pocketed: {balls}", "tip": "Drag the cue to aim. Pull back for more power."
   },
   "meta": {
     "truco": "Read your rival, call envido and raise to vale cuatro. First to 15.",

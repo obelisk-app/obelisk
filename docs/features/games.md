@@ -31,8 +31,10 @@ with a local signer on Android. An external signer can watch or practice.
   reference. This is casual play: the UI hides the opponent's cards, but a
   reader of the public log can reconstruct the deal from the start and move
   IDs. There is no private deal or protection against a modified client.
-* **Pool 8**: two players, solids and stripes, six pockets. Tap the cloth to
-  aim, fine-tune by 0.1 degrees, choose power and shoot. After a foul the next
+* **Pool 8**: two players, solids and stripes, six pockets. Drag the cue around
+  the white ball to aim. Pull back for power, or start on the white ball if the
+  cue is against a rail. Release to keep the aim. Only Shoot sends a shot.
+  Tapping the cloth and fine adjustments of 0.1 degrees also work. After a foul the next
   player can reposition the cue ball before shooting. The cloth rotates with
   the viewport; shot coordinates stay in the same table space. Clear your
   group before sinking the eight. This variant does not require called pockets.
