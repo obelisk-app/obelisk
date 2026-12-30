@@ -50,12 +50,18 @@ describe('useReaderPane', () => {
   it('holds one thing: an article clears the thread stack, a thread clears the article', () => {
     const { result } = renderHook(() => useReaderPane());
     act(() => result.current.openThread('t1'));
+    act(() => result.current.pushThread('nested'));
     act(() => result.current.openArticle(article));
     expect(result.current.threadNoteId).toBeNull();
     expect(result.current.paneArticle).toBe(article);
+    act(() => result.current.dismissPane());
+    expect(result.current.paneOpen).toBe(false);
+    act(() => result.current.openArticle(article));
     act(() => result.current.openThread('t2'));
     expect(result.current.paneArticle).toBeNull();
     expect(result.current.threadNoteId).toBe('t2');
+    act(() => result.current.dismissPane());
+    expect(result.current.paneOpen).toBe(false);
   });
 
   it('leaving the pane also leaves full-screen', () => {

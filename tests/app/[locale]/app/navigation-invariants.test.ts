@@ -94,7 +94,7 @@ describe('desktop navigation invariants', () => {
   it('threads open in a side pane on desktop, not a modal', () => {
     // A modal hides the list you were reading, which is the context you need
     // while following a conversation.
-    // The pane is `shell/ReaderPaneSlot.tsx`, its state `src/hooks/shell/desktop/useShellPanes.ts`.
+    // The desktop shell renders the shared reader stack in a resizable pane.
     const slot = read('desktop/ReaderPaneSlot.tsx');
     expect(slot).toContain('desktop-thread-pane');
     expect(slot).toContain('THREAD_PANE_KEY');
@@ -104,18 +104,12 @@ describe('desktop navigation invariants', () => {
     const main = read('desktop/DesktopMain.tsx');
     expect(main).toContain('onOpenThread={');
     expect(main).toContain('onOpenArticle={');
-    // One pane holds one thing: opening an article clears the thread stack.
     const panes = read('../../../hooks/shell/desktop/useShellPanes.ts');
-    expect(panes).toContain('setThreadStack([]); setPaneArticle(note);');
-    /*
-     * Threads stack. Opening a note from inside a thread used to overwrite
-     * the one being read, so back closed the pane instead of returning to
-     * the conversation you came from.
-     */
-    expect(panes).toContain('const [threadStack, setThreadStack]');
-    expect(slot).toContain('onOpenNote={pushThread}');
-    // Depth, not a boolean - one history entry per level.
-    expect(panes).toContain('useHistoryDismiss(paneDepth');
+    // The hook tests exercise root replacement and returning to the selected
+    // article revision. Both pane sizes must push nested notes onto that stack.
+    expect(panes).toContain('useReaderStack()');
+    expect(slot.match(/onOpenNote=\{pushThread\}/g)).toHaveLength(2);
+    expect(panes).toContain('useHistoryDismiss(depth, closePane)');
   });
 
   it('honours ?s=feed so a shared link can land on the feed', () => {
