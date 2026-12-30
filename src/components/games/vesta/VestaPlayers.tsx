@@ -6,6 +6,7 @@ import { VESTA_PLAYER_COLORS } from '@/constants/games/vesta';
 import type { VestaTurn } from '@/hooks/games/vesta/useVestaTurn';
 import { useVestaPlayers } from '@/hooks/games/vesta/useVestaPlayers';
 import { useTranslations } from 'next-intl';
+import PlayerAvatar from '../table/PlayerAvatar';
 
 /** One tile per seat (colour, name, points, cards) and the status line under them. */
 export default function VestaPlayers({ state, mySeats, seatLabel, turn }: {
@@ -15,19 +16,21 @@ export default function VestaPlayers({ state, mySeats, seatLabel, turn }: {
   turn: Pick<VestaTurn, 'participants' | 'turnIdx' | 'turnSeat' | 'isSetup'>;
 }) {
   const t = useTranslations();
-  const { tiles, status } = useVestaPlayers({ state, mySeats, turn });
+  const { tiles, status, acting } = useVestaPlayers({ state, mySeats, turn });
   return (
     <>
       {/* Players */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         {tiles.map((tile) => (
           <div
             key={tile.seat}
-            className={`rounded-lg border p-2 ${tile.onMove ? 'border-lc-white' : 'border-lc-border'}`}
+            className={`vesta-player min-w-0 rounded-xl border bg-lc-black/40 p-2 ${tile.onMove ? 'border-lc-green/70' : 'border-lc-border'}`}
             data-testid={`vesta-player-${tile.index}`}
           >
             <Row gap="1.5" align="center">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: VESTA_PLAYER_COLORS[tile.index] }} />
+              <span className="game-swatch" style={{ background: VESTA_PLAYER_COLORS[tile.index] }}>
+                <PlayerAvatar seat={tile.seat} name={seatLabel(tile.seat)} />
+              </span>
               <span className={`truncate text-[11px] ${tile.mine ? 'text-lc-white' : 'text-lc-muted'}`}>
                 {seatLabel(tile.seat)}
               </span>
@@ -41,16 +44,17 @@ export default function VestaPlayers({ state, mySeats, seatLabel, turn }: {
       </div>
 
       {/* Status line */}
-      <div className="rounded-lg border border-lc-border bg-lc-black/40 p-2 text-center text-[11px] text-lc-muted">
+      <div className="order-first wrap-anywhere text-center text-sm font-medium text-lc-white">
         {status.kind === 'won'
           ? t('games.vestaTable.wins', { name: seatLabel(status.seat) })
           : status.kind === 'setup'
-            ? t(status.step === 'road' ? 'games.vestaTable.setupRoad' : 'games.vestaTable.setupSettlement', {
+            ? acting ? t(status.step === 'road' ? 'games.vestaTable.yourRoad' : 'games.vestaTable.yourSettlement')
+              : t(status.step === 'road' ? 'games.vestaTable.setupRoad' : 'games.vestaTable.setupSettlement', {
               name: seatLabel(status.seat),
             })
             : status.kind === 'dice'
               ? `🎲 ${status.dice[0]} + ${status.dice[1]} = ${status.total}`
-              : t('games.vestaTable.toRoll', { name: seatLabel(status.seat) })}
+              : acting ? t('games.vestaTable.yourRoll') : t('games.vestaTable.toRoll', { name: seatLabel(status.seat) })}
       </div>
     </>
   );

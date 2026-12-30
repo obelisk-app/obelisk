@@ -21,6 +21,8 @@ import { GAME_META, type GameMeta } from './game-meta';
  */
 
 const LOADERS: Record<string, () => Promise<GameDefinition>> = {
+  truco: () => import('../truco/definition').then((m) => m.truco as GameDefinition),
+  pool: () => import('../pool/definition').then((m) => m.pool as GameDefinition),
   'chain-reaction': () => import('../chain-reaction/chain-reaction').then((m) => m.chainReaction as GameDefinition),
   vesta: () => import('../vesta/definition').then((m) => m.vesta as unknown as GameDefinition),
   stacker: () => import('../stacker/definition').then((m) => m.stacker as unknown as GameDefinition),

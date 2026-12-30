@@ -26,7 +26,7 @@ import Button from '@/components/ui/buttons/Button';
 import type { FeedState } from '@/hooks/social/feed/useFeed';
 import { useFeedList } from '@/hooks/social/feed/useFeedList';
 import NoteCard from '../note/NoteCard';
-import { ArrowUpIcon } from '@/assets/icons';
+import { ArrowUpIcon, SignalIcon } from '@/assets/icons';
 import Text from '@/components/ui/layout/Text';
 import Skeleton from '@/components/ui/animations/Skeleton';
 
@@ -101,10 +101,11 @@ export default function FeedList({
   return (
     <div data-testid={grid ? 'feed-grid' : 'feed-list'}>
       {header}
-      {(error || state.partial) && (
-        <div role="status" className="flex items-center justify-center gap-3 p-3 text-sm text-lc-muted">
-          {error ? t('social.refreshFailed') : t('social.partial')}
-          <Button variant="pillSecondary" size="xs" onClick={state.refresh}>{t('social.viewer.retry')}</Button>
+      {(state.offline || error || state.partial) && (
+        <div role="status" className="mx-3 my-2 flex items-center gap-3 rounded-xl border border-lc-border bg-lc-card/60 px-3 py-2 text-sm text-lc-white">
+          <SignalIcon size={18} className="shrink-0 text-lc-muted" />
+          <span className="flex-1">{state.offline ? t('social.offlineSaved') : error ? t('social.refreshFailed') : t('social.partial')}</span>
+          {!state.offline && <Button variant="pillSecondary" size="xs" className="min-h-10" onClick={state.refresh}>{t('social.viewer.retry')}</Button>}
         </div>
       )}
 
@@ -130,27 +131,26 @@ export default function FeedList({
       )}
 
       {!notes.length && <Text as="p" variant="muted" className="px-6 pt-12 text-center">{emptyLabel ?? t('social.profileFeed.empty')}</Text>}
-      {grid ?? <div className="divide-y divide-lc-border/70">
+      {grid ?? <div data-feed-rows="" className="divide-y divide-lc-border/70">
         {notes.map((note) => (
-          <NoteCard
-            key={note.id}
-            note={note}
-            onOpenProfile={onOpenProfile}
-            onOpenNote={onOpenNote}
-            onReply={onReply}
-            onQuote={onQuote}
-            onZap={onZap}
-            onOpenArticle={onOpenArticle}
-            onOpenTag={onOpenTag}
-            reposters={repostersByTarget.get(note.id)}
-          />
+          <div key={note.id} data-feed-row={note.id}>
+            <NoteCard
+              note={note}
+              onOpenProfile={onOpenProfile}
+              onOpenNote={onOpenNote}
+              onReply={onReply}
+              onQuote={onQuote}
+              onZap={onZap}
+              onOpenArticle={onOpenArticle}
+              onOpenTag={onOpenTag}
+              reposters={repostersByTarget.get(note.id)}
+            />
+          </div>
         ))}
       </div>}
 
       <div ref={manualPagination ? undefined : sentinelRef} className="flex justify-center p-6" data-testid="feed-sentinel">
-        {state.offline ? (
-          <span className="text-xs text-lc-muted">{t('social.offlineSaved')}</span>
-        ) : exhausted ? (
+        {state.offline ? null : exhausted ? (
           <span className="text-xs text-lc-muted">{t(state.capped ? 'social.windowLimit' : 'social.endOfFeed')}</span>
         ) : loadingMore || state.refreshing ? (
           <span className="flex items-center gap-2 text-xs text-lc-muted" data-testid="feed-loading-more">

@@ -1,13 +1,23 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useGroupMemberInfo } from '@/services/nostr-bridge';
+import { useGroupById } from '@/services/nostr-bridge';
+import { useHiddenAuthors } from '@/hooks/social/profile/useHiddenAuthors';
+import { useCachedNames } from '@/hooks/social/profile/useCachedNames';
 import type { GameSession } from '@/lib/games/session/session';
 import { seatDisplayLabel } from '@/lib/games/core/seat-label';
 
 /** Names and pictures for the people and seats at one table. */
 export function useTableNames(session: GameSession | null | undefined) {
-  const memberList = useGroupMemberInfo(session?.channelId ?? null);
+  const group = useGroupById(session?.channelId ?? null);
+  const muted = useHiddenAuthors();
+  const publicRoom = !!group?.isPublic && !group.isHidden && !group.isRestricted;
+
+  // A public table can include accounts outside the channel member list. The
+  // portraits trigger the lookups. Observe just those controllers here so the
+  // names can update too, without warming every member of a large community.
+  const key = session?.joined.filter(pk => /^[a-f0-9]{64}$/.test(pk) && !muted.includes(pk) &&
+    (session.status === 'waiting' || session.seats.some(seat => seat.by === pk))).join(',') ?? '';
 
   /**
    * A person's name: the same string for everybody looking.
@@ -19,10 +29,7 @@ export function useTableNames(session: GameSession | null | undefined) {
    *
    * Marking which seat is yours is a rendering job, done per viewer.
    */
-  const nameOf = useCallback(
-    (pubkey: string) => memberList.find((m) => m.pubkey === pubkey)?.displayName ?? pubkey.slice(0, 8),
-    [memberList],
-  );
+  const nameOf = useCachedNames(key, publicRoom);
 
   // A seat can carry its own name: that is how two people sharing one
   // account show up as two players rather than twice as the same person.
@@ -34,10 +41,5 @@ export function useTableNames(session: GameSession | null | undefined) {
     return seatDisplayLabel(seat?.label, nameOf(seat?.by ?? seatId));
   }, [session, nameOf]);
 
-  const pictureOf = useCallback(
-    (pubkey: string) => memberList.find((m) => m.pubkey === pubkey)?.picture ?? null,
-    [memberList],
-  );
-
-  return { nameOf, seatLabelFor, pictureOf };
+  return { nameOf, seatLabelFor, publicRoom, muted };
 }

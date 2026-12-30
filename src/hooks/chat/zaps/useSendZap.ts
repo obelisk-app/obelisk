@@ -21,6 +21,7 @@ const ERROR_KEY = {
   noAddress: 'chat.zap.errorNoAddress',
   addressChanged: 'chat.zap.addressChanged',
   serverChanged: 'chat.zap.serverChanged',
+  postChanged: 'chat.zap.postChanged',
   noWallet: 'chat.zap.errorNoWallet',
   invalidAmount: 'chat.zap.errorInvalidAmount',
   noSigner: 'chat.zap.errorNoSigner',

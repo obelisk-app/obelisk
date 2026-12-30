@@ -8,6 +8,10 @@ import type { VoiceSigner } from '@/constants/voice/client';
 import type { VoiceUiSink } from './ui-sink';
 
 export interface VoiceClientOptions {
+  /** A table uses only the controllers from its accepted start. */
+  fixedMembers?: readonly string[];
+  /** A table leaves on either cancellation. A goodbye also needs the original relay visit. */
+  tableGrant?: { visit: AbortSignal; active: AbortSignal };
   browserHost?: string;
   /**
    * Authoritative member list for this channel (NIP-29 kind 39002 pubkeys).

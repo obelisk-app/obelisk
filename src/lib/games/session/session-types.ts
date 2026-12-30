@@ -36,11 +36,15 @@ export interface GameSession {
   turnStartedAt: number | null;
   /** When a real-time match began, so clients can align their frame counters. */
   startedAt?: number;
+  /** The accepted host event binds the voice room to this exact seating. */
+  startId?: string;
   /** Unix seconds the current turn expires; `null` when the table has no clock. */
   turnDeadline: number | null;
   winner: string | null;
   draw: boolean;
   eliminated: string[];
+  /** Vesta retains the buildings and turn order of a player who resigned. */
+  resigned?: string[];
   finishedAt: number | null;
   /**
    * Real-time games only (Stacker). Turn-based tables leave this null - they

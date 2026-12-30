@@ -12,11 +12,17 @@ vi.mock('@/services/games/transport', () => ({ publishMove }));
 import { useGameActions } from '@/hooks/games/table/useGameActions';
 import type { GameSession } from '@/lib/games/session/session';
 
-const SESSION = { channelId: 'c1', id: 'g1', turnIndex: 3 } as unknown as GameSession;
+const SESSION = { channelId: 'c1', id: 'g1', turnIndex: 3, status: 'in_progress' } as GameSession;
 
 beforeEach(() => publishMove.mockReset());
 
 describe('useGameActions', () => {
+  it('only submits one shot for two taps during signing', async () => {
+    const { result } = renderHook(() => useGameActions(SESSION), { wrapper });
+    const shoot = () => result.current.onAction({ dx: 100, dy: 0, power: 50 }, 'seat-a');
+    await act(async () => { await Promise.all([shoot(), shoot()]); });
+    expect(publishMove).toHaveBeenCalledTimes(1);
+  });
   it('publishes a move for the named seat at the current turn', async () => {
     publishMove.mockResolvedValue(undefined);
     const { result } = renderHook(() => useGameActions(SESSION), { wrapper });

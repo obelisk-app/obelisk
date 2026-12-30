@@ -7,6 +7,7 @@ import { scoreDetail, scoreLabel } from '@/utils/games/copy/game-copy';
 import { useTranslations } from 'next-intl';
 import { useGameResults } from '@/hooks/games/results/useGameResults';
 import Text from '@/components/ui/layout/Text';
+import PlayerAvatar from '../table/PlayerAvatar';
 
 /**
  * How a match ended, for everyone.
@@ -49,7 +50,9 @@ export default function GameResults({
             data-testid={`result-row-${row.seat}`}
           >
             <span className="w-4 text-center text-[11px] text-lc-muted">{i + 1}</span>
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: row.color }} />
+            <span className="game-swatch" style={{ background: row.color }}>
+              <PlayerAvatar seat={row.seat} name={seatLabel(row.seat)} />
+            </span>
             <span className={`min-w-0 flex-1 truncate text-xs ${row.isWinner ? 'text-lc-white' : 'text-lc-muted'}`}>
               {seatLabel(row.seat)}
               {row.mine && <span className="ml-1 text-[10px] text-lc-muted">{t('games.you')}</span>}

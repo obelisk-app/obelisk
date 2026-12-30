@@ -31,6 +31,7 @@ export default function MediaGrid({
     <div
       className="grid grid-cols-3 gap-px bg-lc-border/40 sm:grid-cols-4"
       data-testid="profile-media-grid"
+      data-feed-rows=""
     >
       {mediaGridTiles(items).map((tile) => <MediaGridTile key={tile.item.key} tile={tile} onOpen={onOpen} />)}
     </div>

@@ -14,7 +14,7 @@ import { markDmThreadOpen } from '@/services/shell/panes/dm/active-dm-thread';
  */
 export function useDmPanel(peer: string | null) {
   const thread = useDmThread(peer);
-  const scrollRef = useDmThreadScroll(peer, thread.messages.length);
+  const scrollRef = useDmThreadScroll(peer, thread.messages.length, thread.search.currentId);
   const protocolChoice = useDmProtocolChoice(peer);
   useEffect(() => markDmThreadOpen(peer), [peer]);
 

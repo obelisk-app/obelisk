@@ -35,14 +35,14 @@ describe('useStackerCellSize', () => {
     resize(1600, 1200);
     const { result } = renderHook(() => useStackerCellSize(false));
     expect(result.current).toBe(30);
-    act(() => resize(400, 260 + HEIGHT * 15));
+    act(() => resize(400, 375 + HEIGHT * 15));
     expect(result.current).toBe(Math.min(15, Math.floor((400 - 190) / 10)));
     act(() => resize(100, 100));
     expect(result.current).toBe(12);
   });
 
   it('leaves less chrome in fullscreen', () => {
-    resize(2000, 190 + HEIGHT * 20);
+    resize(2000, 324 + HEIGHT * 20);
     const { result } = renderHook(() => useStackerCellSize(true));
     expect(result.current).toBe(20);
   });

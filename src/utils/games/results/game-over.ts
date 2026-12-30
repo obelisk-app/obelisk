@@ -30,8 +30,8 @@ export function gameOverView(session: GameSession, myPubkey: string | null): Gam
   // Seats, not pubkeys: one account can hold several, and on a solo table the
   // seat id is not the pubkey once extra seats exist.
   const mySeats = session.seats.filter((s) => s.by === myPubkey).map((s) => s.id);
-  const iWon = !!winner && (winner === myPubkey || mySeats.includes(winner));
-  const iPlayed = mySeats.length > 0 || (!!myPubkey && session.participants.includes(myPubkey));
+  const iWon = !!winner && mySeats.includes(winner);
+  const iPlayed = mySeats.length > 0;
   const iLost = iPlayed && !iWon;
   const draw = isDraw(session);
   const winnerSeat = winner ? session.participants.indexOf(winner) : -1;
@@ -41,7 +41,7 @@ export function gameOverView(session: GameSession, myPubkey: string | null): Gam
     draw,
     iWon,
     iLost,
-    myScore: scoreFor(session, mySeats[0] ?? (iPlayed ? myPubkey : null)),
+    myScore: scoreFor(session, iWon ? winner : mySeats[0] ?? null),
     color: iLost ? LOSER_HEX : accent,
     headlineKey: draw ? 'games.overlay.draw'
       : iWon ? 'games.overlay.youWon'

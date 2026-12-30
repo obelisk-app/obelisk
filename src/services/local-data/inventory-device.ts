@@ -56,7 +56,17 @@ export const DEVICE_ENTRIES: ReadonlyArray<LocalDataEntry> = [
   pref('forum-follow', 'obelisk-forum-follow', 'prefix', 'An old per-account publication follow store.', 'src/services/local-data/cache-clear.ts', true),
   pref('followed-migrated', 'obelisk:followed-migrated', 'exact', 'An old migration flag.', 'src/services/common/reset.ts', true),
   pref('followed-posts', 'obelisk:followed-posts', 'exact', 'An old followed-posts list.', 'src/services/common/reset.ts', true),
-  // ---- mutes, blocks, channel choices and saved stickers -------------------
+  // ---- personal choices ---------------------------------------------------
+  {
+    id: 'saved-posts', area: LS, key: 'obelisk:saved-posts:', match: 'prefix', category: 'personal',
+    holds: 'IDs, authors, dates and short excerpts of public posts you bookmarked.',
+    why: 'Your reading list in this browser.', perAccount: true, sensitive: true, source: 'src/store/social/saved-posts.ts',
+  },
+  {
+    id: 'saved-posts-base', area: LS, key: 'obelisk:saved-posts', match: 'exact', category: 'personal',
+    holds: 'An empty list after signing out.', why: 'Separates accounts when you sign out.',
+    perAccount: false, sensitive: false, source: 'src/store/common/multi-account.ts',
+  },
   {
     id: 'moderation', area: LS, key: 'obelisk:moderation:', match: 'prefix', category: 'personal',
     holds: 'People muted or blocked from this device (the published kind 10000 mute list is separate and lives on relays).',

@@ -117,13 +117,20 @@ describe('GameModal result splash', () => {
 });
 
 describe('GameModal chrome', () => {
-  it('uses the shared modal header: title, status line, fullscreen and close', () => {
+  it('uses the turn as the heading, keeps help separate from settings and leaves the table with Back', () => {
     session = finishedTable();
     const onClose = vi.fn();
     renderLocalized(<GameModal gameId="table-1" onClose={onClose} />);
     expect(screen.getByRole('heading', { level: 2 })).toBe(screen.getByTestId('game-modal-title'));
-    expect(screen.getByTestId('game-fullscreen')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByTestId('game-modal-title')).not.toHaveTextContent('Chain Reaction');
+    expect(screen.queryByTestId('game-fullscreen')).toBeNull();
+    fireEvent.click(screen.getByTestId('duel-help'));
+    expect(screen.getByTestId('duel-guide')).toHaveTextContent('How to play');
+    expect(screen.queryByTestId('game-fullscreen')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('duel-guide')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -149,20 +156,24 @@ describe('GameModalHost', () => {
     session = finishedTable();
     act(() => useGamesStore.getState().setOpenGame('table-1'));
     renderLocalized(<GameModalHost />);
-    expect(screen.getByTestId('game-modal-title')).toHaveTextContent('Chain Reaction');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog', { name: 'Chain Reaction' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(useGamesStore.getState().openGameId).toBeNull();
     expect(screen.queryByTestId('game-modal')).toBeNull();
   });
 });
 
 describe('GameModal fullscreen', () => {
-  it('switches the header button between entering and leaving fullscreen', () => {
+  it('starts the board fullscreen and keeps the size switch in the settings menu', () => {
     session = finishedTable();
     renderLocalized(<GameModal gameId="table-1" onClose={() => {}} />);
+    fireEvent.click(screen.getByTestId('game-settings'));
     const button = screen.getByTestId('game-fullscreen');
     const before = button.getAttribute('aria-label');
     fireEvent.click(button);
     expect(screen.getByTestId('game-fullscreen').getAttribute('aria-label')).not.toBe(before);
+    fireEvent.click(screen.getByTestId('game-resume'));
+    expect(screen.queryByTestId('game-fullscreen')).toBeNull();
+    expect(screen.getByTestId('game-modal')).toBeInTheDocument();
   });
 });

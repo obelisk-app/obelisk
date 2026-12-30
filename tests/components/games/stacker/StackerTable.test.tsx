@@ -73,6 +73,20 @@ describe('StackerTable', () => {
 
   let rafQueue: FrameRequestCallback[] = [];
 
+  it('does not restart a checkpointed seat from the seed after losing the local run', () => {
+    const session = match();
+    const progressed = applyMatchEvent(session.match!, {
+      op: 'checkpoint', seat: A, frame: 600, at: 1010, attacksSent: 0, linesCleared: 2, stackHeight: 4,
+    });
+    const { props } = renderTable(session, { match: progressed });
+    expect(screen.getByTestId('stacker-missing')).toBeInTheDocument();
+    expect(screen.queryByTestId('stacker-hard')).toBeNull();
+    expect(screen.queryByTestId('stacker-dead')).toBeNull();
+    expect(rafQueue).toHaveLength(0);
+    expect(props.onCheckpoint).not.toHaveBeenCalled();
+    expect(props.onTopOut).not.toHaveBeenCalled();
+  });
+
   it('renders my board, the queue, and the opponent', () => {
     const session = match();
     renderTable(session);

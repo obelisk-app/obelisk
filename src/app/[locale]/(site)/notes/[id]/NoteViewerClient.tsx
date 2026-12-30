@@ -14,6 +14,7 @@ import Link from '@/components/ui/navigation/Link';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
 import NoteCard from '@/components/social/note/NoteCard';
+import NoteThread from '@/components/social/note/NoteThread';
 import ArticleReader from '@/components/social/article/ArticleReader';
 import type { ViewerTarget } from '@/services/social/identifier';
 import { useNoteViewer } from '@/hooks/social/viewer/useNoteViewer';
@@ -29,7 +30,7 @@ export default function NoteViewerClient({
   initialNote: NostrEvent | null;
 }) {
   const t = useTranslations();
-  const { state, note, isArticle, openProfile } = useNoteViewer({ target, initialNote });
+  const { state, note, isArticle, showThread, openProfile, openNote } = useNoteViewer({ target, initialNote });
 
   if (state === 'loading') {
     return (
@@ -53,7 +54,9 @@ export default function NoteViewerClient({
 
   return (
     <div data-testid="note-viewer">
-      {isArticle ? (
+      {showThread ? (
+        <NoteThread noteId={note.id} initialNote={note} onOpenProfile={openProfile} onOpenNote={openNote} />
+      ) : isArticle ? (
         <ArticleReader
           note={note}
           // The reader's author button was a dead click here: this page has no
@@ -62,7 +65,7 @@ export default function NoteViewerClient({
         />
       ) : (
         <div className="border-b border-lc-border">
-          <NoteCard note={note} onOpenProfile={openProfile} />
+          <NoteCard note={note} variant="focus" onOpenProfile={openProfile} onOpenReference={openNote} />
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ export function DmListRow({
   latestAt,
   youPrefix,
   active,
+  searching,
   onClick,
 }: {
   pubkey: string;
@@ -22,6 +23,7 @@ export function DmListRow({
   latestAt: number;
   youPrefix: string;
   active: boolean;
+  searching?: boolean;
   onClick: () => void;
 }) {
   const row = useDmListRow(pubkey, last, youPrefix);
@@ -31,9 +33,10 @@ export function DmListRow({
     <Button
       variant="bare"
       onClick={onClick}
+      aria-current={active ? 'true' : undefined}
       className={
         'flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors ' +
-        (active ? 'bg-lc-border/40' : 'hover:bg-lc-border/20')
+        (active ? 'bg-lc-green/10 shadow-[inset_3px_0_var(--obelisk-accent)]' : 'hover:bg-lc-border/40')
       }
     >
       <UserAvatar pubkey={pubkey} size={10} picture={row.picture} name={row.name} initials="two" />
@@ -49,6 +52,7 @@ export function DmListRow({
           </span>
           {latestAt > 0 && <span className="shrink-0 text-[11px] text-lc-muted">{relativeTime(latestAt, t, locale)}</span>}
         </div>
+        {searching && row.nip05 && <Text as="p" className="truncate text-xs text-lc-green">{row.nip05}</Text>}
         <div className="flex items-center justify-between gap-2">
           <Text as="p" className={'truncate text-xs ' + (row.unread ? 'text-lc-white' : 'text-lc-muted')}>
             {row.preview}

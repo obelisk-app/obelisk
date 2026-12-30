@@ -1,7 +1,6 @@
 'use client';
 
 import type { Event as NostrEvent } from 'nostr-tools';
-import ArticleReader from '@/components/social/article/ArticleReader';
 import NoteThread from '@/components/social/note/NoteThread';
 
 /**
@@ -21,9 +20,9 @@ export function ReaderPaneContent({
   onOpenNote: (id: string) => void;
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto" data-testid={article ? 'desktop-article-pane' : 'desktop-thread-body'}>
+    <div key={article?.id ?? threadNoteId} className="min-h-0 flex-1 overflow-y-auto" data-testid={article ? 'desktop-article-pane' : 'desktop-thread-body'}>
       {article ? (
-        <ArticleReader note={article} onOpenProfile={onOpenProfile} />
+        <NoteThread noteId={article.id} initialNote={article} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
       ) : threadNoteId ? (
         <NoteThread noteId={threadNoteId} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
       ) : null}

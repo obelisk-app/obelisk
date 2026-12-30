@@ -2306,9 +2306,9 @@
 
 /* ===== DM list / thread ===== */
 .obelisk-mobile .dms-tabs {
-  padding: 0 16px 12px;
+  padding: 8px 12px;
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -2319,7 +2319,14 @@
   overscroll-behavior-y: auto;
 }
 .obelisk-mobile .dms-tabs::-webkit-scrollbar { display: none; }
-.obelisk-mobile .dms-tabs .filter-tab { flex: 1 0 auto; border-radius: 24px; border-color: transparent; padding-inline: clamp(5px, 2vw, 12px); }
+.obelisk-mobile .dms-tabs .filter-tab {
+  display: flex; flex: 1 0 auto; align-items: center; justify-content: center;
+  gap: 6px; padding: 5px 6px; border-radius: 14px; font-size: 13px;
+}
+.obelisk-mobile .dms-tabs .filter-tab:not(.active) { color: var(--app-text); background: var(--app-surface); }
+@media (max-width: 445px) {
+  .obelisk-mobile .dms-tabs .filter-tab { flex-direction: column; gap: 2px; padding-inline: 4px; }
+}
 .obelisk-mobile .filter-tab {
   min-height: 44px;
   padding: 8px 14px;
@@ -2440,9 +2447,9 @@
   white-space: nowrap;
 }
 .obelisk-mobile .dm-time {
-  font-size: 11px;
-  color: var(--app-text-mute);
-  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--app-text-dim);
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 .obelisk-mobile .dm-preview {
@@ -2562,11 +2569,13 @@
 .obelisk-mobile .dm-bubble {
   /* The ⋯ chip (DmMessageMenu) sits in the top-right corner. */
   position: relative;
+  flex-shrink: 0;
   max-width: 78%;
-  /* min-width fits "16:29" + a status spinner with padding; without it,
-     short messages let the timestamp row collide with text. */
-  min-width: 88px;
-  padding: 8px 44px 8px 12px;
+  /* The mobile button is 44 px wide, inset 6 px. Keep a further 6 px
+     between it and the text, including the time and delivery status. */
+  min-width: min(132px, 78%);
+  min-height: 56px;
+  padding: 8px 56px 8px 12px;
   border-radius: 16px;
   font-size: 15px;
   line-height: 1.45;
@@ -2594,23 +2603,26 @@
 }
 .obelisk-mobile .dm-bubble-meta {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   margin-top: 3px;
   align-self: flex-end;
-  font-size: 10.5px;
-  font-family: 'JetBrains Mono', monospace;
-  opacity: 0.6;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
 }
 .obelisk-mobile .dm-bubble.incoming .dm-bubble-meta {
-  color: var(--app-text-mute);
+  color: var(--app-text-dim);
   opacity: 1;
 }
 .obelisk-mobile .dm-bubble.pending {
   opacity: 0.55;
 }
 .obelisk-mobile .dm-bubble.failed {
-  opacity: 0.9;
+  width: 78%;
   border: 1px solid rgba(248, 113, 113, 0.55);
 }
 .obelisk-mobile .dm-bubble-spinner {
@@ -2628,19 +2640,22 @@
 }
 .obelisk-mobile .dm-bubble-failed {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   margin-top: 6px;
-  align-self: flex-end;
-  font-size: 11px;
-  color: rgb(248, 113, 113);
+  margin-right: -44px;
+  font-size: 12px;
+  color: inherit;
 }
 .obelisk-mobile .dm-bubble-failed-label {
-  opacity: 0.85;
+  flex-basis: 100%;
+  font-weight: 600;
 }
 .obelisk-mobile .dm-bubble-retry {
-  background: rgba(248, 113, 113, 0.18);
-  color: rgb(248, 113, 113);
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  color: inherit;
   border: none;
   border-radius: 6px;
   padding: 2px 8px;
@@ -2650,11 +2665,11 @@
   font-family: inherit;
 }
 .obelisk-mobile .dm-bubble-retry:active {
-  background: rgba(248, 113, 113, 0.32);
+  background: color-mix(in oklab, currentColor 22%, transparent);
 }
 .obelisk-mobile .dm-bubble-dismiss {
   background: transparent;
-  color: rgba(248, 113, 113, 0.7);
+  color: inherit;
   border: none;
   font-size: 12px;
   cursor: pointer;
@@ -2945,6 +2960,8 @@
 }
 @media (max-width: 350px) {
   .obelisk-mobile .feed-toolbar { padding-inline: 6px; }
+  .obelisk-mobile .feed-tools { gap: 0; }
+  .obelisk-mobile .feed-toolbar .lc-segment-item { padding-inline: 4px; font-size: 12px; }
 }
 .obelisk-mobile .feed-pending {
   min-height: 40px;
@@ -3626,7 +3643,8 @@
   gap: 18px;
   overflow-x: hidden;
 }
-.obelisk-mobile [data-screen='channel-settings'] .sheet-title-row { justify-content: space-between; gap: 8px; }
+.obelisk-mobile :is([data-screen='channel-settings'], [data-screen='feed-filters']) .sheet-title-row { justify-content: space-between; gap: 8px; }
+.obelisk-mobile [data-screen='feed-filters'] .lc-segment-item[aria-selected='false'] { color: var(--app-text); }
 .obelisk-mobile [data-screen='channel-settings'] .zap-title { font-size: 17px; text-align: left; overflow-wrap: anywhere; }
 .obelisk-mobile [data-screen='channel-settings'] .setup-textarea { width: 100%; min-width: 0; font-size: 16px; }
 .obelisk-mobile .channel-access-options { display: grid; gap: 6px; }
@@ -5010,3 +5028,8 @@
   align-items: center;
 }
 .obelisk-mobile [data-screen='dms-list'] .app-header > div { flex-shrink: 0; }
+.obelisk-mobile [data-screen='dms-list'] .action-create { background: var(--obelisk-button); color: var(--obelisk-button-ink); }
+@media (max-width: 360px) {
+  .obelisk-mobile [data-screen='dms-list'] .app-header { padding-inline: 12px; }
+  .obelisk-mobile [data-screen='dms-list'] .app-header h2 { font-size: 16px; }
+}

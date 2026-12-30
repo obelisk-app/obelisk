@@ -15,7 +15,39 @@ import {
   type SeatSpec,
 } from '@/lib/games/protocol/protocol';
 import { getBridge } from '@/services/nostr-bridge';
+import { currentRelayVisit } from '@/services/common/reset';
 import { GAME_SUB_WATCHDOG_MS } from '@/constants/games/transport';
+import { selectSession, useGamesStore } from '@/store/games';
+
+// The historical engines sort by second then event id. A start must sort
+// after the joins it names and a reply after the turn it answers. Never let
+// a later repeated join or a future-dated spectator event move that clock.
+function publicationTime(tags: string[][], now: number, controllers?: ReadonlySet<string>) {
+  const tag = (name: string) => tags.find(t => t[0] === name)?.[1];
+  const id = tag('e');
+  if (!id) return now;
+  const store = useGamesStore.getState();
+  if (store.cached[id] || (store.channelOf[id] && store.channelOf[id] !== tag('h'))) {
+    throw new DOMException('Unconfirmed table', 'AbortError');
+  }
+  const table = selectSession(store, id);
+  if (!table) return now;
+  const duel = table.game === 'pool' || table.game === 'truco';
+  let earliest = table.createdAt;
+  if (tag('op') === 'start') {
+    const first = new Map<string, number>();
+    for (const e of store.logs[id]) {
+      if (e.op !== 'join' || e.channelId !== table.channelId || e.pubkey === table.createdBy || !controllers?.has(e.pubkey) ||
+          !table.joined.includes(e.pubkey) || (duel && e.createdAt < table.createdAt)) continue;
+      first.set(e.pubkey, Math.min(first.get(e.pubkey) ?? Infinity, e.createdAt));
+    }
+    earliest = Math.max(earliest, ...first.values()) + (duel ? 0 : 1);
+  } else if (table.startId) {
+    earliest = (table.turnStartedAt ?? table.startedAt ?? earliest) + (duel ? 0 : 1);
+  }
+  if (earliest > now + 3) throw new DOMException('Game clock is ahead', 'AbortError');
+  return Math.max(now, earliest);
+}
 
 /**
  * Publish, and try once more if the confirmation never came back.
@@ -37,11 +69,31 @@ import { GAME_SUB_WATCHDOG_MS } from '@/constants/games/transport';
  */
 async function publishResilient(
   template: { kind: number; content: string; tags: string[][] },
+  controllers?: ReadonlySet<string>,
 ): Promise<NostrEvent> {
+  const visit = currentRelayVisit();
   const b = await getBridge();
+  visit.throwIfAborted();
+  const relay = b.currentRelayUrl.get();
+  const owner = b.getPublicKey();
+  // Keep one event id across a lost confirmation, even for creates and attacks.
+  const eventTemplate = { ...template, created_at: publicationTime(template.tags, Math.floor(Date.now() / 1000), controllers) };
+  const assertSession = b.captureSessionGuard?.();
+  const assertCurrent = () => {
+    visit.throwIfAborted();
+    assertSession?.();
+    if (relay !== b.currentRelayUrl.get() || owner !== b.getPublicKey()) throw new DOMException('Game session ended', 'AbortError');
+  };
+  const send = async () => {
+    assertCurrent();
+    const event = await b.publishEvent(eventTemplate, { extraRelays: [relay], mode: 'replace', assertCurrent });
+    assertCurrent();
+    return echo(event);
+  };
   try {
-    return echo(await b.publishEvent(template));
+    return await send();
   } catch (err) {
+    assertCurrent();
     const message = err instanceof Error ? err.message : String(err);
     if (!looksLikeLostConfirmation(message)) throw err;
 
@@ -51,7 +103,7 @@ async function publishResilient(
     // fresh one, then ask again.
     b.dropRelayConnection();
     await new Promise((resolve) => setTimeout(resolve, 300));
-    return echo(await b.publishEvent(template));
+    return send();
   }
 }
 
@@ -92,16 +144,20 @@ export async function publishCreate(
   params: { game: string; opts?: Record<string, unknown>; turnTimeoutS: number },
 ): Promise<string> {
   const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const visit = currentRelayVisit();
   const template = buildCreate(channelId, { ...params, nonce });
 
   try {
     const ev = await publishResilient(template);
+    visit.throwIfAborted();
     return ev.id;
   } catch (err) {
+    visit.throwIfAborted();
     const message = err instanceof Error ? err.message : String(err);
     if (!looksLikeLostConfirmation(message)) throw err;
 
     const recovered = await findCreateByNonce(channelId, nonce);
+    visit.throwIfAborted();
     if (recovered) return recovered;
     // The reader sees `errors.codes.game-unconfirmed`; the English, with the
     // relay's own words, stays on the message for the console.
@@ -128,23 +184,31 @@ export async function findCreateByNonce(
   nonce: string,
   waitMs = 4000,
 ): Promise<string | null> {
+  const visit = currentRelayVisit();
   const b = await getBridge();
   const me = b.getPublicKey();
-  if (!me) return null;
+  const relay = b.currentRelayUrl.get();
+  if (!me || visit.aborted) return null;
 
   return new Promise<string | null>((resolve) => {
     let done = false;
+    const cleanup: Array<() => void> = [];
+    const cancel = () => finish(null);
     const finish = (id: string | null) => {
       if (done) return;
       done = true;
-      unsub();
+      visit.removeEventListener('abort', cancel);
+      cleanup.pop()?.();
       clearTimeout(timer);
       resolve(id);
     };
 
+    const timer = setTimeout(cancel, waitMs);
+    visit.addEventListener('abort', cancel, { once: true });
     const unsub = b.subscribeFilterWatched(
       { kinds: [KIND_GAME], authors: [me], since: Math.floor(Date.now() / 1000) - 120 },
       (ev) => {
+        if (done || visit.aborted || me !== b.getPublicKey() || relay !== b.currentRelayUrl.get() || ev.pubkey !== me) return;
         const parsed = parseGameEvent(ev as GameEvent);
         if (!parsed || parsed.op !== 'create') return;
         if (parsed.channelId !== channelId || parsed.nonce !== nonce) return;
@@ -154,10 +218,11 @@ export async function findCreateByNonce(
         ingestGameEvent(parsed);
         finish(parsed.gameId);
       },
-      { watchdogMs: GAME_SUB_WATCHDOG_MS },
+      { watchdogMs: GAME_SUB_WATCHDOG_MS, relays: [relay], relayMode: 'replace' },
     );
 
-    const timer = setTimeout(() => finish(null), waitMs);
+    if (done) unsub();
+    else cleanup.push(unsub);
   });
 }
 
@@ -170,7 +235,7 @@ export async function publishStart(
   gameId: string,
   seats: readonly SeatSpec[],
 ): Promise<void> {
-  await publishResilient(buildGameOp(channelId, gameId, 'start', { seats }));
+  await publishResilient(buildGameOp(channelId, gameId, 'start', { seats }), new Set(seats.map(s => s.by)));
 }
 
 export async function publishMove(

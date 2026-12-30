@@ -35,6 +35,20 @@ describe('seatSpecsFor', () => {
 });
 
 describe('useSeatRows', () => {
+  it('refreshes late names in the picker without overwriting an edit or swapping a shared seat', () => {
+    const { result, rerender } = renderHook((getName: typeof nameOf) => useSeatRows(session(), getName), {
+      wrapper, initialProps: nameOf,
+    });
+    act(() => result.current.rename('join-0', 'Capitán'));
+    act(() => result.current.setController('join-1', 'alice'));
+    act(() => result.current.move(1, -1));
+    rerender(pk => pk === 'alice' ? 'Mate' : 'Milo');
+    expect(result.current.rows.map(r => r.label)).toEqual(['Milo', 'Capitán']);
+    expect(result.current.seats.map(r => [r.by, r.label])).toEqual([['alice', 'Milo'], ['alice', 'Capitán']]);
+    rerender(() => 'x'.repeat(80));
+    expect(result.current.seats[0].label).toHaveLength(32);
+  });
+
   it('starts with one seat per joined account', () => {
     const { result } = renderHook(() => useSeatRows(session(), nameOf), { wrapper });
     expect(result.current.rows.map((r) => r.by)).toEqual(['alice', 'bob']);
@@ -59,5 +73,15 @@ describe('useSeatRows', () => {
   it('flags a table with too few seats', () => {
     const { result } = renderHook(() => useSeatRows(session({ joined: ['alice'] }), nameOf), { wrapper });
     expect(result.current.tooFew).toBe(true);
+  });
+
+  it('retains independent labels after removing and replacing an extra seat', () => {
+    const { result } = renderHook(() => useSeatRows(session(), nameOf), { wrapper });
+    act(() => { result.current.addRow(); result.current.addRow(); });
+    act(() => result.current.removeRow(result.current.rows[2].rowId));
+    act(() => result.current.addRow());
+    act(() => result.current.rename(result.current.rows[3].rowId, 'Milo'));
+    expect(result.current.rows[2].label).not.toBe('Milo');
+    expect(result.current.rows[3].label).toBe('Milo');
   });
 });

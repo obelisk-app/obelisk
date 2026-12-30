@@ -8,7 +8,7 @@
  * sequence the shells always saw (`reset.test.ts` pins it).
  */
 import { dismissActivity } from '@/services/feedback/activity-log';
-import { resetAllClientState } from '@/services/common/reset';
+import { resetAllClientState, resetRelayClients } from '@/services/common/reset';
 import type { PerGroupReqs } from './fanout';
 import type { LifecycleTargets } from './lifecycle';
 import { ANONYMOUS_IDENTITY } from '@/constants/nostr-bridge/session';
@@ -90,6 +90,7 @@ export function resetSubscriptionState(t: LifecycleTargets): PerGroupReqs {
  * messages. See docs/architecture/data-system.md.
  */
 export function resetRelayScopedState(t: LifecycleTargets): void {
+  resetRelayClients();
   t.metadata.clearGroups();
   t.messages.clearStore();
   t.messages.clearPendingSends();

@@ -3,6 +3,7 @@ import { useChatStore } from '@/store/chat';
 import { useReadStateStore } from '@/store/read-state';
 import { useNotificationsStore } from '@/store/notifications';
 import { useChannelPrefsStore } from '@/store/chat/channel-prefs';
+import { ensureSavedPostsForAccount } from '@/store/social/saved-posts';
 import { useVoiceStore } from "@/store/voice";
 import { useDMStore } from "@/store/chat/dm";
 import { forgetNwcRecords } from "@/services/wallet/nwc-storage";
@@ -25,6 +26,28 @@ export function registerClientResetHook(fn: () => void): () => void {
   return () => resetHooks.delete(fn);
 }
 
+// Lazy channel features must drop their reads even on a quick A -> B -> A
+// switch. Holding the URL alone cannot distinguish those visits.
+let relayVisit = new AbortController();
+const relayHooks = new Set<() => void>();
+
+export function currentRelayVisit(): AbortSignal { return relayVisit.signal; }
+
+export function registerRelayResetHook(fn: () => void): () => void {
+  relayHooks.add(fn);
+  return () => relayHooks.delete(fn);
+}
+
+export function resetRelayClients(): void {
+  const old = relayVisit;
+  relayVisit = new AbortController();
+  old.abort();
+  for (const hook of relayHooks) {
+    try { hook(); } catch (err) { console.warn('[reset] relay teardown failed', err); }
+  }
+}
+registerClientResetHook(resetRelayClients);
+
 // Keep the registry lightweight: only the already-loaded account lifecycle wires this hook.
 registerClientResetHook(() => { invalidateRuntimeCaches({ scope: 'account' }, 'account-change'); });
 
@@ -35,6 +58,7 @@ registerClientResetHook(() => { invalidateRuntimeCaches({ scope: 'account' }, 'a
 // Browser-level things that are *not* identity-scoped (e.g. the Notification
 // permission flag) are preserved by the individual store resets.
 export function resetAllClientState(): void {
+  ensureSavedPostsForAccount(null);
   useChatStore.getState().reset();
   useReadStateStore.getState().reset();
   useNotificationsStore.getState().reset();

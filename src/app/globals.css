@@ -158,8 +158,28 @@ button:not(:disabled),
   color: var(--obelisk-button-ink);
 }
 
-.dm-list-filters.lc-segment { overflow-x: auto; scrollbar-width: none; }
-.dm-list-filters .lc-segment-item { flex: 1 0 auto; padding-inline: 5px; gap: 3px; }
+[data-tour='dm-list'] { container-type: inline-size; }
+[data-dm-search-current] { outline: 2px solid var(--obelisk-button); outline-offset: 2px; }
+.dm-list-filters.lc-segment { overflow-x: auto; scrollbar-width: none; border-radius: 16px; }
+.dm-list-filters .lc-segment-item {
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding: 5px;
+  gap: 2px;
+  border-radius: 12px;
+}
+.dm-list-filters .lc-segment-item[aria-selected='false'] { color: var(--color-lc-white); }
+@container (max-width: 265px) {
+  .dm-list-filters.lc-segment { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .dm-list-filters .lc-segment-item { flex-direction: row; min-height: 40px; gap: 5px; }
+}
+@container (max-width: 225px) {
+  .dm-list-filters .lc-segment-item { flex-direction: column; gap: 2px; }
+  [data-tour='dm-list'] h3 { font-size: 12px; overflow-wrap: anywhere; }
+}
+@container (min-width: 400px) {
+  .dm-list-filters .lc-segment-item { flex-direction: row; min-height: 40px; gap: 5px; }
+}
 
 /*
  * Composer toolbar chips.

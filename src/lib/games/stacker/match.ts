@@ -178,12 +178,6 @@ export function applyMatchEvent(
     }
 
     case 'checkpoint': {
-      const verification = event.inputs !== undefined
-        ? verifyCheckpoint(next.seed, event.inputs, {
-            attacksSent: event.attacksSent,
-            linesCleared: event.linesCleared,
-          })
-        : null;
       next.progress[event.seat] = {
         ...seat,
         board: event.board ?? seat.board,
@@ -191,8 +185,6 @@ export function applyMatchEvent(
         attacksSent: Math.max(seat.attacksSent, event.attacksSent),
         linesCleared: Math.max(seat.linesCleared, event.linesCleared),
         stackHeight: event.stackHeight,
-        verified: verification === null ? seat.verified : verification.ok,
-        suspect: verification === null ? seat.suspect : verification.reason ?? null,
       };
       break;
     }
@@ -207,7 +199,18 @@ export function applyMatchEvent(
     next.winner = null;
   }
 
-  return next;
+  return event.op === 'checkpoint' && event.inputs !== undefined ? verifyProgress(next, event) : next;
+}
+
+/** A proof annotates a seat. It cannot change gameplay, board snapshots or the high-water marks. */
+export function verifyProgress(match: MatchState, event: {
+  seat: string; inputs?: string; attacksSent: number; linesCleared: number;
+}): MatchState {
+  const seat = match.progress[event.seat];
+  if (!seat || event.inputs === undefined) return match;
+  const check = verifyCheckpoint(match.seed, event.inputs, event);
+  const progress = { ...seat, verified: check.ok, suspect: check.reason ?? null };
+  return { ...match, progress: { ...match.progress, [event.seat]: progress } };
 }
 
 /* ── input log encoding ───────────────────────────────────────────────── */

@@ -19,16 +19,22 @@ import MessageContent from '@/components/chat/message/MessageContent';
 import { useArticleReader } from '@/hooks/social/article/useArticleReader';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
+import SavePostButton from '../note/SavePostButton';
+import NoteActionRow from '../note/NoteActionRow';
+import { useNoteScope } from '@/hooks/social/note/useNoteScope';
 
 /** Full reader: used by the thread pane and the article modal. */
 export default function ArticleReader({
   note,
   onOpenProfile,
+  onReply,
 }: {
   note: NostrEvent;
   onOpenProfile?: (pubkey: string) => void;
+  onReply?: () => void;
 }) {
   const t = useTranslations();
+  const scope = useNoteScope();
   const { meta, minutes, author, name, published, showHighlights, toggleHighlights, highlightCount, bodyRef } = useArticleReader(note);
 
   return (
@@ -50,19 +56,19 @@ export default function ArticleReader({
         <Text as="p" variant="muted" className="mt-3 leading-relaxed">{meta.summary}</Text>
       )}
 
-      <div className="mt-5 flex items-center gap-3 border-y border-lc-border py-3">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-y border-lc-border py-3">
         <Button
           variant="bare"
           type="button"
           onClick={() => onOpenProfile?.(note.pubkey)}
-          className="flex items-center gap-2 text-left"
+          className="flex min-w-0 max-w-full items-center gap-2 justify-self-start text-left"
         >
           <UserAvatar pubkey={note.pubkey} picture={author?.picture} size={9} name={name} alt="" />
-          <span className="text-sm font-medium text-lc-white hover:underline">{name}</span>
+          <span className="truncate text-sm font-medium text-lc-white hover:underline">{name}</span>
         </Button>
-        <span className="ml-auto text-[11px] text-lc-muted">
-          {published}
-          {' · '}
+        <div className="justify-self-end"><SavePostButton note={note} /></div>
+        <span className="text-[11px] text-lc-muted">
+          {published && `${published} · `}
           {t('social.minReadCount', { minutes })}
         </span>
         {/*
@@ -74,7 +80,7 @@ export default function ArticleReader({
           size="11"
           onClick={toggleHighlights}
           state={showHighlights ? 'selected' : 'idle'}
-          className="shrink-0 font-medium"
+          className="justify-self-end font-medium"
           data-testid="article-highlights-toggle"
         >
           {t('social.highlights')}
@@ -100,6 +106,7 @@ export default function ArticleReader({
           ))}
         </div>
       )}
+      <NoteActionRow note={note} scope={scope} onReply={onReply} />
     </Container>
   );
 }

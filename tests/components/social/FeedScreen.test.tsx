@@ -77,6 +77,7 @@ vi.mock('@/components/chat/message/MessageContent', () => ({
 
 import FeedScreen from '@/components/social/FeedScreen';
 import { flushFeedCacheWrites } from '@/services/social/cache';
+import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 
 const FOLLOWED = 'f'.repeat(64);
 const STRANGER = 'a'.repeat(64);
@@ -97,6 +98,7 @@ const renderFeed = (props = {}) => render(
 
 beforeEach(() => {
   flushFeedCacheWrites();
+  invalidateRuntimeCaches({ categories: ['channels'], scope: 'account' });
   window.localStorage.clear();
   vi.clearAllMocks();
   socialMocks.follows = ['f'.repeat(64)];
@@ -108,6 +110,77 @@ beforeEach(() => {
 });
 
 describe('FeedScreen', () => {
+  it('resumes beyond the disk page, keeps the visible card after a resize and pages from the old boundary', async () => {
+    const batch = Array.from({ length: 70 }, (_, i) => note(i.toString(16).padStart(64, '0'), `post ${i}`, 3000 - i));
+    socialMocks.loadFollowingFeed.mockResolvedValueOnce(batch.slice(0, 50)).mockResolvedValueOnce(batch.slice(50));
+    socialMocks.loadGlobalFeed.mockResolvedValue([note('world', 'Global post', 3000, STRANGER)]);
+    let offset = 0;
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+      if (!this.dataset.feedRow) return new DOMRect(0, 0, 400, 600);
+      const index = Array.from(this.parentElement!.children).indexOf(this);
+      const scroll = this.closest<HTMLElement>('[data-testid="feed-scroll"]')!;
+      return new DOMRect(0, index * 100 + offset - scroll.scrollTop, 400, 100);
+    });
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    try {
+      const view = renderFeed();
+      await screen.findByText('post 49');
+      fireEvent.click(screen.getByTestId('feed-load-more'));
+      await screen.findByText('post 69');
+      const scroller = screen.getByTestId('feed-scroll');
+      scroller.scrollTop = 6117;
+      fireEvent.scroll(scroller);
+      flushFeedCacheWrites();
+      expect(JSON.stringify(localStorage)).not.toContain('post 61');
+      fireEvent.click(screen.getByTestId('feed-tab-global'));
+      await screen.findByText('Global post');
+      expect(scroller.scrollTop).toBe(0);
+      offset = 43;
+      socialMocks.loadFollowingFeed.mockResolvedValueOnce([note('new', 'Newer', 4000)]);
+      fireEvent.click(screen.getByTestId('feed-tab-following'));
+      expect(screen.getByText('post 61')).toBeInTheDocument();
+      expect(scroller.scrollTop).toBe(6160);
+      await screen.findByTestId('feed-pending');
+      expect(screen.queryByText('Newer')).toBeNull();
+      view.unmount();
+      renderFeed();
+      expect(screen.getByTestId('feed-scroll').scrollTop).toBe(6160);
+      fireEvent.click(await screen.findByTestId('feed-load-more'));
+      expect(socialMocks.loadFollowingFeed.mock.calls.at(-1)?.[1]).toMatchObject({ until: batch[69].created_at });
+    } finally { height.mockRestore(); bounds.mockRestore(); }
+  });
+
+  it('remembers the last feed selection until the account cache is cleared', () => {
+    const first = renderFeed();
+    fireEvent.click(screen.getByTestId('feed-tab-global'));
+    fireEvent.click(screen.getByTestId('feed-filter-articles'));
+    fireEvent.click(screen.getByTestId('feed-sort-top'));
+    first.unmount();
+    const second = renderFeed();
+    expect(screen.getByTestId('feed-tab-global')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('feed-filter-articles')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('feed-sort-top')).toHaveAttribute('aria-pressed', 'true');
+    second.unmount();
+    invalidateRuntimeCaches({ scope: 'account' });
+    renderFeed();
+    expect(screen.getByTestId('feed-tab-following')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('feed-filter-all')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows active filters beside the compact controls and resets them in one action', () => {
+    renderFeed({ embedded: true });
+    fireEvent.click(screen.getByTestId('feed-filters-open'));
+    fireEvent.click(screen.getByTestId('feed-sort-top'));
+    fireEvent.click(screen.getByTestId('feed-filter-articles'));
+    fireEvent.click(screen.getByTestId('feed-highlights-toggle'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('feed-filter-sheet')).toBeNull();
+    expect(screen.getByTestId('feed-active-filters')).toHaveTextContent(/articles.*top.*highlights/i);
+    fireEvent.click(screen.getByTestId('feed-clear-filters'));
+    expect(screen.queryByTestId('feed-active-filters')).toBeNull();
+    fireEvent.click(screen.getByTestId('feed-filters-open'));
+    expect(screen.getByTestId('feed-filter-reset')).toBeDisabled();
+  });
   it('opens on Following and renders notes from the people you follow', async () => {
     socialMocks.loadFollowingFeed.mockResolvedValue([note('a', 'gm nostr')]);
     renderFeed();

@@ -33,6 +33,20 @@ describe('useReaderPane', () => {
     expect(result.current.paneOpen).toBe(false);
   });
 
+  it('keeps the selected article revision under a comment and a nested reply', () => {
+    const { result } = renderHook(() => useReaderPane());
+    act(() => result.current.openArticle(article));
+    act(() => result.current.pushThread('c1'));
+    expect(result.current.paneArticle).toBeNull();
+    act(() => result.current.pushThread('r2'));
+    act(() => result.current.dismissPane());
+    expect(result.current.threadNoteId).toBe('c1');
+    act(() => result.current.dismissPane());
+    expect(result.current.paneArticle).toBe(article);
+    act(() => result.current.dismissPane());
+    expect(result.current.paneOpen).toBe(false);
+  });
+
   it('holds one thing: an article clears the thread stack, a thread clears the article', () => {
     const { result } = renderHook(() => useReaderPane());
     act(() => result.current.openThread('t1'));

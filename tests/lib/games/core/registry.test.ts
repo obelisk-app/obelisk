@@ -31,11 +31,11 @@ describe('game registry', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('names, icons and the picker need no engine', () => {
-    expect(gameCatalog().map((g) => g.type)).toEqual(['chain-reaction', 'vesta', 'stacker']);
+    expect(gameCatalog().map((g) => g.type)).toEqual(['chain-reaction', 'vesta', 'stacker', 'truco', 'pool']);
     expect(gameName('vesta')).toBe('Vesta');
     expect(gameIcon('stacker')).toBe('🧱');
     expect(gameInfo('stacker')?.realtime).toBe(true);
-    expect(listGames().map((g) => g.type)).toEqual(['chain-reaction', 'vesta', 'stacker']);
+    expect(listGames().map((g) => g.type)).toEqual(['chain-reaction', 'vesta', 'stacker', 'truco', 'pool']);
     expect(Object.keys(GAMES)).toEqual([]);
     expect(getGameDef('vesta')).toBeNull();
   });

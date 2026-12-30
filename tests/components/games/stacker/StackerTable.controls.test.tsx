@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { LocaleProvider } from '@tests/support/intl';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import StackerTable, { type StackerTableProps } from '@/components/games/stacker/StackerTable';
+import DuelSurface from '@/components/games/table/DuelSurface';
 import { deriveSession, type GameSession } from '@/lib/games/session/session';
 import { buildCreate, buildGameOp, parseGameEvent, type GameEvent, type ParsedGameEvent } from '@/lib/games/protocol/protocol';
 import { applyMatchEvent } from '@/lib/games/stacker/match';
@@ -56,27 +57,37 @@ function renderTable(session: GameSession, overrides: Partial<StackerTableProps>
     onCheckpoint: vi.fn(),
     onTopOut: vi.fn(),
   };
-  return render(<LocaleProvider initialLocale="en"><StackerTable {...props} /></LocaleProvider>);
+  return render(<LocaleProvider initialLocale="en"><DuelSurface game="stacker" status={null} onClose={vi.fn()}>
+    <StackerTable {...props} />
+  </DuelSurface></LocaleProvider>);
 }
 
 describe('StackerTable controls', () => {
   it('opens the key panel and closes it again', () => {
     renderTable(match());
     expect(screen.queryByTestId('stacker-keys-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('stacker-keys-open')).toBeNull();
+    fireEvent.click(screen.getByTestId('game-settings'));
     fireEvent.click(screen.getByTestId('stacker-keys-open'));
     expect(screen.getByTestId('stacker-keys-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('stacker-keys-panel')).not.toBeInTheDocument();
   });
 
-  it('shows the music credit only while the sound is on', () => {
+  it('keeps music and sound in settings and leaves the board mounted when the menu closes', () => {
     renderTable(match());
+    const board = screen.getByTestId('stacker-board');
+    expect(screen.queryByTestId('stacker-mute')).toBeNull();
+    fireEvent.click(screen.getByTestId('game-settings'));
     const mute = screen.getByTestId('stacker-mute');
-    const soundOn = mute.textContent === '🔊 sound';
-    expect(!!screen.queryByTestId('stacker-music-credit')).toBe(soundOn);
+    expect(screen.getByTestId('stacker-music-credit')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('game-music'));
+    expect(screen.queryByTestId('stacker-music-credit')).toBeNull();
+    expect(mute).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(mute);
-    expect(screen.getByTestId('stacker-mute')).toHaveTextContent(soundOn ? '🔇 muted' : '🔊 sound');
-    expect(!!screen.queryByTestId('stacker-music-credit')).toBe(!soundOn);
+    expect(mute).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByTestId('game-resume'));
+    expect(screen.getByTestId('stacker-board')).toBe(board);
   });
 
   it('shows the basic stats and the empty garbage meter', () => {
@@ -95,11 +106,13 @@ describe('StackerTable controls', () => {
     expect(screen.getByTestId('stacker-garbage-meter').firstElementChild).toHaveStyle({ height: '100%' });
   });
 
-  it('shows a spectator every seat as an opponent and the topped-out veil', () => {
+  it('shows a spectator the published boards without an empty playfield or a false elimination', () => {
     renderTable(match(), { mySeats: [] });
     expect(screen.getByTestId(`stacker-opponent-${A}`)).toHaveTextContent('Ana');
     expect(screen.getByTestId(`stacker-opponent-${B}`)).toHaveTextContent('Bruno');
-    expect(screen.getByTestId('stacker-dead')).toBeInTheDocument();
+    expect(screen.queryByTestId('stacker-dead')).toBeNull();
+    expect(screen.queryByTestId('stacker-board')).toBeNull();
+    expect(screen.queryByTestId('stacker-hard')).toBeNull();
   });
 
   it('shows each opponent\'s sent and cleared counts', () => {

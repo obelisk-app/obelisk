@@ -12,7 +12,7 @@ import { useDmUnlock } from '@/hooks/chat/dm/unlock/useDmUnlock';
  */
 export function DmUnlock({ className = '', peer }: { className?: string; peer?: string }) {
   const t = useTranslations();
-  const { status, pendingDecryptions, failedDecryptions, failures, unopened, enabled, retry, discover } = useDmUnlock(peer);
+  const { status, pendingDecryptions, failedDecryptions, failures, needsDiscovery, enabled, retry, discover } = useDmUnlock(peer);
   if (!enabled) return null;
   if (status === 'unlocking' || pendingDecryptions > 0) {
     return (
@@ -21,7 +21,7 @@ export function DmUnlock({ className = '', peer }: { className?: string; peer?: 
       </div>
     );
   }
-  if (!failedDecryptions && ((!peer && status === 'locked') || (status === 'unlocked' && unopened > 0))) {
+  if (!failedDecryptions && status !== 'failed' && needsDiscovery) {
     return <div className={`px-4 py-2 ${className}`}>
       <Button variant="secondary" size="xs" onClick={discover} data-testid="dm-discover">{t('dm.lock.discover')}</Button>
     </div>;

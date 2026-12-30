@@ -1,18 +1,15 @@
 'use client';
 
 import { create } from 'zustand';
+import type { ZapRecipient } from '@/types/wallet/zap';
 
-export interface ZapTarget {
-  /** Omit to zap the user (no `e` tag) rather than a specific message. */
-  messageId?: string | null;
-  recipientPubkey: string;
+export type ZapTarget = ZapRecipient & {
   /** Optional fallback when bridge metadata hasn't been fetched yet. */
   recipientLud16?: string | null;
   displayName: string;
-  groupId: string;
   defaultAmountSats?: number;
   defaultComment?: string;
-}
+};
 
 interface MessageZapState {
   target: ZapTarget | null;

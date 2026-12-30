@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import type { JsDirectMessage } from '@/services/nostr-bridge';
@@ -40,13 +40,45 @@ function mount() {
 }
 
 describe('DmsListScreen (phone)', () => {
+  it('only restores on a visible local-key inbox and cancels on swipe, account change or opt-out', () => {
+    const restore = vi.fn(async (_signal: AbortSignal) => {});
+    const unlock = vi.fn();
+    const fake = fakeBridge({ dmLock: { status: 'locked', unopened: [] } }, {
+      restoreSavedDirectMessages: restore, unlockDirectMessages: unlock,
+    });
+    const list = (active: boolean) => <DmsListScreen active={active} myFollows={[]} selectPeer={vi.fn()} go={vi.fn()} />;
+    const view = renderWithBridge(list(false), fake);
+    expect(restore).not.toHaveBeenCalled();
+    view.rerender(list(true));
+    expect(restore).toHaveBeenCalledTimes(1);
+    view.rerender(list(false));
+    expect(restore.mock.calls[0][0].aborted).toBe(true);
+    view.rerender(list(true));
+    act(() => fake.stores.myPubkey.set(STRANGER));
+    expect(restore.mock.calls[1][0].aborted).toBe(true);
+    act(() => setPreference('directMessagesEnabled', false));
+    expect(restore.mock.calls[2][0].aborted).toBe(true);
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
+  it.each(['nip07', 'bunker'] as const)('never opens an external %s signer from the list', method => {
+    const restore = vi.fn(), unlock = vi.fn();
+    const fake = fakeBridge({ myLoginMethod: method, dmLock: { status: 'locked', unopened: [] } }, {
+      restoreSavedDirectMessages: restore, unlockDirectMessages: unlock,
+    });
+    renderWithBridge(<DmsListScreen myFollows={[]} selectPeer={vi.fn()} go={vi.fn()} />, fake);
+    expect(restore).not.toHaveBeenCalled();
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
   it('opens on Following with the latest message and your prefix', () => {
     mount();
     const tabs = document.querySelectorAll('.filter-tab');
-    expect(tabs[0]).toHaveTextContent('Following · 1');
+    expect(tabs[0]).toHaveTextContent('Following1');
     expect(tabs[0]).toHaveClass('active');
-    expect(tabs[1]).toHaveTextContent('Other · 1');
-    expect(tabs[2]).toHaveTextContent('All · 2');
+    expect(tabs[1]).toHaveTextContent('Other1');
+    expect(tabs[2]).toHaveTextContent('All2');
+    expect(tabs[3]).toHaveTextContent('Unread0');
     const rows = document.querySelectorAll('.dm-row');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent('Fran');
@@ -54,6 +86,26 @@ describe('DmsListScreen (phone)', () => {
     expect(screen.queryByText('msg 250')).toBeNull();
     fireEvent.click(tabs[2]);
     expect(document.querySelectorAll('.dm-row')[1]).toHaveTextContent('msg 250');
+  });
+
+  it('shows only incoming unread conversations on the fourth tab and retains the tab across search', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const unlockDirectMessages = vi.fn();
+    const fake = fakeBridge({ dmsByPeer: {
+      [FRIEND]: [dm(FRIEND, now, { outgoing: true })],
+      [STRANGER]: [dm(STRANGER, now - 2), dm(STRANGER, now - 1)],
+    } }, { unlockDirectMessages });
+    renderWithBridge(<DmsListScreen go={vi.fn()} selectPeer={vi.fn()} myFollows={[FRIEND]} />, fake);
+    const unread = screen.getByTestId('dm-tab-unread');
+    expect(unread).toHaveTextContent('Unread1');
+    fireEvent.click(unread);
+    expect(screen.getByText(`msg ${now - 1}`)).toBeVisible();
+    expect(document.querySelectorAll('.dm-row')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('dm-search'));
+    expect(document.querySelectorAll('.dm-row')).toHaveLength(2);
+    fireEvent.keyDown(screen.getByTestId('dm-search-field'), { key: 'Escape' });
+    expect(screen.getByTestId('dm-tab-unread')).toHaveAttribute('aria-pressed', 'true');
+    expect(unlockDirectMessages).not.toHaveBeenCalled();
   });
 
   it('shows a voice note from an unfollowed sender with a duration and no searchable object address', () => {

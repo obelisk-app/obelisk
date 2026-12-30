@@ -43,7 +43,7 @@ describe('useStartTableModal', () => {
   it('turns two seats on one account into a shared machine', () => {
     const { result } = mount();
     act(() => result.current.setController(result.current.rows[1].row.rowId, 'alice'));
-    expect(result.current.rows.map((r) => r.mode)).toEqual(['on name-alice\'s machine', 'on name-alice\'s machine']);
+    expect(result.current.rows.map((r) => r.mode)).toEqual(['on name-alice\'s device', 'on name-alice\'s device']);
   });
 
   it('adds seats up to the table\'s maximum, and lets them go again above the minimum', () => {

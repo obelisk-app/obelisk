@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JsDirectMessage } from '@/services/nostr-bridge';
 
@@ -11,6 +11,8 @@ vi.mock('@/hooks/identity/useNostrUserSearch', () => ({
 }));
 
 import DmList from '@/app/[locale]/app/dm/DmList';
+import { useReadStateStore } from '@/store/read-state';
+import { useModerationStore } from '@/store/moderation';
 import { setDmOptInEnabled } from '@/services/chat/dm/opt-in';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
@@ -39,12 +41,17 @@ function renderList(dmsByPeer: Record<string, JsDirectMessage[]>, follows: strin
 
 describe('DmList', () => {
   beforeEach(() => setDmOptInEnabled(true));
-  afterEach(() => setDmOptInEnabled(false));
+  afterEach(() => {
+    cleanup();
+    setDmOptInEnabled(false);
+    useModerationStore.setState({ mutedPubkeys: [], blockedPubkeys: [] });
+    useReadStateStore.setState({ dmCursors: {} });
+  });
 
   it('opens on Following and offers Other and All in that order', () => {
     renderList({ [ALICE]: [dm(ALICE, 'hi alice', 10)], [BOB]: [dm(BOB, 'hi bob', 20)] }, [ALICE]);
     expect(screen.getByTestId('dm-tab-follows')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getAllByRole('tab').map(tab => tab.dataset.testid)).toEqual(['dm-tab-follows', 'dm-tab-others', 'dm-tab-all']);
+    expect(screen.getAllByRole('tab').map(tab => tab.dataset.testid)).toEqual(['dm-tab-follows', 'dm-tab-others', 'dm-tab-all', 'dm-tab-unread']);
     expect(within(screen.getByTestId('dm-tab-all')).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-follows')).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByTestId('dm-tab-others')).getByText('1')).toBeInTheDocument();
@@ -55,6 +62,56 @@ describe('DmList', () => {
     fireEvent.click(screen.getByTestId('dm-tab-all'));
     expect(screen.getByText('hi alice')).toBeVisible();
     expect(screen.getByText('hi bob')).toBeVisible();
+  });
+
+  it('uses the row cursors for Unread and skips muted, blocked and outbound messages', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const quiet = 'c'.repeat(64), blocked = 'd'.repeat(64);
+    useModerationStore.setState({ mutedPubkeys: [quiet], blockedPubkeys: [blocked] });
+    renderList({
+      [ALICE]: [dm(ALICE, 'one', now - 5), dm(ALICE, 'two', now - 2)],
+      [BOB]: [dm(BOB, 'sent', now, true)],
+      [quiet]: [dm(quiet, 'quiet', now)],
+      [blocked]: [dm(blocked, 'blocked', now)],
+    }, [ALICE]);
+    const tab = screen.getByTestId('dm-tab-unread');
+    expect(within(tab).getByText('1')).toBeVisible();
+    fireEvent.click(tab);
+    expect(screen.getByText('two')).toBeVisible();
+    expect(screen.queryByText(/sent|quiet|blocked/)).toBeNull();
+    act(() => useReadStateStore.setState({ dmCursors: { [ALICE]: now * 1000 } }));
+    expect(screen.getByText('No unread conversations')).toBeVisible();
+    fireEvent.click(screen.getByTestId('dm-tab-all'));
+    expect(screen.getByText('quiet')).toBeVisible();
+    expect(screen.queryByText('blocked')).toBeNull();
+  });
+
+  it('finds earlier local text across tabs without public search, file URLs or signer calls', () => {
+    const onPick = vi.fn(), unlockDirectMessages = vi.fn();
+    const url = 'https://media.example/private-object';
+    const fake = fakeBridge({ dmsByPeer: {
+      [ALICE]: [dm(ALICE, 'older message', 1), dm(ALICE, 'newer message', 2), dm(ALICE, 'last', 3)],
+      [BOB]: [{ ...dm(BOB, url, 42), file: { url, mimeType: 'image/png', algorithm: 'aes-gcm', key: 'k', nonce: 'n', x: 'hash' } }],
+    }, userMetadata: { [BOB]: { name: 'Milo', nip05: 'milo@example.org' } as never } }, { unlockDirectMessages, disableDirectMessages: vi.fn() });
+    renderWithBridge(<DmList activePeer={null} onPick={onPick} />, fake);
+    fireEvent.click(screen.getByTestId('dm-search'));
+    const field = screen.getByTestId('dm-search-field');
+    fireEvent.change(field, { target: { value: 'MESSAGE' } });
+    fireEvent.click(screen.getByText('newer message'));
+    expect(onPick).toHaveBeenCalledWith(ALICE);
+    expect(screen.queryByText('older message')).toBeNull();
+    fireEvent.change(field, { target: { value: 'milo' } });
+    expect(screen.getByText('milo@example.org')).toBeVisible();
+    fireEvent.change(field, { target: { value: 'private-object' } });
+    expect(screen.queryByText('Milo')).toBeNull();
+    expect(screen.queryByTestId('dm-composer-search')).toBeNull();
+    expect(unlockDirectMessages).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.getByTestId('dm-tab-follows')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('dm-search'));
+    fireEvent.click(screen.getByRole('button', { name: 'New DM' }));
+    expect(screen.queryByTestId('dm-search-field')).toBeNull();
+    expect(screen.getByTestId('dm-compose-input')).toHaveValue('');
   });
 
   it('points to Other when no follow has written', () => {

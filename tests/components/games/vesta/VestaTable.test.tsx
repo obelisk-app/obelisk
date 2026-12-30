@@ -68,10 +68,11 @@ describe('VestaTable', () => {
     const { rerender } = renderLocalized(
       <VestaTable session={session} state={session.state as GameState} mySeats={[HOST]} seatLabel={label} onAction={vi.fn()} />,
     );
-    expect(screen.getByText(/Setup: Ana places a settlement/)).toBeInTheDocument();
+    expect(screen.getByText(/Tap a highlighted point to build a settlement/)).toBeInTheDocument();
 
     rerender(<LocaleProvider initialLocale="en">{<><VestaTable session={session} state={session.state as GameState} mySeats={[B]} seatLabel={label} onAction={vi.fn()} /></>}</LocaleProvider>);
     expect(screen.getByText(/Waiting for Ana/)).toBeInTheDocument();
+    expect(screen.getByText(/Setup: Ana places a settlement/)).toBeInTheDocument();
   });
 
   it('hides turn actions during setup and shows them in play', () => {
@@ -235,8 +236,8 @@ describe('StartTableModal', () => {
     renderLocalized(<StartTableModal session={waiting} nameOf={nameOf} onClose={vi.fn()} onStart={vi.fn()} />);
     // Hand Bruno's seat to Ana: now Ana holds two, so both are hot-seat.
     fireEvent.click(screen.getByTestId(`seat-1-by-${HOST}`));
-    expect(screen.getByTestId('seat-mode-0')).toHaveTextContent("on Ana's machine");
-    expect(screen.getByTestId('seat-mode-1')).toHaveTextContent("on Ana's machine");
+    expect(screen.getByTestId('seat-mode-0')).toHaveTextContent("on Ana's device");
+    expect(screen.getByTestId('seat-mode-1')).toHaveTextContent("on Ana's device");
   });
 
   it('publishes seat ids that encode who signs for each', () => {
@@ -322,7 +323,7 @@ describe('StartTableModal', () => {
       fireEvent.click(screen.getByTestId(`seat-1-by-${HOST}`));
       fireEvent.click(screen.getByTestId(`seat-2-by-${HOST}`));
       expect(screen.getByTestId('seat-mode-0')).toHaveTextContent('remote');
-      expect(screen.getByTestId('seat-mode-1')).toHaveTextContent("on Ana's machine");
+      expect(screen.getByTestId('seat-mode-1')).toHaveTextContent("on Ana's device");
     });
 
     it('will not let the host change how many players the save had', () => {

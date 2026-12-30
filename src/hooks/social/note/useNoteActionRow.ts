@@ -30,7 +30,7 @@ export function useNoteActionRow({
     // Without a quote handler the repost button acts on the first tap.
     quote: !requestLogin && onQuote ? () => onQuote(note) : undefined,
     react: requestLogin ?? (() => void engagement.react()),
-    zap: requestLogin ?? (() => onZap?.(note)),
+    zap: requestLogin ?? (onZap ? () => onZap(note) : engagement.zap),
     share: () => void engagement.share(),
   };
 }

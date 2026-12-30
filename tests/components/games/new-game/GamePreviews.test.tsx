@@ -25,9 +25,9 @@ describe('GameTypePreview', () => {
 
   it('falls back to the catalog glyph, or a die, for any other game', () => {
     const { container, rerender } = renderLocalized(<GameTypePreview type="stacker" icon="🧱" size={30} />);
-    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelector('svg')).toHaveAttribute('width', '30');
+    rerender(<LocaleProvider initialLocale="en"><GameTypePreview type="custom" icon="🧱" /></LocaleProvider>);
     expect(container).toHaveTextContent('🧱');
-    expect((container.firstChild as HTMLElement).style.width).toBe('30px');
     rerender(<LocaleProvider initialLocale="en"><GameTypePreview type="unknown" /></LocaleProvider>);
     expect(container).toHaveTextContent('🎲');
   });

@@ -19,6 +19,6 @@ export const FEED_PANE_KEY = 'obelisk-dex/feed-pane-width';
 
 export const SHOW_MEMBERS_KEY = 'obelisk-dex/show-members';
 
-export const DM_LIST_TABS: ReadonlyArray<DmListTab> = ['follows', 'others', 'all'];
+export const DM_LIST_TABS: ReadonlyArray<DmListTab> = ['follows', 'others', 'all', 'unread'];
 
 export const INITIAL_FEED_PANE: FeedPaneState = { open: false, mode: 'split' };

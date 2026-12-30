@@ -24,6 +24,11 @@ describe('useNoteBody', () => {
     expect(result.current).toMatchObject({ isLong: false, clamped: false, groupHref: null });
   });
 
+  it('never clips the selected post when entering its thread', () => {
+    const { result } = renderHook(() => useNoteBody({ note: note({ content: 'x'.repeat(LONG_NOTE_CHARS + 1) }), mode: 'note', focused: true }), { wrapper });
+    expect(result.current).toMatchObject({ isLong: false, clamped: false });
+  });
+
   it('reads a highlight source and a file url and type from tags', () => {
     const { result } = renderHook(() => useNoteBody({
       note: note({ tags: [['r', 'https://src'], ['url', 'https://f/x.png'], ['m', 'image/png']] }),

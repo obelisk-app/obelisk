@@ -18,6 +18,7 @@ import Text from '@/components/ui/layout/Text';
 export default function NoteBody({
   note,
   mode,
+  focused,
   imetaCount,
   onOpenProfile,
   onOpenNote,
@@ -26,6 +27,7 @@ export default function NoteBody({
 }: {
   note: NostrEvent;
   mode: ReturnType<typeof renderModeFor>;
+  focused?: boolean;
   imetaCount: number;
   onOpenProfile?: (pubkey: string) => void;
   onOpenNote?: (id: string) => void;
@@ -33,7 +35,7 @@ export default function NoteBody({
   onOpenTag?: (tag: string) => void;
 }) {
   const t = useTranslations();
-  const vm = useNoteBody({ note, mode });
+  const vm = useNoteBody({ note, mode, focused });
 
   if (mode === 'article') {
     return <ArticleCard note={note} onOpen={onOpenArticle ? () => onOpenArticle(note) : () => onOpenNote?.(note.id)} />;

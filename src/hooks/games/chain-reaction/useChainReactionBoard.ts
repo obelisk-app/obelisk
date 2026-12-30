@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { criticalMassAt } from '@/lib/games/chain-reaction/chain-reaction';
 import type { GameSession } from '@/lib/games/session/session';
 import { useCascadeReveal } from '@/hooks/games/chain-reaction/useCascadeReveal';
+import { useBoardSpace } from '@/hooks/games/table/useBoardSpace';
 import {
   boardSizing,
   boardTurn,
@@ -16,6 +18,7 @@ export interface ChainReactionBoardInput {
   game: GameSession;
   mySeats: string[];
   onAction: (action: { cell: number }, seat: string) => Promise<void>;
+  busy?: boolean;
   maxWidth: number;
   maxHeight?: number;
   seatLabel?: (seatId: string) => string;
@@ -29,11 +32,17 @@ export interface ChainReactionBoardInput {
  * flight.
  */
 export function useChainReactionBoard({
-  game, mySeats, onAction, maxWidth, maxHeight, seatLabel, onRevealChange,
+  game, mySeats, onAction, maxWidth, maxHeight, seatLabel, onRevealChange, busy: pending = false,
 }: ChainReactionBoardInput) {
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const busy = pending || sending;
   const { rows, cols, cells, seats, order, eliminated } = readBoard(game);
-  const { boardWidth, orb } = boardSizing(cols, rows, maxWidth, maxHeight);
+  const slot = useBoardSpace();
+  const fitted = slot.width > 0 && slot.height > 0;
+  const sideways = fitted && slot.width > slot.height && rows > cols;
+  const { boardWidth, orb } = fitted
+    ? boardSizing(cols, rows, sideways ? slot.height : slot.width, sideways ? slot.width : slot.height, true)
+    : boardSizing(cols, rows, maxWidth, maxHeight);
   const { actingSeatId, mySeat, myTurn, myColor, matrixHex } = boardTurn(game, mySeats, seats);
 
   const { displayCells, animating, explosions, noteOwnClick } = useCascadeReveal({
@@ -60,12 +69,19 @@ export function useChainReactionBoard({
 
   return {
     cols,
+    measure: slot.ref,
+    sideways,
     boardWidth,
     orb,
     matrixHex,
     myColor,
-    cells: cellViews(displayCells, explosions, myTurn && !busy && !animating, mySeat),
-    legend: legendEntries(order, game, mySeats, eliminated, seatLabel),
+    cells: cellViews(displayCells, explosions, myTurn && !busy && !animating, mySeat).map((cell, index) => {
+      const capacity = criticalMassAt(rows, cols, index);
+      return { ...cell, capacity, critical: cell.count === capacity - 1 };
+    }),
+    legend: legendEntries(order, game, mySeats, eliminated, seatLabel).map((entry, index) => ({
+      ...entry, orbs: displayCells.reduce((sum, c) => sum + (c.owner === index ? c.count : 0), 0),
+    })),
     click,
   };
 }

@@ -9,9 +9,12 @@ export function useScreenScrollMemo(key: string, ref: React.RefObject<HTMLElemen
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const saved = screenScrollMemo.get(key);
-    if (saved != null) el.scrollTop = saved;
-    const onScroll = () => { screenScrollMemo.set(key, el.scrollTop); };
+    el.scrollTop = screenScrollMemo.get(key) ?? 0;
+    const onScroll = () => {
+      screenScrollMemo.delete(key);
+      screenScrollMemo.set(key, el.scrollTop);
+      if (screenScrollMemo.size > 24) screenScrollMemo.delete(screenScrollMemo.keys().next().value!);
+    };
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => { el.removeEventListener('scroll', onScroll); };
   }, [key, ref]);

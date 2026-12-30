@@ -1,9 +1,29 @@
 {
+  "voice": {
+    "title": "Voz da mesa",
+    "players": "Só quem está jogando pode entrar. O microfone começa desligado. Você pode encerrar a chamada e continuar jogando.",
+    "privacy": "A chamada conecta os jogadores diretamente. Eles podem ver seu IP. O relay recebe sua presença e os sinais de conexão assinados. Sair da mesa ou colocar o app em segundo plano encerra a chamada.",
+    "join": "Entrar em silêncio",
+    "joining": "Conectando…",
+    "waiting": "Aguardando jogadores",
+    "connected": "{count} na chamada",
+    "talk": "Ativar microfone",
+    "mute": "Silenciar microfone",
+    "leave": "Desligar e continuar jogando",
+    "play": "Reproduzir áudio",
+    "denied": "Confira a permissão do microfone e tente novamente.",
+    "failed": "Não foi possível conectar a chamada. Tente novamente.",
+    "signer": "Autorize a presença e a sinalização de voz no assinador.",
+    "network": "Confira a conexão com o relay para falar.",
+    "limit": "A chamada permite até quatro jogadores ativos por mesa.",
+    "otherCall": "Encerre a outra chamada antes de entrar."
+  },
   "youPlayAs": "Você joga com",
   "inProgress": "Em andamento",
   "draw": "Encerrada · empate",
   "cancelled": "Cancelada",
   "loadingTable": "Carregando a mesa do relay…",
+  "tableUnavailable": "O relay não conseguiu confirmar o histórico da partida.",
   "join": "Entrar",
   "cancelTable": "Cancelar a mesa",
   "resign": "Desistir",
@@ -40,6 +60,7 @@
   "combo": "Combo",
   "next": "Próxima",
   "toppedOut": "TABULEIRO CHEIO",
+  "boardUnavailable": "Seu tabuleiro não está disponível aqui. Continue no aparelho original ou assista à partida.",
   "vestaBoard": "Tabuleiro do Vesta",
   "vesta": {
     "roll": "🎲 Rolar",
@@ -59,10 +80,35 @@
     "trade": "Trocar",
     "with": "Com"
   },
+  "menu": {
+    "title": "Configurações da partida", "music": "Música", "sound": "Som do jogo", "keys": "Configurar teclado",
+    "back": "Voltar à partida", "practice": "Treino local", "endPractice": "Encerrar treino", "self": "Você", "flip": "180°"
+  },
   "you": "(você)",
   "host": "anfitrião",
   "relayRejected": "O relay recusou",
+  "guide": {
+    "title": "Como jogar",
+    "chain-reaction": "Coloque uma esfera em uma casa vazia ou sua. Os cantos explodem com 2, as bordas com 3 e o centro com 4. As explosões capturam casas vizinhas. Ganhe tomando todas as esferas.",
+    "vesta": "Comece com uma aldeia e uma estrada nos pontos marcados. Jogue os dados para obter recursos, negocie e expanda. Vence quem chegar primeiro a 10 pontos de vitória.",
+    "stacker": "Complete linhas para eliminá-las. Guarde uma peça ou gire para preencher espaços. Elimine várias linhas juntas para enviar lixo. Evite que a pilha chegue ao teto.",
+    "truco": "Até 15, sem flor. Ganhe duas vazas. Empates favorecem quem venceu primeiro e depois o mão. No envido, some as duas melhores do mesmo naipe mais 20; figuras valem zero. Ordem: 1 de espadas, 1 de paus, 7 de espadas, 7 de ouros, 3, 2, outros ases, 12, 11, 10, outros setes, 6, 5, 4.",
+    "pool": "Toque na mesa para mirar, ajuste a força e jogue. A primeira bola encaçapada sem falta define lisas ou listradas. Acerte uma das suas primeiro e depois encaçape uma bola ou toque a tabela. Uma falta dá bola na mão. Encaçape a 8 em outra jogada válida após limpar seu grupo. Antes disso, você perde.",
+    "zoom": "Ampliar tabuleiro", "fit": "Ajustar tabuleiro", "confirm": "Confirmar desistência", "danger": "Falta uma esfera para explodir",
+    "credit": "Referência de Truco: Mariano Gappa", "notice": "Partida casual. As cartas ficam ocultas na tela, mas é possível reconstruir a distribuição pelo histórico do canal."
+  },
+  "truco": {
+    "hand": "Mão {n} · Em jogo: {stake}", "lead": "Mão", "play": "Jogar {card}", "show": "Mostrar a mão a {name}",
+    "espada": "Espadas", "basto": "Paus", "oro": "Ouros", "copa": "Copas", "accept": "Quero", "refuse": "Não quero", "fold": "Correr",
+    "envido": "Envido", "real": "Real envido", "falta": "Falta envido", "raise": "Truco", "again": "Retruco", "four": "Vale quatro", "tie": "Empate",
+    "won": "{name} +{points}", "answer": "{bid} · {points} pontos", "hide": "Ocultar mão"
+  },
+  "pool": {
+    "aim": "Mirar", "place": "Posicionar a branca", "invalid": "Escolha um lugar livre na mesa.", "power": "Força", "shoot": "Jogar", "open": "Mesa aberta", "solids": "Lisas", "stripes": "Listradas", "eight": "Bola 8", "scratch": "A branca caiu", "miss": "Sem contato", "wrong": "Primeiro contato errado", "rail": "Faltou tocar a tabela", "foul": "{reason} · Bola na mão", "potted": "Caíram: {balls}", "tip": "Toque na mesa para mirar ou ajuste o ângulo."
+  },
   "meta": {
+    "truco": "Leia o adversário, peça envido e aumente até vale quatro. Até 15 pontos.",
+    "pool": "Jogue bola 8. Mire, ajuste a força e encaçape as bolas do seu grupo.",
     "chainReaction": "Coloque orbes, dispare reações em cadeia e domine o tabuleiro.",
     "vesta": "Funde vilas, negocie e domine o tabuleiro.",
     "stacker": "Blocos caindo, a mesma ordem de peças para todos, e cada linha que você limpa soterra outra pessoa."
@@ -80,6 +126,9 @@
     "large": "Grande ({cols}×{rows})"
   },
   "newGame": {
+    "mode": "Modo de jogo", "channel": "Mesa do canal", "practice": "Treinar",
+    "privateNotice": "Sem relógio, assinaturas ou publicações. Você pode voltar à partida até fechar o seletor ou iniciar outro treino.",
+    "resumePractice": "Retomar: {game}", "confirmEnd": "Encerrar e descartar",
     "noClock": "Sem relógio",
     "everyoneHere": "{summary}. Todos jogam aqui; o cartão no canal deixa os outros assistirem.",
     "hostSeated": "{summary}. Você senta como anfitrião; os outros entram pelo cartão no chat.",
@@ -87,10 +136,10 @@
     "startPlaying": "Começar a jogar",
     "createTable": "Criar mesa",
     "justMe": "Só eu",
-    "onThisMachine": "{count} neste computador",
+    "onThisMachine": "{count} neste aparelho",
     "waitsInChannel": "A mesa espera no canal até você iniciar.",
     "startsSolo": "Começa na hora, só você. Os outros precisam do próprio dispositivo: todos os tabuleiros rodam ao mesmo tempo.",
-    "startsHotSeat": "Começa na hora com {count} jogadores se revezando neste teclado.",
+    "startsHotSeat": "Começa na hora com {count} jogadores se revezando neste aparelho.",
     "resuming": "Retomando {name}: {count, plural, one {# jogador} other {# jogadores}}. A mesa precisa exatamente desse número de lugares.",
     "notVestaSave": "Esse arquivo não é um jogo salvo do Vesta.",
     "readFailed": "Não foi possível ler esse arquivo.",
@@ -100,10 +149,10 @@
   "startTable": {
     "realtimeHelp": "Cada jogador precisa do próprio dispositivo: {game} roda todos os tabuleiros ao mesmo tempo, então é um lugar por conta.",
     "resumeHelp": "Retomando um jogo salvo de {game} com {count, plural, one {# jogador} other {# jogadores}}. Atribua cada um a uma conta: vários lugares na mesma conta são jogados no teclado dessa pessoa.",
-    "assignHelp": "Atribua cada lugar a uma conta. Se uma conta tiver vários lugares, esses jogadores dividem o computador; com um lugar cada, todos jogam do próprio cliente.",
+    "assignHelp": "Escolha a conta de cada lugar. Quem compartilha uma conta se reveza no mesmo aparelho. Os nomes são publicados no canal.",
     "seatName": "Nome do lugar {n}",
     "ownDevice": "dispositivo próprio",
-    "onMachine": "no computador de {name}",
+    "onMachine": "no aparelho de {name}",
     "remote": "remoto",
     "takesOver": "Assume “{name}” do jogo salvo",
     "addSeat": "+ adicionar um lugar",
@@ -121,7 +170,7 @@
   },
   "header": {
     "waiting": "Esperando jogadores · {joined}/{max}",
-    "standing": "{count} ainda de pé",
+    "standing": "{count, plural, one {Resta #} other {Restam #}}",
     "yourTurn": "Sua vez",
     "seatTurn": "Vez de {name}",
     "draw": "Empate",
@@ -197,6 +246,9 @@
     "nothing": "nada",
     "wins": "{name} vence",
     "setupSettlement": "Preparação: {name} coloca uma vila",
+    "yourSettlement": "Toque em um ponto marcado para construir uma vila.",
+    "yourRoad": "Escolha uma estrada ao lado da sua vila.",
+    "yourRoll": "Role os dados.",
     "setupRoad": "Preparação: {name} coloca uma estrada",
     "toRoll": "Vez de {name} rolar os dados",
     "bank": "Banco",

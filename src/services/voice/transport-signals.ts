@@ -42,6 +42,7 @@ export async function sendSignal(
     options,
     // A `bye` is still worth delivering late; negotiation traffic is not.
     payload.type === 'bye' ? undefined : { signStartDeadlineMs: SIGNAL_SIGN_START_DEADLINE_MS },
+    payload.type === 'bye',
   );
   console.log('[voice] →', payload.type, 'to', toPubkey.slice(0, 8), 'seq', payload.seq);
   pushVoiceDebug({ kind: 'signal-sent', peer: toPubkey, payload: { type: payload.type, seq: payload.seq } });
@@ -91,6 +92,7 @@ export async function subscribeSignals(
     {
       kinds: [KIND_VOICE_SIGNAL],
       '#p': [selfPubkey],
+      ...(options.fixedMembers ? { '#e': [channelId] } : {}),
       since,
     },
     (ev) => {

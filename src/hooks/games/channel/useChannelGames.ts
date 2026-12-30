@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useConnectionState } from '@/services/nostr-bridge';
+import { useConnectionState, useCurrentRelayUrl } from '@/services/nostr-bridge';
+import { useSessionGeneration } from '@/hooks/session/useSession';
 import { useGamesStore, selectChannelSessions, selectSession } from '@/store/games';
 import { subscribeChannelGames, publishTimeout } from '@/services/games/transport';
 import { ingestGameEvent } from '@/services/games/ingest';
@@ -18,15 +19,17 @@ export { useNowSeconds };
  * sockets to relays they haven't authenticated against.
  */
 export function useChannelGamesSubscription(channelId: string | null): void {
+  const relay = useCurrentRelayUrl();
+  const generation = useSessionGeneration();
   useEffect(() => {
-    if (!channelId) return;
+    if (!channelId || !relay) return;
     let unsub: (() => void) | null = null;
     let cancelled = false;
 
     // Batched, not per-event: the backfill for a channel that plays a lot is
     // hundreds of events arriving across a socket drain, and one store update
     // each meant one replay per event per visible card. See services/games/ingest.
-    void subscribeChannelGames(channelId, ingestGameEvent).then((fn) => {
+    void subscribeChannelGames(channelId, e => { if (!cancelled) ingestGameEvent(e); }).then((fn) => {
       if (cancelled) { fn(); return; }
       unsub = fn;
     }).catch((err) => {
@@ -37,7 +40,7 @@ export function useChannelGamesSubscription(channelId: string | null): void {
       cancelled = true;
       unsub?.();
     };
-  }, [channelId]);
+  }, [channelId, relay, generation]);
 }
 
 /**

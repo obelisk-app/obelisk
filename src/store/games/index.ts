@@ -31,6 +31,10 @@ interface GamesStore {
    * readers derive it again once the engine is here.
    */
   enginesLoaded: number;
+  /** A disk seed may paint a card immediately, but cannot enable a board. */
+  cached: Record<string, boolean>;
+  seed: (id: string, events: ParsedGameEvent[]) => void;
+  confirm: (id: string, events: ParsedGameEvent[]) => void;
 
   ingest: (ev: ParsedGameEvent) => void;
   ingestMany: (evs: readonly ParsedGameEvent[]) => void;
@@ -57,27 +61,40 @@ export const useGamesStore = create<GamesStore>((set) => ({
   channelOf: {},
   openGameId: null,
   enginesLoaded: 0,
+  cached: {},
+  seed: (id, events) => set(s => s.logs[id] ? {} : {
+    ...mergeEvents(s, events), cached: { ...s.cached, [id]: true },
+  }),
+  confirm: (id, events) => set(s => {
+    for (const event of s.logs[id] ?? []) seen.delete(event.id);
+    for (const event of events) seen.add(event.id);
+    const cached = { ...s.cached };
+    delete cached[id];
+    return { cached, logs: { ...s.logs, [id]: events }, channelOf: { ...s.channelOf, [id]: events[0].channelId } };
+  }),
 
   ingest: (ev) => set((s) => mergeEvents(s, [ev])),
   ingestMany: (evs) => set((s) => mergeEvents(s, evs)),
 
   clearChannel: (channelId) => set((s) => {
     const logs = { ...s.logs };
+    const cached = { ...s.cached };
     const channelOf = { ...s.channelOf };
     for (const [gameId, ch] of Object.entries(s.channelOf)) {
       if (ch !== channelId) continue;
       for (const ev of logs[gameId] ?? []) seen.delete(ev.id);
       delete logs[gameId];
+      delete cached[gameId];
       delete channelOf[gameId];
     }
-    return { logs, channelOf };
+    return { logs, channelOf, cached };
   }),
 
   setOpenGame: (gameId) => set({ openGameId: gameId }),
 
   reset: () => {
     seen.clear();
-    set({ logs: {}, channelOf: {}, openGameId: null });
+    set({ logs: {}, channelOf: {}, cached: {}, openGameId: null });
   },
 }));
 
@@ -101,7 +118,9 @@ function mergeEvents(
     const bucket = fresh.get(ev.gameId);
     if (bucket) bucket.push(ev);
     else fresh.set(ev.gameId, [ev]);
-    if (s.channelOf[ev.gameId] !== ev.channelId) {
+    // Until the root arrives operations may suggest a channel, but they
+    // cannot relocate a signed create by referring to it from another room.
+    if (ev.op === 'create' || !(channelOf ?? s.channelOf)[ev.gameId]) {
       channelOf = channelOf ?? { ...s.channelOf };
       channelOf[ev.gameId] = ev.channelId;
     }

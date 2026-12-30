@@ -10,7 +10,7 @@ import type { FeedSort } from '@/services/social/rank';
 import type { FeedKind } from '@/services/social/feed';
 import Button from '@/components/ui/buttons/Button';
 import IconButton from '@/components/ui/buttons/IconButton';
-import { FilterIcon, GearIcon, GlobeIcon, SearchIcon, UsersIcon } from '@/assets/icons';
+import { BookmarkIcon, CloseIcon, FilterIcon, GearIcon, GlobeIcon, SearchIcon, UsersIcon } from '@/assets/icons';
 import Heading from '@/components/ui/layout/Heading';
 
 /** Source segment, content filters, sort, and the action cluster on the right. */
@@ -28,7 +28,9 @@ export default function FeedToolbar({
   showHighlights,
   onToggleHighlights,
   onOpenFilters,
+  onReset,
   onOpenSearch,
+  onOpenSaved,
   onOpenSettings,
   actions,
 }: {
@@ -46,7 +48,9 @@ export default function FeedToolbar({
   showHighlights: boolean;
   onToggleHighlights: () => void;
   onOpenFilters: () => void;
+  onReset: () => void;
   onOpenSearch: () => void;
+  onOpenSaved?: () => void;
   onOpenSettings?: () => void;
   actions?: ReactNode;
 }) {
@@ -123,12 +127,12 @@ export default function FeedToolbar({
       {!compact && <div
         className="-mx-1 order-last flex w-full min-w-0 items-center gap-0.5 overflow-x-auto px-1 lg:order-none lg:w-auto lg:min-w-[13rem] lg:flex-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="group"
-        aria-label={t('social.filter.all')}
+        aria-label={t('social.contentType')}
       >
         {CONTENT_FILTERS.map((value) => (
           <Chip
             key={value}
-            size="11"
+            size="touch"
             onClick={() => onFilter(value)}
             state={filter === value ? 'selected' : 'idle'}
             className="shrink-0 font-semibold"
@@ -148,7 +152,7 @@ export default function FeedToolbar({
       */}
       {!compact && filter === 'articles' && (
         <Chip
-          size="11"
+          size="touch"
           onClick={onToggleHighlights}
           state={showHighlights ? 'selected' : 'idle'}
           className="shrink-0 font-semibold"
@@ -163,11 +167,11 @@ export default function FeedToolbar({
         Sort sits with the filters: both answer "what am I looking at",
         where the source pill answers "whose".
       */}
-      {!compact && <div className="flex shrink-0 items-center gap-0.5" role="group">
+      {!compact && <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('social.sortBy')}>
         {(['recent', 'top'] as const).map((value) => (
           <Chip
             key={value}
-            size="11"
+            size="touch"
             onClick={() => onSort(value)}
             state={sort === value ? 'selected' : 'idle'}
             className="shrink-0 font-semibold"
@@ -185,6 +189,11 @@ export default function FeedToolbar({
         against the source pill with the rest of the row empty.
       */}
       <div className={`feed-tools ml-auto flex shrink-0 items-center gap-1 ${compact ? '' : 'lg:ml-0'}`}>
+        {onOpenSaved && (
+          <Button variant="toolIcon" onClick={onOpenSaved} aria-label={t('social.savedPosts')} title={t('social.savedPosts')} data-testid="feed-saved-open">
+            <BookmarkIcon size={19} />
+          </Button>
+        )}
         {/*
           One target for "what am I looking at" on a phone, sized like the
           rest of Obelisk's header buttons rather than an 11px chip.
@@ -194,6 +203,7 @@ export default function FeedToolbar({
             tone={filter !== 'all' || sort !== 'recent' ? 'accent' : 'outline'}
             onClick={onOpenFilters}
             aria-label={t('social.filters')}
+            aria-haspopup="dialog"
             title={t('social.filters')}
             data-testid="feed-filters-open"
           >
@@ -235,6 +245,16 @@ export default function FeedToolbar({
         )}
         {actions}
       </div>
+      {compact && (filter !== 'all' || sort !== 'recent') && (
+        <div className="flex w-full items-center gap-1 rounded-2xl bg-lc-green/10 text-xs" data-testid="feed-active-filters">
+          <Button variant="bare" onClick={onOpenFilters} aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left font-semibold text-lc-green">
+            <span className="whitespace-normal">{t(`social.filter.${filter}`)} · {t(`social.sort.${sort}`)}{filter === 'articles' && showHighlights && ` · ${t('social.highlights')}`}</span>
+          </Button>
+          <IconButton onClick={onReset} aria-label={t('social.resetFilters')} title={t('social.resetFilters')} className="min-h-11 min-w-11 text-lc-white" data-testid="feed-clear-filters">
+            <CloseIcon size={17} />
+          </IconButton>
+        </div>
+      )}
     </div>
     </>
   );

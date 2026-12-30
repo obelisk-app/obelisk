@@ -28,10 +28,9 @@ Rules:
   `useConfiguredRelays()`. Fanning a kind-1 REQ across configured relays
   opens authenticated sockets to whitelist-gated NIP-29 relays and produces
   the documented `Tried to send AUTH on a closed connection` loop.
-- Social writes go out as
-  `bridge.publishEvent(tpl, { extraRelays: socialRelays(), mode: 'replace' })`.
-  `'replace'` (not the default `'merge'`) is what keeps kind-1 traffic off
-  the group relay.
+- `publish.ts` takes the reader's selected feed relays from the action context
+  or preferences. `bridge.publishEvent` receives `extraRelays`, `mode: 'replace'`
+  and `assertCurrent`. This keeps the active group relay out of feed writes.
 - Group traffic is never published to social relays.
 
 Relay config is `preferences.socialRelays`: 1–8 entries, validated with the
@@ -59,6 +58,7 @@ still read once on migration.
 | `imeta.ts` | NIP-92 parse |
 | `repost.ts` | kind 6/16 resolution + dedupe |
 | `note-preview.ts` | shared lookup, verification, retry and reuse of originals in cards and threads |
+| `thread-replies.ts` | per-relay pages for NIP-10 and NIP-22, signature and selector checks, inclusive cursors and partial results |
 | `sensitive.ts` | NIP-36 detection |
 | `kinds.ts` | which kinds a feed requests and how each renders |
 
@@ -85,6 +85,18 @@ empty list. A relay ending its response without a list leaves saved rows intact.
 
 - Seeded synchronously in a **layout** effect, so cached notes appear in the
   first frame rather than after a flash of skeletons.
+- Within a browser tab, returning to the feed restores its source, content
+  filter, sort and highlights setting. Up to four scrolled feeds retain the
+  loaded public events, pending posts and inclusive pagination cursor in
+  memory. A position identifies the leading post or media tile and the offset
+  inside it, separately per sort and highlights setting. Positions use the
+  exact account, relay list, filter and Following membership of the visit.
+  The same moderation rules apply on return. Account invalidation, clearing
+  the channel cache and closing the tab release this memory. Reloading the
+  page uses the smaller disk snapshot described below.
+- On a phone, tapping Feed a second time scrolls the visible list to the top.
+  It preserves pending posts behind their pill and never scrolls the list
+  behind an article, search, composer or filter panel.
 - Written through with a 200 ms debounce and flushed on `pagehide` or when
   the app is hidden. Each page holds up to `FEED_CACHE_LIMIT` (50) public
   events in 192 KiB. Mixed feeds reserve up to 12 original posts, excluding
@@ -146,6 +158,85 @@ available once the original has been verified and passes moderation.
 Unmounting the last subscriber retires its lookup. Reconnecting retries
 outstanding misses.
 
+### Replies and article comments
+
+`NoteThread` keeps the full selected post or article visible while the parent
+chain and comments load independently. `useReaderStack` remembers the exact
+article revision when moving into a comment from the feed, a profile or the
+desktop reader. Back returns to that revision. A different account, session,
+profile or feed relay set starts a fresh stack. Reply focuses the editor only
+on request. The normal public reply writer still sends kind 1 with NIP-10 tags.
+
+The inline field starts with two rows and grows with the draft up to eight.
+Moving focus to the tools or review leaves the controls in place. After the
+first word, **Public reply** shows the number of accounts tagged. Expand it
+in either composer to inspect their known names, short public keys and the
+selected feed relays. The review uses cached identities. It does not query
+profiles. These are public notifications; anyone who can read the event can
+see the text and tags. A rejected send leaves the draft in its open editor.
+
+`readReplyPages` uses `querySocial` and the shared RelayHub. Each selected
+relay has independent cursors for `#e` (kinds 1 and 1111) and, for an article
+with one valid `d` tag, `#a` and `#A` (kind 1111). Without an article address,
+`#E` finds additional NIP-22 descendants. The reader checks the filter,
+signature, kind, parent and expiration before displaying a reply. It preserves
+the original event. A relay hint in an incoming comment cannot add a reader.
+
+Each request takes up to 120 events. A full page overlaps the last second
+with inclusive `until`. A repeated boundary or nine full pages per selector
+marks the result as limited. A failed or incomplete response retains accepted
+events and offers a retry for that page. Completed selectors can page forward
+independently. `useThreadReplies` keeps up to 1,000 unique IDs, reveals 24
+rows at a time and cancels obsolete work. Going offline keeps available rows.
+The reader distinguishes a complete empty result from a partial one.
+
+`utils/social/thread-replies.ts` resolves one immediate parent. NIP-10 uses
+the reply marker, then root, with a positional fallback for older posts.
+NIP-22 uses the lowercase parent reference. A direct address comment can
+apply across revisions, while an event ID names one revision. Reorder the
+direct replies by newest or oldest, expand two levels inline, then open a
+child to continue. Collapsed, muted, blocked, deleted and orphaned branches
+never become direct replies. A timer removes expired rows. The conversation
+header counts visible direct replies. Feed counts fetched by event ID credit
+the immediate parent only; address-only comments can raise the thread total
+without appearing in the feed count.
+
+See `thread-replies.test.ts`, `useThreadReplies.test.ts`, `NoteThread.test.tsx`
+and `engagement.test.ts` for signed examples and incomplete reads.
+
+### Saved posts
+
+The bookmark beside the author saves the public post shown on screen. Use
+the bookmark in the feed toolbar to open **Saved**. Open a row to read the
+thread, then go Back to the list and Back again to the feed. The list starts
+with 24 rows, newest save first. A second tap on the bookmark removes it.
+On public profile and note pages a guest tap opens sign-in. The reader taps
+again after login to save. The viewer follows the current account's list and
+observes changes from other tabs while the page is open.
+
+`src/store/social/saved-posts.ts` keeps at most 500 references per account in
+this browser (`obelisk:saved-posts:<pubkey>`, schema 1). A full list asks the
+reader to remove an item. Each entry stores the exact event ID, author,
+creation time and up to 320 characters of title or text. A later article
+revision has its own ID. Sensitive posts omit the excerpt. Group events,
+private messages, expiration tags and unresolved reposts are ineligible.
+Muted and blocked authors are hidden. A confirmed deletion of your own post
+also removes its bookmark. The list belongs to the personal data category.
+It is unencrypted browser storage and survives closing the tab.
+
+Opening the list uses cached names only. Saving never signs, publishes or
+syncs a bookmark list to Nostr. A thread can use the usual signed reference
+cache or request the public original from the chosen social relays. Recent
+signature-free feed snapshots can reopen in memory when their content hashes
+to the exact ID. `note-preview.ts` limits this to 24 snapshots, scoped by
+session, account and relay set. They cannot supply signed embeds. Invalidation
+clears the snapshots and an accepted signed original supersedes its copy.
+Offline access to the full text depends on what remains in those caches.
+
+Check `SavePostButton.test.tsx`, `note-preview.test.ts` and `delete-note.test.ts`
+for account changes, late identities, concurrent tabs, failed writes, storage
+recovery, moderation, exact article revisions and deletion results.
+
 ---
 
 ## 4. Wire format: what other clients expect
@@ -156,15 +247,27 @@ up as a thread that Amethyst, Damus and Primal each scatter differently.
 
 | Action | Kind | Shape |
 |---|---|---|
-| Reply | 1 | Marked NIP-10 only. Top-level reply carries **root only**; nested carries root + reply. `p` = parent's whole `p` set ∪ parent author; dropping it is why a reply "doesn't notify". Never positional e-tags. |
-| Repost | 6 | `content` = stringified original; `e` + `p`. The spec also allows empty content. Keep the `e` tag so readers can recover the signed original. |
+| Reply | 1 | Marked NIP-10. Carry the selected parent as `root`, or a valid text thread root plus the immediate `reply` ID. Include the author and up to 32 distinct, eligible inherited `p` keys. Skip hidden participants, malformed keys, aliases and inherited relay hints. Add explicit inline mentions once. |
+| Repost of a text note | 6 | Embed the signed kind 1 event in `content`; `e` names the exact event and `p` the author. |
+| Other public repost | 16 | Embed the signed event, keep `e` and `p`, and add the original kind in `k`. For an article with a single valid identifier, include its `a` coordinate as well. |
 | Quote | 1 | `q` tag + inline `nostr:nevent…`. **Not** an `e` tag with a `mention` marker; that gets pulled into the thread as a reply. |
-| Reaction | 7 | content `"+"`. An emoji is explicitly *not* a like per NIP-25, so a heart undercounts the note elsewhere. `e` + `p` + `k`, plus `a` **alongside** `e` for addressable targets. |
+| Reaction | 7 | Content `"+"` for a like. NIP-25 counts a heart as an emoji reaction. Keep `e` + `p` + `k`. For an article, include `a` alongside the exact ID only when there is a single valid identifier, as for a repost. |
 | Delete | 5 | `e` + `k`, own notes only. |
 | Mentions | - | `nostr:` URI inline **and** the `p` tag; tags are spec-optional but they're what delivers the notification. |
 | Media | - | `imeta` (`url m dim x alt`) **and** the bare URL in content. |
 | Hashtags | - | lowercase `t`. |
 | Content warning | - | `content-warning` **and** `["t","nsfw"]`. |
+
+`verifiedActionTarget` checks the seven signed event fields for replies, quotes,
+reposts and reactions. For a display snapshot it recovers a signature by exact
+ID through the scoped reference reader. A different article revision cannot
+stand in. Reposts exclude client-only metadata. The engagement query counts
+both repost kinds against the referenced ID. Signing and dispatch recheck the
+session, selected feed destinations, target expiration, author and inherited
+reply participants. External signers receive a copy; their response must verify
+against the original requested fields. A link hint cannot add a destination.
+See `publish-target.test.ts`, `like-signing.test.ts`, `ReplyAudience.test.tsx`
+and `engagement.test.ts` for round trips and rejected writes.
 
 ### Client quirks worth knowing
 
@@ -188,8 +291,9 @@ These are why several of the rules above are not simply "follow the NIP":
   is visibly shorter than Amethyst's for the same follow set.
 - **Mute lists**: writing private (encrypted) NIP-51 entries makes them
   invisible to Damus and Primal, and Primal iOS wipes the encrypted `content`
-  when it republishes. Obelisk keeps mutes local for now; see
-  `settings/MutedAndBlocked.tsx`.
+  when it republishes. Obelisk Web reads public mute tags, preserves existing
+  ciphertext when updating them and keeps device moderation separate. See
+  `nostr-bridge/lists/lists.ts` and `settings/MutedAndBlocked.tsx`.
 
 ### Outbox (NIP-65)
 
@@ -198,6 +302,14 @@ the author's NIP-65 **write** relays. Only additional public destinations
 receive a second request. **Following** starts on every selected social relay
 and streams results while slower relays answer. **Global** uses those same
 destinations without author discovery.
+
+For Articles the Web profile applies the same author and kinds 30023 and
+9802 to both requests. A failed or empty source leaves successful results
+from the other intact. An author's extra public destinations are discovered
+automatically for this profile read and never become write destinations.
+Android Communities asks for review before a one-off visit to a different
+author's published relay and limits that visit to the author and kind 30023.
+See `profile-feed-outbox.test.ts`.
 
 If a relay explicitly rejects an oversized author filter, Following can retry
 with fewer authors on that relay. Read signed kind 10002 lists for up to
@@ -230,7 +342,8 @@ selected set can still be missing from Following.
   rendering (reposts resolve their target, long-form is a card, highlights are
   attributed quotations, picture notes size themselves from `imeta`).
 - **`NoteThread`**: the selected post and parent chain use the shared
-  [reference reader](#opening-a-reference). `fetchThread` loads replies.
+  [reference reader](#opening-a-reference). [Comments](#replies-and-article-comments)
+  use the same paged reader for notes and long-form articles.
 
 Once rows are present, new notes are buffered behind a "N new notes" pill
 until the reader reveals them or refreshes. The pending window is bounded to
@@ -265,6 +378,10 @@ Repeated taps cannot start another request. A relay acknowledgement confirms
 the like. Refusal or delivery failure restores the previous state and allows
 a retry. Local feedback leaves ranking, scroll, playback and carousel position
 alone. See **Learn > How Obelisk works** for the reader-facing explanation.
+
+The lightning button opens a separate [public zap review](bitcoin-zaps-nwc.md#public-posts).
+It displays the recipient, amount, optional public comment and feed relays.
+Closing the review before submission leaves the wallet untouched.
 
 ### Guarding what reaches a feed
 
@@ -330,7 +447,9 @@ The note and profile pages own their `viewer` translation scope and BridgeRoute 
 
 `ViewerSidebar` keeps the author cards below the fixed navbar while the reader scrolls a profile or note in the desktop grid. A tall sidebar scrolls within the available height. On narrower screens it follows the content in normal document flow. The viewer documents request `no-transform` so the CDN preserves NIP-05 addresses in posts and author lists during hydration.
 
-`ViewerLogin` sits inside each page's bridge. For guests, Follow (people or hashtags), Reply, Repost, Like, Zap, Mute, Block and Pay on an embedded invoice open one lazily loaded `LoginModal`. Reading a note via its body or timestamp, viewing media and sharing or copying a public link stay available.
+`ViewerLogin` sits inside each page's bridge. For guests, Follow (people or hashtags), Save, Reply, Repost, Like, Zap, Mute, Block and Pay on an embedded invoice open one lazily loaded `LoginModal`. Reading a note via its body or timestamp, viewing media and sharing or copying a public link stay available.
+
+On `/notes`, a signed-in reader can reply from the full thread seeded with the server's exact public event. Opening a child or an author uses its localized public URL. On `/p` and `/notes` the same `MessageZapModal` and runtime translator used in the app handle payment review. The smaller hashtag page links to posts without mounting that dialog.
 
 A tap during session restoration opens the dialog only if restoration ends without an account. Closing the dialog or signing in keeps the page in place. The viewer never replays the tap. After sign-in, follows still wait for the account's contacts or interests to load, moderation uses that account's own lists, and invoice payments still require explicit confirmation.
 

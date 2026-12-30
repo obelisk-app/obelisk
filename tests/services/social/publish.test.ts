@@ -38,27 +38,34 @@ describe('buildReplyTags (NIP-10)', () => {
   });
 
   it('marks a nested reply with both root and reply', () => {
+    const root = '1'.repeat(64), author = '2'.repeat(64);
     const parent = note({
       id: 'parent-id',
       pubkey: 'parent-author',
-      tags: [['e', 'root-id', 'wss://r.example', 'root', 'root-author']],
+      tags: [['e', root, 'wss://r.example', 'root', author]],
     });
     const eTags = buildReplyTags(parent, { relayHint: 'wss://hint' }).filter((t) => t[0] === 'e');
     expect(eTags).toEqual([
-      ['e', 'root-id', 'wss://r.example', 'root', 'root-author'],
+      ['e', root, 'wss://hint', 'root', author],
       ['e', 'parent-id', 'wss://hint', 'reply', 'parent-author'],
     ]);
+    expect(buildReplyTags(parent)[0]).toEqual(['e', root, '', 'root', author]);
   });
 
-  it('carries the whole participant set so the thread gets notified', () => {
+  it('notifies the parent and distinct eligible participants without copying aliases or relay hints', () => {
+    const alice = 'a'.repeat(64), bob = 'b'.repeat(64), hidden = 'c'.repeat(64);
     const parent = note({
-      pubkey: 'parent-author',
-      tags: [['p', 'alice'], ['p', 'bob']],
+      pubkey: 'd'.repeat(64),
+      tags: [['p', alice, 'wss://private.example', 'alias'], ['p', bob.toUpperCase()], ['p', alice], ['p', hidden.toUpperCase()], ['p', 'malformed']],
     });
-    const pTags = buildReplyTags(parent).filter((t) => t[0] === 'p').map((t) => t[1]);
-    // Parent's p tags UNION the parent author; dropping this is the usual
-    // reason a reply "doesn't notify" in Amethyst and Damus.
-    expect(new Set(pTags)).toEqual(new Set(['alice', 'bob', 'parent-author']));
+    const pTags = buildReplyTags(parent, { hidden: new Set([hidden]) }).filter(t => t[0] === 'p');
+    expect(pTags).toEqual([['p', parent.pubkey], ['p', alice], ['p', bob]]);
+  });
+
+  it('limits inherited people to 32 and ignores unrelated e tags in an article', () => {
+    const people = Array.from({ length: 70 }, (_, i) => ['p', i.toString(16).padStart(64, '0')]);
+    const parent = note({ kind: 30023, tags: [['e', 'a'.repeat(64), '', 'root'], ...people] });
+    expect(buildReplyTags(parent)).toEqual([['e', parent.id, '', 'root', parent.pubkey], ['p', parent.pubkey], ...people.slice(0, 32)]);
   });
 
   it('never emits a positional (unmarked) e tag', () => {
@@ -90,12 +97,30 @@ describe('buildReactionTags (NIP-25)', () => {
   });
 
   it('adds an a coordinate ALONGSIDE e for addressable targets', () => {
-    const article = note({ kind: 30023, tags: [['d', 'my-article']] });
+    const article = note({ kind: 30023, pubkey: 'b'.repeat(64), tags: [['d', 'my-article']] });
     const tags = buildReactionTags(article);
     // Primal iOS emits `a` instead of `e`, and Damus only reads `e`, so
     // those reactions are invisible in Damus. Emit both.
     expect(tags).toContainEqual(['e', 'note-id', '']);
-    expect(tags).toContainEqual(['a', '30023:author-pk:my-article', '']);
+    expect(tags).toContainEqual(['a', `30023:${article.pubkey}:my-article`, '']);
+
+    const empty = { ...article, tags: [['d', '']] };
+    for (const action of [buildReactionTags(empty), buildRepostTags(empty)]) {
+      expect(action).toContainEqual(['e', article.id, '']);
+      expect(action).toContainEqual(['a', `30023:${article.pubkey}:`, '']);
+    }
+    const other = { ...article, kind: 30078, tags: [] };
+    expect(buildReactionTags(other)).toContainEqual(['a', `30078:${article.pubkey}:`, '']);
+  });
+
+  it('keeps only the exact ID when an article has no reliable coordinate', () => {
+    for (const tags of [[], [['d']], [['d', 'one'], ['d', 'two']], [['d', 'bad\nvalue']], [['d', 'x'.repeat(257)]]]) {
+      const article = note({ kind: 30023, pubkey: 'b'.repeat(64), tags });
+      for (const action of [buildReactionTags(article), buildRepostTags(article)]) {
+        expect(action).toContainEqual(['e', article.id, '']);
+        expect(action.some(([name]) => name === 'a')).toBe(false);
+      }
+    }
   });
 });
 

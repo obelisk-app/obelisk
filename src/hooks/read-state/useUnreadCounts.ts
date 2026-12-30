@@ -9,31 +9,44 @@ import { relayChannelKey } from '@/utils/chat/channel/relay-channel-key';
 import { useMemo } from 'react';
 import { useDirectMessages, useCurrentRelayUrl, useMessages, useMessagesByGroup } from '@/services/nostr-bridge';
 import { useReadStateStore } from '@/store/read-state';
+import { useModerationStore } from '@/store/moderation';
 import { countChannelUnread, countDMUnread, effectiveCursor } from '@/services/read-state/selectors';
 
 export function useDMUnreadCount(peer: string | null | undefined): number {
   const dms = useDirectMessages();
   const stored = useReadStateStore((s) => (peer ? s.dmCursors[peer] : undefined));
+  const quiet = useModerationStore(s => !!peer && (s.isMuted(peer) || s.isBlocked(peer)));
   return useMemo(() => {
-    if (!peer) return 0;
+    if (!peer || quiet) return 0;
     const list = dms[peer];
     if (!list || list.length === 0) return 0;
     return countDMUnread(list, effectiveCursor(stored));
-  }, [peer, dms, stored]);
+  }, [peer, dms, stored, quiet]);
 }
 
-export function useTotalDMUnread(): number {
+/** A single conversation counts once in Unread, and by incoming message in the badge. */
+export function useUnreadDMs() {
   const dms = useDirectMessages();
   const cursors = useReadStateStore((s) => s.dmCursors);
+  const muted = useModerationStore(s => s.mutedPubkeys);
+  const blocked = useModerationStore(s => s.blockedPubkeys);
   return useMemo(() => {
+    const quiet = new Set([...muted, ...blocked]);
+    const peers = new Set<string>();
     let total = 0;
     for (const peer of Object.keys(dms)) {
       const list = dms[peer];
-      if (!list || list.length === 0) continue;
-      total += countDMUnread(list, effectiveCursor(cursors[peer]));
+      if (!list?.length || quiet.has(peer)) continue;
+      const count = countDMUnread(list, effectiveCursor(cursors[peer]));
+      if (count) peers.add(peer);
+      total += count;
     }
-    return total;
-  }, [dms, cursors]);
+    return { peers, total };
+  }, [dms, cursors, muted, blocked]);
+}
+
+export function useTotalDMUnread(): number {
+  return useUnreadDMs().total;
 }
 
 export function useChannelUnreadCount(

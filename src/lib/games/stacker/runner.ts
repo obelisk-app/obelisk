@@ -21,8 +21,8 @@
  * the lines summed, which is fewer signatures, fewer publishes, and the same
  * garbage arriving at the other end.
  */
-import { canFall, createState, stackHeight, step, type GameState, type Input, type InputKind } from './engine';
-import type { AttackEvent } from './match';
+import { canFall, createState, replay, stackHeight, step, type GameState, type Input, type InputKind } from './engine';
+import { decodeInputs, encodeInputs, type AttackEvent } from './match';
 import { RunnerOutbox } from './runner-outbox';
 import {
   ARR_FRAMES,
@@ -83,6 +83,31 @@ export class StackerRunner {
   constructor(private opts: StackerRunnerOptions) {
     this.state = createState(opts.seed);
     this.outbox = new RunnerOutbox(opts);
+  }
+
+  /** Local, in-memory configuration change only. Never read from a peer checkpoint. */
+  bookmark() {
+    return {
+      seed: this.opts.seed, frame: this.frame, inputs: encodeInputs(this.log),
+      gravity: this.gravity, grounded: this.grounded, resets: this.lockResets,
+      applied: [...this.appliedAttacks],
+    };
+  }
+
+  /** Restore into a new, stopped runner. No held keys, callbacks or pending sends cross the boundary. */
+  resumeBookmark(saved: ReturnType<StackerRunner['bookmark']>): boolean {
+    if (this.running || this.frame || this.log.length || saved.seed !== this.opts.seed) return false;
+    const inputs = decodeInputs(saved.inputs);
+    if (encodeInputs(inputs) !== saved.inputs || (inputs.at(-1)?.frame ?? 0) > saved.frame) return false;
+    this.state = replay(saved.seed, inputs);
+    this.log = inputs;
+    this.frame = saved.frame;
+    this.gravity = saved.gravity;
+    this.grounded = saved.grounded;
+    this.lockResets = saved.resets;
+    this.appliedAttacks = new Set(saved.applied);
+    this.outbox.resumeAt(saved.frame);
+    return true;
   }
 
   /* ── lifecycle ──────────────────────────────────────────────────────── */

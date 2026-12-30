@@ -20,12 +20,15 @@ export interface PseudoMembers {
 }
 
 export interface RoomMembershipOptions {
+  /** Exact, immutable participants. Never infer a seat from a beacon or a role. */
+  fixedMembers?: readonly string[];
   members?: readonly string[];
   admins?: readonly string[];
   open?: boolean;
 }
 
 export class RoomMembership {
+  private readonly fixed?: ReadonlySet<string>;
   private members: ReadonlySet<string>;
   private admins: ReadonlySet<string>;
   /**
@@ -37,6 +40,7 @@ export class RoomMembership {
   private openRoom: boolean;
 
   constructor(private readonly selfPubkey: string, options: RoomMembershipOptions = {}) {
+    if (options.fixedMembers) this.fixed = new Set(options.fixedMembers);
     this.members = new Set(options.members ?? []);
     this.admins = new Set(options.admins ?? []);
     // Honor the explicit `open` flag from kind 39000 first. Falling back
@@ -51,7 +55,7 @@ export class RoomMembership {
 
   /** True when anyone may join regardless of the member and admin lists. */
   get open(): boolean {
-    return this.openRoom;
+    return !this.fixed && this.openRoom;
   }
 
   /**
@@ -63,6 +67,7 @@ export class RoomMembership {
    * under-restrict.
    */
   setOpen(open: boolean): boolean {
+    if (this.fixed) return false;
     if (this.openRoom === open) return false;
     this.openRoom = open;
     return true;
@@ -70,12 +75,14 @@ export class RoomMembership {
 
   /** Replace the trusted member and admin lists. */
   update(members: readonly string[], admins: readonly string[]): void {
+    if (this.fixed) return;
     this.members = new Set(members);
     this.admins = new Set(admins);
   }
 
   /** True when the local user is allowed to publish a beacon. */
   canJoin(): boolean {
+    if (this.fixed) return this.fixed.has(this.selfPubkey);
     return this.openRoom || this.members.has(this.selfPubkey) || this.admins.has(this.selfPubkey);
   }
 
@@ -86,6 +93,7 @@ export class RoomMembership {
    * peers on every role update.
    */
   isMember(pubkey: string, pseudo: PseudoMembers): boolean {
+    if (this.fixed) return this.canJoin() && this.fixed.has(pubkey);
     // SFUs are pseudo-members: their signed beacon is the credential.
     // This avoids forcing operators to add every SFU they want to use
     // to every channel's NIP-29 member list. The filter is the same on
@@ -108,6 +116,6 @@ export class RoomMembership {
   }
 
   isAdmin(pubkey: string): boolean {
-    return this.admins.has(pubkey);
+    return !this.fixed && this.admins.has(pubkey);
   }
 }

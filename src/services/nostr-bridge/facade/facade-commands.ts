@@ -89,6 +89,10 @@ export abstract class BridgeCommands extends BridgeReads {
   }
 
   // -- The encrypted DM store: `dm/store.ts`.
+  /** Restore existing records in the active inbox without prompting an external signer. */
+  restoreSavedDirectMessages(signal: AbortSignal): Promise<void> {
+    return this.m.dm.restoreLocalHistory(signal);
+  }
   /** Open the DMs: one signer call for the key, then the stored messages. Idempotent. */
   unlockDirectMessages(peer?: string, options?: { retryFailed?: boolean }): Promise<void> {
     return this.m.dm.dmStore.unlock(peer, options);

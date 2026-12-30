@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { STACKER_KEYS, type StackerStats, type StackerSoundEvent } from '@/lib/games/stacker/runner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { StackerStats, StackerSoundEvent } from '@/lib/games/stacker/runner';
 import { acquireRun, releaseRun, setRunCallbacks } from '@/lib/games/stacker/run-registry';
 import { loadKeyMap, type KeyMap } from '@/lib/games/stacker/keymap';
 import type { AttackEvent } from '@/lib/games/stacker/match';
@@ -31,6 +31,7 @@ export function useStackerLoop(opts: {
   matchOver: boolean;
   incoming: readonly AttackEvent[];
   enabled: boolean;
+  covered?: boolean;
   onAttack: (lines: number, hole: number, nonce: number) => void;
   onCheckpoint: (payload: {
     frame: number;
@@ -42,7 +43,7 @@ export function useStackerLoop(opts: {
   }) => void;
   onTopOut: () => void;
 }) {
-  const { seed, matchKey, matchOver, incoming, enabled, onAttack, onCheckpoint, onTopOut } = opts;
+  const { seed, matchKey, matchOver, incoming, enabled, covered, onAttack, onCheckpoint, onTopOut } = opts;
 
   const [prefs, setPrefs] = useState<AudioPrefs>(() => loadPrefs());
   // Re-read on every mount so a rebind in the panel takes effect on close.
@@ -112,22 +113,47 @@ export function useStackerLoop(opts: {
     setMusicIntensity(Math.max(0, (stats.stackHeight - 8) / 12));
   }, [stats.stackHeight, prefs.muted, prefs.music]);
 
+  const startSound = useCallback(() => {
+    const { muted, music } = prefsRef.current;
+    if (muted || !ensureAudio()) return;
+    setMuted(false);
+    if (music) startMusic();
+  }, []);
+
+  const changeSound = useCallback((next: AudioPrefs) => {
+    prefsRef.current = next;
+    setPrefs(next);
+    savePrefs(next);
+    setMuted(next.muted);
+    if (next.muted || !next.music) stopMusic();
+    if (!next.muted) startSound();
+  }, [startSound]);
+  const toggleMuted = useCallback(() => {
+    const p = prefsRef.current;
+    changeSound({ ...p, muted: !p.muted });
+  }, [changeSound]);
+  const toggleMusic = () => changeSound({ muted: false, music: prefs.muted || !prefs.music });
+
+  useEffect(() => {
+    const hide = () => { if (document.hidden) stopMusic(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', stopMusic);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', stopMusic);
+      stopMusic();
+    };
+  }, [enabled]);
+
   /* ── keyboard ─────────────────────────────────────────────────────── */
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || covered) return;
 
     const down = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || document.querySelector('.game-voice-dialog')) return;
       if (e.code === 'KeyM') {
-        setPrefs((p) => {
-          const next = { ...p, muted: !p.muted };
-          savePrefs(next);
-          setMuted(next.muted);
-          if (next.muted) stopMusic();
-          else startMusic();
-          return next;
-        });
+        toggleMuted();
         return;
       }
       const kind = keyMapRef.current[e.code];
@@ -135,11 +161,7 @@ export function useStackerLoop(opts: {
       // The game owns these keys while it is on screen: arrows must not
       // scroll the channel underneath and space must not page down.
       e.preventDefault();
-      // Browsers only allow audio to start from a gesture, so the first
-      // keypress is where the sound comes up.
-      // Music is not a choice the player makes - it just plays, once the
-      // browser has let us start audio at all.
-      if (!prefsRef.current.muted && ensureAudio()) startMusic();
+      startSound();
       runner.press(kind);
     };
 
@@ -153,24 +175,12 @@ export function useStackerLoop(opts: {
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
-      stopMusic();
+      for (const kind of Object.values(keyMapRef.current)) runner.release(kind);
     };
-  }, [runner, enabled]);
-
-  const toggleMuted = () => {
-    setPrefs((p) => {
-      const next = { ...p, muted: !p.muted };
-      savePrefs(next);
-      ensureAudio();
-      setMuted(next.muted);
-      if (next.muted) stopMusic();
-      else startMusic();
-      return next;
-    });
-  };
+  }, [runner, enabled, covered, toggleMuted, startSound]);
 
   /** Called when the rebinding panel closes, so new keys apply at once. */
   const reloadKeys = () => setKeyMap(loadKeyMap());
 
-  return { runner, stats, prefs, toggleMuted, reloadKeys };
+  return { runner, stats, prefs, toggleMuted, toggleMusic, startSound, reloadKeys };
 }

@@ -6,6 +6,27 @@ import type { CellSnapshot } from '@/utils/games/chain-reaction/cascade';
 const grid = (): CellSnapshot[] => Array.from({ length: 4 }, () => ({ count: 0, owner: null }));
 
 describe('useCascadeReveal', () => {
+  it('never paints the first move in place of a fast reply or a batch of turns', () => {
+    const props = { cells: grid(), seats: { a: 0, b: 1 }, currentTurn: 'a', rows: 2, cols: 2, mySeats: ['a'] };
+    const { result, rerender } = renderHook((p: typeof props) => useCascadeReveal(p), { initialProps: props });
+    const first = grid();
+    first[0] = { count: 1, owner: 0 };
+    result.current.noteOwnClick(0);
+    rerender({ ...props, cells: first, currentTurn: 'b' });
+    const second = first.slice();
+    second[3] = { count: 1, owner: 1 };
+    rerender({ ...props, cells: second });
+    expect(result.current.displayCells).toEqual(second);
+    const batch = second.slice();
+    batch[1] = first[0];
+    batch[2] = second[3];
+    rerender({ ...props, cells: batch });
+    expect(result.current.displayCells).toEqual(batch);
+    expect(result.current.animating).toBe(false);
+    rerender({ ...props, cells: first });
+    expect(result.current.displayCells).toEqual(first);
+  });
+
   it('keeps its state when handed a rebuilt board with the same cells and no seated mover', () => {
     const props = { cells: grid(), seats: {}, currentTurn: 'a', rows: 2, cols: 2, mySeats: ['a'] };
     const { result, rerender } = renderHook((p: typeof props) => useCascadeReveal(p), { initialProps: props });

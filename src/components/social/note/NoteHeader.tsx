@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { renderModeFor } from '@/services/social/kinds';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import NoteMenu from './NoteMenu';
+import SavePostButton from './SavePostButton';
 import { relativeTime } from '@/utils/format/relative-time';
 import TextButton from '@/components/ui/buttons/TextButton';
 
@@ -22,6 +23,7 @@ export default function NoteHeader({
   quoted,
   isFollowed,
   isMine,
+  onDeleted,
   onOpenProfile,
   onOpenNote,
 }: {
@@ -32,6 +34,7 @@ export default function NoteHeader({
   quoted: boolean;
   isFollowed: boolean;
   isMine: boolean;
+  onDeleted?: (id: string) => void;
   onOpenProfile?: (pubkey: string) => void;
   onOpenNote?: (id: string) => void;
 }) {
@@ -70,9 +73,9 @@ export default function NoteHeader({
           alt={displayName}
         />
       </Button>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <TextButton tone="plain" className="min-w-0 truncate text-[15px] font-semibold text-lc-white"
+      <div className="min-w-0 flex-1 @container">
+        <div className="flex min-w-0 items-center gap-1.5 @max-[240px]:grid @max-[240px]:grid-cols-[minmax(0,1fr)_auto] @max-[240px]:gap-y-0.5">
+          <TextButton tone="plain" className="min-w-0 max-w-full justify-self-start truncate text-left text-[15px] font-semibold text-lc-white @max-[160px]:col-span-2"
             onClick={() => onOpenProfile?.(note.pubkey)}
           >
             {displayName}
@@ -85,7 +88,7 @@ export default function NoteHeader({
           */}
           {!quoted && isFollowed && !isMine && (
             <span
-              className="shrink-0 rounded-full bg-lc-green/15 px-1.5 py-0.5 text-[10px] font-semibold text-lc-green"
+              className="shrink-0 justify-self-start rounded-full bg-lc-green/15 px-1.5 py-0.5 text-[10px] font-semibold text-lc-green @min-[160px]:@max-[240px]:col-span-2 @max-[240px]:row-start-2"
               data-testid="note-following-badge"
             >
               {t('social.followingBadge')}
@@ -98,7 +101,7 @@ export default function NoteHeader({
             wasted row per card, which on a phone is most of the feed.
           */}
           {!hasMetaRow && (
-            <span className="ml-auto shrink-0 pl-1 text-[11px] text-lc-muted">{timestamp}</span>
+            <span className="ml-auto shrink-0 pl-1 text-[11px] text-lc-muted @max-[240px]:col-start-2 @min-[160px]:@max-[240px]:row-start-1 @max-[160px]:row-start-2">{timestamp}</span>
           )}
         </div>
         {hasMetaRow && (
@@ -114,7 +117,8 @@ export default function NoteHeader({
         confused with the interaction row: down there it was a sixth
         action competing with reply and zap for the same thumb.
       */}
-      {!quoted && <NoteMenu note={note} isMine={isMine} />}
+      {!quoted && <SavePostButton note={note} />}
+      {!quoted && <NoteMenu note={note} isMine={isMine} onDeleted={() => onDeleted?.(note.id)} />}
     </header>
   );
 }

@@ -42,6 +42,8 @@ export interface ApplyResult<S> {
 export interface RealtimeRules<M = unknown, E = unknown> {
   initialMatch(seed: number, seats: readonly string[]): M;
   applyMatchEvent(match: M, event: E): M;
+  /** When a proof only annotates the board, replay can defer it until the log is folded. */
+  verifyProgress?(match: M, event: E): M;
 }
 
 export interface GameDefinition<S = unknown, A = unknown> {
@@ -60,7 +62,7 @@ export interface GameDefinition<S = unknown, A = unknown> {
   /** Required when `realtime` is set: the reducer for `session.match`. */
   match?: RealtimeRules;
 
-  initialState(participants: string[], opts?: unknown): S;
+  initialState(participants: string[], opts?: unknown, startId?: string): S;
   firstTurn(participants: string[]): string;
 
   validateAction(state: S, action: A, actorSeat: string, participants: string[]): { ok: boolean; error?: string };

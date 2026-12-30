@@ -12,6 +12,7 @@ import { useFaviconBadge } from '@/hooks/notifications/useFaviconBadge';
 import { armNotificationPermissionPrompt } from '@/services/notifications/permission-prompt';
 import { startLocalCursorSync } from '@/services/read-state/local-cursors';
 import { ensureReadStateAccount } from '@/services/read-state/account-stores';
+import { watchSavedPosts } from '@/store/social/saved-posts';
 import { startGroupsRelaySync } from '@/services/read-state/relay-sync';
 import { startAccountDmSync } from '@/services/read-state/account-dm-sync';
 
@@ -29,7 +30,9 @@ export function useReadStateRuntime(): void {
   useEffect(() => {
     if (!myPubkey) return;
     ensureReadStateAccount(myPubkey);
-    return startLocalCursorSync(myPubkey);
+    const stopCursors = startLocalCursorSync(myPubkey);
+    const stopBookmarks = watchSavedPosts(myPubkey);
+    return () => { stopCursors(); stopBookmarks(); };
   }, [myPubkey]);
 
   useEffect(() => {

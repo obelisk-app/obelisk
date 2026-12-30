@@ -4,6 +4,8 @@ export type DmLockStatus = 'locked' | 'unlocking' | 'unlocked' | 'failed';
 
 export interface DmLockState {
   readonly status: DmLockStatus;
+  /** The inbox restored local history. Relay envelopes can still be locked. */
+  readonly historyReady?: boolean;
   /** Held messages still being opened after the local storage key was unlocked. */
   readonly pendingDecryptions?: number;
   /** Failed message decryptions retained for an explicit retry. */

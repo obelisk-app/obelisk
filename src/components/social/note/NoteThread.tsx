@@ -9,6 +9,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import type { Event as NostrEvent } from 'nostr-tools';
 import { useNoteThread } from '@/hooks/social/note/useNoteThread';
 import NoteCard from './NoteCard';
 import ArticleReader from '../article/ArticleReader';
@@ -17,21 +18,23 @@ import { KIND_LONG_FORM } from '@/constants/nostr/nip-kinds';
 import NoteComposer from '../composer/NoteComposer';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import EmptyState from '@/components/ui/feedback/EmptyState';
-import Text from '@/components/ui/layout/Text';
+import ThreadReplies from './ThreadReplies';
 import Skeleton from '@/components/ui/animations/Skeleton';
 
 export default function NoteThread({
   noteId,
+  initialNote,
   onOpenProfile,
   onOpenNote,
 }: {
   noteId: string;
+  initialNote?: NostrEvent;
   onOpenProfile?: (pubkey: string) => void;
   onOpenNote?: (id: string) => void;
 }) {
   const t = useTranslations();
   const myPubkey = useMyPubkey();
-  const { root, ancestors, replies, loading, retry, addReply } = useNoteThread(noteId);
+  const { key, root, ancestors, loading, retry, composer, focusReply, conversation } = useNoteThread(noteId, initialNote);
 
   if (loading) {
     return (
@@ -57,7 +60,7 @@ export default function NoteThread({
       already scrolls, so this capped the conversation at 70% of the
       viewport inside a container that had the whole thing.
     */
-    <div data-testid="note-thread">
+    <div key={key} data-testid="note-thread">
       {ancestors.length > 0 && (
         <div className="divide-y divide-lc-border border-b border-lc-border opacity-80">
           {ancestors.map((note, index) => (
@@ -68,8 +71,8 @@ export default function NoteThread({
 
       <div className="border-b border-lc-border bg-lc-dark/40" data-testid="thread-focus">
         {root.kind === KIND_LONG_FORM
-          ? <ArticleReader note={root} onOpenProfile={onOpenProfile} />
-          : <NoteCard note={root} visibleParentId={ancestors.at(-1)?.id} onOpenProfile={onOpenProfile} onOpenReference={onOpenNote} />}
+          ? <ArticleReader note={root} onOpenProfile={onOpenProfile} onReply={focusReply} />
+          : <NoteCard note={root} variant="focus" visibleParentId={ancestors.at(-1)?.id} onOpenProfile={onOpenProfile} onOpenReference={onOpenNote} onReply={focusReply} />}
       </div>
 
       {/*
@@ -80,23 +83,15 @@ export default function NoteThread({
         conversation, not the keyboard.
       */}
       {myPubkey && (
-        <div className="border-b border-lc-border p-3" data-testid="thread-reply-composer">
+        <div ref={composer} className="border-b border-lc-border p-3" data-testid="thread-reply-composer">
           <NoteComposer
             mode={{ kind: 'reply', parent: root }}
-            onPublished={addReply}
+            onPublished={conversation.addReply}
           />
         </div>
       )}
 
-      {replies.length > 0 ? (
-        <div className="divide-y divide-lc-border">
-          {replies.map((note) => (
-            <NoteCard key={note.id} note={note} visibleParentId={root.id} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
-          ))}
-        </div>
-      ) : (
-        <Text as="p" variant="caption" className="p-6 text-center">{t('social.noReplies')}</Text>
-      )}
+      <ThreadReplies vm={conversation} onOpenProfile={onOpenProfile} onOpenNote={onOpenNote} />
     </div>
   );
 }

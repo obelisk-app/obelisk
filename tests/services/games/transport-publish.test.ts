@@ -7,7 +7,7 @@ const ready = vi.hoisted(() => ({ impl: true }));
 vi.mock('@/services/nostr-bridge/facade/client', () => ({
   getBridge: vi.fn(async () => {
     if (!ready.impl) throw new Error('nostr bridge not initialized');
-    return { publishEvent, dropRelayConnection, getPublicKey: () => null };
+    return { publishEvent, dropRelayConnection, getPublicKey: () => null, currentRelayUrl: { get: () => 'wss://relay.test' } };
   }),
 }));
 

@@ -4,14 +4,14 @@ vi.mock('@/hooks/session/useSession', async () => {
     useMyPubkey: () => ME,
   });
 });
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Event as NostrEvent } from 'nostr-tools';
+import type { Event as NostrEvent, Filter } from 'nostr-tools';
 import { LocaleProvider } from '@tests/support/intl';
 
 /**
  * NoteThread is a state machine fed by two async chains per note: the note
- * and its parents (sequential, bounded) and its replies (one query). These
+ * and its parents (sequential, bounded) and its pages of replies. These
  * tests drive both chains by hand so the order of arrival is the test's
  * choice, which is what the component has to be right about.
  */
@@ -55,20 +55,21 @@ const sdk = vi.hoisted(() => {
     noteRequests,
     note: (id: string) => slot(notes, id),
     thread: (id: string) => slot(threads, id),
+    retry: (id: string) => threads.delete(id),
     reset() { notes.clear(); threads.clear(); noteRequests.length = 0; },
   };
 });
-
-vi.mock('@nostr-wot/data', async orig => ({
-  ...await orig<object>(),
-  fetchThread: (id: string) => sdk.thread(id).promise,
-}));
 
 // These deferred fixtures use fixed ids for cyclic-parent cases. Signature
 // verification with signed events is covered at the shared reader boundary.
 vi.mock('nostr-tools/pure', async orig => ({ ...await orig<object>(), verifyEvent: () => true }));
 vi.mock('@/services/social/pool', () => ({
-  querySocial: async ([filter]: { ids: string[] }[]) => {
+  querySocial: async ([filter]: Filter[]) => {
+    if (filter['#e']) {
+      const rows = await sdk.thread(filter['#e'][0]).promise;
+      return rows.map(row => ({ ...row, created_at: row.createdAt, sig: 'fixture', kind: 1 }));
+    }
+    if (!filter.ids) return [];
     const [id] = filter.ids;
     sdk.noteRequests.push(id);
     const note = await sdk.note(id).promise;
@@ -80,12 +81,6 @@ vi.mock('@/services/nostr-bridge', async () => {
   const { bridgeMock } = await import('@tests/support/mocks/nostr-bridge');
   return bridgeMock({  });
 });
-
-// NIP-10 marker form only; the real parser's leniency is its own test.
-vi.mock('@/services/social/feed', () => ({
-  parentIdOf: (note: { tags: string[][] }) =>
-    note.tags.find((tag) => tag[0] === 'e' && tag[3] === 'reply')?.[1] ?? null,
-}));
 
 vi.mock('@/components/social/note/NoteCard', () => ({
   default: ({ note }: { note: NostrEvent }) => (
@@ -99,7 +94,7 @@ vi.mock('@/components/social/composer/NoteComposer', () => ({
       type="button"
       data-testid="composer-publish"
       onClick={() => onPublished?.({
-        id: PUBLISHED, pubkey: ME, content: 'mine', created_at: 9, tags: [], kind: 1, sig: '',
+        id: PUBLISHED, pubkey: ME, content: 'mine', created_at: 9, tags: [['e', ROOT, '', 'root']], kind: 1, sig: 'fixture',
       })}
     >
       publish
@@ -153,14 +148,15 @@ describe('NoteThread', () => {
     expect(screen.getByTestId('thread-focus').textContent).toBe('root');
     // Parents are fetched one at a time, each after the one below it.
     expect(sdk.noteRequests).toEqual([ROOT, PARENT]);
-    expect(screen.getByText('No replies yet.')).toBeTruthy();
+    expect(screen.getByTestId('replies-loading')).toBeTruthy();
+    expect(screen.queryByText('No replies yet.')).toBeNull();
 
     await resolveNote(PARENT, entry(PARENT, 'parent', GRAND));
     await resolveNote(GRAND, entry(GRAND, 'grand'));
     await settle();
     expect(renderedIds()).toEqual([GRAND, PARENT, ROOT]);
 
-    await resolveThread(ROOT, [entry(ROOT, 'root'), entry(REPLY_1, 'first reply')]);
+    await resolveThread(ROOT, [entry(ROOT, 'root'), entry(REPLY_1, 'first reply', ROOT)]);
     expect(renderedIds()).toEqual([GRAND, PARENT, ROOT, REPLY_1]);
     expect(screen.queryByText('No replies yet.')).toBeNull();
   });
@@ -180,13 +176,36 @@ describe('NoteThread', () => {
     expect(screen.getByTestId('thread-error')).toBeTruthy();
   });
 
-  it('treats a failed reply query as no replies, not as a missing note', async () => {
+  it('keeps the root and offers retry until an empty page is confirmed', async () => {
     renderThread(ROOT);
     await resolveNote(ROOT, entry(ROOT, 'root'));
     await act(async () => { sdk.thread(ROOT).reject(new Error('timeout')); });
     expect(screen.getByTestId('thread-focus')).toBeTruthy();
+    expect(screen.queryByText('No replies yet.')).toBeNull();
+    expect(screen.getByText(/Replies may be missing/)).toBeTruthy();
+    sdk.retry(ROOT);
+    fireEvent.click(screen.getByTestId('replies-retry'));
+    await resolveThread(ROOT, []);
     expect(screen.getByText('No replies yet.')).toBeTruthy();
     expect(screen.queryByTestId('thread-error')).toBeNull();
+  });
+
+  it('keeps replies under their immediate parent across sort changes and collapses', async () => {
+    renderThread(ROOT);
+    await resolveNote(ROOT, entry(ROOT, 'root'));
+    await resolveThread(ROOT, [
+      { ...entry(OTHER, 'child'), tags: [['e', ROOT, '', 'root'], ['e', REPLY_1, '', 'reply']] },
+      { ...entry(REPLY_2, 'newest', ROOT), createdAt: 3 }, entry(REPLY_1, 'first', ROOT),
+      { ...entry(PARENT, 'mention'), tags: [['e', ROOT, '', 'mention']] },
+    ]);
+    expect(renderedIds()).toEqual([ROOT, REPLY_2, REPLY_1]);
+    fireEvent.click(screen.getByTestId('thread-branch'));
+    expect(renderedIds()).toEqual([ROOT, REPLY_2, REPLY_1, OTHER]);
+    fireEvent.click(screen.getByTestId('thread-oldest'));
+    expect(renderedIds()).toEqual([ROOT, REPLY_1, OTHER, REPLY_2]);
+    expect(screen.getByTestId('thread-branch')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('thread-branch'));
+    expect(renderedIds()).toEqual([ROOT, REPLY_1, REPLY_2]);
   });
 
   it('stops walking parents when the chain loops back on itself', async () => {
@@ -217,22 +236,22 @@ describe('NoteThread', () => {
     expect(renderedIds()).toEqual([]);
 
     await resolveNote(OTHER, entry(OTHER, 'other'));
-    await resolveThread(OTHER, [entry(REPLY_2, 'reply to other')]);
+    await resolveThread(OTHER, [entry(REPLY_2, 'reply to other', OTHER)]);
     expect(renderedIds()).toEqual([OTHER, REPLY_2]);
 
     // The old note's replies arrive now. They belong to a thread no longer shown.
-    await resolveThread(ROOT, [entry(REPLY_1, 'reply to root')]);
+    await resolveThread(ROOT, [entry(REPLY_1, 'reply to root', ROOT)]);
     expect(renderedIds()).toEqual([OTHER, REPLY_2]);
     expect(screen.queryByTestId('thread-loading')).toBeNull();
   });
 
-  it('appends a reply published from the inline composer', async () => {
+  it('shows the newest reply published from the inline composer first', async () => {
     renderThread(ROOT);
     await resolveNote(ROOT, entry(ROOT, 'root'));
-    await resolveThread(ROOT, [entry(REPLY_1, 'first')]);
+    await resolveThread(ROOT, [entry(REPLY_1, 'first', ROOT)]);
     expect(renderedIds()).toEqual([ROOT, REPLY_1]);
 
     await act(async () => { screen.getByTestId('composer-publish').click(); });
-    expect(renderedIds()).toEqual([ROOT, REPLY_1, PUBLISHED]);
+    expect(renderedIds()).toEqual([ROOT, PUBLISHED, REPLY_1]);
   });
 });

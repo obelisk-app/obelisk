@@ -1,35 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
-import { fetchThread } from '@nostr-wot/data';
 import { useBrowserOnline } from '@/hooks/common/useBrowserOnline';
-import { useModerationStore } from '@/store/moderation';
-import { parentIdOf } from '@/services/social/feed';
-import { isPublicOriginal, loadNotePreview, watchNotePreview } from '@/services/social/note-preview';
-import { toEvent } from '@/utils/social/note-event';
+import { useHiddenAuthors } from '@/hooks/social/profile/useHiddenAuthors';
+import { isPublicOriginal, loadNotePreview, validNoteTarget, watchNotePreview } from '@/services/social/note-preview';
+import { threadTarget } from '@/utils/social/thread-replies';
 import { useNotePreview } from './useNotePreview';
 import { useNoteScope } from './useNoteScope';
+import { useThreadReplies } from './useThreadReplies';
 
 const MAX_ANCESTORS = 8;
-type Context = { key: string; ancestors: NostrEvent[]; replies: NostrEvent[] };
-const fresh = (key: string): Context => ({ key, ancestors: [], replies: [] });
 
 /** Keep the root visible independently of both optional context queries. */
-export function useNoteThread(noteId: string) {
+export function useNoteThread(noteId: string, initialNote?: NostrEvent) {
   const scope = useNoteScope();
   const online = useBrowserOnline();
-  const { note: root, loading, retry } = useNotePreview(noteId, undefined, true);
-  const key = `${scope.key}:${noteId}`;
-  const [thread, setThread] = useState(() => fresh(key));
-  const { ancestors, replies } = thread.key === key ? thread : fresh(key);
-  const muted = useModerationStore(s => s.mutedPubkeys);
-  const blocked = useModerationStore(s => s.blockedPubkeys);
-  const visible = useCallback((note: NostrEvent) => !muted.includes(note.pubkey) && !blocked.includes(note.pubkey)
-    && !note.tags.some(tag => tag[0] === 'h'), [muted, blocked]);
-  const update = useCallback((apply: (current: Context) => Context) => {
-    setThread(previous => apply(previous.key === key ? previous : fresh(key)));
-  }, [key]);
+  const initial = initialNote?.id === noteId ? initialNote : null;
+  const { note, loading, retry } = useNotePreview(initial ? undefined : noteId, undefined, true);
+  const hiddenAuthors = useHiddenAuthors();
+  const hidden = useMemo(() => new Set(hiddenAuthors), [hiddenAuthors]);
+  const candidate = initial ?? note;
+  const root = candidate && !hidden.has(candidate.pubkey) && isPublicOriginal(candidate) ? candidate : null;
+  const key = `${scope.key}:${root?.id ?? noteId}`;
+  const [thread, setThread] = useState<{ key: string; ancestors: NostrEvent[] }>({ key, ancestors: [] });
+  const ancestors = thread.key === key ? thread.ancestors.filter(parent => !hidden.has(parent.pubkey)) : [];
+  const conversation = useThreadReplies(root, scope, online, hidden);
+  const composer = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!root) return;
@@ -38,34 +35,24 @@ export function useNoteThread(noteId: string) {
     const walk = async () => {
       const chain: NostrEvent[] = [];
       const seen = new Set([root.id]);
-      let cursor = parentIdOf(root);
-      while (cursor && chain.length < MAX_ANCESTORS && !seen.has(cursor)) {
+      let cursor = threadTarget(root);
+      while (cursor && validNoteTarget(cursor) && chain.length < MAX_ANCESTORS && !seen.has(cursor)) {
         seen.add(cursor);
         release = watchNotePreview(cursor, scope, () => {});
         const parent = await loadNotePreview(cursor, scope);
         release(); release = undefined;
-        if (cancelled || !parent || !isPublicOriginal(parent) || !visible(parent)) break;
+        if (cancelled || !parent || !isPublicOriginal(parent) || hidden.has(parent.pubkey)) break;
+        if (parent.id !== cursor && seen.has(parent.id)) break;
+        seen.add(parent.id);
         chain.unshift(parent);
-        const next = chain.slice();
-        update(current => ({ ...current, ancestors: next }));
-        cursor = parentIdOf(parent);
+        setThread({ key, ancestors: chain.slice() });
+        cursor = threadTarget(parent);
       }
     };
     void walk().catch(() => { /* A missing ancestor leaves the rest readable. */ });
     return () => { cancelled = true; release?.(); };
-  }, [root, scope, update, online, visible]);
+  }, [root, scope, key, online, hidden]);
 
-  useEffect(() => {
-    if (!online || !root || !scope.relays.length) return;
-    let cancelled = false;
-    void fetchThread(root.id, { relays: [...scope.relays] }).then(entries => {
-      if (cancelled) return;
-      const remote = entries.map(toEvent).filter(reply => reply.id !== root.id);
-      update(current => ({ ...current, replies: [...new Map([...remote, ...current.replies].map(n => [n.id, n])).values()] }));
-    }).catch(() => { /* A timeout on replies says nothing about the root. */ });
-    return () => { cancelled = true; };
-  }, [root, online, scope, update]);
-
-  const addReply = (event: NostrEvent) => update(current => ({ ...current, replies: [...current.replies, event] }));
-  return { root, ancestors: ancestors.filter(visible), replies: replies.filter(visible), loading, retry, addReply };
+  const focusReply = () => composer.current?.querySelector('textarea')?.focus();
+  return { key, root, ancestors, loading, retry, composer, focusReply, conversation };
 }

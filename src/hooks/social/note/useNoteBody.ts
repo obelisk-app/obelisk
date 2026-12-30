@@ -11,13 +11,13 @@ import { tagValue } from '@/utils/social/note-tags';
  * message's room, a highlight's source, a NIP-94 file's url and type, and
  * whether a long note is clamped behind "Show more".
  */
-export function useNoteBody({ note, mode }: { note: NostrEvent; mode: ReturnType<typeof renderModeFor> }) {
+export function useNoteBody({ note, mode, focused }: { note: NostrEvent; mode: ReturnType<typeof renderModeFor>; focused?: boolean }) {
   const activeRelay = useCurrentRelayUrl();
   const [expanded, setExpanded] = useState(false);
   // A long note shouldn't push the next ten posts off the screen. The
   // threshold is on raw length rather than measured height so the decision is
   // stable across reflows and doesn't need a layout pass.
-  const isLong = note.content.length > LONG_NOTE_CHARS;
+  const isLong = !focused && note.content.length > LONG_NOTE_CHARS;
 
   return {
     groupHref: mode === 'group' ? groupNoteUrl(note, activeRelay) : null,

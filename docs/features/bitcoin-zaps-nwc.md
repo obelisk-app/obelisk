@@ -1,8 +1,8 @@
 # Bitcoin zaps and invoices
 
-Obelisk pays Lightning from chat in two places: a **zap** on a message or a
-person, and the **Pay** button on a BOLT11 invoice someone posted in a
-channel. Both pay through the same wallet path, and there is no other.
+Obelisk Web supports **zaps** on channel messages, people and [public posts](#public-posts).
+The **Pay** button handles BOLT11 invoices posted in a channel. These actions
+share the same wallet path.
 
 ## Zap presets and commands
 
@@ -186,7 +186,8 @@ close or reload: the same rule as an nsec login.
 2. The dialog closes on a session or server change. `sendZap` refreshes the
    profile and requires the same Lightning address shown at confirmation. It
    connects the wallet and requests a NIP-57 invoice (`requestZapInvoice`)
-   naming only the active relay. The callback must use HTTPS without credentials.
+   naming only the active relay for a channel zap. Public posts have their
+   own destination check below. The callback must use HTTPS without credentials.
    Before paying, Obelisk checks the invoice format, checksum, payment hash
    length and exact confirmed millisats. The kind 7 ⚡ marker stays on the
    original relay. A session or server change skips it, even if the person
@@ -206,6 +207,28 @@ The LNURL callback carries the signed zap request as JSON in the `nostr` query p
 
 Receipts (kind 9735) are checked with the SDK's `validateZapReceipt` in
 `useMessageZaps`.
+
+### Public posts
+
+The bolt on a post, article or comment opens the same amount and Lightning
+address review as a channel zap. A guest must sign in and tap again. Review
+lists the feed relays and explains that the sender, amount, comment and target
+may be public. Opening or dismissing this form requests no invoice or signature.
+
+`ZapRecipient` separates a channel target from a public post. The public path
+requires the open review, its account and session, the exact signed revision
+and author, an eligible public event and the same selected feed destinations.
+`verifiedActionTarget` can recover a missing signature from the reader's feed
+relays. `watchPostZap` checks for changed relays, expiration, moderation and
+review replacement through the last step before payment. Closing the review
+cannot cancel a request already handed to the wallet.
+
+The signed NIP-57 request identifies the exact event with `e`. Only the
+reviewed feed relays are supplied for the recipient service's receipt. No
+channel marker, `h` tag, group relay hint or author outbox is added. The
+existing wallet and uncertain-payment locks apply across cards. A social
+counter alone cannot establish settlement. `post-zap.test.ts` exercises the
+installed SDK with synthetic keys, mocked HTTP, a fake bridge and a fake wallet.
 
 ## Invoices in chat
 

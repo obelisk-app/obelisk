@@ -53,10 +53,34 @@ describe('engagement per note and reader', () => {
     await ensureCounts([id, parent], context);
     expect(querySocial).toHaveBeenCalledWith(expect.any(Array), { relays: context.relays });
     expect(getCounts(id, scope)).toMatchObject({ reactionCount: 2, includesLike: true, repostCount: 1, replyCount: 1, zapTotalSats: 3 });
-    expect(getCounts(parent, scope)).toMatchObject({ reactionCount: 0, replyCount: 1 });
+    expect(getCounts(parent, scope)).toMatchObject({ reactionCount: 0, replyCount: 0 });
     const publish = vi.fn();
     await likeNote(id, scope, publish);
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('attributes replies to one parent and ignores mentions, expired notes and ambiguous comments', async () => {
+    const root = 'c'.repeat(64);
+    vi.mocked(querySocial).mockResolvedValueOnce([
+      { ...event(1, 1), tags: [['e', root, '', 'root'], ['e', id, '', 'reply']] },
+      { ...event(1, 2), tags: [['e', id, '', 'mention']] },
+      { ...event(1111, 3), tags: [['E', root], ['e', id, '', account]] },
+      { ...event(1111, 4), tags: [['a', 'other'], ['e', id]] },
+      { ...event(1111, 5), tags: [['e', id], ['expiration', '1']] },
+    ]);
+    await ensureCounts([id, root], context);
+    expect(getCounts(id, scope).replyCount).toBe(2);
+    expect(getCounts(root, scope).replyCount).toBe(0);
+  });
+
+  it('requests and counts ordinary and generic reposts together, excluding group messages', async () => {
+    vi.mocked(querySocial).mockResolvedValueOnce([
+      event(6, 1), { ...event(16, 2), tags: [['e', id], ['k', '30023']] },
+      { ...event(16, 3), tags: [['e', id], ['h', 'room']] },
+    ]);
+    await ensureCounts([id], context);
+    expect(querySocial).toHaveBeenLastCalledWith(expect.arrayContaining([{ kinds: [6, 16], '#e': [id] }]), { relays: context.relays });
+    expect(getCounts(id, scope).repostCount).toBe(2);
   });
 
   it('isolates hearts by account, session and approved relays', async () => {

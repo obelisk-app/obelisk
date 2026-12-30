@@ -1,5 +1,6 @@
 import type { Event as NostrEvent } from 'nostr-tools';
 import { publishDelete } from '@/services/social/publish';
+import { updateSavedPost } from '@/store/social/saved-posts';
 import { useToastStore } from '@/store/feedback/toast';
 import type { Translate } from '@/i18n/keys';
 
@@ -12,6 +13,7 @@ export async function deleteNoteWithToast(note: NostrEvent, t: Translate, onDele
   const toast = (title: string) => useToastStore.getState().pushToast({ title, body: '' });
   try {
     await publishDelete(note);
+    updateSavedPost(note.pubkey, note.id);
     toast(t('social.deleteRequested'));
     onDeleted?.();
   } catch {

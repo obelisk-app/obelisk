@@ -1,9 +1,29 @@
 {
+  "voice": {
+    "title": "Table voice chat",
+    "players": "Only active players can join. Your microphone starts muted. Hang up at any time and keep playing.",
+    "privacy": "This call connects players directly. Other players may see your IP address. The relay receives your presence and signed connection signals. Leaving the table or moving the app to the background ends the call.",
+    "join": "Join muted",
+    "joining": "Joining…",
+    "waiting": "Waiting for players",
+    "connected": "{count} in call",
+    "talk": "Turn on microphone",
+    "mute": "Mute microphone",
+    "leave": "Hang up and keep playing",
+    "play": "Play audio",
+    "denied": "Check your microphone permission and try again.",
+    "failed": "Could not connect the call. Try again.",
+    "signer": "Allow voice presence and signaling in your signer.",
+    "network": "Check your relay connection to use voice chat.",
+    "limit": "Voice chat supports up to four active players per table.",
+    "otherCall": "End the other call before joining."
+  },
   "youPlayAs": "You play as",
   "inProgress": "In progress",
   "draw": "Finished · draw",
   "cancelled": "Cancelled",
   "loadingTable": "Loading the table from the relay…",
+  "tableUnavailable": "The relay couldn’t confirm the game history.",
   "join": "Join",
   "cancelTable": "Cancel table",
   "resign": "Resign",
@@ -40,6 +60,7 @@
   "combo": "Combo",
   "next": "Next",
   "toppedOut": "TOPPED OUT",
+  "boardUnavailable": "Your board is unavailable here. Continue on the original device or watch this match.",
   "vestaBoard": "Vesta board",
   "vesta": {
     "roll": "🎲 Roll",
@@ -59,10 +80,35 @@
     "trade": "Trade",
     "with": "With"
   },
+  "menu": {
+    "title": "Game settings", "music": "Music", "sound": "Game sound", "keys": "Keyboard controls",
+    "back": "Back to the game", "practice": "Local practice", "endPractice": "End practice", "self": "You", "flip": "180°"
+  },
   "you": "(you)",
   "host": "host",
   "relayRejected": "Relay rejected that",
+  "guide": {
+    "title": "How to play",
+    "chain-reaction": "Place an orb in an empty cell or one you own. Corners burst at 2, edges at 3 and the center at 4. Bursts capture neighbors. Take every remaining orb to win.",
+    "vesta": "Start with a settlement and a road on the highlighted spots. Roll for resources, trade and expand. The first to reach 10 victory points wins.",
+    "stacker": "Fill rows to clear them. Hold a piece for later or rotate it to fill gaps. Clear several rows at once to send garbage. Keep your stack below the top.",
+    "truco": "First to 15, no flor. Win two tricks. Ties favor the first trick won, then mano. Envido compares the best two cards of one suit plus 20; faces are worth zero. High to low: 1 sword, 1 club, 7 sword, 7 coin, 3, 2, other aces, 12, 11, 10, other sevens, 6, 5, 4.",
+    "pool": "Aim by touching the felt. Adjust power and shoot. Your first legal pot sets solids or stripes. Hit your group first, then pocket a ball or touch a rail. A foul gives ball in hand. Sink the 8 on a separate legal shot after clearing your group. An early 8 loses.",
+    "zoom": "Enlarge board", "fit": "Fit board", "confirm": "Confirm resignation", "danger": "One orb from bursting",
+    "credit": "Truco reference: Mariano Gappa", "notice": "Casual play. Cards are hidden on screen, but the channel log can reconstruct the deal."
+  },
+  "truco": {
+    "hand": "Hand {n} · {stake} at stake", "lead": "Mano", "play": "Play {card}", "show": "Show hand to {name}",
+    "espada": "Swords", "basto": "Clubs", "oro": "Coins", "copa": "Cups", "accept": "Quiero", "refuse": "No quiero", "fold": "Fold",
+    "envido": "Envido", "real": "Real envido", "falta": "Falta envido", "raise": "Truco", "again": "Retruco", "four": "Vale cuatro", "tie": "Tie",
+    "won": "{name} +{points}", "answer": "{bid} · {points} points", "hide": "Hide hand"
+  },
+  "pool": {
+    "aim": "Aim", "place": "Place cue ball", "invalid": "Choose an open spot on the felt.", "power": "Power", "shoot": "Shoot", "open": "Open table", "solids": "Solids", "stripes": "Stripes", "eight": "8 ball", "scratch": "Cue ball pocketed", "miss": "No contact", "wrong": "Wrong first ball", "rail": "No rail after contact", "foul": "{reason} · Ball in hand", "potted": "Pocketed: {balls}", "tip": "Touch the felt to aim or use the angle control."
+  },
   "meta": {
+    "truco": "Read your rival, call envido and raise to vale cuatro. First to 15.",
+    "pool": "Play eight-ball. Line up the shot, set the power and clear your group.",
     "chainReaction": "Place orbs, set off chain reactions and take the board.",
     "vesta": "Expanding Settlements Through Accord: build, trade, and take the board.",
     "stacker": "Falling blocks, shared piece order, and every line you clear buries somebody else."
@@ -80,6 +126,9 @@
     "large": "Large ({cols}×{rows})"
   },
   "newGame": {
+    "mode": "Game mode", "channel": "Channel table", "practice": "Practice",
+    "privateNotice": "No turn clock. Nothing is posted or signed. You can resume this game until you close the picker or start another practice.",
+    "resumePractice": "Resume: {game}", "confirmEnd": "End and discard",
     "noClock": "No clock",
     "everyoneHere": "{summary}. Everyone plays here; the card in the channel lets others watch.",
     "hostSeated": "{summary}. You are seated as the host; everyone else joins from the chat card.",
@@ -87,10 +136,10 @@
     "startPlaying": "Start playing",
     "createTable": "Create table",
     "justMe": "Just me",
-    "onThisMachine": "{count} on this machine",
+    "onThisMachine": "{count} on this device",
     "waitsInChannel": "The table waits in the channel until you start it.",
     "startsSolo": "Starts straight away, on your own. Everyone else needs their own device: every board runs at the same time.",
-    "startsHotSeat": "Starts straight away with {count} players taking turns at this keyboard.",
+    "startsHotSeat": "{count} players take turns on this device. The game starts immediately.",
     "resuming": "Resuming {name}: {count, plural, one {# player} other {# players}}. The table needs exactly that many seats.",
     "notVestaSave": "That file is not a Vesta save.",
     "readFailed": "Could not read that file.",
@@ -100,10 +149,10 @@
   "startTable": {
     "realtimeHelp": "Every player needs their own device: {game} runs all the boards at once, so one seat per account.",
     "resumeHelp": "Resuming a saved {game} game with {count, plural, one {# player} other {# players}}. Assign each one to an account: several seats on the same account are played at that person's keyboard.",
-    "assignHelp": "Assign each seat to an account. Give one account several seats and those players share that machine; one seat each means everyone plays from their own client.",
+    "assignHelp": "Choose the account for each seat. Players sharing an account take turns on one device. Seat names appear in the channel.",
     "seatName": "Seat {n} name",
     "ownDevice": "own device",
-    "onMachine": "on {name}'s machine",
+    "onMachine": "on {name}'s device",
     "remote": "remote",
     "takesOver": "Takes over “{name}” from the save",
     "addSeat": "+ add a seat",
@@ -121,7 +170,7 @@
   },
   "header": {
     "waiting": "Waiting for players · {joined}/{max}",
-    "standing": "{count} still standing",
+    "standing": "{count, plural, one {# player left} other {# players left}}",
     "yourTurn": "Your turn",
     "seatTurn": "{name}'s turn",
     "draw": "Draw",
@@ -197,6 +246,9 @@
     "nothing": "nothing",
     "wins": "{name} wins",
     "setupSettlement": "Setup: {name} places a settlement",
+    "yourSettlement": "Tap a highlighted point to build a settlement.",
+    "yourRoad": "Choose a road next to your settlement.",
+    "yourRoll": "Roll the dice.",
     "setupRoad": "Setup: {name} places a road",
     "toRoll": "{name} to roll",
     "bank": "Bank",

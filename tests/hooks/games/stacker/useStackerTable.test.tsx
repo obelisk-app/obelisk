@@ -77,12 +77,13 @@ describe('useStackerTable', () => {
     expect(props.onAttack).not.toHaveBeenCalled();
   });
 
-  it('dims and veils a spectator, who publishes nothing', () => {
+  it('distinguishes a spectator from an eliminated player and publishes nothing', () => {
     const session = match();
     const props = input(session, { mySeats: [] });
     const { result } = renderHook(() => useStackerTable(props));
     expect(result.current.dimmed).toBe(true);
-    expect(result.current.showDead).toBe(true);
+    expect(result.current.watching).toBe(true);
+    expect(result.current.showDead).toBe(false);
     expect(result.current.opponents.map((o) => o.seat)).toEqual([A, B]);
     const run = acquireRun(`${session.id}:spectator`, session.match!.seed);
     run.cb.onAttack(1, 1, 1);

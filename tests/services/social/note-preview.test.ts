@@ -3,7 +3,7 @@ import { finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
 import { invalidateRuntimeCaches } from '@/services/local-data/runtime-caches';
 import { NOTE_PREVIEW_CACHE_LIMIT } from '@/constants/social/cache';
 import { flushFeedCacheWrites, writeFeedCache } from '@/services/social/cache';
-import { getCachedNotePreview, loadNotePreview, noteScope, rememberReference, rememberVisibleNote, watchNotePreview } from '@/services/social/note-preview';
+import { getCachedNotePreview, loadNotePreview, noteScope, openedSnapshot, rememberReference, rememberVisibleNote, watchNotePreview } from '@/services/social/note-preview';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@/services/social/pool', () => ({ querySocial: query }));
@@ -95,6 +95,21 @@ it('keeps signed parents found in the feed itself for the next offline visit', a
   expect(JSON.parse(JSON.stringify(restored))).toEqual(JSON.parse(JSON.stringify(note)));
   expect(await loadNotePreview(other.id, scope)).toBeNull();
   expect(query).not.toHaveBeenCalled();
+});
+
+it('reopens recently bookmarked display copies only in their current reader scope', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  for (const row of [note, other]) rememberVisibleNote({ ...row, sig: '' }, scope, true);
+  expect(openedSnapshot(note.id, scope)?.content).toBe(note.content);
+  expect(openedSnapshot(other.id, scope)?.content).toBe(other.content);
+  expect(openedSnapshot(note.id, noteScope('bob', scope.relays, 1))).toBeNull();
+  expect(openedSnapshot(note.id, noteScope('alice', scope.relays, 2))).toBeNull();
+  expect(await loadNotePreview(note.id, scope)).toBeNull();
+  rememberReference(note, scope);
+  expect(openedSnapshot(note.id, scope)).toBeNull();
+  expect(await loadNotePreview(note.id, scope)).toBe(note);
+  clear();
+  expect(openedSnapshot(other.id, scope)).toBeNull();
 });
 
 it('requires signed, nonempty public originals and never accepts a display-only event as an embed', async () => {

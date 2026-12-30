@@ -5,6 +5,8 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
+import { useHistoryDismiss } from '@/hooks/common/useHistoryDismiss';
+import { useReaderStack } from '@/hooks/social/note/useReaderStack';
 import type { ComposerMode } from '@/hooks/social/composer/useNoteDraft';
 import { copyWithToast } from '@/services/common/clipboard';
 import { displayNameFor } from '@/utils/identity/display-name';
@@ -28,8 +30,8 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
 
   const [composer, setComposer] = useState<ComposerMode | null>(null);
   const [expandedMedia, setExpandedMedia] = useState<string | null>(null);
-  const [openNoteId, setOpenNoteId] = useState<string | null>(null);
-  const [openArticle, setOpenArticle] = useState<NostrEvent | null>(null);
+  const reader = useReaderStack(pubkey);
+  const dismissReader = useHistoryDismiss(reader.depth, reader.back);
   // The You tab scrolls its header and all four feeds in the same element.
   // Reattach after returning from an inline thread or article.
   const [scrolled, setScrolled] = useState<HTMLDivElement | null>(null);
@@ -46,7 +48,6 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
   const displayName = displayNameFor(pubkey, meta);
 
   // Stable identity: NoteCard's memo compares handlers by reference.
-  const handleOpenArticle = useCallback((note: NostrEvent) => setOpenArticle(note), []);
   const startReply = useCallback((note: NostrEvent) => setComposer({ kind: 'reply', parent: note }), []);
   const startQuote = useCallback((note: NostrEvent) => setComposer({ kind: 'quote', target: note }), []);
 
@@ -64,14 +65,14 @@ export function useNostrProfile(pubkey: string, initialMeta: Partial<JsUserMetad
     media,
     composer,
     expandedMedia,
-    openNoteId,
-    openArticle,
+    openNoteId: reader.noteId,
+    openArticle: reader.article,
     setExpandedMedia,
-    setOpenNoteId,
+    setOpenNoteId: reader.openThread,
+    pushThread: reader.pushThread,
     closeMedia: () => setExpandedMedia(null),
-    closeNote: () => setOpenNoteId(null),
-    closeArticle: () => setOpenArticle(null),
-    handleOpenArticle,
+    dismissReader,
+    handleOpenArticle: reader.openArticle,
     startReply,
     startQuote,
     composeNote: () => setComposer({ kind: 'note' }),

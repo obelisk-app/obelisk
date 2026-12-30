@@ -30,6 +30,7 @@ export type NoteCardProps = {
   /** The thread already shows this post in full above the reply. */
   visibleParentId?: string;
   onReply?: (note: NostrEvent) => void;
+  onDeleted?: (id: string) => void;
   onQuote?: (note: NostrEvent) => void;
   onZap?: (note: NostrEvent) => void;
   onOpenArticle?: (note: NostrEvent) => void;
@@ -43,6 +44,7 @@ export type NoteCardProps = {
   reposters?: readonly string[];
   /**
    * `full`: a normal row with the whole action set.
+   * `focus`: the opened post, with its full text visible immediately.
    * `quoted`: a bordered box with no actions, for a note embedded inside
    *   another note's body (you act on the outer note, not the quoted one).
    *
@@ -50,7 +52,7 @@ export type NoteCardProps = {
    * box" with "no actions". A repost needs the first and NOT the second: the
    * whole point is to reply to, like or zap the note that was reposted.
    */
-  variant?: 'full' | 'quoted';
+  variant?: 'full' | 'quoted' | 'focus';
   /** Parent already supplies the outer padding (repost attribution wrapper). */
   nested?: boolean;
 };
@@ -70,6 +72,7 @@ export function sameNoteCardProps(prev: NoteCardProps, next: NoteCardProps): boo
     && prev.variant === next.variant
     && prev.nested === next.nested
     && prev.onReply === next.onReply
+    && prev.onDeleted === next.onDeleted
     && prev.onQuote === next.onQuote
     && prev.onZap === next.onZap
     && prev.onOpenNote === next.onOpenNote

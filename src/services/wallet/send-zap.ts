@@ -8,6 +8,8 @@ import type { NipSigner } from '@/types/nostr/nip-signer';
 import { codeOrMessage, errorCodeOf } from '@/utils/errors/codes';
 import { connectWallet, isWalletAvailable } from './wallet';
 import { MARKER_NO_BRIDGE } from '@/constants/wallet/zap';
+import type { ZapRecipient } from '@/types/wallet/zap';
+import { watchPostZap } from './post-zap';
 
 /**
  * Sending a zap from a channel: pay through the user's wallet (`./wallet`, the
@@ -21,7 +23,7 @@ import { MARKER_NO_BRIDGE } from '@/constants/wallet/zap';
  */
 
 /** Why a zap cannot start, in the order the checks run. The UI translates these. */
-export type ZapErrorCode = 'noAddress' | 'addressChanged' | 'noWallet' | 'invalidAmount' | 'noSigner' | 'pending' | 'unconfirmed' | 'self' | 'serverChanged';
+export type ZapErrorCode = 'noAddress' | 'addressChanged' | 'noWallet' | 'invalidAmount' | 'noSigner' | 'pending' | 'unconfirmed' | 'self' | 'serverChanged' | 'postChanged';
 
 export class ZapError extends Error {
   constructor(readonly code: ZapErrorCode) {
@@ -30,11 +32,7 @@ export class ZapError extends Error {
   }
 }
 
-export interface ZapRecipient {
-  recipientPubkey: string;
-  groupId: string;
-  messageId?: string | null;
-}
+export type { ZapRecipient } from '@/types/wallet/zap';
 
 export type ZapSigner = Pick<NipSigner, 'pubkey' | 'signEvent'>;
 
@@ -93,10 +91,12 @@ export async function sendZap(zap: ReadyZap): Promise<ZapResult> {
   const attempt = { current: () => session.isCurrent(), uncertain: false };
   attempts.set(key, attempt);
   let unsubscribe: (() => void) | undefined;
+  let post: ReturnType<typeof watchPostZap> = null;
   try {
     const bridge = getBridgeImpl();
     if (!bridge) throw new ZapError('noSigner');
     const relay = normalizeRelayUrl(zap.currentRelay ?? '');
+    post = watchPostZap(zap.recipient, zap.signer.pubkey);
     // A switch away and back during an external signature also retires the
     // confirmation. Comparing only at the end of the await would miss it.
     let switched = false;
@@ -105,16 +105,26 @@ export async function sendZap(zap: ReadyZap): Promise<ZapResult> {
     });
     const assertCurrent = () => {
       session.assertCurrent();
-      if (!relay || switched || normalizeRelayUrl(bridge.currentRelayUrl.get()) !== relay) {
+      if (post && !post.current()) throw new ZapError('postChanged');
+      if ((!post && !relay) || switched || normalizeRelayUrl(bridge.currentRelayUrl.get()) !== relay) {
         throw new ZapError('serverChanged');
       }
     };
     assertCurrent();
+    if (zap.recipient.post) {
+      const { verifiedActionTarget } = await import('@/services/social/note-preview');
+      assertCurrent();
+      const { note, scope } = zap.recipient.post;
+      if (!await verifiedActionTarget(note, scope)) throw new ZapError('postChanged');
+      assertCurrent();
+    }
     const profile = await bridge.refreshUserMetadata(zap.recipient.recipientPubkey);
     assertCurrent();
     if (!profile?.lud16) throw new ZapError('noAddress');
     if (profile.lud16 !== zap.lud16) throw new ZapError('addressChanged');
-    return await payZap(zap, () => {
+    const relays = post?.relays ?? (zap.currentRelay && isImportableRelayUrl(zap.currentRelay) ? [zap.currentRelay] : []);
+    if (!relays.length) throw new ZapError('serverChanged');
+    return await payZap(zap, relays, () => {
       assertCurrent();
       const current = bridge.userMetadata.get()[zap.recipient.recipientPubkey];
       if (current && current.lud16 !== zap.lud16) throw new ZapError('addressChanged');
@@ -123,12 +133,13 @@ export async function sendZap(zap: ReadyZap): Promise<ZapResult> {
     if (mayHavePaid(error) || (error instanceof ZapError && error.code === 'unconfirmed')) attempt.uncertain = true;
     throw error;
   } finally {
+    post?.stop();
     unsubscribe?.();
     if (!attempt.uncertain && attempts.get(key) === attempt) attempts.delete(key);
   }
 }
 
-async function payZap(zap: ReadyZap, assertCurrent: () => void): Promise<ZapResult> {
+async function payZap(zap: ReadyZap, relays: string[], assertCurrent: () => void): Promise<ZapResult> {
   // One correlation ID per user attempt; never log invoice, event, account or error payloads.
   const attempt = crypto.randomUUID();
   const step = async <T>(stage: string, action: () => Promise<T>): Promise<T> => {
@@ -149,8 +160,6 @@ async function payZap(zap: ReadyZap, assertCurrent: () => void): Promise<ZapResu
   if (!wallet) throw new ZapError('noWallet');
 
   assertCurrent();
-  if (!zap.currentRelay || !isImportableRelayUrl(zap.currentRelay)) throw new ZapError('serverChanged');
-  const relays = [zap.currentRelay];
   const amountMsats = zap.amountSats * 1000;
   const { invoice, zapRequest } = await step('invoice', () => requestZapInvoice({
     getPublicKey: async () => zap.signer.pubkey,
@@ -184,6 +193,9 @@ async function payZap(zap: ReadyZap, assertCurrent: () => void): Promise<ZapResu
       throw error;
     }
   });
+  // Public receipts come from the recipient's LNURL service. Nothing from
+  // this payment (including its invoice) belongs on a community relay.
+  if (zap.recipient.post) return { markerError: null };
   try { assertCurrent(); }
   catch { return { markerError: getBridgeImpl() ? 'not-logged-in' : MARKER_NO_BRIDGE }; }
   return step('channel-marker', () => postZapMarker(zap, { invoice, zapRequest, amountMsats }));
@@ -194,6 +206,7 @@ async function postZapMarker(
   paid: { invoice: string; zapRequest: unknown; amountMsats: number },
 ): Promise<ZapResult> {
   const { recipient } = zap;
+  if (recipient.post) return { markerError: null };
   const tags: string[][] = [
     ...(recipient.messageId ? [['e', recipient.messageId]] : []),
     ['p', recipient.recipientPubkey],

@@ -20,7 +20,7 @@ import { SessionState } from '@/services/nostr-bridge/session/state';
 import { StateStore } from '@/services/nostr-bridge/common/state-store';
 import type { JsDirectMessage } from '@/services/nostr-bridge/common/types';
 
-vi.mock('@/services/common/reset', () => ({ resetAllClientState: vi.fn() }));
+vi.mock('@/services/common/reset', () => ({ resetAllClientState: vi.fn(), resetRelayClients: vi.fn() }));
 
 function targets() {
   const log: string[] = [];

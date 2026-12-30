@@ -1,4 +1,5 @@
 import { StackerRunner, type StackerRunnerOptions, type StackerSoundEvent } from './runner';
+import type { MatchState } from './match';
 
 /**
  * Keeps a Stacker run alive while nobody is looking at it.
@@ -41,6 +42,15 @@ export interface StackerRun {
 export const MAX_SUSPENDED_RUNS = 4;
 
 const runs = new Map<string, StackerRun>();
+
+/** A relay snapshot lacks the current piece, queue, timers and pending garbage.
+ * If this seat already played elsewhere, keep it read-only on this device. */
+export function missingRun(key: string, match: MatchState, seat: string): boolean {
+  if (match.over || !match.alive.includes(seat)) return false;
+  const run = runs.get(key);
+  const frame = run?.seed === match.seed ? run.runner.frame : 0;
+  return (match.progress[seat]?.frame ?? 0) > frame || match.attacks.some(a => a.from === seat && a.nonce > frame);
+}
 
 function noop(): void {}
 

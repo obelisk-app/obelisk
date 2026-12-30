@@ -54,6 +54,12 @@ describe('gameOverView', () => {
     const hot: GameSession = { ...finished(), winner: `${HOST}#1`, seats: [{ id: HOST, by: HOST }, { id: `${HOST}#1`, by: HOST }] };
     expect(gameOverView(hot, HOST).iWon).toBe(true);
   });
+
+  it('does not tell an observer they won because a seat id resembles their key', () => {
+    const hot = { ...finished(), seats: [{ id: HOST, by: HOST }, { id: B, by: HOST }] };
+    expect(gameOverView(hot, B)).toMatchObject({ iWon: false, iLost: false, myScore: null });
+    expect(gameOverView(hot, HOST).iWon).toBe(true);
+  });
 });
 
 describe('resultKeyOf', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { FEED_MAX_NOTES, FEED_PAGE_SIZE } from '@/constants/social/feed';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -13,6 +13,8 @@ import type { FeedSort } from '@/services/social/rank';
 import { subscribeSocial } from '@/services/social/pool';
 import { cacheIdFor, fetchPage, liveTailFilters, sourceKey, type FeedSource } from '@/services/social/feed-source';
 import { useFeedSignals, useRankedFeed } from './useFeedRanking';
+import { readingPage } from '@/services/social/feed-reading';
+import { useFeedReading } from './useFeedReading';
 
 export type { FeedSource } from '@/services/social/feed-source';
 
@@ -50,7 +52,8 @@ function ingest(visit: Visit, events: NostrEvent[]): Visit {
 }
 
 export function useFeed(source: FeedSource, relays: readonly string[], filter: ContentFilter = 'all',
-  sort: FeedSort = 'recent', showHighlights = false, initialNotes?: NostrEvent[], reading = false): FeedState {
+  sort: FeedSort = 'recent', showHighlights = false, initialNotes?: NostrEvent[], reading = false,
+  scroll?: RefObject<HTMLElement | null>): FeedState {
   const account = useMyPubkey();
   const relayKey = JSON.stringify(relays);
   const relayList = useKeyedValue(relays, relayKey);
@@ -62,7 +65,7 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
   const snapshotOnly = !!account && feed.kind === 'following' && empty && !!feed.waitingForContacts;
   const allowed = useMemo(() => feed.kind === 'following' ? new Set(feed.authors) : undefined, [feed]);
   const guard = useCallback((events: readonly NostrEvent[]) => filterForSource(events, feed, allowed, filter), [feed, allowed, filter]);
-  const [visit, setVisit] = useState(() => startVisit(key, mergeNotes([], guard(initialNotes ?? []))));
+  const [visit, setVisit] = useState(() => startVisit(scroll ? '' : key, mergeNotes([], guard(initialNotes ?? []))));
   const [nonce, setNonce] = useState(0);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const page = useRef<AbortController | null>(null);
@@ -81,8 +84,16 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     if (account && feed.kind === 'following' && !feed.waitingForContacts && saved.length && !cached.length) {
       discardFeedCache(relayList, cacheId);
     }
-    setVisit(startVisit(key, mergeNotes(cached, guard(seed ?? []))));
-  }, [key, account, feed, snapshotOnly, guard, relayList, cacheId, seed, filter]);
+    const previous = scroll && !empty ? readingPage(key) : undefined;
+    const next = startVisit(key, mergeNotes(previous ? guard(previous.notes) : cached, guard(seed ?? [])));
+    if (previous) {
+      next.cursor = previous.cursor;
+      next.pending = guard(previous.pending);
+    }
+    setVisit(next);
+  }, [key, account, feed, snapshotOnly, guard, relayList, cacheId, seed, filter, scroll, empty]);
+
+  useFeedReading(scroll, visit.key === key ? key : null, `${sort}:${showHighlights}`, visit);
 
   useLayoutEffect(() => () => { page.current?.abort(); page.current = null; }, [key]);
 
@@ -98,7 +109,7 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
     const accept = (events: NostrEvent[], complete: boolean) => {
       if (signal.aborted) return;
       const incoming = mergeNotes([], guard(events), complete || feed.kind === 'profile' ? FEED_PAGE_SIZE * 3 : FEED_PAGE_SIZE);
-      const buffer = isReading.current;
+      const buffer = isReading.current || (scroll?.current?.scrollTop ?? 0) > 0;
       setVisit(current => {
         if (current.key !== key) return current;
         const top = buffer ? current.notes[0]?.created_at : undefined;
@@ -121,7 +132,7 @@ export function useFeed(source: FeedSource, relays: readonly string[], filter: C
         if (!signal.aborted) setVisit(v => v.key === key ? { ...v, refreshing: false, error: true } : v);
       });
     return () => controller.abort();
-  }, [key, nonce, empty, offline, guard, feed, relayList, filter, account]);
+  }, [key, nonce, empty, offline, guard, feed, relayList, filter, account, scroll]);
 
   useEffect(() => {
     if (empty || offline) return;

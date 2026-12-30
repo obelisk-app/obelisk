@@ -9,6 +9,7 @@ import { ensureNotificationsStoreForAccount, useNotificationsStore } from '@/sto
 import { hydrateLocalCursors } from '@/services/read-state/local-cursors';
 import { ensureReadStateStoreForAccount } from '@/store/read-state';
 import { ensureChannelPrefsStoreForAccount } from '@/store/chat/channel-prefs';
+import { ensureSavedPostsForAccount } from '@/store/social/saved-posts';
 import { isImportableRelayUrl, normalizeConfiguredRelayUrl } from '../relay/relay-list';
 import { DEFAULT_RELAY } from '@/constants/nostr-bridge/relay';
 import { readMigrated } from './session-storage';
@@ -93,6 +94,7 @@ export async function restoreSession(t: LifecycleTargets, deps: RestoreDeps): Pr
     // here too, before the first historical mention arrives.
     ensureNotificationsStoreForAccount(parsed.pubKeyHex);
     ensureChannelPrefsStoreForAccount(parsed.pubKeyHex);
+    ensureSavedPostsForAccount(parsed.pubKeyHex);
     ensureReadStateStoreForAccount(parsed.pubKeyHex);
     await hydrateLocalCursors(parsed.pubKeyHex, () => state.assertSessionOperation(generation));
     state.assertSessionOperation(generation);

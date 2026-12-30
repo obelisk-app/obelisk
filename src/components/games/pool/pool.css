@@ -1,0 +1,111 @@
+.pool-room {
+  display: grid; grid-template: 'players' auto 'felt' minmax(0,1fr) 'controls' auto / minmax(0,1fr);
+  user-select: none;
+  font-variant-numeric: tabular-nums; --rim: clamp(4px, .8vmin, 12px);
+}
+.pool-stage { grid-area: felt; min-height: 0; min-width: 0; display: grid; place-items: center; container-type: size; padding: var(--rim); }
+.pool-stage canvas {
+  width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: clamp(14px, 3.7vmin, 40px);
+  box-shadow: 0 5px 0 #25150e, 0 10px 18px #0008, 0 0 0 1px #ffdf955c;
+}
+@supports (width: 1cqw) {
+  .pool-stage canvas { width: min(100cqw, 186.20689cqh); }
+  .pool-room[data-vertical=true] canvas { width: min(100cqw, 53.7037cqh); }
+}
+.pool-stage canvas[data-enabled=true] { cursor: crosshair; touch-action: none; }
+.pool-players { grid-area: players; display: flex; gap: 1px; align-items: stretch; }
+.pool-player {
+  flex: 1; min-width: 0; padding: 5px clamp(7px, 2vw, 32px); display: flex; gap: 8px; align-items: center;
+  min-height: 42px; border-bottom: 2px solid transparent;
+}
+.pool-player[data-active=true] { border-color: var(--duel-accent); background: linear-gradient(0deg,#adfa5121,transparent); }
+.pool-identity { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; --portrait: 30px; }
+.pool-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; line-height: 1.25; }
+.pool-name > :first-child { font-size: clamp(13px,1.28vw,20px); font-weight: 760; }
+.pool-player[data-active=true] .pool-name > :first-child { color: var(--duel-accent); }
+.pool-name > :last-child { color: #c0d7cf; font-size: clamp(11px,1vw,15px); flex-shrink: 0; }
+.pool-rack { display: flex; gap: clamp(1px,.3vw,5px); }
+.pool-rack span {
+  flex: none; width: clamp(18px,1.9vw,29px); aspect-ratio: 1; border: clamp(3px,.4vw,6px) solid; border-radius: 50%;
+  background: #fffbf1; display: grid; place-items: center; color: #090b12; font-size: clamp(9px,.8vw,13px); line-height: 1; font-weight: 850;
+}
+.pool-rack[data-striped=true] span { border-block-color: #fffdf8 !important; }
+.pool-controls {
+  grid-area: controls; display: grid; grid-template: 'hint hint hint' auto 'aim power fire' auto / 1fr 1fr minmax(110px,16%);
+  align-items: center; column-gap: clamp(8px,1.6vw,24px); border-top: 1px solid #ffffff18;
+  padding: 4px clamp(8px,1.6vw,24px) 8px; margin-top: var(--rim); font-size: clamp(12px,1.15vw,17px);
+}
+.pool-tip,.pool-hint { grid-area: hint; color: #c3d8ce; font-size: clamp(11px,1vw,14px); text-align: center; line-height: 1.3; padding: 3px; }
+.pool-hint { color: var(--duel-gold); }
+.pool-aim,.pool-power { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.pool-aim { grid-area: aim; }
+.pool-aim button { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #ffffff0e; }
+.pool-aim button:active { background: #b4f95344; }
+.pool-aim-value { min-width: 4.5em; text-align: center; }
+.pool-slider { min-width: 0; height: 38px; cursor: pointer; touch-action: none; }
+.pool-power { grid-area: power; }
+.pool-power > span { white-space: nowrap; }
+.pool-power strong { color: var(--duel-accent); display: inline-block; min-width: 3em; }
+.pool-meter { position: relative; flex: 1; height: 44px; display: flex; align-items: center; border-radius: 8px; touch-action: none; }
+.pool-meter::before,.pool-meter span {
+  content:''; position:absolute; width: 100%; height: 20px; border-radius: 4px; background: #ffffff24;
+  mask-image: repeating-linear-gradient(90deg,black 0 8px,transparent 8px 10px);
+}
+.pool-meter span { background: linear-gradient(90deg,#69d384,#b4f953 60%,#ffe187); }
+.pool-meter:focus-within { outline: 2px solid white; }
+.pool-fire { grid-area: fire; display: flex; height: 100%; gap: 4px; }
+.pool-fire button { flex: 1; min-height: 44px; line-height: 1.12; border-radius: 12px; }
+.pool-fire button:last-child { font-size: clamp(16px,1.6vw,24px); font-weight: 800; }
+@media (max-width: 800px), (orientation: portrait) {
+  .pool-player { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }
+  .pool-identity { width: 100%; }
+  .pool-name { width: 100%; justify-content: space-between; gap: 3px; }
+  .pool-controls { grid-template: 'hint hint' auto 'aim fire' 40px 'power fire' 40px / minmax(0,1fr) minmax(80px,24%); padding-block: 3px 5px; }
+  .pool-fire { flex-direction: column; }
+  .pool-fire button { min-height: 0; }
+  .pool-tip { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .pool-aim,.pool-power { gap: 4px; }
+  .pool-aim button { height: 40px; width: 38px; }
+}
+@media (min-aspect-ratio: 17/10), (orientation: landscape) and (max-height: 525px) {
+  .pool-room { grid-template: 'felt players' 1fr 'felt controls' auto / minmax(0,1fr) clamp(148px,21vw,350px); }
+  .pool-players { flex-direction: column; justify-content: center; min-height: 0; }
+  .pool-player { flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; padding: clamp(4px,1vh,15px) clamp(6px,1vw,18px); }
+  .pool-identity { --portrait: clamp(25px,4vw,40px); width: 100%; }
+  .pool-name { flex-direction: column; justify-content: center; gap: 1px; width: 100%; }
+  .pool-name > :first-child { max-width: 100%; }
+  .pool-controls { grid-template: 'hint' auto 'aim' auto 'power' auto 'fire' auto / minmax(0,1fr); margin: 0; padding: 6px clamp(5px,1vw,18px) clamp(6px,1vh,20px); gap: 6px; }
+  .pool-tip { position: static; width: auto; height: auto; clip-path: none; }
+  .pool-aim { display: grid; grid-template-columns: auto 1fr auto; gap: 0; }
+  .pool-aim .pool-slider { grid-column: 1/-1; grid-row: 2; }
+  .pool-power { flex-direction: column; gap: 0; align-items: stretch; }
+  .pool-meter { flex: none; }
+  .pool-fire { min-height: clamp(44px,9vh,80px); flex-direction: row; }
+  .pool-fire button { padding: 2px; }
+}
+@media (orientation: landscape) and (max-height: 525px) {
+  .pool-player { flex: none; min-height: 0; gap: 2px; padding: 3px 6px; }
+  .pool-name { flex-direction: row; justify-content: space-between; gap: 3px; align-items: center; }
+  .pool-player:not(:has(.pool-rack)) .pool-name { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .pool-players { justify-content: space-evenly; }
+  .pool-controls { gap: 2px; padding: 3px 6px 5px; }
+  .pool-tip { display: none; }
+  .pool-aim button { height: 36px; width: 38px; }
+  .pool-aim .pool-slider,.pool-meter { height: 32px; }
+  .pool-hint { padding: 0; }
+  .pool-rack span { width: 16px; border-width: 2px; }
+}
+@media (max-width: 550px), (orientation: landscape) and (max-height: 525px) {
+  .pool-identity:has(.game-portrait) .pool-name { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.18; }
+  .pool-name > :first-child { max-width: 100%; }
+  .pool-player:has(.pool-rack) { gap: 2px; padding-block: 2px; }
+  .pool-player:has(.pool-rack) .pool-identity { --portrait: 24px; gap: 5px; }
+  .pool-player:has(.pool-rack) .pool-name { flex-direction: row; align-items: center; justify-content: space-between; gap: 3px; }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  .pool-aim .pool-slider { height: 24px; }
+  .pool-power { flex-direction: row; align-items: center; gap: 2px; }
+  .pool-power > span { font-size: 10px; }
+  .pool-meter { flex: 1; }
+  .pool-meter::before,.pool-meter span { height: 12px; }
+}

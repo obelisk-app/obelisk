@@ -1,4 +1,12 @@
 {
+  "savedPosts": "Salvos",
+  "replyAudience": "Resposta pública · {count, plural, one {# conta marcada} other {# contas marcadas}}",
+  "savePost": "Salvar publicação",
+  "unsavePost": "Remover dos salvos",
+  "savedHint": "Somente neste navegador para esta conta. Abra uma publicação para ler pelo cache ou pelos seus relays.",
+  "savedEmpty": "As publicações que você marcar aparecerão aqui.",
+  "savedFull": "Você já salvou 500 publicações. Remova uma para salvar outra.",
+  "saveFailed": "Não foi possível atualizar as publicações salvas neste navegador.",
   "profileFeed": {
     "backToTop": "Voltar ao início do seu perfil",
     "posts": "Posts",
@@ -85,6 +93,12 @@
   "sensitive": "Conteúdo sensível. Toque para ver",
   "thread": "Conversa",
   "noReplies": "Nenhuma resposta ainda.",
+  "repliesOffline": "Conecte-se aos relays do feed para consultar as respostas.",
+  "repliesPartial": "Alguns relays não responderam. Pode haver respostas faltando.",
+  "replyLimit": "O limite de leitura foi atingido. Pode haver respostas faltando.",
+  "showReplies": "{count, plural, one {Ver # resposta} other {Ver # respostas}}",
+  "collapseReplies": "Ocultar respostas",
+  "continueThread": "Continuar a conversa",
   "noteNotFound": "Não foi possível encontrar esse post nos seus relays de feed.",
   "article": "Artigo",
   "highlight": "Destaque",
@@ -129,7 +143,8 @@
   "andOthers": "e mais {n}",
   "sort": {
     "recent": "Recentes",
-    "top": "Destaques"
+    "oldest": "Antigas",
+    "top": "Populares"
   },
   "expandFeed": "Expandir o feed",
   "restoreFeed": "Mostrar ao lado do chat",
@@ -141,6 +156,9 @@
   "searchPosts": "Posts",
   "searchTags": "Hashtags",
   "filters": "Filtros",
+  "sortBy": "Ordenar por",
+  "contentType": "Tipo de publicação",
+  "resetFilters": "Redefinir filtros",
   "relayOffline": "Sem conexão",
   "followTag": "Seguir",
   "unfollowTag": "Seguindo",
@@ -174,7 +192,7 @@
   "featuredPack": "Destaque · O Obelisk adicionou {account}",
   "packAllFollowed": "Você segue todos",
   "packFollowed": "Você seguiu o pacote",
-  "highlights": "Destaques",
+  "highlights": "Trechos marcados",
   "searchScope": "Todo o Nostr",
   "viewer": {
     "openInObelisk": "Abrir no Obelisk",

@@ -13,7 +13,7 @@
  * would flush between each one and coalesce nothing.
  */
 import { useGamesStore } from '@/store/games';
-import { registerClientResetHook } from '@/services/common/reset';
+import { registerRelayResetHook } from '@/services/common/reset';
 import type { ParsedGameEvent } from '@/lib/games/protocol/protocol';
 import { INGEST_BATCH_MS } from '@/constants/games/ingest';
 
@@ -66,7 +66,7 @@ export function resetGameIngest(): void {
 // Tables are relay state, but which tables you can see depends on which relay
 // you are authenticated against, so they do not survive an account switch.
 // The queue is dropped before the store, or a batch in flight lands after it.
-registerClientResetHook(() => {
+registerRelayResetHook(() => {
   resetGameIngest();
   useGamesStore.getState().reset();
 });

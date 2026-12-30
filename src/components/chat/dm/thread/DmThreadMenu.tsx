@@ -22,23 +22,25 @@ import AnchoredMenu from '@/components/common/AnchoredMenu';
 import { useDmThreadMenu } from '@/hooks/chat/dm/thread/useDmThreadMenu';
 import { useTranslations } from 'next-intl';
 import { MENU_PANEL_CLASS, MenuDivider, MenuItem } from '@/components/ui/overlays/menu';
-import { BanIcon, BellIcon, BellOffIcon, CheckBadgeIcon, KeyIcon, MoreIcon, UserIcon } from '@/assets/icons';
+import { BanIcon, BellIcon, BellOffIcon, CheckBadgeIcon, KeyIcon, MoreIcon, SearchIcon, UserIcon } from '@/assets/icons';
 import IconButton from '@/components/ui/buttons/IconButton';
 
 export default function DmThreadMenu({
   peer,
   onOpenProfile,
+  onSearch,
   className = '',
 }: {
   peer: string;
   onOpenProfile?: (pubkey: string) => void;
+  onSearch?: () => void;
   /** Lets each shell position it with its own spacing utilities. */
   className?: string;
 }) {
   const t = useTranslations();
   const {
-    blocked, close, copied, copyNpub, muted, open, openProfile, toggle, toggleBlock, toggleMute, triggerRef,
-  } = useDmThreadMenu(peer, onOpenProfile);
+    blocked, close, copied, copyNpub, muted, open, openProfile, search, toggle, toggleBlock, toggleMute, triggerRef,
+  } = useDmThreadMenu(peer, onOpenProfile, onSearch);
 
   return (
     <>
@@ -68,6 +70,7 @@ export default function DmThreadMenu({
         panelClassName={MENU_PANEL_CLASS}
         testId="dm-thread-menu-panel"
       >
+        {onSearch && <MenuItem icon={<SearchIcon />} label={t('dm.searchThread')} onClick={search} testId="dm-menu-search" />}
         {onOpenProfile && (
           <MenuItem
             icon={<UserIcon />}

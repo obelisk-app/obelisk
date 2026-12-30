@@ -3,6 +3,7 @@
 import Text from '@/components/ui/layout/Text';
 import Button from '@/components/ui/buttons/Button';
 import DmThreadMenu from '@/components/chat/dm/thread/DmThreadMenu';
+import { DmThreadSearch } from '@/components/chat/dm/thread/DmThreadSearch';
 import PqShield from '@/components/chat/pq/PqShield';
 import { shortNpubLabel } from '@/utils/identity/short-npub';
 import { guidePath } from '@/utils/guides/guide-urls';
@@ -63,11 +64,13 @@ export function DmPanel({ peer }: { peer: string | null; onPickPeer: (p: string)
           <DmThreadMenu
             peer={peer}
             onOpenProfile={openProfile}
+            onSearch={thread.search.open}
           />
         </span>
       </header>
       <DmUnlock peer={peer} className="shrink-0 border-b border-lc-border" />
       <DmProtocolNotice choice={protocolChoice} />
+      <DmThreadSearch search={thread.search} />
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
         {thread.items.length === 0 ? (
           <Text as="div" size="sm" tone="muted">{t('dm.emptyEncrypted')}</Text>

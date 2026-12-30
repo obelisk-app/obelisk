@@ -9,6 +9,8 @@ import type { Score, ScoreDetail } from '@/lib/games/core/standings';
 import type { MessageKey, Translate } from '@/i18n/keys';
 
 const DESCRIPTIONS: Record<string, MessageKey> = {
+  truco: 'games.meta.truco',
+  pool: 'games.meta.pool',
   'chain-reaction': 'games.meta.chainReaction',
   vesta: 'games.meta.vesta',
   stacker: 'games.meta.stacker',

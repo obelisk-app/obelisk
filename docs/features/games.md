@@ -2,15 +2,73 @@
 
 > **Moving out (2026-09-27).** These games are moving to [obelisk-apps](https://github.com/obelisk-app/obelisk-apps) as sandboxed apps that users publish on a relay (kind 32390 manifest plus a Blossom bundle). This repo will keep only the host, and this doc will be replaced by an apps doc. The spec, security model and known issues are in obelisk-apps `docs/`. The host-side risks are in [known-bugs.md § Apps](../operations/known-bugs.md#proposed-app-integration-risks).
 
-Two games share one runtime: **Chain Reaction**, ported from the classic
-centralized stack, and **Vesta**, consumed as a tracked upstream package. The
-runtime itself is game-agnostic: a pure engine plus a replayed event log.
+The current client still ships the games. **Chain Reaction**, **Vesta**,
+**Stacker**, **Truco argentino** and **Pool 8** share one runtime. The engines
+load on demand. Desktop, phone and Android use the same rules and boards.
+
+## Playing in a channel
+
+Use `/play` in a writable text channel. Pick a game, review its rules, create
+a table and invite players using its chat card. The host starts the game.
+Opening a table as a spectator does not take a seat. Open **?** for the rules.
+Open the settings gear to toggle music, resume play or confirm resignation.
+Closing the table leaves the game in progress. Before starting, the host can
+edit player labels and turn order. An avatar follows the account controlling
+the seat (`by`), even when several seats share a device or use custom labels.
+
+Practice uses the same engine with a private, unsigned log in memory. The
+picker can resume the paused game during this visit. Android also retains
+the move IDs and Stacker inputs across a configuration change, subject to a
+4 Mi-character snapshot limit. Closing the game window discards practice.
+Returning to an online Stacker table requires fresh consent to send progress
+with a local signer on Android. An external signer can watch or practice.
+
+* **Truco argentino**: two players, 15 points, no flor. Play one of three
+  Spanish cards or call envido, real envido, falta envido, truco, retruco or
+  vale cuatro. The marker shows mano, the current stake and trick results.
+  The traditional rules were implemented independently. Thanks to
+  [Mariano Gappa](https://marianogappa.github.io/truco-argentino/) for the
+  reference. This is casual play: the UI hides the opponent's cards, but a
+  reader of the public log can reconstruct the deal from the start and move
+  IDs. There is no private deal or protection against a modified client.
+* **Pool 8**: two players, solids and stripes, six pockets. Tap the cloth to
+  aim, fine-tune by 0.1 degrees, choose power and shoot. After a foul the next
+  player can reposition the cue ball before shooting. The cloth rotates with
+  the viewport; shot coordinates stay in the same table space. Clear your
+  group before sinking the eight. This variant does not require called pockets.
+* **Chain Reaction** shows critical cells. **Vesta** supports zoom and shows
+  context for the next action. **Stacker** has a touch pad and a real-time
+  board per account. Giving up publishes a `topout`.
 
 Chain Reaction was ported from the classic centralized stack
 ([obelisk-app/obelisk-classic](https://github.com/obelisk-app/obelisk-classic))
 to the relay-only one. The rules are byte-for-byte the same engine; everything
 that used to be a Postgres row and a socket.io broadcast is now a Nostr event
 log.
+
+## Audio while playing
+
+In a public, unrestricted text channel, two to four active player accounts
+can opt into a voice call from the board. The review explains that a direct
+WebRTC connection can reveal the player's IP to peers. Each person joins
+muted, enables the microphone explicitly and can hang up while still playing.
+Shared seats count once per controller. Practice, spectators, people left
+off the start and players who have left or been eliminated are ineligible.
+
+`useTableCall` and `TableCall` check the visit, account, channel, voice
+availability and active controllers. `confirmTablePlayers` reads the signed
+root and replays the history on the original relay before advertising
+presence. It allows up to twelve pages of 400 events with an inclusive
+boundary. A stalled page, missing overlap or missing known move stops the
+join. Cached game cards alone cannot authorize a call.
+
+Presence (20078) and addressed signals (25050) carry `game:<startId>` on the
+originating relay. This is the signed start event ID. The channel and game
+log remain public to people with read access. Player audio uses the mesh.
+Leaving the foreground, changing the active roster, losing access or
+disconnecting ends the call. Muting or blocking an active controller cancels
+the current review or call. The players must opt in again after unblocking.
+The Web checks known public NIP-51 mutes plus device mutes and blocks.
 
 ## What changed from classic
 
@@ -53,6 +111,9 @@ Common tags:
 | `timeout` | `{n}` | anyone | table has a clock, `n` is the current turn, and `created_at >= deadline` |
 | `resign` | `{seat?}` | a seat's controller | table is in progress |
 | `cancel` | `{}` | host only | table is `waiting` |
+| `attack` | `{seat,target,lines,hole,nonce}` | player | live Stacker match, valid opponent and attack |
+| `checkpoint` | `{seat,frame,board,...}` | player | Stacker progress for a controlled seat |
+| `topout` | `{seat}` | player | a controlled Stacker seat is still alive |
 
 Unlike voice, this kind is **stored**: a spectator arriving at move 40 has to
 be able to replay moves 1-39. Voice signaling can be ephemeral because SDP is
@@ -62,9 +123,10 @@ worthless a second later; a game log is the game.
 
 `deriveSession` (`src/lib/games/session/session.ts`) is the whole trust model. Rules:
 
-1. Events sort by `(created_at, id)`. The id is a hash, so the tiebreak is
-   total and identical on every client, never "whoever the relay echoed
-   first".
+1. Chain Reaction, Vesta and Stacker preserve historical `(created_at, id)`
+   ordering. Truco and pool scope events to the root and channel, then within
+   the same second process create, joins, start, moves and timeouts by `n`,
+   then the remaining operations. The smaller event ID breaks a tie.
 2. A move must come from the controller of the seat on move **and** carry the
    current sequence number. (Engines may allow specific out-of-turn actions,
    see `canAct`, but those are ordered by the same rule.) Duplicates, replays, and moves published against a stale board fail

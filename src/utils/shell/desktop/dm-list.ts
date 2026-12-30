@@ -2,7 +2,7 @@ import type { JsDirectMessage } from '@/services/nostr-bridge';
 import { formatElapsed } from '@/utils/format/format-elapsed';
 import type { Translate } from '@/i18n/keys';
 
-export type DmListTab = 'all' | 'follows' | 'others';
+export type DmListTab = 'all' | 'follows' | 'others' | 'unread';
 
 /** One conversation in the list: the peer and the last message. */
 export interface DmPeer {
@@ -25,11 +25,12 @@ export function dmPeers(dms: Readonly<Record<string, ReadonlyArray<JsDirectMessa
 }
 
 /** The conversations with people the user follows, and the rest, each in order. */
-export function splitByFollows(peers: ReadonlyArray<DmPeer>, follows: ReadonlySet<string>): Record<DmListTab, ReadonlyArray<DmPeer>> {
+export function splitByFollows(peers: ReadonlyArray<DmPeer>, follows: ReadonlySet<string>, unread?: ReadonlySet<string>): Record<DmListTab, ReadonlyArray<DmPeer>> {
   return {
     all: peers,
     follows: peers.filter((p) => follows.has(p.pubkey)),
     others: peers.filter((p) => !follows.has(p.pubkey)),
+    unread: peers.filter((p) => unread?.has(p.pubkey)),
   };
 }
 

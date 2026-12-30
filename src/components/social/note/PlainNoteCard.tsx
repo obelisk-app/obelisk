@@ -17,6 +17,7 @@ export default function PlainNoteCard({
   onOpenReference,
   visibleParentId,
   onReply,
+  onDeleted,
   onQuote,
   onZap,
   onOpenArticle,
@@ -56,6 +57,7 @@ export default function PlainNoteCard({
         quoted={quoted}
         isFollowed={vm.isFollowed}
         isMine={vm.isMine}
+        onDeleted={onDeleted}
         onOpenProfile={onOpenProfile}
         onOpenNote={vm.openNote}
       />
@@ -75,6 +77,7 @@ export default function PlainNoteCard({
       ) : (
         <NoteBody
           note={note}
+          focused={variant === 'focus'}
           mode={vm.mode}
           imetaCount={vm.imetaCount}
           onOpenProfile={onOpenProfile}

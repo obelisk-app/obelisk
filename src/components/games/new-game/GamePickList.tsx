@@ -20,16 +20,16 @@ export default function GamePickList({ onChoose }: {
           key={info.type}
           type="button"
           onClick={() => onChoose(info)}
-          className="flex w-full items-start gap-3 rounded-lg border border-lc-border p-3 text-left transition-colors hover:border-lc-green/60 hover:bg-lc-border/30"
+          className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-lc-border bg-lc-black/40 p-3 text-left transition-colors hover:border-lc-green/60 hover:bg-lc-border/30 focus-visible:ring-2 focus-visible:ring-lc-green"
           data-testid={`pick-${info.type}`}
         >
           <GameTypePreview type={info.type} size={56} icon={info.icon} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-lc-white">
-              {info.icon} {info.displayName}
+              {info.displayName}
             </span>
             <span className="mt-0.5 block text-xs text-lc-muted">{gameDescription(t, info.type)}</span>
-            <span className="mt-1 block text-[11px] text-lc-muted">{gameSummary(t, info)}</span>
+            <span className="mt-1 block text-xs font-medium text-lc-green">{gameSummary(t, info)}</span>
           </span>
         </Button>
       ))}

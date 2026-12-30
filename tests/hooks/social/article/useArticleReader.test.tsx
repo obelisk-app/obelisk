@@ -12,6 +12,7 @@ vi.mock('@/services/social/highlights', async (importOriginal) => ({
 vi.mock('@/hooks/social/profile/useSocialProfile', () => ({ useSocialProfile: () => null }));
 
 import { useArticleReader } from '@/hooks/social/article/useArticleReader';
+import { shortNpubLabel } from '@/utils/identity/short-npub';
 
 const NOTE: NostrEvent = {
   id: 'a'.repeat(64), pubkey: 'b'.repeat(64), kind: 30023, created_at: 1_700_000_000, sig: '', content: 'Body',
@@ -21,9 +22,9 @@ const NOTE: NostrEvent = {
 beforeEach(() => mocks.fetchArticleHighlights.mockReset().mockResolvedValue([]));
 
 describe('useArticleReader', () => {
-  it('names the author by a key prefix until a profile arrives, and dates the article', () => {
+  it('uses a short npub until a profile arrives, and dates the article', () => {
     const { result } = renderHook(() => useArticleReader(NOTE), { wrapper: bridgeWrapper(fakeBridge()) });
-    expect(result.current.name).toBe('b'.repeat(10));
+    expect(result.current.name).toBe(shortNpubLabel(NOTE.pubkey));
     expect(result.current.published).toMatch(/2023/);
     expect(result.current.meta.title).toBe('T');
   });

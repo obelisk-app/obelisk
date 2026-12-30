@@ -127,6 +127,10 @@ export function useCarouselTabs({
     const action = decideTabPress(navRef.current, target);
     switch (action.kind) {
       case 'noop':
+        if (target === 'feed' && navRef.current.screen === target) {
+          const feed = screensHostRef.current?.querySelector<HTMLElement>('[data-feed-scroll="active"]');
+          feed?.scrollTo({ top: 0, behavior: scrollBehavior() });
+        }
         if (target === 'settings-profile' && navRef.current.screen === target) {
           const profile = screensHostRef.current?.querySelector<HTMLElement>('[data-screen="settings-profile"] .profile-view-screen');
           profile?.scrollTo({ top: 0, behavior: scrollBehavior() });

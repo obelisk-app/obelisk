@@ -24,6 +24,7 @@ import { useNoteDraft, type ComposerMode } from '@/hooks/social/composer/useNote
 import ErrorState from '@/components/ui/feedback/ErrorState';
 import FileInput from '@/components/ui/forms/FileInput';
 import Form from '@/components/ui/forms/Form';
+import ReplyAudience from './ReplyAudience';
 
 export default function NoteComposer({
   mode = { kind: 'note' },
@@ -66,8 +67,12 @@ export default function NoteComposer({
         ref={textareaRef}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        className="min-h-24 w-full border-0 bg-transparent px-1 py-1 text-[15px] leading-6 text-lc-white outline-none placeholder:text-lc-muted/70"
+        rows={mode.kind === 'reply' ? 2 : undefined}
+        height={mode.kind === 'reply' ? 'auto' : 'fixed'}
+        maxRows={8}
+        className={`w-full border-0 bg-transparent px-1 py-1 text-base leading-6 text-lc-white outline-none placeholder:text-lc-muted/70 md:text-[15px] ${mode.kind === 'reply' ? 'min-h-14' : 'min-h-24'}`}
         placeholder={placeholder}
+        aria-label={placeholder}
         data-testid="composer-input"
       />
 
@@ -83,6 +88,7 @@ export default function NoteComposer({
         </div>
       )}
 
+      {composer.review && <ReplyAudience {...composer.review} />}
       {error && <ErrorState className="mt-2">{error}</ErrorState>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-lc-border/60 pt-3">

@@ -88,8 +88,11 @@ describe('NoteViewerClient', () => {
 
   it('shows the newest version of an addressable event, as an article', async () => {
     mocks.querySocial.mockResolvedValue([
-      note({ id: 'old', kind: 30023, created_at: 1 }),
-      note({ id: 'new', kind: 30023, created_at: 9 }),
+      note({ id: 'unrelated', kind: 30023, created_at: 100, tags: [['d', 'other']] }),
+      note({ id: 'stranger', kind: 30023, created_at: 99, tags: [['d', 'post']], pubkey: 'c'.repeat(64) }),
+      note({ id: 'old', kind: 30023, created_at: 1, tags: [['d', 'post']] }),
+      note({ id: 'other', kind: 30023, created_at: 9, tags: [['d', 'post']] }),
+      note({ id: 'new', kind: 30023, created_at: 9, tags: [['d', 'post']] }),
     ]);
     show({ target: { kind: 'address', identifier: 'post', pubkey: PK, eventKind: 30023, relays: [] }, initialNote: null });
     await waitFor(() => expect(screen.getByTestId('article')).toHaveTextContent('new'));

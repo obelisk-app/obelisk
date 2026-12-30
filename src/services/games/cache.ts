@@ -30,12 +30,14 @@ import { cacheGet, cacheSet, cacheDelete, getBridgeImpl } from '@/services/nostr
 import { KIND_GAME } from '@/constants/nostr/nip-kinds';
 import { useGamesStore } from '@/store/games';
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
+import { registerRelayResetHook } from '@/services/common/reset';
 import { setGameIngestListener } from './ingest';
 import type { GameOp, ParsedGameEvent } from '@/lib/games/protocol/protocol';
 import { GAME_CACHE_EVENT_LIMIT, GAME_CACHE_FLUSH_MS } from '@/constants/games/cache';
 
 const dirty = new Set<string>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingOwner: string | null = null;
 
 // Registered here rather than the other way round: `ingest.ts` is the seam
 // everything writes through and must not know about the cache, or importing it
@@ -47,12 +49,12 @@ setGameIngestListener(scheduleGameCacheFlush);
  * `null` before login: a flush with no session must not write the next
  * account's tables under the previous account's relay.
  */
-function relayKey(): string | null {
+function scope() {
   const impl = getBridgeImpl();
-  if (!impl) return null;
-  if (!impl.getPublicKey()) return null;
+  const owner = impl?.getPublicKey();
+  if (!impl || !owner) return null;
   const relay = impl.currentRelayUrl.get();
-  return relay || null;
+  return relay ? { relay, owner } : null;
 }
 
 /**
@@ -60,29 +62,38 @@ function relayKey(): string | null {
  * the skeleton but never paints it.
  */
 export function seedGameFromCache(gameId: string): void {
-  const relay = relayKey();
-  if (!relay) return;
+  const current = scope();
+  if (!current) return;
+  const { relay, owner } = current;
   if (useGamesStore.getState().logs[gameId]) return;
 
-  const entry = cacheGet<unknown>(relay, KIND_GAME, gameId);
+  const key = `${owner}:${gameId}`;
+  const entry = cacheGet<unknown>(relay, KIND_GAME, key);
   if (!entry) return;
 
   const events = validate(entry.value);
-  if (!events) {
+  const root = events?.find(e => e.op === 'create');
+  if (!events || !root || root.id !== gameId || events.length > GAME_CACHE_EVENT_LIMIT ||
+    events.some(e => e.gameId !== gameId || e.channelId !== root.channelId || e.op === 'checkpoint')) {
     // Written by an older shape, or corrupt. `parseGameEvent` is not re-run on
     // the way out of the cache, so this is the only gate there is.
-    cacheDelete(relay, KIND_GAME, gameId);
+    cacheDelete(relay, KIND_GAME, key);
     return;
   }
   // Straight to the store, NOT through the batching seam. The batch exists to
   // coalesce a relay burst arriving across many macrotasks; a seed is already
   // one batch, and a 32ms delay here would mean the caller's layout effect
   // resolves after the paint it exists to beat.
-  useGamesStore.getState().ingestMany(events);
+  useGamesStore.getState().seed(gameId, events);
 }
 
 /** Note that a table's log changed. The write itself is debounced. */
 export function scheduleGameCacheFlush(gameIds: readonly string[]): void {
+  const current = scope();
+  if (!current) return;
+  const key = `${current.owner}:${current.relay}`;
+  if (pendingOwner !== key) resetGameCacheWriter();
+  pendingOwner = key;
   for (const id of gameIds) dirty.add(id);
   if (dirty.size === 0) return;
   if (flushTimer === null) flushTimer = setTimeout(flushGameCache, GAME_CACHE_FLUSH_MS);
@@ -97,27 +108,34 @@ export function flushGameCache(): void {
   const ids = [...dirty];
   dirty.clear();
 
-  const relay = relayKey();
-  if (!relay) return;
+  const current = scope();
+  if (!current || pendingOwner !== `${current.owner}:${current.relay}`) return;
+  const { relay, owner } = current;
 
   const { logs } = useGamesStore.getState();
   for (const gameId of ids) {
     const log = logs[gameId];
     if (!log) continue;
-    const keep = log.filter((e) => e.op !== 'checkpoint');
-    if (keep.length === 0 || keep.length > GAME_CACHE_EVENT_LIMIT) continue;
-    cacheSet(relay, KIND_GAME, gameId, keep);
+    const root = log.find(e => e.op === 'create' && e.id === gameId);
+    if (!root) continue;
+    const keep = log.filter(e => e.op !== 'checkpoint' && e.channelId === root.channelId);
+    const key = `${owner}:${gameId}`;
+    if (keep.length > GAME_CACHE_EVENT_LIMIT) cacheDelete(relay, KIND_GAME, key);
+    else cacheSet(relay, KIND_GAME, key, keep);
   }
 }
 
 /** Test seam and teardown: drop pending writes without applying them. */
 export function resetGameCacheWriter(): void {
+  pendingOwner = null;
   if (flushTimer !== null) {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
   dirty.clear();
 }
+
+registerRelayResetHook(resetGameCacheWriter);
 
 // A pending write names a relay and an account. Letting it survive the switch
 // would file the old account's tables under whatever relay came next.

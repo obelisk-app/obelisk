@@ -23,6 +23,6 @@ export function seatSpecsFor(rows: readonly Row[], nameOf: (pubkey: string) => s
   return rows.map((r) => {
     const n = counts.get(r.by) ?? 0;
     counts.set(r.by, n + 1);
-    return { id: localSeatId(r.by, n), by: r.by, label: r.label || nameOf(r.by) };
+    return { id: localSeatId(r.by, n), by: r.by, label: (r.label.trim() || nameOf(r.by)).slice(0, 32) };
   });
 }

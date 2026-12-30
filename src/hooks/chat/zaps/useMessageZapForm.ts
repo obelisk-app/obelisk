@@ -6,6 +6,7 @@ import { useCurrentRelayUrl, useUserMetadata } from '@/services/nostr-bridge';
 import { useMyPubkey, useSessionGeneration } from '@/hooks/session/useSession';
 import { useProfileRefresh } from '@/hooks/chat/profile/useProfileRefresh';
 import { usePreferences } from '@/hooks/preferences/usePreferences';
+import { subscribePreferences, getPreferences } from '@/services/preferences/preferences';
 import { useForm } from '@/hooks/common/useForm';
 import { useSendZap } from './useSendZap';
 
@@ -17,6 +18,17 @@ export function useMessageZapTarget() {
   const generation = useSessionGeneration();
   const relay = useCurrentRelayUrl();
   useLayoutEffect(() => () => { close(); }, [owner, generation, relay, close]);
+  useLayoutEffect(() => {
+    if (!target?.post) return;
+    const { scope } = target.post;
+    const check = () => {
+      const selected = getPreferences().socialRelays;
+      if (scope.session !== generation || scope.account !== owner || selected.length !== scope.relays.length
+          || scope.relays.some((url, i) => selected[i] !== url)) close(requestId);
+    };
+    check();
+    return subscribePreferences(check);
+  }, [owner, generation, target, requestId, close]);
   return { target, requestId, close: () => close(requestId) };
 }
 

@@ -16,6 +16,7 @@ import {
 import { RESOLVE_BATCH_MS, RESOLVE_WAIT_MS, RESOLVE_MAX_IDS, RESOLVE_RETRY_MS } from '@/constants/games/resolve';
 import { flushGameIngest, resetGameIngest } from '@/services/games/ingest';
 import { useGamesStore } from '@/store/games';
+import { resetRelayClients } from '@/services/common/reset';
 import { buildCreate, buildGameOp, parseGameEvent, type GameEvent, type ParsedGameEvent } from '@/lib/games/protocol/protocol';
 import { chainReaction } from '@/lib/games/chain-reaction/chain-reaction';
 
@@ -121,6 +122,20 @@ describe('resolving a table by id', () => {
     requestGameLoad('g1');
     await runBatch();
     expect(idFilters()[0].filter.ids).toEqual(['g1']);
+  });
+
+  it('releases both lookups and ignores callbacks and retries after leaving the relay', async () => {
+    requestGameLoad('g1');
+    await runBatch();
+    idFilters()[0].onEvent(createRaw('other'));
+    flushGameIngest();
+    expect(useGamesStore.getState().logs.other).toBeUndefined();
+    resetRelayClients();
+    idFilters()[0].onEvent(createRaw('g1'));
+    await vi.runAllTimersAsync();
+    expect(useGamesStore.getState().logs.g1).toBeUndefined();
+    expect(reqs).toHaveLength(2);
+    for (const r of reqs) expect(r.close).toHaveBeenCalledOnce();
   });
 
   it('retries an id nothing came back for, then gives up', async () => {

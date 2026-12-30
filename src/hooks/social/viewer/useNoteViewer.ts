@@ -9,6 +9,9 @@ import { renderModeFor } from '@/services/social/kinds';
 import { getPreferences } from '@/services/preferences/preferences';
 import { safeRelayHints, type ViewerTarget } from '@/services/social/identifier';
 import { localizedPath } from '@/utils/seo/alternates';
+import { useIsLoggedIn } from '@/hooks/session/useSession';
+import { isPublicOriginal } from '@/services/social/note-preview';
+import { NOTE_VIEWER_PATH } from '@/constants/social/note-links';
 
 export type NoteViewerState = 'loading' | 'ready' | 'missing';
 
@@ -31,7 +34,9 @@ async function loadNote(target: ViewerTarget): Promise<NostrEvent | null> {
       '#d': [target.identifier],
       limit: 1,
     }], { relays });
-    return events.sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+    return events.filter(event => event.pubkey === target.pubkey && event.kind === target.eventKind
+      && event.tags.find(tag => tag[0] === 'd')?.[1] === target.identifier)
+      .sort((a, b) => b.created_at - a.created_at || (a.id < b.id ? -1 : 1))[0] ?? null;
   }
 
   if (target.kind === 'profile') return null;
@@ -50,6 +55,7 @@ async function loadNote(target: ViewerTarget): Promise<NostrEvent | null> {
  */
 export function useNoteViewer({ target, initialNote }: { target: ViewerTarget | null; initialNote: NostrEvent | null }) {
   const locale = useLocale();
+  const signedIn = useIsLoggedIn();
   const [note, setNote] = useState<NostrEvent | null>(initialNote);
   const [state, setState] = useState<NoteViewerState>(
     initialNote ? 'ready' : target ? 'loading' : 'missing',
@@ -71,9 +77,17 @@ export function useNoteViewer({ target, initialNote }: { target: ViewerTarget | 
     return () => { cancelled = true; };
   }, [target, initialNote]);
 
+  // A server-rendered viewer has no AppGate. Set the same publish defaults
+  // as the app before exposing a composer. Link hints stay read-only.
+  useEffect(() => {
+    if (signedIn && initialNote) initSocial(getPreferences().socialRelays);
+  }, [signedIn, initialNote]);
+
   return {
     state,
     note,
+    showThread: signedIn && !!note && isPublicOriginal(note),
+    openNote: (id: string) => window.location.assign(localizedPath(locale, `${NOTE_VIEWER_PATH}/${encodeURIComponent(id)}`)),
     isArticle: note ? renderModeFor(note.kind) === 'article' : false,
     /**
      * The reader's author button: this page has no in-app profile pane, so

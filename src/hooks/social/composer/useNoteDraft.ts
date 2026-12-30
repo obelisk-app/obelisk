@@ -16,10 +16,14 @@
  * `imeta` lives here and is shared.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { useTranslations } from 'next-intl';
 import { useUploadBatch } from '@/hooks/media/upload/useUploadBatch';
+import { useNoteScope } from '@/hooks/social/note/useNoteScope';
+import { useHiddenAuthors } from '@/hooks/social/profile/useHiddenAuthors';
+import { replyParticipants } from '@/utils/social/thread-replies';
+import { mentionedPubkeys } from '@/services/social/nip27';
 import { publishNote, publishQuote, publishReply, type Attachment } from '@/services/social/publish';
 import { errorText } from '@/utils/errors/error-text';
 import { filesFromDataTransfer } from '@/utils/social/data-transfer-files';
@@ -76,7 +80,15 @@ export function useNoteDraft({
   autoFocus?: boolean;
 }) {
   const t = useTranslations();
+  const scope = useNoteScope();
   const [draft, setDraft] = useState('');
+  const hiddenAuthors = useHiddenAuthors();
+  const hidden = useMemo(() => new Set(hiddenAuthors), [hiddenAuthors]);
+  const parent = mode.kind === 'reply' ? mode.parent : null;
+  const participants = useMemo(() => parent && !hidden.has(parent.pubkey) ? replyParticipants(parent, hidden) : null, [parent, hidden]);
+  const review = useMemo(() => participants && draft.trim() ? {
+    people: [...new Set([...participants, ...mentionedPubkeys(draft.trim())])], relays: scope.relays,
+  } : null, [participants, draft, scope.relays]);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,9 +179,9 @@ export function useNoteDraft({
       const contentWarning = sensitive ? '' : null;
       let published: NostrEvent;
       if (mode.kind === 'reply') {
-        published = await publishReply(mode.parent, content, { attachments, contentWarning });
+        published = await publishReply(mode.parent, content, { attachments, contentWarning, scope, hidden });
       } else if (mode.kind === 'quote') {
-        published = await publishQuote(mode.target, content, { attachments, contentWarning });
+        published = await publishQuote(mode.target, content, { attachments, contentWarning, scope });
       } else {
         published = await publishNote(content, attachments, { contentWarning });
       }
@@ -208,7 +220,8 @@ export function useNoteDraft({
     onDrop,
     onDragOver,
     submit,
+    review,
     placeholder,
-    canPost: draft.trim().length > 0 && !busy,
+    canPost: draft.trim().length > 0 && !busy && (!parent || !!participants),
   };
 }

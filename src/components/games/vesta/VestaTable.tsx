@@ -29,15 +29,16 @@ export default function VestaTable({ seatLabel, busy, ...input }: VestaTableProp
   const { state, mySeats } = input;
 
   return (
-    <div className="space-y-3">
+    <div className="vesta-play">
       <VestaBoard
         state={state}
-        mode={vm.turn.mode}
+        mode={busy ? 'none' : vm.turn.mode}
         onPickVertex={vm.pickVertex}
         onPickEdge={vm.pickEdge}
         onPickHex={vm.pickHex}
       />
 
+      <div className="vesta-tools">
       <VestaPlayers state={state} mySeats={mySeats} seatLabel={seatLabel} turn={vm.turn} />
       <VestaPrompts state={state} seatLabel={seatLabel} busy={busy} turn={vm.turn} />
       <VestaTurnActions state={state} busy={busy} turn={vm.turn} />
@@ -49,6 +50,7 @@ export default function VestaTable({ seatLabel, busy, ...input }: VestaTableProp
           {t('games.vestaTable.waitingFor', { name: seatLabel(vm.waitingFor) })}
         </Text>
       )}
+      </div>
     </div>
   );
 }

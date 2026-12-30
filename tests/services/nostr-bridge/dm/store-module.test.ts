@@ -49,6 +49,99 @@ function build(signer: NipSigner, dmsEnabled = true) {
   return { store, reingest, replay };
 }
 
+async function saveHistory() {
+  const { store } = build(fakeSigner());
+  await store.unlock();
+  for (const [index, peer] of ['b', 'c'].entries()) {
+    store.save({ id: `m${index}`, notifyId: `w${index}`, createdAt: 10 - index,
+      counterparty: peer.repeat(64), outgoing: false, protocol: 'nip17', pq: false, plaintext: `fixture ${index}` });
+  }
+  await store.whenIdle();
+}
+
+describe('DM inbox: saved history', () => {
+  it('opens existing boxes in order only once without unlocking new mail, sync or writes', async () => {
+    await saveHistory();
+    const signer = fakeSigner();
+    const { store, reingest, replay } = build(signer);
+    const render = vi.fn(), deferred = vi.fn();
+    const { signal } = new AbortController();
+    store.hold(wrap('new', 3), 'wrap');
+    store.defer(deferred);
+    await store.restoreHistory(signer, signal, render);
+    await store.restoreHistory(signer, signal, render);
+    expect(store.lock.get()).toMatchObject({ status: 'locked', historyReady: true, unopened: [3000] });
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledWith([expect.objectContaining({ id: 'm1' }), expect.objectContaining({ id: 'm0' })]);
+    expect(signer.nip44Encrypt).not.toHaveBeenCalled();
+    expect(signer.signEvent).not.toHaveBeenCalled();
+    expect(replay).not.toHaveBeenCalled();
+    expect(deferred).not.toHaveBeenCalled();
+    expect(reingest).not.toHaveBeenCalled();
+    await store.unlock('b'.repeat(64));
+    expect(replay).toHaveBeenCalledTimes(1);
+    expect(deferred).toHaveBeenCalledTimes(1);
+    expect(reingest).not.toHaveBeenCalled();
+    await store.unlock();
+    expect(reingest).toHaveBeenCalledTimes(1);
+    expect(signer.nip44Decrypt).toHaveBeenCalledTimes(1);
+  });
+
+  it('can restore the remaining saved conversations after entering one thread first', async () => {
+    await saveHistory();
+    const signer = fakeSigner();
+    const { store, replay } = build(signer);
+    await store.unlock('c'.repeat(64));
+    expect(replay).toHaveBeenCalledTimes(1);
+    const render = vi.fn();
+    await store.restoreHistory(signer, new AbortController().signal, render);
+    expect(render.mock.calls[0][0]).toHaveLength(2);
+    expect(signer.nip44Decrypt).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['abort', 'switch', 'remove'] as const)('drops a late key after %s', async reason => {
+    await saveHistory();
+    const signer = fakeSigner();
+    const { store } = build(signer);
+    const render = vi.fn(), controller = new AbortController();
+    let resume!: () => void;
+    signer.nip44Decrypt.mockImplementationOnce((_pk, ct) => new Promise<string>(resolve => { resume = () => resolve(atob(ct.slice(4))); }));
+    const pending = store.restoreHistory(signer, controller.signal, render);
+    await vi.waitFor(() => expect(resume).toBeDefined());
+    if (reason === 'abort') controller.abort();
+    if (reason === 'switch') store.attach('f'.repeat(64));
+    if (reason === 'remove') await store.forget();
+    resume();
+    await pending;
+    expect(render).not.toHaveBeenCalled();
+    expect(store.lock.get().historyReady).toBeUndefined();
+    expect(await dmStoreDb(idb).wireIds(ME)).toHaveLength(2);
+  });
+
+  it('never creates a key on a first visit or replaces one on failure, disabled DMs or a broken box', async () => {
+    const db = dmStoreDb(idb), render = vi.fn(), { signal } = new AbortController();
+    const signer = fakeSigner();
+    await build(signer).store.restoreHistory(signer, signal, render);
+    expect(await db.wrappedKey(ME)).toBeUndefined();
+    await saveHistory();
+    const key = await db.wrappedKey(ME);
+    await build(signer, false).store.restoreHistory(signer, signal, render);
+    expect(signer.nip44Decrypt).not.toHaveBeenCalled();
+    for (const bad of [fakeSigner({ garble: true }), fakeSigner({ refuse: true })]) {
+      await build(bad).store.restoreHistory(bad, signal, render);
+      expect(bad.nip44Encrypt).not.toHaveBeenCalled();
+    }
+    expect(render).not.toHaveBeenCalled();
+    await db.put(ME, 'w1', { v: 1, iv: 'x', ct: 'y' });
+    const { store } = build(signer);
+    await store.restoreHistory(signer, signal, render);
+    expect(render).toHaveBeenCalledWith([expect.objectContaining({ id: 'm0' })]);
+    expect(store.lock.get().historyReady).toBeUndefined();
+    expect(await db.wrappedKey(ME)).toEqual(key);
+    expect(await db.wireIds(ME)).toHaveLength(2);
+  });
+});
+
 describe('DmStoreModule', () => {
   it('opening a known conversation leaves other senders and unknown gift wraps encrypted', async () => {
     const { store, reingest } = build(fakeSigner());

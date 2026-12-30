@@ -160,7 +160,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href="https://nosta.me/nprofile1qqsdjkgdjkncz8sukvftuehd6ejd0clxa4tcy2ke7gf76cs0ce6gh6qpz3mhxue69uhhyetvv9ujuerpd46hxtnfduqs6amnwvaz7tmwdaejumr0dsvlpy8j"
+                  href="https://obelisk.ar/p/fabri@obelisk.ar"
                   target="_blank"
                   variant="muted" className="text-sm"
                 >

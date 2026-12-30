@@ -39,11 +39,44 @@ export interface DmThreadDeps {
   displayNameFor(pubkey: string): string;
 }
 
+function messageFrom({ id, createdAt, plaintext, outgoing, counterparty, protocol, pq, file, tags, raw }: IngestDmParams): JsDirectMessage {
+  return {
+    id, counterparty, outgoing, content: plaintext, createdAt, protocol, pq,
+    ...(file ? { file } : {}),
+    ...(tags && !file ? dmTagExtras(plaintext, tags) : {}),
+    ...(raw ? { raw } : {}),
+  };
+}
+
 export class DmThreadModule {
   constructor(
     private readonly ctx: DmThreadContext,
     private readonly deps: DmThreadDeps,
   ) {}
+
+  /** Restore the visible list in one update. No notifications, profile requests,
+   * read receipts or writes to the conversation index during offline recovery. */
+  restoreHistory(rows: IngestDmParams[], blocked: ReadonlySet<string>): void {
+    this.ctx.dmsByPeer.update(current => {
+      const byPeer = new Map<string, Map<string, JsDirectMessage>>();
+      for (const row of rows) {
+        const peer = row.counterparty;
+        if (blocked.has(peer)) continue;
+        let messages = byPeer.get(peer);
+        if (!messages) {
+          messages = new Map((current[peer] ?? []).map(message => [message.id, message]));
+          byPeer.set(peer, messages);
+        }
+        if (!messages.has(row.id)) messages.set(row.id, messageFrom(row));
+      }
+      if (!byPeer.size) return current;
+      const next = { ...current };
+      for (const [peer, messages] of byPeer) {
+        next[peer] = [...messages.values()].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+      }
+      return next;
+    });
+  }
 
   /**
    * `replay`: the message comes back from the encrypted store on unlock. It
@@ -51,19 +84,8 @@ export class DmThreadModule {
    * it is history, not news.
    */
   ingest(params: IngestDmParams, opts: { replay?: boolean } = {}): void {
-    const { id, createdAt, plaintext, outgoing, counterparty, protocol, pq, notifyId, file, tags, raw } = params;
-    const dm: JsDirectMessage = {
-      id,
-      counterparty,
-      outgoing,
-      content: plaintext,
-      createdAt,
-      protocol,
-      pq,
-      ...(file ? { file } : {}),
-      ...(tags && !file ? dmTagExtras(plaintext, tags) : {}),
-      ...(raw ? { raw } : {}),
-    };
+    const { createdAt, plaintext, outgoing, counterparty, notifyId, file } = params;
+    const dm = messageFrom(params);
     let isNew = false;
     let replacedClientTag: string | null = null;
     this.ctx.dmsByPeer.update((all) => {

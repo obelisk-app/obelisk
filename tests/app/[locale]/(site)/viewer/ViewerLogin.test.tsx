@@ -10,6 +10,10 @@ import { useSavedAccount } from '@/hooks/marketing/useSavedAccount';
 import IntlScopeClient from '@/i18n/IntlScopeClient';
 import { scopeMessages } from '@/i18n/modules';
 import { useModerationStore } from '@/store/moderation';
+import { useSavedPostsStore } from '@/store/social/saved-posts';
+import { useMessageZapStore } from '@/store/chat/message-zap';
+import { getPreferences, setPreference } from '@/services/preferences/preferences';
+import { getEventHash } from 'nostr-tools/pure';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
 import { allMessages } from '@tests/support/messages';
@@ -21,6 +25,7 @@ const spies = vi.hoisted(() => ({
 const author = 'a'.repeat(64);
 const reader = 'c'.repeat(64);
 const note = { id: 'b'.repeat(64), pubkey: author, content: 'A public post', created_at: 1234, kind: 1, tags: [], sig: '' };
+note.id = getEventHash(note);
 
 // renderWithBridge provides the real session hooks over an isolated bridge.
 vi.mock('@/components/common/BridgeRoute', () => ({ default: ({ children }: { children: ReactNode }) => children }));
@@ -42,6 +47,9 @@ vi.mock('@/hooks/social/feed/useFeed', () => ({
   useFeed: () => ({ notes: [note], repostersByTarget: new Map(), exhausted: true, pendingCount: 0 }),
 }));
 vi.mock('@/hooks/social/profile/useSocialProfile', () => ({ useSocialProfile: () => null }));
+vi.mock('@/services/social/pool', async original => ({
+  ...await original<object>(), querySocial: vi.fn(async () => []), initSocial: vi.fn(),
+}));
 vi.mock('@/hooks/social/tags/useInterests', () => ({
   useInterests: () => ({ ready: false, isFollowing: () => false, toggle: spies.tag }),
 }));
@@ -112,7 +120,7 @@ describe('public social actions use the existing login modal', () => {
   it.each(['desktop', 'phone'])('prompts in place on %s profiles, without opening the thread, quote menu or composer', async (layout) => {
     const { prompt } = await show('p', { phone: layout === 'phone' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    for (const id of ['profile-follow-button', 'follow-button', 'note-reply', 'note-repost', 'note-react', 'note-zap']) {
+    for (const id of ['profile-follow-button', 'follow-button', 'note-reply', 'note-repost', 'note-react', 'note-zap', 'note-save']) {
       await prompt(id);
     }
     expect(screen.queryByTestId('note-repost-menu')).toBeNull();
@@ -124,16 +132,67 @@ describe('public social actions use the existing login modal', () => {
 
   it('prompts guests from standalone note actions and sidebar follows', async () => {
     const { prompt } = await show('notes');
-    for (const id of ['note-reply', 'note-repost', 'note-react', 'note-zap', 'follow-button']) await prompt(id);
+    for (const id of ['note-reply', 'note-repost', 'note-react', 'note-zap', 'note-save', 'follow-button']) await prompt(id);
     expect(spies.publish).not.toHaveBeenCalled();
     expect(spies.react).not.toHaveBeenCalled();
     expect(spies.repost).not.toHaveBeenCalled();
+  });
+
+  it('waits for a fresh click on Save and follows the account and other tabs on the public profile', async () => {
+    const { setReader, dialog } = await show('p');
+    const save = () => screen.getByTestId('note-save');
+    fireEvent.click(save());
+    await dialog();
+    setReader(reader);
+    expect(save()).toHaveAttribute('aria-pressed', 'false');
+    expect(useSavedPostsStore.getState().entries).toHaveLength(0);
+    fireEvent.click(save());
+    expect(save()).toHaveAttribute('aria-pressed', 'true');
+    setReader('e'.repeat(64));
+    expect(save()).toHaveAttribute('aria-pressed', 'false');
+    setReader(reader);
+    expect(save()).toHaveAttribute('aria-pressed', 'true');
+    const key = `obelisk:saved-posts:${reader}`;
+    localStorage.setItem(key, JSON.stringify({ state: { entries: [] }, version: 1 }));
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key })); });
+    expect(save()).toHaveAttribute('aria-pressed', 'false');
+    expect(spies.publish).not.toHaveBeenCalled();
+    setReader(null);
   });
 
   it('offers sign-in on a hashtag without a loaded interests list', async () => {
     const { prompt } = await show('t');
     await prompt('follow-tag-button');
     expect(spies.tag).not.toHaveBeenCalled();
+  });
+
+  it.each(['p', 'notes'] as const)('reviews a public zap on /%s only after a fresh click, without a channel or a payment', async route => {
+    const { setReader, dialog } = await show(route);
+    fireEvent.click(screen.getByTestId('note-zap'));
+    await dialog();
+    setReader(reader);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    if (route === 'notes') {
+      expect(screen.getByTestId('thread-focus')).toBeInTheDocument();
+      const input = screen.getByTestId('composer-input');
+      expect(input).not.toHaveFocus();
+      fireEvent.click(screen.getByTestId('note-reply'));
+      expect(input).toHaveFocus();
+    }
+    fireEvent.click(screen.getByTestId('note-zap'));
+    const target = useMessageZapStore.getState().target;
+    expect(target).toMatchObject({ messageId: note.id, recipientPubkey: author, post: { note } });
+    expect(target).not.toHaveProperty('groupId');
+    const selected = getPreferences().socialRelays;
+    for (const relay of selected) expect(screen.getByTestId('post-zap-review')).toHaveTextContent(relay);
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('chat.zap.');
+    try {
+      act(() => setPreference('socialRelays', ['wss://reader.example.org']));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(useMessageZapStore.getState().target).toBeNull();
+    } finally { act(() => setPreference('socialRelays', selected)); }
+    expect(spies.publish).not.toHaveBeenCalled();
+    setReader(null);
   });
 
   it('leaves reading the post, sharing and copying public links open', async () => {

@@ -49,7 +49,7 @@ function body(n: Partial<NavState>, p = props()) {
   return last;
 }
 function top(s: NavState['screen'], p = props()) {
-  last = render(<TopLevelScreen screen={s} p={p} />);
+  last = render(<TopLevelScreen screen={s} p={p} active />);
   return last;
 }
 let last: ReturnType<typeof render> | null = null;
@@ -77,8 +77,16 @@ describe('the phone screen table', () => {
     const p = props();
     const view = top('feed', p);
     const before = counts.feed;
-    view.rerender(<TopLevelScreen screen="feed" p={{ ...p }} />);
+    view.rerender(<TopLevelScreen screen="feed" p={{ ...p }} active />);
     expect(counts.feed).toBe(before);
+  });
+
+  it('does not activate a DM tab exposed by a partial swipe', () => {
+    const p = props();
+    const view = render(<TopLevelScreen screen="dms-list" p={p} active={false} />);
+    expect(dataOf('dms').active).toBe(false);
+    view.rerender(<TopLevelScreen screen="dms-list" p={p} active />);
+    expect(dataOf('dms').active).toBe(true);
   });
 
   it('opens the feed profile with exploreProfile', () => {

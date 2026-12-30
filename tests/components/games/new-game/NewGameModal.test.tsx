@@ -5,11 +5,13 @@ vi.mock('@/hooks/session/useSession', async () => {
   });
 });
 import '@tests/support/game-engines';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { resetRelayClients } from '@/services/common/reset';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import NewGameModal from '@/components/games/new-game/NewGameModal';
 import GameCard from '@/components/games/card/GameCard';
 import { useGamesStore } from '@/store/games';
+import { suspendedRunCount } from '@/lib/games/stacker/run-registry';
 import { buildCreate, parseGameEvent, type GameEvent, type ParsedGameEvent } from '@/lib/games/protocol/protocol';
 import { LocaleProvider } from '@tests/support/intl';
 
@@ -136,6 +138,94 @@ describe('NewGameModal', () => {
   });
 
   describe('playing on one machine', () => {
+    it('keeps the Stacker board only until the practice is discarded, replaced or closed', async () => {
+      const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const picker = open();
+      const tap = (key: string) => fireEvent.click(screen.getByTestId(key));
+      const start = async () => {
+        tap('pick-stacker'); tap('mode-practice'); tap('game-create');
+        await screen.findByTestId('stacker-table', {}, { timeout: 5000 });
+        await waitFor(() => expect(suspendedRunCount()).toBe(1));
+      };
+      const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await start();
+      back(); expect(suspendedRunCount()).toBe(1);
+      tap('resume-practice'); tap('game-settings'); tap('resign'); tap('resign');
+      await waitFor(() => expect(suspendedRunCount()).toBe(0));
+      await start(); back(); await start(); back();
+      act(() => resetRelayClients());
+      await waitFor(() => expect(suspendedRunCount()).toBe(0));
+      await start(); back(); picker.unmount();
+      await waitFor(() => expect(suspendedRunCount()).toBe(0));
+      canvas.mockRestore();
+      expect(publishCreate).not.toHaveBeenCalled();
+    });
+
+    it('plays privately, returns to the same turn and discards only after confirmation', async () => {
+      const onPostMarker = vi.fn();
+      const onClose = vi.fn();
+      const { container } = renderLocalized(<NewGameModal channelId={CH} onClose={onClose} onPostMarker={onPostMarker} />);
+      const tap = (key: string) => fireEvent.click(screen.getByTestId(key));
+      tap('pick-chain-reaction');
+      tap('mode-practice');
+      tap('players-local-3');
+      tap('game-size-large');
+      expect(screen.queryByTestId('players-online')).toBeNull();
+      expect(screen.queryByText('45s')).toBeNull();
+      tap('game-create');
+      await screen.findByTestId('game-modal', {}, { timeout: 5000 });
+      expect(screen.queryByTestId('table-call')).toBeNull();
+      const cells = container.ownerDocument.querySelectorAll('.cr-cell');
+      expect(cells).toHaveLength(96);
+      fireEvent.click(cells[3]);
+      await waitFor(() => expect(screen.getByTestId('game-modal-title')).toHaveTextContent('Player 2'));
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      tap('resume-practice');
+      expect(screen.getByTestId('game-modal-title')).toHaveTextContent('Player 2');
+      tap('game-settings');
+      tap('resign');
+      tap('game-resume');
+      tap('game-settings');
+      expect(screen.getByTestId('resign')).toHaveTextContent('End practice');
+      tap('resign');
+      tap('resign');
+      expect(screen.queryByTestId('resume-practice')).toBeNull();
+      expect(screen.getByTestId('game-list')).toBeInTheDocument();
+      expect(publishCreate).not.toHaveBeenCalled();
+      expect(publishStart).not.toHaveBeenCalled();
+      expect(onPostMarker).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(useGamesStore.getState().logs).toEqual({});
+    });
+
+    it('drops a private game on a relay reset, with the next hand still hidden', async () => {
+      open();
+      const tap = (key: string) => fireEvent.click(screen.getByTestId(key));
+      tap('pick-truco');
+      tap('mode-practice');
+      tap('game-create');
+      await screen.findByTestId('truco-reveal', {}, { timeout: 5000 });
+      tap('truco-reveal');
+      tap('bid-raise');
+      expect(screen.queryByTestId('bid-accept')).toBeNull();
+      tap('truco-reveal');
+      expect(screen.getByTestId('bid-accept')).toBeInTheDocument();
+      act(() => resetRelayClients());
+      expect(screen.queryByTestId('game-modal')).toBeNull();
+      expect(screen.queryByTestId('resume-practice')).toBeNull();
+      expect(publishCreate).not.toHaveBeenCalled();
+    });
+
+    it('can go back to public hosting after reviewing private options', async () => {
+      open();
+      for (const key of ['pick-chain-reaction', 'mode-practice', 'players-local-4', 'mode-channel', 'game-create']) {
+        fireEvent.click(screen.getByTestId(key));
+      }
+      await waitFor(() => expect(publishCreate).toHaveBeenCalledOnce());
+      expect(publishCreate.mock.calls[0][1].turnTimeoutS).toBe(45);
+      expect(publishStart).not.toHaveBeenCalled();
+    });
+
     it('defaults to a table other people join, and starts nothing', async () => {
       open();
       fireEvent.click(screen.getByTestId('pick-chain-reaction'));

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, type GameState, type HexCoord } from 'vesta';
 import { drawVestaBoard } from '@/utils/games/vesta/draw-board';
+import { hexPolygon } from '@/lib/games/vesta/geometry';
 import { resolveBoardPick, validPositionKeys, type EdgePick, type VertexPick } from '@/utils/games/vesta/board-pick';
 import type { PickMode } from '@/types/games/vesta/pick-mode';
 import { boardPointFromClick } from '@/utils/games/vesta/board-click';
@@ -23,6 +24,19 @@ export interface VestaBoardInput {
 export function useVestaBoard({ state, mode, onPickVertex, onPickEdge, onPickHex }: VestaBoardInput) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const valid = useMemo(() => validPositionKeys(state, mode), [state, mode]);
+  // Remove the engine's unused ocean margins. Keep the original canvas and
+  // its coordinate system so taps still work while zoomed and scrolled.
+  const frame = useMemo(() => {
+    const vertices = state.board.tiles.flatMap(tile => hexPolygon(tile.coord));
+    const xs = vertices.map(p => p.x), ys = vertices.map(p => p.y);
+    const x = Math.floor(Math.min(...xs)) - 18, y = Math.floor(Math.min(...ys)) - 18;
+    const width = Math.ceil(Math.max(...xs)) + 18 - x, height = Math.ceil(Math.max(...ys)) + 18 - y;
+    return {
+      ratio: width / height,
+      style: { width: `${100 * CANVAS_WIDTH / width}%`, height: `${100 * CANVAS_HEIGHT / height}%`,
+        left: `${-100 * x / width}%`, top: `${-100 * y / height}%` },
+    };
+  }, [state.board.tiles]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -47,5 +61,5 @@ export function useVestaBoard({ state, mode, onPickVertex, onPickEdge, onPickHex
     else onPickVertex?.(pick.spot);
   };
 
-  return { canvasRef, onClick, pickable: mode !== 'none' };
+  return { canvasRef, onClick, pickable: mode !== 'none', frame };
 }

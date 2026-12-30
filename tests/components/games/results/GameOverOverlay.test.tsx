@@ -47,7 +47,6 @@ function inProgressSession(): GameSession {
 
 const props = {
   nameOf: (pk: string) => (pk === B ? 'Bruno' : 'Hostess'),
-  pictureOf: () => null,
 };
 
 describe('GameOverOverlay', () => {

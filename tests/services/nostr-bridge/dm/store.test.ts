@@ -138,6 +138,7 @@ describe('encrypted DM store: a reload', () => {
     const ext = installExtension(first.bob);
     const read = await watchDms(bridge);
     // The relay replays every wrap and the kind 4; none is opened.
+    await bridge.restoreSavedDirectMessages(new AbortController().signal);
     await vi.waitFor(() => { if (bridge.dmLock.get().status !== 'locked') throw new Error('not locked'); });
     await new Promise((r) => setTimeout(r, 50));
     expect(read()).toEqual({});
@@ -249,10 +250,16 @@ describe('encrypted DM store: login methods and storage', () => {
     const again = await reload();
     read = await watchDms(again.bridge);
     expect(again.bridge.dmLock.get().status).toBe('locked');
-    await again.bridge.unlockDirectMessages();
+    await again.bridge.restoreSavedDirectMessages(new AbortController().signal);
     expect(await threadTexts(read, alice.pkHex, 1)).toEqual([FIRST]);
+    expect(again.bridge.dmLock.get()).toMatchObject({ status: 'locked', historyReady: true });
+    deliver(await giftWrapFrom(alice, bob.pkHex, SECOND));
+    await vi.waitFor(() => expect(again.bridge.dmLock.get().unopened).toHaveLength(1));
+    expect(read()[alice.pkHex]).toHaveLength(1);
+    await again.bridge.unlockDirectMessages();
+    expect(await threadTexts(read, alice.pkHex, 2)).toEqual(expect.arrayContaining([FIRST, SECOND]));
     for (const fn of [ext.signEvent, ext.nip44.decrypt, ext.nip44.encrypt, ext.nip04.decrypt]) expect(fn).not.toHaveBeenCalled();
-    await expectNoPlaintextOnDisk(FIRST);
+    await expectNoPlaintextOnDisk(FIRST, SECOND);
   });
 
   it('drops a tampered box and opens that message from the relay again', async () => {

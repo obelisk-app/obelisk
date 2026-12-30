@@ -4,6 +4,7 @@ import { useLocale } from 'next-intl';
 import { useAuthor } from '@/hooks/social/profile/useAuthor';
 import { useArticleHighlights } from '@/hooks/social/article/useArticleHighlights';
 import { articleDate, articleMeta, readingMinutes } from '@/utils/social/article-meta';
+import { displayNameFor } from '@/utils/identity/display-name';
 
 /**
  * The full reader's view model: the article's tags and reading time, the
@@ -21,7 +22,7 @@ export function useArticleReader(note: NostrEvent) {
     meta,
     minutes,
     author,
-    name: author?.displayName || author?.name || note.pubkey.slice(0, 10),
+    name: displayNameFor(note.pubkey, author),
     published: meta.publishedAt ? articleDate(locale, meta.publishedAt) : null,
     showHighlights,
     toggleHighlights: () => setShowHighlights((value) => !value),

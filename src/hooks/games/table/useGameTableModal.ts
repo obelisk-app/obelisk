@@ -14,6 +14,7 @@ import { useTableNames } from '@/hooks/games/table/useTableNames';
 import { useGameActions } from '@/hooks/games/table/useGameActions';
 import { opensFullscreen } from '@/utils/games/table/fullscreen-default';
 import { DIALOG_BOARD_WIDTH } from '@/constants/games/table';
+import { currentRelayVisit } from '@/services/common/reset';
 
 /**
  * The table's view model: the replayed session and who is looking, the
@@ -22,29 +23,36 @@ import { DIALOG_BOARD_WIDTH } from '@/constants/games/table';
  * nothing: the UI updates when that event comes back off the relay.
  */
 export function useGameTableModal(gameId: string) {
-  const session = useGameSession(gameId);
+  const preview = useGameSession(gameId);
   const myPubkey = useMyPubkey();
   const now = useNowSeconds();
   const [seatPickerOpen, setSeatPickerOpen] = useState(false);
-  const [fullscreen, setFullscreen] = useState(opensFullscreen);
+  const [sizeChoice, setSizeChoice] = useState<boolean | null>(null);
 
-  useGameLoad(gameId, session);
+  const { session, failed, retry, runScope } = useGameLoad(gameId, preview, myPubkey);
+  const fullscreen = sizeChoice ?? (session?.status === 'in_progress' || session?.status === 'finished' || opensFullscreen());
+  // A suspended runner flushes once on unmount. Its old callbacks must
+  // never start a new publication under the next account or relay.
+  const visit = currentRelayVisit();
   const boardBox = useFullscreenBoardBox(fullscreen);
   const { showSplash, setBoardRevealing } = useResultSplash(gameId, session?.status === 'finished', session?.finishedAt);
 
   // Every client watching a table helps enforce its clock.
   useTurnClockEnforcer(session, myPubkey, true);
 
-  const { nameOf, seatLabelFor, pictureOf } = useTableNames(session);
+  const { nameOf, seatLabelFor, publicRoom, muted } = useTableNames(session);
   const { busy, error, run, onAction, onSeatAction } = useGameActions(session);
 
   return {
     session,
+    failed,
+    retry,
+    runScope,
     myPubkey,
     mySeats: session ? seatsControlledBy(session, myPubkey) : [],
     secondsLeft: session ? turnSecondsLeft(session, now) : null,
     fullscreen,
-    toggleFullscreen: () => setFullscreen((v) => !v),
+    toggleFullscreen: () => setSizeChoice(!fullscreen),
     boardMaxWidth: boardBox?.width ?? DIALOG_BOARD_WIDTH,
     boardMaxHeight: boardBox?.height,
     seatPickerOpen,
@@ -53,26 +61,27 @@ export function useGameTableModal(gameId: string) {
     /** The seat picker's start: close it, then publish the seats. */
     startWithSeats: (seats: SeatSpec[]) => {
       setSeatPickerOpen(false);
-      if (session) void run(() => publishStart(session.channelId, session.id, seats));
+      if (session && !visit.aborted) void run(() => publishStart(session.channelId, session.id, seats));
     },
     showSplash,
     setBoardRevealing,
     nameOf,
     seatLabelFor,
-    pictureOf,
+    publicRoom,
+    muted,
     busy,
     error,
     run,
     onAction,
     onSeatAction,
     onStackerAttack: (seat: string, target: string, lines: number, hole: number, nonce: number) => {
-      if (session) sendStackerAttack(session, seat, target, lines, hole, nonce);
+      if (session && !visit.aborted) sendStackerAttack(session, seat, target, lines, hole, nonce);
     },
     onStackerCheckpoint: (seat: string, payload: StackerCheckpoint) => {
-      if (session) sendStackerCheckpoint(session, seat, payload);
+      if (session && !visit.aborted) sendStackerCheckpoint(session, seat, payload);
     },
     onStackerTopOut: (seat: string) => {
-      if (session) sendStackerTopOut(session, seat);
+      if (session && !visit.aborted) sendStackerTopOut(session, seat);
     },
   };
 }

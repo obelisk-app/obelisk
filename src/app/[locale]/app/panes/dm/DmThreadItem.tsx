@@ -26,6 +26,7 @@ export function DmThreadItem({ item, thread }: { item: Item; thread: DmThread })
   return (
     <DmBubble
       msg={item.msg}
+      selected={thread.search.currentId === item.msg.id}
       mark={thread.marks[item.index] ?? null}
       onRetry={thread.retry}
       onDismiss={thread.dismiss}

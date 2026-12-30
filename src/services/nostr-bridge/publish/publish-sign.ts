@@ -7,7 +7,7 @@
  */
 import { CodedError, codeOrMessage, type ActivityCode } from '@/utils/errors/codes';
 import { finalizeEvent, verifyEvent, type Event as NostrEvent } from 'nostr-tools';
-import { KIND_REACTION } from '@/constants/nostr/nip-kinds';
+import { KIND_GENERIC_REPOST, KIND_REACTION, KIND_REPOST, KIND_TEXT_NOTE } from '@/constants/nostr/nip-kinds';
 import { failActivity, pushActivity, resolveActivity } from '@/services/feedback/activity-log';
 import { pushRelayDebug } from '../relay/relay-debug';
 import { eventKindDescription } from '../common/kind-description';
@@ -42,19 +42,19 @@ export async function signForSession(
   opts: { quiet?: boolean; startDeadlineMs?: number; assertCurrent?: () => void } = {},
 ): Promise<NostrEvent> {
   const assertCurrent = deps.captureSessionGuard?.() ?? (() => {});
-  const checked = async (operation: () => Promise<NostrEvent>) => {
+  const checked = async (operation: (request: SignableTemplate) => Promise<NostrEvent>) => {
     assertCurrent();
     opts.assertCurrent?.();
-    // An extension may mutate the object it receives. Bind the signature to
-    // the exact public like that was tapped, including its original target.
-    const like = template.kind === KIND_REACTION && template.content === '+' && !template.tags.some(t => t[0] === 'h')
-      ? { ...template, tags: template.tags.map(tag => [...tag]), pubkey: session.pubKeyHex } : undefined;
-    const result = await operation();
+    // The remote signer gets a private copy. Verify its response against
+    // the original text, participants, repost body and exact target.
+    const social = (template.kind === KIND_TEXT_NOTE || template.kind === KIND_REPOST || template.kind === KIND_GENERIC_REPOST
+      || template.kind === KIND_REACTION) && !template.tags.some(tag => tag[0] === 'h');
+    const result = await operation(social ? { ...template, tags: template.tags.map(tag => [...tag]) } : template);
     assertCurrent();
     if (result.pubkey !== session.pubKeyHex) throw new DOMException('Signing identity changed', 'AbortError');
-    if (like) {
-      const signed = { ...like, id: result.id, sig: result.sig };
-      if (!verifyEvent(signed)) throw new Error('Invalid signature for requested like');
+    if (social) {
+      const signed = { ...template, pubkey: session.pubKeyHex, id: result.id, sig: result.sig };
+      if (!verifyEvent(signed)) throw new Error('Invalid signature for requested public event');
       return signed;
     }
     return result;
@@ -80,12 +80,12 @@ export async function signForSession(
       event = (await enqueueSignerOp(
         'interactive',
         `signEvent:${template.kind}`,
-        () => checked(() => win.signEvent(template) as Promise<NostrEvent>),
+        () => checked(request => win.signEvent(request) as Promise<NostrEvent>),
         queueOpts,
       )) as NostrEvent;
     } else if (session.loginMethod === 'bunker') {
       event = await deps.withBunkerSigner(
-        (b) => checked(() => b.signEvent(template) as Promise<NostrEvent>),
+        (b) => checked(request => b.signEvent(request) as Promise<NostrEvent>),
         { lane: 'interactive', label: `signEvent:${template.kind}`, ...queueOpts },
       );
     } else {

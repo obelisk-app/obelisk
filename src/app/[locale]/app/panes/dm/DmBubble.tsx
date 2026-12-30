@@ -15,8 +15,9 @@ import CloseButton from '@/components/ui/buttons/CloseButton';
  * yours, faded with a spinner while sending, ringed red with retry and
  * dismiss when the send failed.
  */
-export function DmBubble({ msg, mark, onRetry, onDismiss }: {
+export function DmBubble({ msg, mark, onRetry, onDismiss, selected }: {
   msg: JsDirectMessage;
+  selected?: boolean;
   mark: DmThread['marks'][number] | null;
   onRetry: (clientTag: string) => void;
   onDismiss: (clientTag: string) => void;
@@ -25,6 +26,7 @@ export function DmBubble({ msg, mark, onRetry, onDismiss }: {
   const { formatTime } = useFormat();
   return (
     <div
+      data-dm-search-current={selected || undefined}
       className={
         `relative mb-2 max-w-md rounded-2xl py-2 pl-4 ${DM_BUBBLE_MENU_GUTTER} text-sm shadow-sm ` +
         (msg.outgoing

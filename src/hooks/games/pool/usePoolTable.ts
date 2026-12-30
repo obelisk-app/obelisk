@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
+import { useTranslations } from 'next-intl';
+import type { DuelProps } from '@/types/games/table/duel';
+import { targets, type PoolState } from '@/lib/games/pool/definition';
+import { H, W, legalCue, simulate, type Ball } from '@/lib/games/pool/physics';
+import { drawPool, feltPoint } from '@/utils/games/pool/draw-table';
+
+function watchSize(update: () => void) {
+  window.addEventListener('resize', update);
+  return () => window.removeEventListener('resize', update);
+}
+
+// Keyed by table and turn. A new authoritative shot replaces the aim draft.
+export function usePoolTable({ session, mySeats, seatLabel, busy, onAction, onRevealChange }: DuelProps) {
+  const s = session.state as PoolState;
+  const t = useTranslations();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const vertical = useSyncExternalStore(watchSize, () => window.innerHeight > window.innerWidth, () => false);
+  const [angle, setAngle] = useState(0);
+  const [power, setPower] = useState(s.last ? 58 : 100);
+  const [cue, setCue] = useState<{ x: number; y: number }>();
+  const [placing, setPlacing] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [playing, setPlaying] = useState(!!s.last);
+  const mine = !!session.currentTurn && mySeats.includes(session.currentTurn);
+  const enabled = mine && !playing && !busy;
+  const white = cue ?? s.balls.find((b) => !b.id)!;
+  useEffect(() => {
+    if (!playing || !s.last) return;
+    const ctx = canvas.current?.getContext('2d');
+    const frames: Ball[][] = [];
+    if (ctx && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) simulate(s.last.before, s.last.shot, (f) => frames.push(f));
+    const start = performance.now();
+    onRevealChange?.(true);
+    let id = requestAnimationFrame(function show(now) {
+      const index = Math.max(0, Math.floor((now - start) * .09));
+      if (index >= frames.length) { setPlaying(false); return; }
+      drawPool(ctx!, frames[index]);
+      id = requestAnimationFrame(show);
+    });
+    return () => { cancelAnimationFrame(id); onRevealChange?.(false); };
+  }, [s.last, playing, onRevealChange]);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (ctx && !playing) drawPool(ctx, s.balls.map((b) => !b.id && cue ? { id: 0, ...cue } : b), mine ? angle : undefined, power, placing);
+  }, [s.balls, cue, playing, mine, angle, power, placing, vertical]);
+  const pick = (ev: PointerEvent<HTMLCanvasElement>) => {
+    if (!enabled || !ev.isPrimary || (ev.type === 'pointermove' && (!ev.buttons || placing))) return;
+    if (ev.type === 'pointerdown') ev.currentTarget.setPointerCapture?.(ev.pointerId);
+    const { x, y } = feltPoint(ev.currentTarget.getBoundingClientRect(), ev.clientX, ev.clientY, vertical);
+    if (placing) {
+      if (!legalCue(s.balls, { x, y })) return setInvalid(true);
+      setCue({ x, y }); setPlacing(false); setInvalid(false);
+    } else setAngle(Math.round(Math.atan2(y - white.y, x - white.x) * 1800 / Math.PI) / 10);
+  };
+  const shoot = () => {
+    if (!enabled || placing || !session.currentTurn) return;
+    const theta = angle * Math.PI / 180;
+    void onAction({ dx: Math.round(10000 * Math.cos(theta)), dy: Math.round(10000 * Math.sin(theta)), power, ...(cue && { cue }) }, session.currentTurn);
+  };
+  return {
+    canvas, angle, power, playing, enabled, placing, pick, shoot, mine, setAngle, setPower,
+    width: 2 * ((vertical ? H : W) + 80), height: 2 * ((vertical ? W : H) + 80),
+    vertical, nudge: (steps: number) => setAngle((a) => ((Math.round(a * 10) + steps + 5400) % 3600 - 1800) / 10),
+    toggle: () => { setPlacing(!placing); setInvalid(false); },
+    foul: s.foul, showPots: !!s.last?.down.length,
+    hint: invalid ? t('games.pool.invalid') : placing ? t('games.pool.place') : s.foul ? t('games.pool.foul', { reason: t(`games.pool.${s.foul}`) })
+      : s.last?.down.length ? t('games.pool.potted', { balls: s.last.down.join(', ') }) : t('games.pool.tip'),
+    seats: session.participants.map((seat, i) => ({
+      seat, name: seatLabel(seat), active: session.currentTurn === seat,
+      group: s.solids === null ? t('games.pool.open') : targets(s, i)[0] === 8 ? t('games.pool.eight') : t(s.solids === i ? 'games.pool.solids' : 'games.pool.stripes'),
+      striped: s.solids !== null && s.solids !== i,
+      left: s.solids === null ? [] : targets(s, i).sort((a, b) => a - b),
+    })),
+  };
+}

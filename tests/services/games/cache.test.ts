@@ -21,6 +21,7 @@ import {
 import { GAME_CACHE_EVENT_LIMIT, GAME_CACHE_FLUSH_MS } from '@/constants/games/cache';
 import { flushGameIngest, resetGameIngest, ingestGameEvents } from '@/services/games/ingest';
 import { useGamesStore } from '@/store/games';
+import { resetRelayClients } from '@/services/common/reset';
 import { cacheGet, cacheSet, cacheClearAll } from '@/services/nostr-bridge/cache/cache';
 import { KIND_GAME } from '@/constants/nostr/nip-kinds';
 import { buildCreate, buildGameOp, parseGameEvent, type GameEvent, type ParsedGameEvent } from '@/lib/games/protocol/protocol';
@@ -42,7 +43,7 @@ const checkpoint = (id: string, gameId: string) => parsed(id, HOST, 1002, buildG
   seat: HOST, frame: 600, inputs: 'x'.repeat(2000), board: 'y'.repeat(2000),
 }));
 
-const read = (gameId: string) => cacheGet<unknown[]>(bridge.relay, KIND_GAME, gameId)?.value;
+const read = (gameId: string) => cacheGet<unknown[]>(bridge.relay, KIND_GAME, `pk-me:${gameId}`)?.value;
 
 describe('game log cache', () => {
   beforeEach(() => {
@@ -145,7 +146,7 @@ describe('game log cache', () => {
   });
 
   it('reads nothing before login', () => {
-    cacheSet(bridge.relay, KIND_GAME, 'g1', [create('g1')]);
+    cacheSet(bridge.relay, KIND_GAME, 'pk-me:g1', [create('g1')]);
     bridge.present = false;
     seedGameFromCache('g1');
     expect(useGamesStore.getState().logs.g1).toBeUndefined();
@@ -163,7 +164,7 @@ describe('game log cache', () => {
   });
 
   it('drops a corrupt entry instead of feeding it to the replay', () => {
-    cacheSet(bridge.relay, KIND_GAME, 'g1', [{ id: 'x', op: 'nonsense' }]);
+    cacheSet(bridge.relay, KIND_GAME, 'pk-me:g1', [{ id: 'x', op: 'nonsense' }]);
     seedGameFromCache('g1');
     expect(useGamesStore.getState().logs.g1).toBeUndefined();
     // And it is evicted, so the bad entry is not re-read on every mount.
@@ -171,7 +172,7 @@ describe('game log cache', () => {
   });
 
   it('does not overwrite a log the relay already delivered', () => {
-    cacheSet(bridge.relay, KIND_GAME, 'g1', [create('g1'), join('j1', 'g1', 'pk-b')]);
+    cacheSet(bridge.relay, KIND_GAME, 'pk-me:g1', [create('g1'), join('j1', 'g1', 'pk-b')]);
     useGamesStore.getState().ingest(create('g1'));
     seedGameFromCache('g1');
     expect(useGamesStore.getState().logs.g1).toHaveLength(1);
@@ -186,5 +187,51 @@ describe('game log cache', () => {
     flushGameIngest();
     vi.advanceTimersByTime(GAME_CACHE_FLUSH_MS);
     expect(read('g1')).toHaveLength(1);
+  });
+
+  it('isolates accounts, ignores unscoped legacy data, and drops a pending write on relay change', () => {
+    cacheSet(bridge.relay, KIND_GAME, 'g1', [create('g1')]);
+    seedGameFromCache('g1');
+    expect(useGamesStore.getState().logs.g1).toBeUndefined();
+    ingestGameEvents([create('g1')]);
+    flushGameIngest();
+    flushGameCache();
+    resetRelayClients();
+    bridge.pubkey = 'different';
+    seedGameFromCache('g1');
+    expect(useGamesStore.getState().logs.g1).toBeUndefined();
+    bridge.pubkey = 'pk-me';
+    seedGameFromCache('g1');
+    expect(useGamesStore.getState().cached.g1).toBe(true);
+    scheduleGameCacheFlush(['g1']);
+    bridge.relay = 'wss://another.invalid';
+    flushGameCache();
+    expect(read('g1')).toBeUndefined();
+  });
+
+  it('clears pending events, open boards and deferred disk writes even when returning to the original URL', () => {
+    ingestGameEvents([create('g1')]);
+    flushGameIngest();
+    useGamesStore.getState().setOpenGame('g1');
+    ingestGameEvents([create('g2')]);
+    resetRelayClients();
+    resetRelayClients();
+    vi.runAllTimers();
+    expect(useGamesStore.getState()).toMatchObject({ logs: {}, cached: {}, openGameId: null });
+    expect(read('g1')).toBeUndefined();
+    expect(read('g2')).toBeUndefined();
+  });
+
+  it('never moves a root or caches foreign ops, even when they land first', () => {
+    const foreign = { ...join('j1', 'g1', 'pk-b'), channelId: 'other' };
+    ingestGameEvents([foreign, create('g1'), { ...foreign, id: 'j2' }]);
+    flushGameIngest();
+    flushGameCache();
+    expect(useGamesStore.getState().channelOf.g1).toBe(CH);
+    expect(read('g1')).toEqual([create('g1')]);
+    resetRelayClients();
+    cacheSet(bridge.relay, KIND_GAME, 'pk-me:g1', [create('g1'), foreign]);
+    seedGameFromCache('g1');
+    expect(useGamesStore.getState().logs.g1).toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import { type ScreenName } from '@/utils/shell/mobile/url-state';
 import { useDmsListScreen } from '@/hooks/shell/mobile/screens/dm/useDmsListScreen';
 import { DmUnlock } from '@/components/chat/dm/unlock/DmUnlock';
 import { DmRow } from './DmRow';
+import { DmTabLabel } from '../../../dm/DmTabLabel';
 import { LockIcon, PlusIcon, SearchIcon } from '@/assets/icons';
 import Heading from '@/components/ui/layout/Heading';
 
@@ -16,13 +17,15 @@ export function DmsListScreen({
   go,
   selectPeer,
   myFollows,
+  active = true,
 }: {
   go: (s: ScreenName) => void;
   selectPeer: (peer: string) => void;
   myFollows: ReadonlyArray<string>;
+  active?: boolean;
 }) {
   const t = useTranslations();
-  const { tab, tabs, setTab, shown, ready, hasConversations, listRef, searching, query, setQuery, closeSearch, onSearchKey } = useDmsListScreen(myFollows);
+  const { tab, tabs, setTab, shown, ready, hasConversations, listRef, searching, query, setQuery, closeSearch, onSearchKey } = useDmsListScreen(myFollows, active);
 
   return (
     <div className="screen active" data-screen="dms-list">
@@ -43,10 +46,10 @@ export function DmsListScreen({
           placeholder={t('dm.searchConversations')} value={query} onChange={e => setQuery(e.target.value)}
           onKeyDown={onSearchKey} data-testid="dm-search-field" />
         <Button variant="bare" className="shrink-0 text-sm text-lc-green" onClick={closeSearch}>{t('common.cancel')}</Button>
-      </div> : <div className="dms-tabs native-scroll-x">
+      </div> : <div className="dms-tabs native-scroll-x" role="group" aria-label={t('dm.title')}>
         {tabs.map(({ id, count, active }) => (
-          <Button key={id} variant="bare" aria-pressed={active} className={`filter-tab ${active ? 'active' : ''}`} onClick={() => setTab(id)}>
-            {t(`dm.${id}`)} · {count}
+          <Button key={id} variant="bare" aria-pressed={active} className={`filter-tab ${active ? 'active' : ''}`} onClick={() => setTab(id)} data-testid={`dm-tab-${id}`}>
+            <DmTabLabel tab={id} count={count} active={active} />
           </Button>
         ))}
       </div>}
@@ -56,7 +59,7 @@ export function DmsListScreen({
         {shown.length === 0 && (searching || ready) && (
           <div className="empty-state">
             <LockIcon size={null} strokeWidth={1.5} />
-            <div className="empty-state-title">{searching ? t('shell.search.noMatches') : !hasConversations ? t('dm.noConversations') : tab === 'follows' ? t('dm.noFollows') : t('dm.everyoneInFollows')}</div>
+            <div className="empty-state-title">{searching ? t('shell.search.noMatches') : !hasConversations ? t('dm.noConversations') : tab === 'unread' ? t('dm.allRead') : tab === 'follows' ? t('dm.noFollows') : t('dm.everyoneInFollows')}</div>
             {!searching && !hasConversations && <div className="empty-state-desc">{t('dm.emptyMobileDescription')}</div>}
           </div>
         )}

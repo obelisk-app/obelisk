@@ -110,6 +110,8 @@ export async function publishLeavePresence(
       ],
     },
     options,
+    undefined,
+    true,
   );
   console.log('[voice] leave beacon published for', channelId.slice(0, 8));
 }

@@ -20,8 +20,6 @@ export function drawVestaBoard(
   valid: Set<string>,
 ): void {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  ctx.fillStyle = '#0a1628';
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   // Tiles
   for (const tile of state.board.tiles) {

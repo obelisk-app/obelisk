@@ -55,3 +55,28 @@ it('does not open a queued signer after the selection changes', async () => {
   expect(sign).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
 });
+
+it.each(['nip07', 'bunker'] as const)('preserves the reviewed participants and repost body across %s signing', async method => {
+  const target = 'a'.repeat(64), author = 'b'.repeat(64);
+  let change = '';
+  const { publisher, publish } = setup(method, async event => {
+    if (change === 'p') event.tags[1][1] = 'c'.repeat(64);
+    if (change === 'body') event.content = 'Another post';
+    return finalizeEvent(event, key);
+  });
+  for (const kind of [1, 6, 16]) {
+    const request = { kind, content: 'Taller', created_at: 123, tags: [['e', target], ['p', author]] };
+    if (kind === 16) request.tags.push(['k', '30023']);
+    for (change of ['p', 'body']) {
+      await expect(publisher.publishEvent(request, options)).rejects.toThrow(/Invalid signature/);
+      expect(request.tags[1]).toEqual(['p', author]);
+      expect(request.content).toBe('Taller');
+      expect(publish).not.toHaveBeenCalled();
+    }
+    change = '';
+    const signed = await publisher.publishEvent(request, options);
+    expect(verifyEvent(signed)).toBe(true);
+    expect(publish).toHaveBeenCalledExactlyOnceWith(signed, relays, expect.anything());
+    publish.mockClear();
+  }
+});

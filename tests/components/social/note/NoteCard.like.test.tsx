@@ -163,11 +163,12 @@ describe('one-tap likes', () => {
     }
   });
 
-  it('keeps the regular publishing flow for reposts', async () => {
+  it('keeps the regular activity feedback and guard when reposting an album', async () => {
     const publishEvent = vi.fn().mockResolvedValue({});
     renderWithBridge(<div />, fakeBridge({ myPubkey: me }, { publishEvent }));
-    await publishRepost(note);
-    expect(publishEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 6 }),
-      { extraRelays: ['wss://feed.example'], mode: 'replace' });
+    const scope = noteScope(me, getPreferences().socialRelays, 0);
+    await publishRepost(note, { scope });
+    expect(publishEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 16, tags: expect.arrayContaining([['k', '20']]) }),
+      { extraRelays: scope.relays, mode: 'replace', assertCurrent: expect.any(Function) });
   });
 });

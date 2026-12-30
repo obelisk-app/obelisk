@@ -56,9 +56,6 @@ vi.mock('@/hooks/social/profile/useSocialProfile', () => ({
   useSocialProfile: (pubkey: string | null) => (pubkey ? mocks.social[pubkey] ?? null : null),
 }));
 
-vi.mock('@/hooks/read-state/useUnreadCounts', () => ({
-  useDMUnreadCount: () => 0,
-}));
 vi.mock('@/app/[locale]/app/dm/ComposeDm', () => ({ default: () => <div /> }));
 
 import DmList from '@/app/[locale]/app/dm/DmList';

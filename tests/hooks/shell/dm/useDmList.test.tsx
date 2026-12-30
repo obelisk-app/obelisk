@@ -53,6 +53,7 @@ describe('useDmList', () => {
       { id: 'follows', count: 1, active: true },
       { id: 'others', count: 1, active: false },
       { id: 'all', count: 2, active: false },
+      { id: 'unread', count: 0, active: false },
     ]);
     expect(result.current.visible.map(p => p.pubkey)).toEqual([ALICE]);
     act(() => result.current.setTab('all'));
@@ -65,8 +66,31 @@ describe('useDmList', () => {
     useModerationStore.setState({ blockedPubkeys: [BOB] });
     const { result } = setup();
     expect(result.current.visible.map(p => p.pubkey)).toEqual([ALICE]);
-    expect(result.current.tabs.map(t => t.count)).toEqual([1, 0, 1]);
+    expect(result.current.tabs.map(t => t.count)).toEqual([1, 0, 1, 0]);
     expect(ensured).toEqual([[ALICE]]);
+  });
+
+  it('drops the tab, local query and composer when an account or login generation changes', () => {
+    let advance!: (generation: number) => void;
+    const fake = fakeBridge({ myPubkey: ALICE }, {
+      subscribeSessionGeneration: cb => { advance = cb; cb(0); return () => {}; },
+      disableDirectMessages: vi.fn(),
+    });
+    const { result } = renderHook(() => useDmList(vi.fn()), { wrapper: bridgeWrapper(fake) });
+    act(() => result.current.setTab('unread'));
+    act(() => result.current.setQuery('private term'));
+    expect(result.current).toMatchObject({ searching: true, activeTab: 'unread', query: 'private term' });
+    act(() => fake.stores.myPubkey.set(BOB));
+    expect(result.current).toMatchObject({ searching: false, activeTab: 'follows', query: '' });
+    act(() => fake.stores.myPubkey.set(ALICE));
+    expect(result.current).toMatchObject({ searching: false, activeTab: 'follows', query: '' });
+    act(() => result.current.toggleComposing());
+    expect(result.current.composing).toBe(true);
+    act(() => advance(1));
+    expect(result.current.composing).toBe(false);
+    act(() => result.current.setQuery('earlier login'));
+    act(() => advance(2));
+    expect(result.current).toMatchObject({ searching: false, activeTab: 'follows', query: '' });
   });
 
   it('orders unopened legacy messages by the newest known time without revealing their bodies', () => {

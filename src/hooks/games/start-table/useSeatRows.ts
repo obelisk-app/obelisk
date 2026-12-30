@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { GameSession } from '@/lib/games/session/session';
 import { type SeatSpec } from '@/lib/games/protocol/protocol';
@@ -20,7 +20,7 @@ export function useSeatRows(session: GameSession, nameOf: (pubkey: string) => st
     return state?.players.map((p) => p.name) ?? null;
   }, [session.opts]);
 
-  const [rows, setRows] = useState<Row[]>(() => {
+  const [drafts, setRows] = useState<(Row & { suggestedBy?: string })[]>(() => {
     if (savedPlayers) {
       // One row per saved player, all initially on the host, so a solo host
       // can carry on a whole hot-seat game they imported.
@@ -33,10 +33,15 @@ export function useSeatRows(session: GameSession, nameOf: (pubkey: string) => st
     }
     return session.joined.map((pubkey, i) => ({
       rowId: `join-${i}`,
-      label: nameOf(pubkey),
+      label: '',
+      suggestedBy: pubkey,
       by: pubkey,
     }));
   });
+  // A profile may arrive while the picker is open. Refresh its suggestion
+  // until the host edits it. A shared seat retains the original player's name.
+  const rows = useMemo(() => drafts.map(({ suggestedBy, ...row }) => suggestedBy
+    ? { ...row, label: nameOf(suggestedBy).slice(0, 32) } : row), [drafts, nameOf]);
 
   const seatsFor = (pubkey: string) => rows.filter((r) => r.by === pubkey).length;
 
@@ -44,12 +49,14 @@ export function useSeatRows(session: GameSession, nameOf: (pubkey: string) => st
     setRows((cur) => cur.map((r) => (r.rowId === rowId ? { ...r, by } : r)));
 
   const rename = (rowId: string, label: string) =>
-    setRows((cur) => cur.map((r) => (r.rowId === rowId ? { ...r, label: label.slice(0, 32) } : r)));
+    setRows((cur) => cur.map((r) => (r.rowId === rowId ? { ...r, suggestedBy: undefined, label: label.slice(0, 32) } : r)));
 
+  const nextRow = useRef(0);
   const addRow = () => {
     if (rows.length >= session.maxPlayers) return;
-    setRows((cur) => [...cur, {
-      rowId: `extra-${cur.length}-${cur.length}`,
+    const rowId = `extra-${nextRow.current++}`;
+    setRows((cur) => cur.length >= session.maxPlayers ? cur : [...cur, {
+      rowId,
       label: t('games.newGame.player', { n: cur.length + 1 }),
       by: session.createdBy,
     }]);

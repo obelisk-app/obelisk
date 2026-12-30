@@ -1,0 +1,134 @@
+.truco-room {
+  --inset: clamp(8px, 3vw, 25px);
+  display: grid; position: relative; isolation: isolate; user-select: none; overflow: hidden;
+  grid-template: 'away rival' 11% 'middle middle' minmax(0,1fr) 'home stats' 10% 'hand hand' 27% 'calls calls' auto / 57% 43%;
+  font-variant-numeric: tabular-nums;
+}
+.truco-player {
+  grid-area: away; align-self: center; margin-left: var(--inset); border-radius: 12px; position: relative; min-width: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 5px 10px; overflow: hidden;
+  border: 1px solid #ffffff20; background: #ffffff08;
+}
+.truco-player[data-home=true] { grid-area: home; }
+.truco-player[data-active=true] { border-color: var(--duel-accent); }
+.truco-identity { display: flex; min-width: 0; max-width: 100%; align-items: center; gap: 7px; --portrait: clamp(26px,8vw,38px); }
+.truco-player:has(.game-portrait) { padding-left: 6px; }
+.truco-player[data-active=true] .truco-person > :first-child { color: var(--duel-accent); }
+.truco-person { display: flex; flex-direction: column; min-width: 0; font-weight: 700; font-size: clamp(13px, 3.5vw, 20px); line-height: 1.23; }
+.truco-lead { font-size: 10px; color: var(--duel-gold); letter-spacing: .08em; text-transform: uppercase; }
+.truco-score { font-size: clamp(20px, 5vw, 33px); line-height: 1.35; font-weight: 850; white-space: nowrap; }
+.truco-score > span { font-size: .53em; color: #d7eae0; font-weight: 500; }
+.truco-progress { height: 3px; background: #ffffff14; position:absolute; bottom: 0; left: 0; width: 100%; }
+.truco-progress > span { display: block; height: 100%; background: var(--duel-gold); }
+.truco-rival,.truco-hand,.truco-line { display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; container-type: size; }
+.truco-rival { grid-area: rival; padding-top: 2px; }
+.truco-hand { grid-area: hand; gap: clamp(6px,2.8vw,24px); }
+.truco-play,.truco-back,.truco-slot {
+  height: 84%; aspect-ratio: 7/10; flex-shrink: 0; position: relative; border-radius: 8%;
+  box-shadow: 0 2px 2px #24140045,0 6px 13px #001d1666;
+}
+.truco-back {
+  border: 2px solid #faecc6; background:
+    repeating-linear-gradient(45deg,transparent 0 6px,#e9bd6b57 6px 7px),repeating-linear-gradient(-45deg,transparent 0 6px,#e9bd6b57 6px 7px),#10294e;
+  outline: 1px solid #fed48a; outline-offset: -5px;
+}
+.truco-back::after {
+  content:''; position: absolute; width: 37%; aspect-ratio: 1; left: 31.5%; top: 36%; transform: rotate(45deg);
+  border: 1px solid #fed48a; background: radial-gradient(#ffffcf 7%,#d9ad5a 10% 30%,#142442 32%); box-shadow: 0 0 0 2px #0d2545;
+}
+.truco-rival > :not(:first-child) { margin-left: -9%; }
+.truco-rival .truco-back { height: min(79cqh, 45cqw); }
+.truco-hand > * { height: min(85cqh,38cqw); }
+.truco-hand > :first-child:not(:only-child),.truco-rival > :first-child:not(:only-child) { transform: translateY(3%) rotate(-7deg); }
+.truco-hand > :last-child:not(:only-child),.truco-rival > :last-child:not(:only-child) { transform: translateY(3%) rotate(7deg); }
+.truco-play:enabled:focus-visible { outline: 3px solid var(--duel-accent); outline-offset: 3px; }
+.truco-play:enabled:hover,.truco-play:enabled:focus-visible { transform: translateY(-7%); box-shadow: 0 0 0 3px var(--duel-accent),0 15px 28px #00251988; }
+.truco-play:enabled:active { transform: translateY(-4%) scale(.97); }
+.truco-card {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 7% / 5%; container-type: size;
+  background: linear-gradient(135deg,#fffdf5 12%,#fff4de 75%,#f2dcb0); border: 1px solid #fff7db; font-weight: 900;
+}
+.truco-card::before { content:''; position: absolute; inset: 5% 7%; border: 1px solid #b38e594f; border-radius: 5%; }
+.truco-index { position: absolute; top: 2%; left: 6%; line-height: 1; font-size: 25cqw; letter-spacing: -.07em; text-shadow: 0 1px 0 #fff; }
+.truco-index:last-child { inset: auto 6% 2% auto; transform: rotate(180deg); }
+.truco-pip { position: absolute; height: 49%; width: 62%; top: 19%; filter: drop-shadow(0 1px 1px #51341244); }
+.truco-card[data-small=true] .truco-pip { top: 22%; height: 56%; width: 66%; }
+.truco-suit { position: absolute; top: 69%; text-transform: uppercase; font-size: 12cqw; letter-spacing: .04em; font-weight: 800; }
+.truco-middle { grid-area: middle; display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; }
+.truco-deal { text-align: center; font-size: clamp(12px,1.8vw,18px); font-weight: 650; color: #f7edce; padding: 2px 0; }
+.truco-tricks { display: grid; grid-template-rows: 1fr auto 1fr; min-height: 0; }
+.truco-line { gap: clamp(12px,5vw,54px); }
+.truco-line:nth-child(2) { grid-row: 3; }
+.truco-slot {
+  height: min(94cqh, 34cqw); display: grid; place-items: center; background: #ffffff05; color: #ffffff38;
+  outline: 1px dashed #ffffff38; box-shadow: none; font-size: clamp(18px, 7vw, 47px); font-weight: 800;
+}
+.truco-slot[data-won=true] { outline: 3px solid var(--duel-accent); box-shadow: 0 0 18px #adfd536e; }
+.truco-slot[data-tied=true] { outline: 2px solid var(--duel-gold); }
+.truco-tricks[data-previous=true] .truco-line { opacity: .6; }
+.truco-result {
+  display: flex; justify-content: center; align-items: center; gap: 12px; min-width: 0; text-align: center;
+  color: #f9ebc9; font-size: clamp(12px,1.4vw,20px); font-weight: 650; min-height: 22px; line-height: 1.2;
+}
+.truco-result::before,.truco-result::after { content: ''; display: block; flex: 1; height: 1px; background: #ffe2a849; }
+.truco-result { overflow-wrap: anywhere; }
+.truco-result[data-call=true] { padding: 5px; color: var(--duel-accent); background: #0003; }
+.truco-stats { grid-area: stats; display: flex; align-items: center; justify-content: flex-end; padding-right: var(--inset); gap: 6px; font-size: clamp(12px, 3.3vw, 18px); }
+.truco-stats strong { color: var(--duel-gold); font-size: 1.3em; }
+.truco-stats button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #ffffff0e; }
+.truco-calls {
+  grid-area: calls; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px var(--inset); min-width: 0;
+}
+.truco-calls > button {
+  flex: 1 0 28%; min-width: 0; min-height: clamp(44px,6.5vh,62px); padding: 4px 2px; font-size: clamp(12px,3.4vw,18px);
+  line-height: 1.14; font-weight: 700; border-radius: 12px; box-shadow: 0 3px 0 #0003; overflow-wrap: anywhere;
+}
+.truco-calls [data-bid]:not([data-bid=raise],[data-bid=accept]) { background: #ffffff0a; border-color: #ffffff25; }
+.truco-calls [data-bid=fold],.truco-calls [data-bid=refuse] { color: #ffd9bc; }
+.truco-calls button:hover { filter: brightness(1.2); }
+.truco-calls button:active { transform: translateY(2px); }
+.truco-calls[data-count='0'] { min-height: clamp(110px,16vh,148px); }
+.truco-wait,.truco-show { text-align: center; font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
+@media (orientation: landscape) {
+  .truco-room {
+    --inset: clamp(6px,1.5vw,24px);
+    grid-template: 'away rival calls' 19% 'stats middle calls' minmax(0,1fr) 'home hand calls' 34% / 22% minmax(0,1fr) 22%;
+  }
+  .truco-player { flex-direction: column; text-align: center; padding: 10px 4px; gap: 5px; align-self: end; }
+  .truco-player[data-home=true] { align-self: center; }
+  .truco-identity { --portrait: clamp(26px,4.5vw,52px); gap: clamp(4px,1vw,12px); }
+  .truco-identity:has(.game-portrait) { text-align: left; }
+  .truco-person { font-size: clamp(13px,1.6vw,24px); max-width: 100%; }
+  .truco-score { font-size: clamp(26px,4.3vh,60px); }
+  .truco-lead { font-size: clamp(10px,1.5vh,17px); }
+  .truco-stats { justify-content: center; padding: 0 0 0 var(--inset); flex-wrap: wrap; align-content: center; }
+  .truco-rival > :not(:first-child) { margin-left: -3%; }
+  .truco-calls { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: clamp(5px, 1.6vh,16px); border: 0; padding: var(--inset); }
+  .truco-calls > button { flex: 0 1 auto; min-height: 0; height: clamp(42px,9vh,90px); font-size: clamp(13px,1.45vw,22px); padding: 2px; }
+  .truco-line { gap: min(4vw,6vh); }
+}
+@media (orientation: landscape) and (max-height: 630px) {
+  .truco-player { align-self: start; margin-top: 6px; padding: 4px 3px; gap: 2px; }
+  .truco-player:has(.game-portrait) { padding-left: 3px; }
+  .truco-identity { --portrait: clamp(22px,7vh,32px); gap: 4px; }
+  .truco-person { font-size: clamp(11px,1.98vw,14px); }
+  .truco-stats { font-size: 13px; }
+  .truco-calls { padding-block: 4px; gap: 4px; }
+  .truco-deal,.truco-result { font-size: 12px; min-height: 16px; line-height: 1; }
+  .truco-line { gap: 2.6vw; }
+  .truco-result[data-call=true] { padding-block: 2px; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .truco-calls { padding-block: 5px; gap: 4px; }
+  .truco-person { font-size: 12px; }
+  .truco-score { font-size: 18px; }
+  .truco-player { padding: 4px 7px; }
+  .truco-identity { gap: 5px; --portrait: 26px; }
+  .truco-deal,.truco-result { min-height: 17px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .truco-play { transition: transform .16s ease-out, box-shadow .16s; }
+  .truco-hand .truco-card { animation: truco-deal-in .19s ease-out both; }
+  @keyframes truco-deal-in { from { transform: translateY(9%) scale(.95); opacity: .55; } to { transform: none; opacity: 1; } }
+}

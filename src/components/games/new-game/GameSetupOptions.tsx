@@ -11,7 +11,7 @@ import Text from '@/components/ui/layout/Text';
 import Button from '@/components/ui/buttons/Button';
 
 /** The chosen game's own options: board size, piece seed, or board seed and a save to resume. */
-export default function GameSetupOptions({ form }: { form: NewGameForm }) {
+export default function GameSetupOptions({ form, allowImport = true }: { form: NewGameForm; allowImport?: boolean }) {
   const t = useTranslations();
   const fileRef = useRef<HTMLInputElement>(null);
   const { selected, size, setSize, seed, setSeed, editVestaSeed, resume, sizes, pickSave } = useGameSetupOptions(form);
@@ -46,6 +46,7 @@ export default function GameSetupOptions({ form }: { form: NewGameForm }) {
           <Input
             variant="ghost"
             size="xs"
+            inputMode="numeric"
             value={seed}
             onChange={(e) => setSeed(e.target.value)}
             className="mt-1"
@@ -64,6 +65,7 @@ export default function GameSetupOptions({ form }: { form: NewGameForm }) {
           <Input
             variant="ghost"
             size="xs"
+            inputMode="numeric"
             value={seed}
             onChange={(e) => editVestaSeed(e.target.value)}
             disabled={!!resume}
@@ -75,6 +77,7 @@ export default function GameSetupOptions({ form }: { form: NewGameForm }) {
             {t('games.boardSeedHelp')}
           </Text>
 
+          {allowImport && <>
           <Text as="p" size="10" variant="label" tone="muted" className="mt-4">{t('games.continueSaved')}</Text>
           <FileInput
             ref={fileRef}
@@ -96,6 +99,7 @@ export default function GameSetupOptions({ form }: { form: NewGameForm }) {
               {t('games.newGame.resuming', { name: resume.name, count: resume.players })}
             </Text>
           )}
+          </>}
         </>
       )}
     </>

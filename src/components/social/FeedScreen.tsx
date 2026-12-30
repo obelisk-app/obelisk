@@ -18,8 +18,8 @@ import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import NoteComposer from './composer/NoteComposer';
 import MobileComposer from './composer/MobileComposer';
 import NoteThread from './note/NoteThread';
-import ArticleReader from './article/ArticleReader';
 import FeedSearch from './feed/FeedSearch';
+import SavedPosts from './feed/SavedPosts';
 import InlineReader from './article/InlineReader';
 import FeedWidgets from './widgets/FeedWidgets';
 import FeedToolbar from './feed/FeedToolbar';
@@ -68,7 +68,7 @@ export default function FeedScreen({
   // chip strips and the actions wrapped onto a second line. Same answer as
   // mobile: the filters go behind one button.
   const compact = mobile || embedded;
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { scrollRef } = feed;
   const composeRowRef = useRef<HTMLDivElement>(null);
   const composeRowVisible = useComposeRowVisible(composeRowRef, scrollRef, myPubkey, composer);
   const emptyLabel = feed.noFollows ? t('social.followNobody') : undefined;
@@ -87,11 +87,12 @@ export default function FeedScreen({
         hostOwnsHistory
         testId="feed-article-reader"
       >
-        <ArticleReader note={feed.openArticle} onOpenProfile={onOpenProfile} />
+        <NoteThread noteId={feed.openArticle.id} initialNote={feed.openArticle} onOpenProfile={onOpenProfile} onOpenNote={feed.pushThread} />
       </InlineReader>
     )}
     {feed.openNoteId && (
       <InlineReader
+        key={feed.openNoteId}
         title={t('social.thread')}
         onBack={feed.closeLayer}
         hostOwnsHistory
@@ -100,9 +101,14 @@ export default function FeedScreen({
         <NoteThread
           noteId={feed.openNoteId}
           onOpenProfile={onOpenProfile}
-          onOpenNote={feed.setOpenNoteId}
+          onOpenNote={feed.pushThread}
         />
       </InlineReader>
+    )}
+    {feed.saved && (
+      <div className={reading ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
+        <SavedPosts onBack={feed.closeLayer} onOpen={feed.openThread} />
+      </div>
     )}
     {feed.searching && (
       <div className={reading ? 'hidden' : 'flex h-full min-h-0 flex-col'}>
@@ -116,7 +122,7 @@ export default function FeedScreen({
       </div>
     )}
     {/* Keep the scroller and search results mounted across reader navigation. */}
-    <div className={reading || feed.searching ? 'hidden' : 'relative flex h-full min-h-0 flex-col'} data-testid="feed-screen">
+    <div className={reading || feed.searching || feed.saved ? 'hidden' : 'relative flex h-full min-h-0 flex-col'} data-testid="feed-screen">
       <FeedToolbar
         tab={feed.tab}
         onTab={feed.setTab}
@@ -131,14 +137,17 @@ export default function FeedScreen({
         showHighlights={feed.showHighlights}
         onToggleHighlights={feed.toggleHighlights}
         onOpenFilters={() => feed.setFiltersOpen(true)}
+        onReset={feed.resetFilters}
         onOpenSearch={() => feed.setSearching(true)}
+        onOpenSaved={feed.openSaved}
         onOpenSettings={onOpenSettings}
         actions={actions}
       />
 
       <div
         ref={scrollRef}
-        className={`min-h-0 flex-1 overflow-y-auto ${mobile ? 'native-scroll-y' : ''}`}
+        data-feed-scroll={mobile && !reading && !feed.searching && !feed.saved && !feed.filtersOpen && !composer ? 'active' : undefined}
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] ${mobile ? 'native-scroll-y' : ''}`}
         data-testid="feed-scroll"
       >
         {/*
@@ -252,6 +261,7 @@ export default function FeedScreen({
           onSort={feed.setSort}
           showHighlights={feed.showHighlights}
           onToggleHighlights={feed.toggleHighlights}
+          onReset={feed.resetFilters}
           onClose={() => feed.setFiltersOpen(false)}
         />
       )}

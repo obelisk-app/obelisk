@@ -22,7 +22,6 @@ import { ComposeButton } from '@/components/social/feed/FeedControls';
 import NoteComposer from '@/components/social/composer/NoteComposer';
 import MobileComposer from '@/components/social/composer/MobileComposer';
 import NoteThread from '@/components/social/note/NoteThread';
-import ArticleReader from '@/components/social/article/ArticleReader';
 import Modal from '@/components/ui/overlays/Modal';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import InlineReader from '@/components/social/article/InlineReader';
@@ -93,18 +92,21 @@ export default function NostrProfile({
   const reader = vm.openArticle ? (
       <InlineReader
         title={t('social.article')}
-        onBack={vm.closeArticle}
+        hostOwnsHistory
+        onBack={vm.dismissReader}
         testId="profile-article-reader"
       >
-        <ArticleReader note={vm.openArticle} onOpenProfile={onOpenProfile} />
+        <NoteThread noteId={vm.openArticle.id} initialNote={vm.openArticle} onOpenProfile={onOpenProfile} onOpenNote={vm.pushThread} />
       </InlineReader>
     ) : vm.openNoteId ? (
       <InlineReader
+        key={vm.openNoteId}
         title={t('social.thread')}
-        onBack={vm.closeNote}
+        hostOwnsHistory
+        onBack={vm.dismissReader}
         testId="profile-thread-reader"
       >
-        <NoteThread noteId={vm.openNoteId} onOpenProfile={onOpenProfile} onOpenNote={vm.setOpenNoteId} />
+        <NoteThread noteId={vm.openNoteId} onOpenProfile={onOpenProfile} onOpenNote={vm.pushThread} />
       </InlineReader>
     ) : null;
 

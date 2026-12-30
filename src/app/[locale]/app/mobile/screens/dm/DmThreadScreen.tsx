@@ -2,6 +2,7 @@
 
 import { avatarInitials } from '@/utils/identity/display-name';
 import DmThreadMenu from '@/components/chat/dm/thread/DmThreadMenu';
+import { DmThreadSearch } from '@/components/chat/dm/thread/DmThreadSearch';
 import Button from '@/components/ui/buttons/Button';
 import PqShield from '@/components/chat/pq/PqShield';
 import { guidePath } from '@/utils/guides/guide-urls';
@@ -37,13 +38,13 @@ export function DmThreadScreen({
 }) {
   const t = useTranslations();
   const thread = useDmThread(peer);
-  const scrollRef = useDmThreadScroll(peer, thread.messages.length);
+  const scrollRef = useDmThreadScroll(peer, thread.messages.length, thread.search.currentId);
   const protocolChoice = useDmProtocolChoice(peer);
 
   return (
     <div className="screen active" data-screen="dm-thread">
       <div className="dm-header lc-header-surface">
-        <BackButton onClick={back} />
+        <BackButton onClick={thread.search.visible ? thread.search.close : back} />
         <Button variant="bare" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => openProfile(peer)}>
           <span className="dm-ava-list" style={avatarStyle(peer)} aria-hidden="true">
             {thread.meta?.picture ? <RemoteImage src={thread.meta.picture} alt="" /> : avatarInitials(thread.peerName, peer)}
@@ -58,7 +59,7 @@ export function DmThreadScreen({
         </Button>
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <DmCallButtons peer={peer} variant="mobile" />
-          <DmThreadMenu peer={peer} onOpenProfile={openProfile} className="dm-header-action" />
+          <DmThreadMenu peer={peer} onOpenProfile={openProfile} onSearch={thread.search.open} className="dm-header-action" />
         </div>
       </div>
       {/* Below the header, not in it: a phone header has no room left. */}
@@ -68,6 +69,7 @@ export function DmThreadScreen({
       </div>
       <DmUnlock peer={peer} />
       <DmProtocolNotice choice={protocolChoice} className="px-3.5" />
+      <DmThreadSearch search={thread.search} />
 
       <div className="dm-messages native-scroll-y" ref={scrollRef}>
         <div className="dm-encryption-pill">
@@ -78,6 +80,7 @@ export function DmThreadScreen({
           <DmThreadEntry
             key={it.key}
             item={it}
+            selected={thread.search.currentId === it.key}
             mark={markAt(thread.marks, it)}
             onRetry={thread.retry}
             onDismiss={thread.dismiss}

@@ -30,6 +30,8 @@ export interface GameInfo {
 }
 
 const ICONS: Record<string, string> = {
+  truco: '⚔',
+  pool: '🎱',
   'chain-reaction': '⚛',
   vesta: '🏛',
   stacker: '🧱',

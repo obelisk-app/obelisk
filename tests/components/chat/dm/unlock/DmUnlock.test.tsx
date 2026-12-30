@@ -16,6 +16,21 @@ function mount(lock: DmLockState, locale: 'en' | 'es' | 'pt' = 'en') {
 afterEach(() => setPreference('directMessagesEnabled', false));
 
 describe('DmUnlock', () => {
+  it('keeps discovery separate from recovered history, including newly held legacy mail', () => {
+    setPreference('directMessagesEnabled', true);
+    const lock = { status: 'locked', unopened: [], historyReady: true } as const;
+    const { bridge, unlockDirectMessages } = mount(lock);
+    expect(screen.queryByTestId('dm-discover')).toBeNull();
+    act(() => bridge.stores.dmLock.set({ ...lock, encryptedMessages: [{
+      id: 'mail', counterparty: 'bob', encryption: 'nip04', outgoing: false, status: 'locked',
+    }] }));
+    expect(screen.getByTestId('dm-discover')).toBeVisible();
+    expect(unlockDirectMessages).not.toHaveBeenCalled();
+    act(() => bridge.stores.dmLock.set({ ...lock, unopened: [3000] }));
+    fireEvent.click(screen.getByTestId('dm-discover'));
+    expect(unlockDirectMessages).toHaveBeenCalledTimes(1);
+  });
+
   it('the list waits for explicit discovery and shows nothing once open', () => {
     setPreference('directMessagesEnabled', true);
     const { bridge, unlockDirectMessages } = mount({ status: 'locked', unopened: [] });

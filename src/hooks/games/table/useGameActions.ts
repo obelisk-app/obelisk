@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { GameSession } from '@/lib/games/session/session';
 import { publishMove } from '@/services/games/transport';
-import type { VestaAction } from '@/lib/games/vesta/definition';
 import { errorText } from '@/utils/errors/error-text';
+import { currentRelayVisit } from '@/services/common/reset';
 
 /**
  * Publishing from the table: `run` wraps one relay publish with the busy
@@ -15,9 +15,13 @@ import { errorText } from '@/utils/errors/error-text';
 export function useGameActions(session: GameSession | null | undefined) {
   const t = useTranslations();
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const visit = currentRelayVisit();
 
   const run = useCallback(async (fn: () => Promise<unknown>) => {
+    if (pending.current || visit.aborted) return;
+    pending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -25,20 +29,15 @@ export function useGameActions(session: GameSession | null | undefined) {
     } catch (err) {
       setError(errorText(t, err, 'games.relayRejected'));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
-  }, [t]);
+  }, [t, visit]);
 
-  const onAction = useCallback(async (action: { cell: number }, seat: string) => {
-    if (!session) return;
+  const onAction = useCallback(async (action: unknown, seat: string) => {
+    if (!session || session.status !== 'in_progress') return;
     await run(() => publishMove(session.channelId, session.id, session.turnIndex, action, seat));
   }, [session, run]);
 
-  // Vesta moves name their seat: one account can hold several of them.
-  const onSeatAction = useCallback(async (action: VestaAction, seat: string) => {
-    if (!session) return;
-    await run(() => publishMove(session.channelId, session.id, session.turnIndex, action, seat));
-  }, [session, run]);
-
-  return { busy, error, run, onAction, onSeatAction };
+  return { busy, error, run, onAction, onSeatAction: onAction };
 }

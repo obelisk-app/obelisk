@@ -18,11 +18,13 @@ import { dmBubbleClass } from '@/utils/shell/mobile/dm-list';
  */
 export function DmThreadEntry({
   item,
+  selected,
   mark,
   onRetry,
   onDismiss,
 }: {
   item: DmThreadItem;
+  selected?: boolean;
   mark: Mark | null;
   onRetry: (clientTag: string) => void;
   onDismiss: (clientTag: string) => void;
@@ -33,7 +35,7 @@ export function DmThreadEntry({
   if (item.type === 'divider') return <div className="day-divider">{item.label}</div>;
   const { msg } = item;
   return (
-    <div className={dmBubbleClass(msg)}>
+    <div className={dmBubbleClass(msg)} data-dm-search-current={selected || undefined}>
       <DmMessageMenu message={msg} />
       <div className="dm-bubble-text"><DmMessageBody message={msg} /></div>
       <div className="dm-bubble-meta">

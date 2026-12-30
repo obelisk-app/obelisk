@@ -13,41 +13,47 @@ export default function PlayersAndClock({ form }: { form: NewGameForm }) {
   const t = useTranslations();
   const whoId = useId();
   const clockId = useId();
-  const { selected, localPlayers, setLocalPlayers, timeout, setTimeoutS } = form;
+  const { selected, localPlayers, setLocalPlayers, timeout, setTimeoutS, privateGame, setPrivateGame } = form;
   if (!selected) return null;
   return (
     <>
+      <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label={t('games.newGame.mode')}>
+        <Chip behavior="radio" size="touch" state={!privateGame ? 'selected' : 'idle'} disabled={form.busy}
+          onClick={() => setPrivateGame(false)} data-testid="mode-channel">{t('games.newGame.channel')}</Chip>
+        <Chip behavior="radio" size="touch" state={privateGame ? 'selected' : 'idle'} disabled={form.busy}
+          onClick={() => setPrivateGame(true)} data-testid="mode-practice">{t('games.menu.practice')}</Chip>
+      </div>
       <Text as="p" id={whoId} size="10" variant="label" tone="muted" className="mt-4">{t('games.whoPlays')}</Text>
       <div role="radiogroup" aria-labelledby={whoId} className="mt-1 flex flex-wrap gap-2">
-        <Chip
+        {!privateGame && <Chip
           behavior="radio"
           state={localPlayers === 0 ? 'selected' : 'idle'}
           onClick={() => setLocalPlayers(0)}
           data-testid="players-online"
         >
           {t('games.peopleHere')}
-        </Chip>
-        {localPlayerChoices(selected).map((n) => (
+        </Chip>}
+        {(privateGame && form.resume ? [form.resume.players] : localPlayerChoices(selected)).map((n) => (
           <Chip
             key={n}
             behavior="radio"
-            state={localPlayers === n ? 'selected' : 'idle'}
+            state={(privateGame && form.resume ? form.resume.players : localPlayers) === n ? 'selected' : 'idle'}
             onClick={() => setLocalPlayers(n)}
             data-testid={`players-local-${n}`}
           >
-            {selected.realtime ? t('games.newGame.justMe') : t('games.newGame.onThisMachine', { count: n })}
+            {privateGame ? t('games.summary.players', { count: n }) : selected.realtime ? t('games.newGame.justMe') : t('games.newGame.onThisMachine', { count: n })}
           </Chip>
         ))}
       </div>
-      <Text as="p" size="10" tone="muted" className="mt-1">
+      {!privateGame && <Text as="p" size="10" tone="muted" className="mt-1">
         {localPlayers === 0
           ? t('games.newGame.waitsInChannel')
           : selected.realtime
             ? t('games.newGame.startsSolo')
             : t('games.newGame.startsHotSeat', { count: localPlayers })}
-      </Text>
+      </Text>}
 
-      {selected.type !== 'stacker' && (
+      {!privateGame && selected.type !== 'stacker' && (
         <>
           <Text as="p" id={clockId} size="10" variant="label" tone="muted" className="mt-4">{t('games.turnClock')}</Text>
           <div role="radiogroup" aria-labelledby={clockId} className="mt-1 flex flex-wrap gap-2">

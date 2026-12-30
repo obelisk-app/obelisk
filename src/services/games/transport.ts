@@ -19,6 +19,7 @@ import {
   type ParsedGameEvent,
 } from '@/lib/games/protocol/protocol';
 import { getBridge } from '@/services/nostr-bridge';
+import { currentRelayVisit } from '@/services/common/reset';
 import { CHANNEL_GAME_LIMIT, TAG_PROBE_MS, GAME_SUB_WATCHDOG_MS } from '@/constants/games/transport';
 
 export {
@@ -81,8 +82,11 @@ export async function subscribeChannelGames(
   channelId: string,
   onEvent: (ev: ParsedGameEvent) => void,
 ): Promise<() => void> {
+  const visit = currentRelayVisit();
   const b = await getBridge();
+  if (visit.aborted) return () => {};
   const relay = b.currentRelayUrl.get();
+  const owner = b.getPublicKey();
   const since = Math.floor(Date.now() / 1000) - GAME_LOG_WINDOW_SECONDS;
   const seen = new Set<string>();
 
@@ -93,6 +97,7 @@ export async function subscribeChannelGames(
   let probeTimer: ReturnType<typeof setTimeout> | null = null;
 
   const handle = (ev: NostrEvent, fromTagged: boolean) => {
+    if (visit.aborted || closed || b.currentRelayUrl.get() !== relay || owner !== b.getPublicKey()) return;
     if (fromTagged && !delivered) {
       // Proof the relay indexes the tag. Nothing more to find out, and nothing
       // more to listen to on the wide filter.
@@ -156,11 +161,16 @@ export async function subscribeChannelGames(
     }, TAG_PROBE_MS);
   }
 
-  return () => {
+  const stop = () => {
+    if (closed) return;
+    visit.removeEventListener('abort', stop);
     closed = true;
     if (probeTimer !== null) { clearTimeout(probeTimer); probeTimer = null; }
     probeSub?.(); probeSub = null;
     broadSub?.(); broadSub = null;
     taggedSub();
   };
+  if (visit.aborted) stop();
+  else visit.addEventListener('abort', stop, { once: true });
+  return stop;
 }

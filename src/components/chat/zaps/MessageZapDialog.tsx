@@ -36,6 +36,12 @@ export default function MessageZapDialog({ target, close }: { target: ZapTarget;
         />
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {vm.lud16 && <Text as="p" size="sm" className="mb-3 break-all text-lc-white">{vm.lud16}</Text>}
+          {target.post && (
+            <div className="mb-4 space-y-1.5 text-xs" data-testid="post-zap-review">
+              <Text as="p" size="xs" className="leading-relaxed">{t('chat.zap.publicPost')}</Text>
+              <Text as="p" size="xs" className="break-all text-lc-muted">{target.post.scope.relays.join(' · ')}</Text>
+            </div>
+          )}
           <Label htmlFor={vm.amountId} className="mb-2 block text-xs text-lc-muted">{t('chat.zap.amount')}</Label>
           <Input
             id={vm.amountId}

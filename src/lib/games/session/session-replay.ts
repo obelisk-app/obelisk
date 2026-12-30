@@ -27,9 +27,19 @@ function engineCall<T>(fn: () => T): T | undefined {
 }
 
 function sortLog(events: readonly ParsedGameEvent[]): ParsedGameEvent[] {
-  return [...events].sort((a, b) =>
+  const sorted = [...events].sort((a, b) =>
     a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
+  const root = sorted.find((ev) => ev.op === 'create');
+  // A quick reply to a bid can land in the very same Nostr second. Respect
+  // causality within it. Keep the original ordering for historical engines.
+  if (!root) return [];
+  const scoped = sorted.filter(e => e.channelId === root.channelId && e.gameId === root.id);
+  if (root.game !== 'truco' && root.game !== 'pool') return scoped;
+  const rank = (e: ParsedGameEvent) => e.op === 'create' ? -3 : e.op === 'join' ? -2
+    : e.op === 'start' ? -1 : e.op === 'move' || e.op === 'timeout' ? e.n : Infinity;
+  return scoped.filter((e) => e.createdAt >= root.createdAt)
+    .sort((a, b) => a.createdAt - b.createdAt || rank(a) - rank(b));
 }
 
 /**
@@ -53,6 +63,7 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
   const def = getGameDef(create.game);
   if (!def) return null;
   const rules = def.realtime ? def.match : undefined;
+  const proofs = new Map<string, Extract<ParsedGameEvent, { op: 'checkpoint' }>>();
 
   const session: GameSession = {
     id: create.gameId,
@@ -179,7 +190,7 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
           setTurn(null, ev.createdAt);
           session.startedAt = ev.createdAt;
         } else {
-          const initial = engineCall(() => def.initialState(session.participants, session.opts));
+          const initial = engineCall(() => def.initialState(session.participants, session.opts, ev.id));
           if (initial === undefined) {
             // The host's opts broke the engine (a malformed resume, say). The
             // table stays `waiting` rather than taking every client down.
@@ -191,6 +202,7 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
           session.state = initial;
           setTurn(def.firstTurn(session.participants), ev.createdAt);
         }
+        session.startId = ev.id;
         break;
       }
 
@@ -247,7 +259,13 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
         // a seat whose controller signed it.
         const seat = resolveSeat(session, ev.pubkey, ev.seat);
         if (!seat || seat !== ev.seat) break;
-        session.match = rules.applyMatchEvent(session.match, { ...ev, at: ev.createdAt }) as MatchState;
+        // Each Stacker proof carries the entire input history. Only the last
+        // accepted proof per seat determines its badge. Still fold every board,
+        // high-water mark and attack in order, up to the actual end of play.
+        const defer = ev.op === 'checkpoint' && ev.inputs !== undefined && rules.verifyProgress;
+        if (defer) proofs.set(seat, ev);
+        const event = defer ? { ...ev, inputs: undefined } : ev;
+        session.match = rules.applyMatchEvent(session.match, { ...event, at: ev.createdAt }) as MatchState;
         if (session.match.over) {
           // No winner is only a draw when there was somebody to draw WITH. A
           // solo run ends with nobody winning because nobody else was playing;
@@ -272,6 +290,11 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
         const before = session.currentTurn;
         const result = engineCall(() => def.onTimeout(session.state, target, session.participants));
         if (result === undefined) break;
+        // Keep the historical board reducer intact. Voice membership ends
+        // even in engines where a resignation only advances the turn.
+        if (session.game === 'vesta' && !session.resigned?.includes(target)) {
+          (session.resigned ??= []).push(target);
+        }
         applyResult(result, ev.createdAt);
         // Resigning out of turn must not steal the turn from whoever is on
         // move: `onTimeout` hands back the seat after the resigner, which is
@@ -286,6 +309,9 @@ export function replayLog(events: readonly ParsedGameEvent[]): GameSession | nul
     }
   }
 
+  if (session.match && rules?.verifyProgress) {
+    for (const proof of proofs.values()) session.match = rules.verifyProgress(session.match, proof) as MatchState;
+  }
   return session;
 }
 

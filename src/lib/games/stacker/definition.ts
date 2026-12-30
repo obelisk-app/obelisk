@@ -9,7 +9,7 @@
  */
 import type { ApplyResult, GameDefinition } from '../core/types';
 import { STACKER_META } from '../core/game-meta';
-import { applyMatchEvent, initialMatch } from './match';
+import { applyMatchEvent, initialMatch, verifyProgress } from './match';
 
 export const STACKER_MIN_PLAYERS = STACKER_META.minPlayers;
 export const STACKER_MAX_PLAYERS = STACKER_META.maxPlayers;
@@ -20,7 +20,7 @@ export type TargetMode = 'random' | 'badges' | 'attackers';
 export const stacker: GameDefinition<null, never> = {
   // Name, limits, `realtime: true` and no turn clock: see STACKER_META.
   ...STACKER_META,
-  match: { initialMatch, applyMatchEvent },
+  match: { initialMatch, applyMatchEvent, verifyProgress },
 
   initialState: () => null,
   firstTurn: (participants) => participants[0],

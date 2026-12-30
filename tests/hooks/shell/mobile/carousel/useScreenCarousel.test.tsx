@@ -124,6 +124,20 @@ describe('useScreenCarousel: drag', () => {
 });
 
 describe('useScreenCarousel: tab presses', () => {
+  it('returns to the top only on an explicit second Feed tap with the list visible', () => {
+    const h = harness({ ...initialNav, screen: 'feed' });
+    const feed = document.createElement('div');
+    feed.scrollTo = vi.fn();
+    h.host.appendChild(feed);
+    act(() => h.result.current.onTabPress('feed'));
+    expect(feed.scrollTo).not.toHaveBeenCalled();
+    feed.dataset.feedScroll = 'active';
+    act(() => h.result.current.onTabPress('feed'));
+    expect(feed.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(h.pushNav).not.toHaveBeenCalled();
+    expect(h.setNav).not.toHaveBeenCalled();
+  });
+
   it('keeps the profile scroll position when leaving and returning normally', () => {
     const h = harness({ ...initialNav, screen: 'settings-profile' });
     h.host.innerHTML = '<div data-screen="settings-profile"><div class="profile-view-screen"></div></div>';

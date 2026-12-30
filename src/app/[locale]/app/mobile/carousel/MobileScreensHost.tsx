@@ -34,7 +34,7 @@ export function MobileScreensHost({
          * swipe. Unvisited tabs do not fetch feeds or mount profile trees. */}
         {slots.map((slot) => (
           <div key={slot.screen} className={`drag-slot ${slot.role}`} aria-hidden={overlay || slot.role !== 'drag-curr'} inert={overlay || slot.role !== 'drag-curr'}>
-            {slot.mounted && <TopLevelScreen screen={slot.screen} p={screenProps} />}
+            {slot.mounted && <TopLevelScreen screen={slot.screen} p={screenProps} active={!isDragging && !overlay && nav.screen === slot.screen} />}
           </div>
         ))}
         {/* Sub-screens (channel, forum, voice-room, dm-thread, profile-view,

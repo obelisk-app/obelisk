@@ -1,6 +1,7 @@
 'use client';
 
 import { lazy, Suspense, type ComponentProps } from 'react';
+import type { DuelProps } from '@/types/games/table/duel';
 import type VestaTableComponent from '../vesta/VestaTable';
 import type StackerTableComponent from '../stacker/StackerTable';
 import Skeleton from '@/components/ui/animations/Skeleton';
@@ -15,6 +16,13 @@ import Skeleton from '@/components/ui/animations/Skeleton';
 
 const VestaTable = lazy(() => import('../vesta/VestaTable'));
 const StackerTable = lazy(() => import('../stacker/StackerTable'));
+const PoolTable = lazy(() => import('../pool/PoolTable'));
+const TrucoTable = lazy(() => import('../truco/TrucoTable'));
+
+export function LazyDuelTable(props: DuelProps) {
+  const Board = props.session.game === 'pool' ? PoolTable : TrucoTable;
+  return <Suspense fallback={<TableLoading />}><Board {...props} /></Suspense>;
+}
 
 /** The same skeleton the modal shows while it loads the table's log. */
 function TableLoading() {

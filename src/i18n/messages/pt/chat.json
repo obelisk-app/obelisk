@@ -275,6 +275,8 @@
     "invoiceMismatch": "O valor da fatura é diferente do que você confirmou. Nenhum sat foi enviado.",
     "addressChanged": "O endereço Lightning mudou. Confira o novo endereço antes de confirmar novamente.",
     "serverChanged": "O servidor ativo mudou. Abra a mensagem de novo para enviar um zap.",
+    "postChanged": "Não foi possível verificar a publicação ou os relays. Abra a publicação de novo antes de confirmar.",
+    "publicPost": "O recibo pode mostrar sua identidade, o valor, o comentário e esta publicação. O recibo será solicitado nestes relays do feed:",
     "errorNoAddress": "Este usuário não tem endereço Lightning (lud16).",
     "errorNoWallet": "Nenhuma carteira para pagar. Conecte uma em Configurações > Carteira (Nostr Wallet Connect) ou instale uma extensão WebLN como o Alby.",
     "errorInvalidAmount": "Digite um valor válido.",

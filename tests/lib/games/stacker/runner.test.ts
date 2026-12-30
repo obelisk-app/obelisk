@@ -57,6 +57,34 @@ describe('StackerRunner', () => {
     }
   }
 
+  it('restores a rotated board without replaying attacks, held keys or old publications', () => {
+    const { runner } = makeRunner();
+    const garbage = { from: 'b', to: 'a', nonce: 1, lines: 2, hole: 5, at: 15 };
+    runner.start();
+    pump(40);
+    runner.press('hard');
+    runner.press('right');
+    runner.receive([garbage]);
+    const saved = JSON.parse(JSON.stringify(runner.bookmark()));
+    runner.stop();
+    const next = makeRunner();
+    expect(next.runner.resumeBookmark({ ...saved, seed: 7 })).toBe(false);
+    expect(next.runner.resumeBookmark(saved)).toBe(true);
+    expect(next.runner.resumeBookmark(saved)).toBe(false);
+    next.runner.receive([garbage]);
+    expect(next.runner.state).toEqual(runner.state);
+    expect(next.runner.frame).toEqual(runner.frame);
+    runner.start();
+    next.runner.start();
+    pump(6);
+    advance(20);
+    expect(next.runner.state).toEqual(runner.state);
+    expect(next.onCheckpoint).not.toHaveBeenCalled();
+    expect(next.onAttack).not.toHaveBeenCalled();
+    next.runner.stop();
+    runner.stop();
+  });
+
   it('does not publish anything from inside a frame', () => {
     const { runner, onAttack, onCheckpoint } = makeRunner();
     runner.start();

@@ -15,6 +15,7 @@ import { DmSendModule, type SettledDm } from '../dm/send';
 import { DmStoreModule } from '../dm/store';
 import { DmThreadModule, type IngestDmParams } from '../dm/thread';
 import { getPreferences } from '@/services/preferences/preferences';
+import { useModerationStore } from '@/store/moderation';
 import type { BridgeModules } from './compose';
 import { buildNipSigner } from '../session/nip-signer';
 
@@ -27,6 +28,19 @@ export class DmModules {
   readonly dmCalls: DmCallsModule;
   readonly dmInbox: DmInboxModule;
   readonly dmStore: DmStoreModule;
+
+  async restoreLocalHistory(signal: AbortSignal): Promise<void> {
+    const { state, bunker } = this.m;
+    const session = state.session;
+    if (session?.loginMethod !== 'nsec' || !session.privKeyHex || signal.aborted) return;
+    const assertCurrent = state.captureSessionGuard();
+    const signer = buildNipSigner(session, bunker, 'interactive', assertCurrent);
+    if (!signer) return;
+    await this.dmStore.restoreHistory(signer, signal, rows => {
+      assertCurrent();
+      this.dmThread.restoreHistory(rows, new Set(useModerationStore.getState().blockedPubkeys));
+    });
+  }
 
   constructor(private readonly m: BridgeModules) {
     const remember = (params: IngestDmParams) => rememberDmConversation(this.m.state.session?.pubKeyHex ?? null, params.counterparty, params.createdAt);

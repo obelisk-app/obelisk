@@ -45,6 +45,52 @@ beforeEach(() => {
 afterEach(() => setPreference('directMessagesEnabled', false));
 
 describe('DmPanel', () => {
+  it('jumps between opened text matches and holds the same message as new mail arrives', () => {
+    const unlock = vi.fn();
+    const messages = [dm({ id: 'a', content: 'First stop' }), dm({ id: 'b', content: 'Secret stop', outgoing: true }),
+      dm({ id: 'file', content: 'https://example.org/stop', file: { url: 'https://example.org/stop', mimeType: 'text/plain', algorithm: 'aes-gcm', key: 'k', nonce: 'n', x: 'x' } })];
+    const fake = fakeBridge({ dmsByPeer: { [PEER]: messages } }, { unlockDirectMessages: unlock });
+    const view = renderWithBridge(<DmPanel peer={PEER} onPickPeer={vi.fn()} />, fake);
+    fireEvent.click(screen.getByTestId('dm-thread-menu'));
+    fireEvent.click(screen.getByTestId('dm-menu-search'));
+    const input = screen.getByTestId('dm-thread-search-field');
+    fireEvent.change(input, { target: { value: ' STOP ' } });
+    const current = () => view.container.querySelector('[data-dm-search-current]');
+    expect(current()).toHaveTextContent('Secret stop');
+    expect(screen.getByTestId('dm-thread-search-position')).toHaveTextContent('2 of 2');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(current()).toHaveTextContent('First stop');
+    act(() => fake.stores.dmsByPeer.set({ [PEER]: [...messages, dm({ id: 'c', content: 'Third stop' })] }));
+    expect(current()).toHaveTextContent('First stop');
+    expect(screen.getByTestId('dm-thread-search-position')).toHaveTextContent('1 of 3');
+    fireEvent.click(screen.getByTestId('dm-match-older'));
+    expect(current()).toHaveTextContent('Third stop');
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    expect(current()).toHaveTextContent('First stop');
+    fireEvent.change(input, { target: { value: 'example.org' } });
+    expect(current()).toBeNull();
+    expect(screen.getByText('No matches.')).toBeVisible();
+    expect(unlock).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByTestId('dm-thread-search-field')).toBeNull();
+  });
+
+  it('clears the search before a different conversation or account can render it', () => {
+    const fake = fakeBridge({ dmsByPeer: { [PEER]: [dm({ id: 'first' })] } });
+    const view = renderWithBridge(<DmPanel peer={PEER} onPickPeer={vi.fn()} />, fake);
+    const search = () => {
+      fireEvent.click(screen.getByTestId('dm-thread-menu'));
+      fireEvent.click(screen.getByTestId('dm-menu-search'));
+      fireEvent.change(screen.getByTestId('dm-thread-search-field'), { target: { value: 'first' } });
+    };
+    search();
+    act(() => fake.stores.myPubkey.set('e'.repeat(64)));
+    expect(screen.queryByTestId('dm-thread-search-field')).toBeNull();
+    search();
+    view.rerender(<DmPanel peer={'f'.repeat(64)} onPickPeer={vi.fn()} />);
+    expect(screen.queryByTestId('dm-thread-search-field')).toBeNull();
+  });
+
   it('asks to pick a conversation when none is open', () => {
     mount(null);
     expect(screen.getByText('Pick or start a DM conversation.')).toBeInTheDocument();

@@ -134,6 +134,7 @@ export class Peer {
       });
     });
     simple.on('track', (track, stream) => this.remoteTracks.handleTrack(track, stream));
+    simple.on('negotiated', () => { if (!this.closed) void this.applyAudioSenderParams(); });
     simple.on('connect', () => {
       this.handleConnected();
       this.control.start();
@@ -257,12 +258,12 @@ export class Peer {
 
   /** The deterministic simple-peer initiator creates offers automatically. */
   async kickControlOffer(): Promise<void> { this.bootstrapRecvOnly(); }
-  async kickInitialOffer(): Promise<void> { this.bootstrapRecvOnly(); }
+  async kickInitialOffer(audioOnly = false): Promise<void> { this.bootstrapRecvOnly(audioOnly); }
 
-  private bootstrapRecvOnly(): void {
+  private bootstrapRecvOnly(audioOnly = false): void {
     if (this.recvOnlyBootstrapped || this.closed) return;
     this.recvOnlyBootstrapped = true;
-    this.simple.addTransceiver('video', { direction: 'recvonly' });
+    if (!audioOnly) this.simple.addTransceiver('video', { direction: 'recvonly' });
     this.simple.addTransceiver('audio', { direction: 'recvonly' });
   }
 
@@ -328,14 +329,12 @@ export class Peer {
 
   private async applyVideoSenderParams(kind: 'camera' | 'screen'): Promise<void> {
     const media = this.localMedia.get(kind);
-    if (!media) return;
-    await applyVideoSenderParams(this.pc, media.track, kind, this.localVideoCap, this.inboundCap);
+    if (media) await applyVideoSenderParams(this.pc, media.track, kind, this.localVideoCap, this.inboundCap);
   }
 
   async applyAudioSenderParams(): Promise<void> {
     const media = this.localMedia.get('audio');
-    if (!media) return;
-    await applyAudioSenderParams(this.pc, media.track);
+    if (media) await applyAudioSenderParams(this.pc, media.track);
   }
 
   close(options: { notifyRemote?: boolean; reason?: 'host-removed' } = {}): void {

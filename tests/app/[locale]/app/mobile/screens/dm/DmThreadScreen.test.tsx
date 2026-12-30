@@ -41,6 +41,20 @@ function mount(methods: Record<string, unknown> = {}) {
 const bubble = (id: string) => screen.getByText(`text ${id}`).closest('.dm-bubble')!;
 
 describe('DmThreadScreen (phone)', () => {
+  it('selects matching bubbles locally and uses Back to close search before leaving the chat', () => {
+    const { back } = mount();
+    fireEvent.click(screen.getByTestId('dm-thread-menu'));
+    fireEvent.click(screen.getByTestId('dm-menu-search'));
+    fireEvent.change(screen.getByTestId('dm-thread-search-field'), { target: { value: 'text' } });
+    expect(bubble('fail')).toHaveAttribute('data-dm-search-current');
+    fireEvent.click(screen.getByTestId('dm-match-newer'));
+    expect(bubble('in1')).toHaveAttribute('data-dm-search-current');
+    fireEvent.click(document.querySelector('.dm-header button')!);
+    expect(back).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('dm-thread-search-field')).toBeNull();
+    expect(bubble('in1')).not.toHaveAttribute('data-dm-search-current');
+  });
+
   it('styles each bubble by direction and state, under a day divider', () => {
     mount();
     expect(document.querySelector('.day-divider')).not.toBeNull();

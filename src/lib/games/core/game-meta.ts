@@ -47,8 +47,15 @@ export const STACKER_META = {
   realtime: true,
 } as const satisfies GameMeta;
 
-/** Every game on the relay, in picker order. */
-export const GAME_META: readonly GameMeta[] = [CHAIN_REACTION_META, VESTA_META, STACKER_META];
+export const TRUCO_META = {
+  type: 'truco', displayName: 'Truco argentino', minPlayers: 2, maxPlayers: 2, defaultTurnTimeoutS: 0, // i18n-exempt: game title
+} as const satisfies GameMeta;
+
+export const POOL_META = {
+  type: 'pool', displayName: 'Pool 8', minPlayers: 2, maxPlayers: 2, defaultTurnTimeoutS: 0, // i18n-exempt: game title
+} as const satisfies GameMeta;
+
+export const GAME_META: readonly GameMeta[] = [CHAIN_REACTION_META, VESTA_META, STACKER_META, TRUCO_META, POOL_META];
 
 /** The entry for `type`, or null for a game this client does not know (an older or newer client's). */
 export function gameMeta(type: string): GameMeta | null {

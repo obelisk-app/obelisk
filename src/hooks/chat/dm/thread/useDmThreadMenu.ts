@@ -10,7 +10,7 @@ import { safeNpub } from '@/utils/identity/short-npub';
  * open their profile, and the per-device mute and block toggles
  * (`useModerationStore`). Each action closes the menu.
  */
-export function useDmThreadMenu(peer: string, onOpenProfile?: (pubkey: string) => void) {
+export function useDmThreadMenu(peer: string, onOpenProfile?: (pubkey: string) => void, onSearch?: () => void) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Flash "Copied!", then close: the menu staying open after a copy reads
@@ -29,6 +29,7 @@ export function useDmThreadMenu(peer: string, onOpenProfile?: (pubkey: string) =
     blocked,
     toggle: () => setOpen((value) => !value),
     close: () => setOpen(false),
+    search: () => { setOpen(false); onSearch?.(); },
     openProfile: () => {
       setOpen(false);
       onOpenProfile?.(peer);

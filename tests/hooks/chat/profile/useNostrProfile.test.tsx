@@ -49,13 +49,19 @@ describe('useNostrProfile', () => {
   });
 
   it('opens and closes a thread, an article and a media item', () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
     const { result } = renderHook(() => useNostrProfile('a'.repeat(64), null), { wrapper });
     act(() => result.current.setOpenNoteId('n1'));
     expect(result.current.openNoteId).toBe('n1');
-    act(() => result.current.closeNote());
+    act(() => result.current.dismissReader());
+    expect(result.current.openNoteId).toBeNull();
     act(() => result.current.handleOpenArticle(note));
+    act(() => result.current.pushThread('comment'));
+    expect(result.current.openNoteId).toBe('comment');
+    act(() => result.current.dismissReader());
     expect(result.current.openArticle).toBe(note);
-    act(() => result.current.closeArticle());
+    act(() => result.current.dismissReader());
+    back.mockRestore();
     act(() => result.current.setExpandedMedia('u'));
     act(() => result.current.closeMedia());
     expect([result.current.openNoteId, result.current.openArticle, result.current.expandedMedia]).toEqual([null, null, null]);

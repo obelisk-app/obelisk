@@ -25,7 +25,8 @@ export default function StackerKeysPanel({ onClose }: { onClose: () => void }) {
     <Modal
       onClose={onClose}
       testId="stacker-keys-panel"
-      panelClassName="w-full max-w-sm mx-4 rounded-xl border border-lc-border bg-lc-dark shadow-xl flex flex-col overflow-hidden max-h-[85vh]"
+      layerClassName="z-[130]"
+      panelClassName="game-keys-dialog w-full max-w-sm mx-4 rounded-xl border border-lc-border bg-lc-dark shadow-xl flex flex-col overflow-hidden max-h-[85vh]"
     >
       <ModalHeader title={t('games.controls')} subtitle={t('games.controlsHelp')} onClose={onClose} />
 

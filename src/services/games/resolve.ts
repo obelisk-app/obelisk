@@ -35,7 +35,7 @@
 import { getBridge, getBridgeImpl } from '@/services/nostr-bridge';
 import { KIND_GAME } from '@/constants/nostr/nip-kinds';
 import { useGamesStore } from '@/store/games';
-import { registerClientResetHook } from '@/services/common/reset';
+import { currentRelayVisit, registerRelayResetHook } from '@/services/common/reset';
 import { ingestGameEvent } from './ingest';
 import { parseGameEvent, type GameEvent } from '@/lib/games/protocol/protocol';
 import {
@@ -86,35 +86,47 @@ function runBatch(): void {
 }
 
 async function fetchBatch(ids: string[]): Promise<void> {
+  const visit = currentRelayVisit();
   let impl: NonNullable<ReturnType<typeof getBridgeImpl>>;
   try {
     await getBridge();
+    if (visit.aborted) return;
     const maybe = getBridgeImpl();
     if (!maybe) throw new Error('nostr bridge not initialized');
     impl = maybe;
   } catch (err) {
     console.warn('[games] table lookup could not reach the bridge', err);
-    scheduleRetry(ids);
+    if (!visit.aborted) scheduleRetry(ids);
     return;
   }
 
+  let open = true;
   const onEvent = (ev: unknown) => {
+    if (!open || visit.aborted) return;
     const parsed = parseGameEvent(ev as GameEvent);
-    if (parsed) ingestGameEvent(parsed);
+    if (parsed && ids.includes(parsed.gameId)) ingestGameEvent(parsed);
   };
-
-  const subs = [
-    impl.subscribeFilterWatched({ ids }, onEvent, { watchdogMs: WATCHDOG_MS }),
-    impl.subscribeFilterWatched(
+  const subs: Array<() => void> = [];
+  try {
+    subs.push(impl.subscribeFilterWatched({ ids }, onEvent, { watchdogMs: WATCHDOG_MS }));
+    subs.push(impl.subscribeFilterWatched(
       { kinds: [KIND_GAME], '#e': ids, limit: RESOLVE_OP_LIMIT * ids.length },
       onEvent,
       { watchdogMs: WATCHDOG_MS },
-    ),
-  ];
-
-  await new Promise<void>((resolve) => setTimeout(resolve, RESOLVE_WAIT_MS));
-  for (const unsub of subs) unsub();
-  scheduleRetry(ids.filter((id) => !resolved(id)));
+    ));
+    await new Promise<void>((resolve) => {
+      const finish = () => { clearTimeout(timer); visit.removeEventListener('abort', finish); resolve(); };
+      const timer = setTimeout(finish, RESOLVE_WAIT_MS);
+      if (visit.aborted) finish();
+      else visit.addEventListener('abort', finish, { once: true });
+    });
+  } catch (err) {
+    console.warn('[games] table lookup failed', err);
+  } finally {
+    open = false;
+    for (const unsub of subs) unsub();
+  }
+  if (!visit.aborted) scheduleRetry(ids.filter((id) => !resolved(id)));
 }
 
 function scheduleRetry(ids: readonly string[]): void {
@@ -146,4 +158,4 @@ export function __resetGameResolver(): void {
 
 // In-flight lookups belong to the account that asked for them: the next one may
 // not even be able to read those tables.
-registerClientResetHook(__resetGameResolver);
+registerRelayResetHook(__resetGameResolver);

@@ -53,7 +53,9 @@ export async function applyAudioSenderParams(pc: RTCPeerConnection, track: Media
   if (!sender) return;
   try {
     const params = sender.getParameters();
-    if (!params.encodings?.length) params.encodings = [{}];
+    // A sender added during renegotiation has no encodings yet. Their count
+    // is read-only; retry when simple-peer announces the negotiated sender.
+    if (!params.encodings?.length || params.encodings[0].maxBitrate === AUDIO_MAX_BITRATE) return;
     params.encodings[0].maxBitrate = AUDIO_MAX_BITRATE;
     await sender.setParameters(params);
   } catch (error) {

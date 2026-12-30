@@ -17,7 +17,9 @@
  * already stored would show as new until the read landed. So nothing is
  * counted until the index is in, and `unlock()` waits for it too.
  *
- * `unlock()` runs when a DM surface opens (`DmUnlock`). It costs one signer
+ * A visible inbox can read existing local records with the in-page signer,
+ * without releasing held or deferred messages. Opening a conversation or
+ * choosing discovery calls `unlock()` (`DmUnlock`). It costs one signer
  * call: unwrapping the DM key (`store-key.ts`), or wrapping a new one the
  * first time on this device. The stored messages are then decrypted here,
  * with no signer, and put back into their threads; the held events go to
@@ -41,11 +43,12 @@ import { errorCodeOf } from '@/utils/errors/codes';
 import { DmDecryptionProgress } from './decryption-progress';
 import type { DmLockState, HeldKind } from '@/types/chat/dm-lock';
 import type { NipSigner } from '@/types/nostr/nip-signer';
-import { importRecordKey, newRecordKeyBytes, openRecord, sealRecord } from '@/lib/crypto/record-cipher';
+import { sealRecord } from '@/lib/crypto/record-cipher';
 import { StateStore } from '../common/state-store';
 import { dmStoreDb, pageIndexedDb, type DmStoreDb } from './store-db';
-import { isWrappedDmKey, unwrapDmKey, wrapDmKey, type WrappedDmKey } from './store-key';
-import { decodeRecord, encodeRecord, recordAad } from './store-record';
+import { openOrCreateDmKey } from './store-key';
+import { encodeRecord, recordAad } from './store-record';
+import { readLocalHistory, readStoredHistory } from './store-history';
 import type { IngestDmParams } from './thread';
 import { MAX_HELD, MAX_DEFERRED } from '@/constants/nostr-bridge/dm';
 
@@ -60,7 +63,7 @@ export interface DmStoreDeps {
   replay(params: IngestDmParams): void;
   /** Hand an event held while locked back to its ingest. */
   reingest(ev: NostrEvent, kind: HeldKind): void | Promise<void>;
-  /** DMs are turned on (the opt-in). Decryption requires both this opt-in and an explicit unlock. */
+  /** A visible inbox, a selected thread and discovery all require the DM opt-in. */
   dmsEnabled(): boolean;
 }
 
@@ -153,7 +156,33 @@ export class DmStoreModule {
     return true;
   }
 
-  /** Open the store: one signer call, then everything stored, then what was held. Idempotent. */
+  /** Read the saved inbox independently of discovery and read-state sync. */
+  async restoreHistory(signer: NipSigner, signal: AbortSignal, render: (rows: IngestDmParams[]) => void): Promise<void> {
+    const epoch = this.epoch;
+    const status = this.lock.get().status;
+    if (status !== 'locked' && status !== 'unlocked') return;
+    const current = () => epoch === this.epoch && !signal.aborted && !this.disabled && this.deps.dmsEnabled()
+      && signer.pubkey === this.pubkey && !this.lock.get().historyReady && this.lock.get().status === status;
+    await this.indexing;
+    if (!current() || !this.known.size) return;
+    // A deep link may already have opened the store for just one conversation.
+    if (status === 'unlocked') {
+      render([...this.openedRecords.values()]);
+      if (current()) this.lock.set({ ...this.lock.get(), historyReady: true });
+      return;
+    }
+    const db = this.db();
+    if (!db) return;
+    const result = await readLocalHistory(db, signer, current).catch(() => undefined);
+    if (!result?.opened.length || !current()) return;
+    render(result.opened);
+    if (!current() || result.unreadable.length) return;
+    this.key = result.key;
+    for (const row of result.opened) this.openedRecords.set(row.notifyId, row);
+    this.lock.set({ ...this.lock.get(), historyReady: true });
+  }
+
+  /** Opening a peer and discovering all senders share one key request. */
   unlock(peer?: string, options?: { retryFailed?: boolean }): Promise<void> {
     const pubkey = this.pubkey;
     if (!pubkey || !this.deps.dmsEnabled()) return Promise.resolve();
@@ -164,7 +193,7 @@ export class DmStoreModule {
         if (this.mayOpen(item.ev, item.kind)) item.failed = false;
       }
     }
-    if (this.isUnlocked()) {
+    if (this.isUnlocked() || (this.key && this.lock.get().historyReady)) {
       for (const params of this.openedRecords.values()) {
         if (!peer || params.counterparty === peer) this.deps.replay(params);
       }
@@ -269,79 +298,27 @@ export class DmStoreModule {
     if (!signer || signer.pubkey !== pubkey) return this.fail(epoch, 'session');
     const db = this.db();
     if (!db) return this.finish(epoch, true);
-    let wrapped: unknown;
-    try {
-      wrapped = await db.wrappedKey(pubkey);
-    } catch {
-      return this.finish(epoch, true);
-    }
-    if (epoch !== this.epoch || !this.deps.dmsEnabled()) return this.fail(epoch);
-    let raw: Uint8Array | null = null;
-    try {
-      if (isWrappedDmKey(wrapped, pubkey)) raw = await unwrapDmKey(signer, wrapped);
-    } catch (error) {
-      return this.fail(epoch, 'unwrap-key', error);
-    }
-    if (epoch !== this.epoch) return void raw?.fill(0);
-    if (!this.deps.dmsEnabled()) { raw?.fill(0); return this.fail(epoch); }
-    const fresh = !raw;
-    if (!raw) {
-      // First unlock on this device, or a wrapped key that is not a key any
-      // more: start over. Records under the old key could never open.
-      raw = newRecordKeyBytes();
-      let made: WrappedDmKey;
-      try {
-        made = await wrapDmKey(signer, raw);
-      } catch (error) {
-        raw.fill(0);
-        return this.fail(epoch, 'wrap-key', error);
-      }
-      try {
-        await db.clearRecords(pubkey);
-        await db.saveWrappedKey(pubkey, made);
-      } catch {
-        raw.fill(0);
-        return this.finish(epoch, true);
-      }
-    }
-    let key: CryptoKey;
-    try {
-      key = await importRecordKey(raw);
-    } catch {
-      return this.finish(epoch, true);
-    } finally {
-      raw.fill(0);
-    }
-    if (epoch !== this.epoch) return;
-    this.key = key;
-    if (!fresh) await this.replayStored(db, pubkey, epoch, key);
+    const current = () => epoch === this.epoch && !this.disabled && this.deps.dmsEnabled();
+    const result = await openOrCreateDmKey(db, signer, current);
+    if (!current()) return this.fail(epoch);
+    if (!result) return this.finish(epoch, true);
+    if ('stage' in result) return this.fail(epoch, result.stage, result.error);
+    this.key = result.key;
+    if (!result.fresh) await this.replayStored(db, pubkey, epoch, result.key);
     else this.known.clear();
     this.finish(epoch, false);
   }
 
   private async replayStored(db: DmStoreDb, pubkey: string, epoch: number, key: CryptoKey): Promise<void> {
-    let boxes: Awaited<ReturnType<DmStoreDb['boxes']>> = [];
-    try {
-      boxes = await db.boxes(pubkey);
-    } catch { /* unreadable: the relays send the messages again */ }
-    const opened: IngestDmParams[] = [];
-    const removals: Array<Promise<unknown>> = [];
+    const current = () => epoch === this.epoch && !this.disabled && this.deps.dmsEnabled();
+    const result = await readStoredHistory(db, pubkey, key, current).catch(() => undefined);
+    if (!current()) return;
     this.known.clear();
-    for (const { wireId, box } of boxes) {
-      try {
-        const params = decodeRecord(await openRecord(key, box, recordAad(pubkey, wireId)));
-        if (!params) throw new Error('unreadable record');
-        this.known.add(wireId);
-        opened.push(params);
-      } catch {
-        // Tampered or unreadable: delete it so the relay's copy is opened again.
-        removals.push(db.remove(pubkey, wireId).catch(() => undefined));
-      }
-    }
-    await Promise.all(removals);
-    if (epoch !== this.epoch) return;
-    opened.sort((a, b) => a.createdAt - b.createdAt);
-    for (const params of opened) {
+    if (!result) return;
+    for (const params of result.opened) this.known.add(params.notifyId);
+    await Promise.all(result.unreadable.map(id => db.remove(pubkey, id).catch(() => undefined)));
+    for (const params of result.opened) {
+      if (!current()) return;
       this.openedRecords.set(params.notifyId, params);
       if (this.discoveryEnabled || this.openedPeers.has(params.counterparty)) this.deps.replay(params);
     }
@@ -375,7 +352,8 @@ export class DmStoreModule {
     const held = [...this.held.values()].filter(({ ev, kind, failed }) => !failed && this.mayOpen(ev, kind));
     for (const { ev } of held) this.held.delete(ev.id);
     this.pendingDecryptions += held.length;
-    this.lock.set({ status: 'unlocked', unopened: [], ...(this.pendingDecryptions ? { pendingDecryptions: this.pendingDecryptions } : {}) });
+    const history = this.lock.get().historyReady ? { historyReady: true } : {};
+    this.lock.set({ status: 'unlocked', unopened: [], ...history, ...(this.pendingDecryptions ? { pendingDecryptions: this.pendingDecryptions } : {}) });
     this.recount();
     for (const { ev, kind } of held) {
       void Promise.resolve().then(() => {

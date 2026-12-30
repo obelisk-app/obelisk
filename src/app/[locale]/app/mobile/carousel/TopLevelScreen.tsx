@@ -13,7 +13,7 @@ import { SettingsProfileScreen } from '../screens/settings/SettingsProfileScreen
  * sub-screen has no slot of its own (it falls back to its NAV_ORDER parent),
  * so it renders nothing here.
  */
-export function TopLevelScreen({ screen, p }: { screen: ScreenName; p: MobileScreenProps }) {
+export function TopLevelScreen({ screen, p, active }: { screen: ScreenName; p: MobileScreenProps; active: boolean }) {
   switch (screen) {
     case 'server':
       return <ServerScreen go={p.go} selectGroup={p.selectGroup} backgroundPings={p.backgroundPings} />;
@@ -21,7 +21,7 @@ export function TopLevelScreen({ screen, p }: { screen: ScreenName; p: MobileScr
       return <FeedScreen mobile onOpenProfile={p.exploreProfile} />;
     case 'dms-list':
       return p.dmOptInEnabled
-        ? <DmsListScreen go={p.go} selectPeer={p.selectPeer} myFollows={p.myFollows} />
+        ? <DmsListScreen go={p.go} selectPeer={p.selectPeer} myFollows={p.myFollows} active={active} />
         : <MobileDmOptInScreen onSecondary={() => p.go('server')} />;
     case 'settings-profile':
       return <SettingsProfileScreen go={p.go} onOpenProfile={p.exploreProfile} />;

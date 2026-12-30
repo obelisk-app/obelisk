@@ -49,6 +49,8 @@ export function assembleVoiceRoom(
   const signer = options.signer ?? 'nsec';
   const transport = createVoiceTransport({
     owner: selfPubkey,
+    fixedMembers: options.fixedMembers && new Set(options.fixedMembers),
+    tableGrant: options.tableGrant,
     browserHost: options.browserHost,
     relayUrl: options.originRelayUrl ?? null,
     onSubscriptionDegraded: hooks.onSubscriptionDegraded,
@@ -69,7 +71,7 @@ export function assembleVoiceRoom(
     onEntry: (entry) => {
       // The entry only feeds discovery while on mesh; the SFU's own
       // participant list is authoritative otherwise.
-      if (sfu.active || options.browserHost) return;
+      if (sfu.active || options.browserHost || options.fixedMembers) return;
       if (entry?.mode === 'mesh') mesh.setPassiveParticipantHints(entry.participantPubkeys ?? []);
       else mesh.setPassiveParticipantHints([]);
     },

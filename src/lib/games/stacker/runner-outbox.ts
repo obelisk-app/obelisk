@@ -21,6 +21,11 @@ export class RunnerOutbox {
     this.pendingAttack += lines;
   }
 
+  resumeAt(frame: number): void {
+    this.lastCheckpointFrame = frame;
+    this.lastBoardFrame = frame;
+  }
+
   /** After a tick: note which periodic snapshots have come due. */
   markDue(frame: number): void {
     if (frame - this.lastCheckpointFrame >= CHECKPOINT_INTERVAL_FRAMES) {

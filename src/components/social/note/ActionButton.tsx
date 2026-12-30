@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * One action under a note: a circular hover pad that makes the target
- * ~36px without changing layout, one accent colour per action (zap spends
- * money; nothing else does, and the colours say so), and the count beside
- * it in a reserved slot so the row doesn't reflow when one appears.
+ * One action under a note. Reserve a count slot below the icon on narrow
+ * cards, beside it on wider cards. Late counts keep the touch targets still.
  */
 
 import Button from '@/components/ui/buttons/Button';
@@ -75,7 +73,7 @@ export default function ActionButton({
       type="button"
       // `group/act` is named so the hover pad and the count can both react
       // without the nested NoteCard hover states interfering.
-      className={`group/act -m-1 flex items-center gap-1 rounded-full p-1 transition-colors disabled:pointer-events-none ${
+      className={`group/act flex min-h-11 w-full min-w-0 items-center justify-center rounded-full transition-colors disabled:pointer-events-none @max-[360px]:flex-col ${
         active && kind === 'like' ? '' : 'disabled:opacity-40'
       } ${
         active ? accent.on : 'text-lc-muted'
@@ -83,19 +81,20 @@ export default function ActionButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      aria-description={count ? String(count) : undefined}
       aria-pressed={active}
       aria-busy={busy}
       title={label}
       data-testid={testId}
     >
       <span
-        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${accent.pad} ${active ? '' : accent.text}`}
+        className={`flex size-8 shrink-0 items-center justify-center rounded-full transition-colors @max-[360px]:size-7 ${accent.pad} ${active ? '' : accent.text}`}
       >
         {icon}
       </span>
       {/* Reserve the slot so the row doesn't reflow when a count appears. */}
       <span
-        className={`min-w-[1.25rem] text-left text-xs tabular-nums transition-colors ${active ? '' : accent.text}`}
+        className={`min-w-0 max-w-full truncate text-left text-xs tabular-nums transition-colors @max-[360px]:h-4 @min-[360px]:w-10 ${active ? '' : accent.text}`}
       >
         {count !== undefined && count > 0 ? formatCount(count) : ''}
       </span>

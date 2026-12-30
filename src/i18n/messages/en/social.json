@@ -1,4 +1,12 @@
 {
+  "savedPosts": "Saved",
+  "savePost": "Save post",
+  "replyAudience": "Public reply · {count, plural, one {# tagged account} other {# tagged accounts}}",
+  "unsavePost": "Remove from Saved",
+  "savedHint": "Only in this browser for this account. Open a post to read it from the cache or your relays.",
+  "savedEmpty": "Posts you bookmark will appear here.",
+  "savedFull": "You have 500 saved posts. Remove one to save another.",
+  "saveFailed": "Couldn’t update your saved posts in this browser.",
   "profileFeed": {
     "backToTop": "Back to the top of your profile",
     "posts": "Posts",
@@ -85,6 +93,12 @@
   "sensitive": "Sensitive content. Tap to show",
   "thread": "Thread",
   "noReplies": "No replies yet.",
+  "repliesOffline": "Connect to your feed relays to check for replies.",
+  "repliesPartial": "Some relays didn’t respond. Replies may be missing.",
+  "replyLimit": "Reached the reading limit. Some replies may be missing.",
+  "showReplies": "{count, plural, one {Show # reply} other {Show # replies}}",
+  "collapseReplies": "Hide replies",
+  "continueThread": "Continue this thread",
   "noteNotFound": "That note could not be found on your feed relays.",
   "article": "Article",
   "highlight": "Highlight",
@@ -129,6 +143,7 @@
   "andOthers": "and {n} others",
   "sort": {
     "recent": "Recent",
+    "oldest": "Oldest",
     "top": "Top"
   },
   "expandFeed": "Expand feed",
@@ -141,6 +156,9 @@
   "searchPosts": "Posts",
   "searchTags": "Tags",
   "filters": "Filters",
+  "sortBy": "Sort by",
+  "contentType": "Post type",
+  "resetFilters": "Reset filters",
   "relayOffline": "Offline",
   "followTag": "Follow",
   "unfollowTag": "Following",

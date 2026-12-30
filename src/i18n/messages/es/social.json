@@ -1,4 +1,12 @@
 {
+  "savedPosts": "Guardados",
+  "replyAudience": "Respuesta pública · {count, plural, one {# cuenta etiquetada} other {# cuentas etiquetadas}}",
+  "savePost": "Guardar publicación",
+  "unsavePost": "Quitar de Guardados",
+  "savedHint": "Solo en este navegador y para esta cuenta. Abrí una publicación para leerla desde la caché o tus relays.",
+  "savedEmpty": "Acá aparecen las publicaciones que guardes con el marcador.",
+  "savedFull": "Ya tenés 500 publicaciones guardadas. Quitá una para agregar otra.",
+  "saveFailed": "No se pudieron actualizar tus guardados en este navegador.",
   "profileFeed": {
     "backToTop": "Volver al inicio de tu perfil",
     "posts": "Publicaciones",
@@ -85,6 +93,12 @@
   "sensitive": "Contenido sensible. Tocá para mostrar",
   "thread": "Hilo",
   "noReplies": "Todavía no hay respuestas.",
+  "repliesOffline": "Conectate a los relays del feed para consultar las respuestas.",
+  "repliesPartial": "Algunos relays no respondieron. Pueden faltar respuestas.",
+  "replyLimit": "Se alcanzó el límite de lectura. Pueden faltar respuestas.",
+  "showReplies": "{count, plural, one {Ver # respuesta} other {Ver # respuestas}}",
+  "collapseReplies": "Ocultar respuestas",
+  "continueThread": "Seguir este hilo",
   "noteNotFound": "No se encontró esa nota en tus relays del feed.",
   "article": "Artículo",
   "highlight": "Destacado",
@@ -129,7 +143,8 @@
   "andOthers": "y {n} más",
   "sort": {
     "recent": "Recientes",
-    "top": "Destacados"
+    "oldest": "Antiguas",
+    "top": "Populares"
   },
   "expandFeed": "Expandir feed",
   "restoreFeed": "Mostrar junto al chat",
@@ -141,6 +156,9 @@
   "searchPosts": "Publicaciones",
   "searchTags": "Hashtags",
   "filters": "Filtros",
+  "sortBy": "Ordenar por",
+  "contentType": "Tipo de publicación",
+  "resetFilters": "Restablecer filtros",
   "relayOffline": "Sin conexión",
   "followTag": "Seguir",
   "unfollowTag": "Siguiendo",
@@ -174,7 +192,7 @@
   "featuredPack": "Destacado · Obelisk agregó a {account}",
   "packAllFollowed": "Los seguís a todos",
   "packFollowed": "Seguiste el pack",
-  "highlights": "Destacados",
+  "highlights": "Subrayados",
   "searchScope": "Todo Nostr",
   "viewer": {
     "openInObelisk": "Abrir en Obelisk",

@@ -117,8 +117,15 @@ describe('loadProfileFeed - outbox model', () => {
   });
 
   it('narrows the REQ when a content filter is active', async () => {
-    await loadProfileFeed(AUTHOR, { relays: MINE, filter: 'articles' });
-    expect(mocks.querySocial.mock.calls[0][0][0].kinds).toEqual([30023, 9802]);
+    const article = note('found', { kind: 30023, tags: [['d', 'article']] });
+    mocks.querySocial.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      article, note('stranger', { kind: 30023, pubkey: 'b'.repeat(64) }), note('text'),
+    ]);
+    expect(await loadProfileFeed(AUTHOR, { relays: MINE, filter: 'articles' })).toEqual([article]);
+    expect(mocks.querySocial.mock.calls.map(([, opts]) => opts.relays)).toEqual([MINE, [THEIRS[0]]]);
+    for (const [filters] of mocks.querySocial.mock.calls) {
+      expect(filters).toMatchObject([{ authors: [AUTHOR], kinds: [30023, 9802] }]);
+    }
   });
 
   it('pages with an until cursor', async () => {

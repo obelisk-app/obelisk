@@ -1,3 +1,4 @@
+import '@tests/support/game-engines';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const publishEvent = vi.hoisted(() => vi.fn());
@@ -20,6 +21,9 @@ vi.mock('@/services/nostr-bridge/facade/client', () => ({
 }));
 
 import {
+  findCreateByNonce,
+  publishStart,
+  publishMove,
   publishJoin,
   publishCreate,
   looksLikeLostConfirmation,
@@ -29,7 +33,8 @@ import {
 import { CHANNEL_GAME_LIMIT, TAG_PROBE_MS } from '@/constants/games/transport';
 import { flushGameIngest, resetGameIngest } from '@/services/games/ingest';
 import { useGamesStore } from '@/store/games';
-import { buildCreate, buildGameOp, GAME_TAG } from '@/lib/games/protocol/protocol';
+import { resetRelayClients } from '@/services/common/reset';
+import { buildCreate, buildGameOp, GAME_TAG, parseGameEvent } from '@/lib/games/protocol/protocol';
 import { chainReaction } from '@/lib/games/chain-reaction/chain-reaction';
 
 const CH = 'channel-1';
@@ -67,8 +72,46 @@ describe('publishing a game event when the relay never answers', () => {
     // connection has to be dropped between the two attempts.
     expect(dropRelayConnection).toHaveBeenCalledTimes(1);
     expect(publishEvent).toHaveBeenCalledTimes(2);
+    expect(publishEvent.mock.calls[0][0]).toHaveProperty('created_at');
+    expect(publishEvent.mock.calls[1][0]).toEqual(publishEvent.mock.calls[0][0]);
     expect(dropRelayConnection.mock.invocationCallOrder[0])
       .toBeLessThan(publishEvent.mock.invocationCallOrder[1]);
+  });
+
+  it('orders immediate starts and moves after the join and last turn without changing old logs', async () => {
+    const store = useGamesStore.getState();
+    const t = Math.floor(Date.now() / 1000) + 1;
+    const seats = ['pk-me', 'guest'].map(by => ({ by, id: by }));
+    publishEvent.mockResolvedValue({ id: 'ok' });
+    const root = buildCreate(CH, { game: 'chain-reaction', turnTimeoutS: 0 });
+    const item = (id: string, pk: string, spec: typeof root | ReturnType<typeof buildGameOp>, at = t) =>
+      parseGameEvent({ ...signed(id, pk, spec), created_at: at })!;
+    try {
+      store.ingestMany([item(GAME, 'pk-me', root), item('1', 'guest', buildGameOp(CH, GAME, 'join')),
+        item('3', 'guest', buildGameOp(CH, GAME, 'join'), t + 30),
+        item('4', 'spectator', buildGameOp(CH, GAME, 'join'), t + 45)]);
+      await publishStart(CH, GAME, seats);
+      expect(publishEvent.mock.calls[0][0].created_at).toBe(t + 1);
+      store.ingest(item('2', 'pk-me', buildGameOp(CH, GAME, 'start', { seats }), t + 1));
+      await publishMove(CH, GAME, 0, { cell: 0 });
+      expect(publishEvent.mock.calls[1][0].created_at).toBe(t + 2);
+      await expect(publishMove('other', GAME, 0, { cell: 2 })).rejects.toMatchObject({ name: 'AbortError' });
+      expect(publishEvent).toHaveBeenCalledTimes(2);
+    } finally { store.reset(); }
+  });
+
+  it('never retries a move or drops a connection on a newly selected relay', async () => {
+    const original = relayUrl.value;
+    try {
+      publishEvent.mockImplementationOnce(async () => {
+        relayUrl.value = 'wss://different.invalid';
+        throw new Error('publish timed out');
+      });
+      await expect(publishJoin(CH, GAME)).rejects.toMatchObject({ name: 'AbortError' });
+      expect(publishEvent).toHaveBeenCalledTimes(1);
+      expect(publishEvent.mock.calls[0][1]).toMatchObject({ mode: 'replace', extraRelays: [original] });
+      expect(dropRelayConnection).not.toHaveBeenCalled();
+    } finally { relayUrl.value = original; }
   });
 
   it('does not retry a refusal that came with a reason', async () => {
@@ -86,6 +129,33 @@ describe('publishing a game event when the relay never answers', () => {
   });
 
   describe('creating a table', () => {
+    it('rejects an impersonated or wrong-channel nonce and closes a synchronous match exactly once', async () => {
+      const stop = vi.fn();
+      const create = (ch: string) => buildCreate(ch, { game: 'truco', turnTimeoutS: 0, nonce: 'test' });
+      subscribeFilterWatched.mockImplementationOnce((...args) => {
+        const deliver = args[1] as (event: unknown) => void;
+        deliver(signed('wrong-key', 'another', create(CH)));
+        deliver(signed('wrong-channel', 'pk-me', create('elsewhere')));
+        deliver(signed('mine', 'pk-me', create(CH)));
+        return stop;
+      });
+      await expect(findCreateByNonce(CH, 'test')).resolves.toBe('mine');
+      expect(stop).toHaveBeenCalledOnce();
+      expect(subscribeFilterWatched.mock.calls[0][2]).toMatchObject({ relays: [relayUrl.value], relayMode: 'replace' });
+      resetRelayClients();
+    });
+
+    it('cancels a lost-confirmation lookup when the same relay is opened again', async () => {
+      const stop = vi.fn();
+      subscribeFilterWatched.mockImplementationOnce(() => stop);
+      const pending = findCreateByNonce(CH, 'test');
+      await vi.waitFor(() => expect(subscribeFilterWatched).toHaveBeenCalledOnce());
+      resetRelayClients();
+      resetRelayClients();
+      await expect(pending).resolves.toBeNull();
+      expect(stop).toHaveBeenCalledOnce();
+    });
+
     it('returns the id when the retry lands', async () => {
       publishEvent
         .mockRejectedValueOnce(new Error('publish timed out'))

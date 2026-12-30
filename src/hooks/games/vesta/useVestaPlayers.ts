@@ -12,6 +12,7 @@ export function useVestaPlayers({ state, mySeats, turn }: {
 }) {
   const { participants, turnIdx, turnSeat, isSetup } = turn;
   return {
+    acting: mySeats.length === 1 && mySeats[0] === turnSeat,
     tiles: playerTiles(participants, state.players, turnIdx, mySeats),
     status: vestaStatus(state, participants, turnSeat, isSetup),
   };

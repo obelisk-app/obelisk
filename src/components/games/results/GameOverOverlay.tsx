@@ -1,6 +1,6 @@
 'use client';
 
-import UserAvatar from '@/components/ui/media/UserAvatar';
+import PlayerAvatar from '../table/PlayerAvatar';
 import type { GameSession } from '@/lib/games/session/session';
 import { useGameOverOverlay } from '@/hooks/games/results/useGameOverOverlay';
 import { scoreLabel } from '@/utils/games/copy/game-copy';
@@ -21,13 +21,11 @@ export default function GameOverOverlay({
   session,
   myPubkey,
   nameOf,
-  pictureOf,
   onClose,
 }: {
   session: GameSession;
   myPubkey: string | null;
   nameOf: (pubkey: string) => string;
-  pictureOf: (pubkey: string) => string | null;
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -53,7 +51,7 @@ export default function GameOverOverlay({
 
       {!draw && winner && !iWon && (
         <div className="mt-4 flex items-center gap-2">
-          <UserAvatar pubkey={winner} picture={pictureOf(winner)} size={8} name={nameOf(winner)} />
+          <PlayerAvatar seat={winner} name={nameOf(winner)} />
           <span className="text-sm text-lc-white" data-testid="game-over-winner">
             {t('games.overlay.tookBoard', { name: nameOf(winner) })}
           </span>

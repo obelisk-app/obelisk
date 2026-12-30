@@ -58,6 +58,19 @@ describe('useChainReactionBoard', () => {
     expect(notMine.onAction).not.toHaveBeenCalled();
   });
 
+  it('waits for native confirmation, including a failed publication and reconnect', async () => {
+    const onAction = vi.fn().mockResolvedValue(undefined);
+    const game = table();
+    const { result, rerender } = renderHook((busy: boolean) =>
+      useChainReactionBoard({ game, mySeats: [A], onAction, maxWidth: 420, busy }), { initialProps: true });
+    expect(result.current.cells.some(c => c.canClick)).toBe(false);
+    await act(() => result.current.click(3));
+    expect(onAction).not.toHaveBeenCalled();
+    rerender(false);
+    await act(() => result.current.click(3));
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+
   it('holds the board while a move is in flight', async () => {
     let release: () => void = () => {};
     const onAction = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));

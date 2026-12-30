@@ -69,6 +69,7 @@ function shouldKickRecvOnlyOffer(host: MeshPeerHost, remotePubkey: string, isSfu
 
 export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
   const room = host.room;
+  const table = host.channelId.startsWith('game:');
   // Defensive: after leave() the client should never spin up new peers.
   // Late-arriving rosters can otherwise trigger openPeer post-teardown
   // and the resulting RTCPeerConnection would never be cleaned up.
@@ -223,6 +224,10 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
         },
         onRemoteTrack: (track, stream, kind, originPubkey) => {
           if (room.peers.get(remotePubkey) !== peer) return;
+          if (table && (kind !== 'audio' || track.kind !== 'audio' || (originPubkey && originPubkey !== remotePubkey))) {
+            track.enabled = false;
+            return;
+          }
           if (room.browserHost && remotePubkey !== room.browserHost) originPubkey = undefined;
           if (room.browserHost && originPubkey === room.selfPubkey) return;
           // In SFU mode `originPubkey` differs from `remotePubkey` (the SFU
@@ -321,6 +326,6 @@ export function openMeshPeer(host: MeshPeerHost, remotePubkey: string): void {
   const initial = room.browserHost && !isSfuPeer ? Promise.resolve() : attach();
   void initial.then(() => {
     if (room.peers.get(remotePubkey) !== opened || !host.isJoined()) return;
-    if (shouldKickRecvOnly || !polite) return opened.kickInitialOffer();
+    if (shouldKickRecvOnly || !polite) return opened.kickInitialOffer(table);
   }).catch(() => console.warn('[voice] initial offer failed'));
 }

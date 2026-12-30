@@ -11,10 +11,11 @@ import { useTranslations } from 'next-intl';
 import { useStartTableModal } from '@/hooks/games/start-table/useStartTableModal';
 import Button from '@/components/ui/buttons/Button';
 import Chip from '@/components/ui/data/Chip';
-import { CloseIcon } from '@/assets/icons';
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from '@/assets/icons';
 import Text from '@/components/ui/layout/Text';
 import ModalHeader from '@/components/ui/overlays/ModalHeader';
 import ModalFooter from '@/components/ui/overlays/ModalFooter';
+import PlayerAvatar from '../table/PlayerAvatar';
 
 /**
  * The host's last decision before a table starts: who plays which seat, and
@@ -53,35 +54,29 @@ export default function StartTableModal({
     <Modal
       onClose={onClose}
       testId="start-table-modal"
-      panelClassName="w-full max-w-lg mx-4 rounded-xl border border-lc-border bg-lc-dark shadow-xl flex flex-col overflow-hidden max-h-[85vh]"
+      panelClassName="game-seats obelisk-desktop-bg w-full max-w-lg mx-2 rounded-xl border border-lc-border shadow-xl flex flex-col overflow-hidden max-h-[94dvh]"
     >
-      <ModalHeader title={t('games.seats')} subtitle={vm.subtitle} onClose={onClose} />
+      <ModalHeader title={t('games.seats')} onClose={onClose} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <Text as="p" size="xs" tone="muted" className="mb-3">{vm.subtitle}</Text>
         <List marker="none" data-testid="seat-list">
           {vm.rows.map(({ row, shared, chips, mode }, i) => (
             <li key={row.rowId} className="rounded-lg border border-lc-border p-2">
-              <Row gap="2" align="center">
-                <span className="w-5 shrink-0 text-center text-[11px] text-lc-muted">{i + 1}</span>
+              <Row gap="1" align="center">
+                <span className="w-4 shrink-0 text-center text-xs text-lc-muted">{i + 1}</span>
                 <Input
-                  variant="ghost"
-                  size="xs"
+                  size="sm"
+                  maxLength={32}
+                  autoComplete="off"
                   value={row.label}
                   onChange={(e) => vm.rename(row.rowId, e.target.value)}
                   className="min-w-0 flex-1"
                   aria-label={t('games.startTable.seatName', { n: i + 1 })}
                 />
-                <span
-                  className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] ${
-                    shared ? 'border-lc-green/60 text-lc-green' : 'border-lc-border text-lc-muted'
-                  }`}
-                  data-testid={`seat-mode-${i}`}
-                >
-                  {mode}
-                </span>
                 <div className="flex shrink-0 items-center gap-0.5">
-                  <Button variant="ghost" size="icon" onClick={() => vm.move(i, -1)} aria-label={t('shell.desktop.layout.moveUp')}>↑</Button>
-                  <Button variant="ghost" size="icon" onClick={() => vm.move(i, 1)} aria-label={t('shell.desktop.layout.moveDown')}>↓</Button>
+                  <Button variant="ghost" size="icon" disabled={i === 0} onClick={() => vm.move(i, -1)} aria-label={t('shell.desktop.layout.moveUp')}><ChevronUpIcon /></Button>
+                  <Button variant="ghost" size="icon" disabled={i === vm.rows.length - 1} onClick={() => vm.move(i, 1)} aria-label={t('shell.desktop.layout.moveDown')}><ChevronDownIcon /></Button>
                   {vm.canRemove && (
                     <Button
                       variant="ghost"
@@ -97,20 +92,24 @@ export default function StartTableModal({
               </Row>
 
               {/* Who signs for this seat */}
-              <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-7">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-5">
                 <Text size="10" variant="label" tone="muted">{t('games.playedBy')}</Text>
                 {chips.map((chip) => (
                   <Chip
                     key={chip.pubkey}
-                    size="10"
+                    size="touch"
+                    className="inline-flex max-w-full items-center gap-1.5 pl-1.5"
                     state={chip.selected ? 'selected' : 'idle'}
                     disabled={chip.disabled}
                     onClick={() => vm.setController(row.rowId, chip.pubkey)}
                     data-testid={`seat-${i}-by-${chip.pubkey}`}
                   >
-                    {nameOf(chip.pubkey)}
+                    <PlayerAvatar seat={chip.pubkey} name={nameOf(chip.pubkey)} />
+                    <span className="truncate">{nameOf(chip.pubkey)}</span>
                   </Chip>
                 ))}
+                <span className={`max-w-full truncate text-[11px] ${shared ? 'text-lc-green' : 'text-lc-muted'}`}
+                  data-testid={`seat-mode-${i}`}>{mode}</span>
               </div>
 
               {row.savedName && (
@@ -136,6 +135,7 @@ export default function StartTableModal({
       </div>
 
       <ModalFooter
+        className="flex-wrap !gap-y-1 !px-3 [&>div:last-child]:max-w-full"
         meta={vm.meta}
         cancel={{ onClick: onClose }}
         actions={[{

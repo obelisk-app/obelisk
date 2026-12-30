@@ -2,11 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LocaleProvider } from '@tests/support/intl';
 
-vi.mock('@/components/social/article/ArticleReader', () => ({
-  default: ({ note }: { note: { id: string } }) => <div data-testid="article-reader">{note.id}</div>,
-}));
 vi.mock('@/components/social/note/NoteThread', () => ({
-  default: ({ noteId }: { noteId: string }) => <div data-testid="note-thread">{noteId}</div>,
+  default: ({ noteId, initialNote }: { noteId: string; initialNote?: { id: string } }) => (
+    <div data-testid="note-thread">{initialNote && <div data-testid="article-reader">{initialNote.id}</div>}{noteId}</div>
+  ),
 }));
 
 import { ReaderPaneHeader } from '@/app/[locale]/app/panes/reader/ReaderPane';
@@ -72,7 +71,7 @@ describe('ReaderPaneContent', () => {
     wrap(<ReaderPaneContent article={{ id: 'art' } as never} threadNoteId="n1" onOpenProfile={noop} onOpenNote={noop} />);
     expect(screen.getByTestId('desktop-article-pane')).toBeInTheDocument();
     expect(screen.getByTestId('article-reader').textContent).toBe('art');
-    expect(screen.queryByTestId('note-thread')).toBeNull();
+    expect(screen.getByTestId('note-thread')).not.toHaveTextContent('n1');
   });
 
   it('shows the thread, or nothing', () => {

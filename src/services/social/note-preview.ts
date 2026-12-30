@@ -11,6 +11,7 @@ import { isRepost, repostTarget, embeddedRepostEvent } from './repost';
 import { renderModeFor } from './kinds';
 import { parseImeta } from './imeta';
 import { socialRelayKey } from '@/utils/social/relays';
+import { replyExpiry } from '@/utils/social/thread-replies';
 import { readFeedCache, writeFeedCache, type FeedCacheId } from './cache';
 import { querySocial } from './pool';
 
@@ -33,7 +34,7 @@ const online = () => typeof navigator === 'undefined' || navigator.onLine !== fa
 const current = (job: Lookup) => inflight.get(keyOf(job.scope, job.id)) === job;
 const sizes = [40, 10, 4];
 let disk: { key: string; events: Map<string, NostrEvent> } | undefined;
-let opened: { key: string; note: NostrEvent } | undefined;
+const opened = new Map<string, NostrEvent>();
 
 const hex = /^[a-f0-9]{64}$/;
 function coordinate(id: string) {
@@ -56,7 +57,7 @@ export function __resetNotePreviewCache(): void {
   retries.clear();
   for (const controller of controllers.keys()) controller.abort();
   for (const job of inflight.values()) job.finish(null);
-  controllers.clear(); inflight.clear(); queued.clear(); cache.clear(); disk = opened = undefined; ready.length = 0;
+  controllers.clear(); inflight.clear(); queued.clear(); cache.clear(); opened.clear(); disk = undefined; ready.length = 0;
   listeners.forEach(group => group.forEach(notify => notify()));
 }
 
@@ -70,6 +71,7 @@ export function getCachedNotePreview(id: string, scope: NoteScope): NostrEvent |
 
 function settle(id: string, scope: NoteScope, note: NostrEvent | null) {
   const key = keyOf(scope, id);
+  if (note) opened.delete(key);
   const waiting = inflight.get(key);
   inflight.delete(key);
   waiting?.finish(note);
@@ -85,14 +87,19 @@ function settle(id: string, scope: NoteScope, note: NostrEvent | null) {
 export function rememberVisibleNote(note: NostrEvent, scope: NoteScope, opening = false) {
   if (!isPublicOriginal(note)) return;
   try {
-    if (getCachedNotePreview(note.id, scope) === note) return;
+    if (getCachedNotePreview(note.id, scope)) return;
     if (note.sig && verifyEvent(note)) settle(note.id, scope, note);
-    else if (opening && !note.sig && getEventHash(note) === note.id) opened = { key: keyOf(scope, note.id), note };
+    else if (opening && !note.sig && getEventHash(note) === note.id) {
+      const key = keyOf(scope, note.id);
+      opened.delete(key);
+      opened.set(key, note);
+      while (opened.size > 24) opened.delete(opened.keys().next().value!);
+    }
   } catch { /* Ignore a damaged presentation snapshot. */ }
 }
 
 export function openedSnapshot(id: string, scope: NoteScope) {
-  return opened?.key === keyOf(scope, id) ? opened.note : null;
+  return opened.get(keyOf(scope, id)) ?? null;
 }
 
 export function isPublicOriginal(note: NostrEvent): boolean {
@@ -102,6 +109,20 @@ export function isPublicOriginal(note: NostrEvent): boolean {
   if (mode === 'picture' || mode === 'video') return parseImeta(note).size > 0;
   if (mode === 'file') return note.tags.some(t => t[0] === 'url' && /^https?:\/\//.test(t[1]));
   return (mode === 'note' || mode === 'comment') && note.tags.some(t => t[0] === 'q' && t[1] && validNoteTarget(t[1]));
+}
+
+/** A cached display copy omits the signature. Recover the exact revision and
+ * return only the signed fields. A relay can attach unrelated fields and a
+ * previously verified object may carry a memoized verification result. */
+export async function verifiedActionTarget(note: NostrEvent, scope: NoteScope): Promise<NostrEvent | null> {
+  try {
+    if (!isPublicOriginal(note) || getEventHash(note) !== note.id || replyExpiry(note) <= Date.now() / 1000) return null;
+    const signed = note.sig ? note : await loadNotePreview(note.id, scope);
+    if (!signed || signed.id !== note.id || !signed.sig) return null;
+    const { id, pubkey, created_at, kind, content, tags } = note;
+    const original = { id, pubkey, created_at, kind, content, tags: tags.map(tag => [...tag]), sig: signed.sig };
+    return verifyEvent(original) && replyExpiry(original) > Date.now() / 1000 ? original : null;
+  } catch { return null; }
 }
 
 function verified(note: NostrEvent) {
@@ -256,6 +277,6 @@ export function watchNotePreview(id: string, scope: NoteScope, notify: () => voi
 
 registerRuntimeCache({
   id: 'social-note-previews', category: 'channels', scope: 'account', sensitive: true,
-  inspect: () => ({ entries: cache.size, pending: inflight.size }),
+  inspect: () => ({ entries: cache.size + opened.size, pending: inflight.size }),
   invalidate: __resetNotePreviewCache,
 });

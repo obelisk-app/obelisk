@@ -16,7 +16,8 @@
  * is not: two of its three states are about the gift wrap, which matters to
  * every user, and it is one icon, so it cannot nag.
  */
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useDmThreadSearch } from './useDmThreadSearch';
 import { nostrActions, useDirectMessages, useDmLock, type JsDirectMessage } from '@/services/nostr-bridge';
 import type { DmEncryptedMessage } from '@/types/chat/dm-encrypted';
 import { useAuthor } from '@/hooks/social/profile/useAuthor';
@@ -34,6 +35,7 @@ export type DmThreadItem =
   | { readonly type: 'msg'; readonly key: string; readonly msg: JsDirectMessage; readonly index: number };
 
 export interface DmThread {
+  readonly search: ReturnType<typeof useDmThreadSearch>;
   readonly meta: ReturnType<typeof useAuthor>;
   readonly peerName: string;
   /** The thread, oldest first, only messages with this counterparty. */
@@ -62,7 +64,7 @@ const STICK_THRESHOLD_PX = 100;
  * object would make every read of it look like a ref read to the React
  * compiler's lint.
  */
-export function useDmThreadScroll(peer: string | null, length: number): RefObject<HTMLDivElement | null> {
+export function useDmThreadScroll(peer: string | null, length: number, matchId?: string): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -82,13 +84,23 @@ export function useDmThreadScroll(peer: string | null, length: number): RefObjec
     if (el) el.scrollTop = el.scrollHeight;
   }, [peer]);
 
+  useLayoutEffect(() => {
+    if (!matchId) return;
+    const el = ref.current;
+    const hit = el?.querySelector<HTMLElement>('[data-dm-search-current]');
+    if (!el || !hit) return;
+    stick.current = false;
+    const rect = hit.getBoundingClientRect();
+    el.scrollTop += rect.top - el.getBoundingClientRect().top - Math.max(0, (el.clientHeight - rect.height) / 2);
+  }, [matchId]);
+
   useEffect(() => {
-    if (!stick.current) return;
+    if (matchId || !stick.current) return;
     const el = ref.current;
     if (!el) return;
     const id = requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
     return () => cancelAnimationFrame(id);
-  }, [length]);
+  }, [length, matchId]);
 
   return ref;
 }
@@ -146,8 +158,9 @@ export function useDmThread(peer: string | null): DmThread {
     if (peer) void nostrActions.cancelPendingDirectMessage(peer, clientTag);
   }, [peer]);
 
+  const search = useDmThreadSearch(peer, messages);
   return {
-    meta,
+    meta, search,
     peerName: peer ? displayNameFor(peer, meta) : '',
     messages,
     items,

@@ -6,7 +6,8 @@
  */
 
 import { createKeyedObservable, parseZapMsats, type Engagement } from '@nostr-wot/data';
-import { KIND_REACTION, KIND_REPOST, KIND_TEXT_NOTE, KIND_ZAP_RECEIPT } from '@/constants/nostr/nip-kinds';
+import { KIND_COMMENT, KIND_GENERIC_REPOST, KIND_REACTION, KIND_REPOST, KIND_TEXT_NOTE, KIND_ZAP_RECEIPT } from '@/constants/nostr/nip-kinds';
+import { replyExpiry, threadTarget } from '@/utils/social/thread-replies';
 import { registerRuntimeCache } from '@/services/local-data/runtime-caches';
 import type { NoteScope } from './note-preview';
 import { querySocial } from './pool';
@@ -73,16 +74,16 @@ export function recordRepost(noteId: string, scope: string): void {
  * deduplicates signed event IDs across the selected relays. */
 async function readCounts(noteIds: string[], scope: NoteScope) {
   const tally = new Map<string, NoteCounts>(noteIds.map(id => [id, { ...ZERO_COUNTS, includesLike: false }]));
-  const filters = [KIND_REACTION, KIND_REPOST, KIND_ZAP_RECEIPT, KIND_TEXT_NOTE]
-    .map(kind => ({ kinds: [kind], '#e': noteIds }));
+  const filters = [[KIND_REACTION], [KIND_REPOST, KIND_GENERIC_REPOST], [KIND_ZAP_RECEIPT], [KIND_TEXT_NOTE, KIND_COMMENT]]
+    .map(kinds => ({ kinds, '#e': noteIds }));
   const events = await querySocial(filters, { relays: scope.relays });
+  const now = Math.floor(Date.now() / 1000);
   for (const event of events) {
     if (event.tags.some(tag => tag[0] === 'h')) continue;
-    if (event.kind === KIND_TEXT_NOTE) {
-      for (const id of new Set(event.tags.filter(t => t[0] === 'e').map(t => t[1]))) {
-        const row = tally.get(id);
-        if (row) row.replyCount++;
-      }
+    if (event.kind === KIND_TEXT_NOTE || event.kind === KIND_COMMENT) {
+      const id = threadTarget(event);
+      const row = id && tally.get(id);
+      if (row && replyExpiry(event) > now) row.replyCount++;
       continue;
     }
     const target = event.kind === KIND_REACTION ? reactionTargetId(event) : event.tags.find(t => t[0] === 'e')?.[1];
@@ -94,7 +95,7 @@ async function readCounts(noteIds: string[], scope: NoteScope) {
         row.includesLike = true;
       }
       row.reactionCount++;
-    } else if (event.kind === KIND_REPOST) row.repostCount++;
+    } else if (event.kind === KIND_REPOST || event.kind === KIND_GENERIC_REPOST) row.repostCount++;
     else if (event.kind === KIND_ZAP_RECEIPT) {
       row.zapTotalSats += Math.floor(parseZapMsats(event) / 1000);
     }

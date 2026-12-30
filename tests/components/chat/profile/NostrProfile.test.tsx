@@ -80,26 +80,6 @@ vi.mock('@/services/social/feed', async (importOriginal) => {
   };
 });
 
-/**
- * `NoteThread` (opened by the reply-count test below) reads through the SDK's
- * own fetchers rather than `@/services/social/pool`, so the pool mock above never
- * reached it: `fetchNote` / `fetchThread` fell through to `@nostr-wot/data`'s
- * lazily created default `SimplePool` and dialled relay.damus.io, nos.lol,
- * relay.nostr.band, relay.primal.net and relay.snort.social from inside a unit
- * test. Whether the connect completed before the worker was torn down was a
- * matter of load, which is how one all-green run exited 1 on an unhandled
- * undici `Event`. The transport is stubbed here; `tests/support/setup.ts` now also
- * refuses any real socket so this cannot creep back in silently.
- */
-vi.mock('@nostr-wot/data', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@nostr-wot/data')>();
-  return {
-    ...actual,
-    fetchNote: vi.fn(async () => null),
-    fetchThread: vi.fn(async () => []),
-  };
-});
-
 vi.mock('@/components/chat/message/MessageContent', () => ({
   default: ({ content }: { content: string }) => <div>{content}</div>,
 }));

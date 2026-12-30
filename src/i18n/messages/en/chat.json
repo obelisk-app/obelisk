@@ -275,6 +275,8 @@
     "invoiceMismatch": "The invoice amount differs from the amount you confirmed. No sats were sent.",
     "addressChanged": "The Lightning address changed. Review the updated address before confirming again.",
     "serverChanged": "The active server changed. Open the message again to zap.",
+    "postChanged": "The post or its relays could not be verified. Reopen the post before confirming.",
+    "publicPost": "The receipt may show your identity, amount, comment and this post. It will be requested on these feed relays:",
     "errorNoAddress": "This user has no Lightning address (lud16).",
     "errorNoWallet": "No wallet to pay with. Connect one in Settings > Wallet (Nostr Wallet Connect), or install a WebLN extension such as Alby.",
     "errorInvalidAmount": "Enter a valid amount.",

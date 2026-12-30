@@ -17,10 +17,11 @@
  * Making a new key is one `nip44Encrypt` and no decrypt.
  */
 import type { NipSigner } from '@/types/nostr/nip-signer';
-import { RECORD_KEY_BYTES } from '@/lib/crypto/record-cipher';
+import { importRecordKey, newRecordKeyBytes, RECORD_KEY_BYTES } from '@/lib/crypto/record-cipher';
 import { fromBase64Url, toBase64Url } from '@/lib/crypto/webcrypto';
 import { KIND_NIP78_APP_DATA } from '@/constants/nostr/nip-kinds';
 import { forgetDecrypt } from '../cache/decrypt-cache';
+import type { DmStoreDb } from './store-db';
 
 const DM_KEY_D_TAG = 'obelisk:dm-key:v1';
 
@@ -75,5 +76,38 @@ export async function unwrapDmKey(signer: NipSigner, wrapped: WrappedDmKey): Pro
     return raw.byteLength === RECORD_KEY_BYTES ? raw : null;
   } catch {
     return null;
+  }
+}
+
+/** Only a selected thread or explicit discovery can initialize a store. A
+ * retired session must not replace a key after a delayed signer response. */
+export async function openOrCreateDmKey(db: DmStoreDb, signer: NipSigner, current: () => boolean) {
+  const pubkey = signer.pubkey;
+  let raw: Uint8Array | null = null;
+  try {
+    const wrapped = await db.wrappedKey(pubkey);
+    if (!current()) return;
+    if (isWrappedDmKey(wrapped, pubkey)) {
+      try { raw = await unwrapDmKey(signer, wrapped); }
+      catch (error) { return { stage: 'unwrap-key', error } as const; }
+    }
+    if (!current()) return;
+    const fresh = !raw;
+    if (!raw) {
+      raw = newRecordKeyBytes();
+      let made: WrappedDmKey;
+      try { made = await wrapDmKey(signer, raw); }
+      catch (error) { return { stage: 'wrap-key', error } as const; }
+      if (!current()) return;
+      await db.clearRecords(pubkey);
+      if (!current()) return;
+      await db.saveWrappedKey(pubkey, made);
+    }
+    return { key: await importRecordKey(raw), fresh };
+  } catch {
+    // Storage or Web Crypto unavailable: keep this visit in memory.
+    return;
+  } finally {
+    raw?.fill(0);
   }
 }

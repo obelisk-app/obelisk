@@ -9,7 +9,7 @@ import { useDmOptInEnabled } from '@/hooks/chat/dm/unlock/useDmOptInEnabled';
 export function useDmUnlock(peer?: string) {
   const bridge = useBridge();
   const enabled = useDmOptInEnabled();
-  const { status, pendingDecryptions = 0, failedDecryptions = 0, unopened, encryptedMessages = [] } = useDmLock();
+  const { status, historyReady, pendingDecryptions = 0, failedDecryptions = 0, unopened, encryptedMessages = [] } = useDmLock();
   useEffect(() => {
     // The bridge's own value, not the hook's: on the first render the hook
     // still answers its initial `locked`, and a surface remounted after a
@@ -25,7 +25,8 @@ export function useDmUnlock(peer?: string) {
   }, [bridge]);
   const visible = peer ? encryptedMessages.filter((message) => message.counterparty === peer) : encryptedMessages;
   const failures = visible.filter((message) => message.status === 'failed');
-  return { status, pendingDecryptions: peer ? visible.filter((message) => message.status === 'decrypting').length : pendingDecryptions,
+  const needsDiscovery = !peer && (status === 'locked' && !historyReady || unopened.length > 0 || encryptedMessages.some(m => m.status === 'locked'));
+  return { status, needsDiscovery, pendingDecryptions: peer ? visible.filter((message) => message.status === 'decrypting').length : pendingDecryptions,
     failedDecryptions: peer ? failures.length : failedDecryptions, failures,
     unopened: peer ? 0 : unopened.length, enabled, retry, discover };
 

@@ -12,6 +12,7 @@ import { ensureNotificationsStoreForAccount, useNotificationsStore } from '@/sto
 import { hydrateLocalCursors } from '@/services/read-state/local-cursors';
 import { ensureReadStateStoreForAccount } from '@/store/read-state';
 import { ensureChannelPrefsStoreForAccount } from '@/store/chat/channel-prefs';
+import { ensureSavedPostsForAccount } from '@/store/social/saved-posts';
 import { cacheClearAll } from '../cache/cache';
 import { clearDecryptCache } from '../cache/decrypt-cache';
 import { resetSignerQueue } from './signer-queue';
@@ -151,6 +152,7 @@ export class LoginModule {
     if (state.session) {
       ensureNotificationsStoreForAccount(state.session.pubKeyHex);
       ensureChannelPrefsStoreForAccount(state.session.pubKeyHex);
+      ensureSavedPostsForAccount(state.session.pubKeyHex);
       ensureReadStateStoreForAccount(state.session.pubKeyHex);
       await hydrateLocalCursors(state.session.pubKeyHex, () => state.assertSessionOperation(generation));
       state.assertSessionOperation(generation);

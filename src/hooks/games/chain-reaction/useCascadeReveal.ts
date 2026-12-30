@@ -73,8 +73,13 @@ export function useCascadeReveal({
       prevTurnRef.current = currentTurn ?? null;
     };
 
-    if (!mover || !(mover in prevSeats) || prev.length !== cells.length) {
+    // A reconnect can deliver several turns at once, and a timeout removes
+    // orbs. Only a single placement can be reconstructed as a cascade.
+    const delta = cells.reduce((sum, cell, i) => sum + cell.count - (prev[i]?.count ?? 0), 0);
+    if (!mover || !(mover in prevSeats) || prev.length !== cells.length || delta !== 1) {
+      myClickRef.current = null;
       syncRefs();
+      setExplosions(cur => Object.keys(cur).length ? {} : cur);
       // Keep the state as it is when it already shows this board: a board
       // rebuilt with the same cells must not cost another render, or a
       // caller that rebuilds it every render never settles.
@@ -83,11 +88,6 @@ export function useCascadeReveal({
           ? cur
           : { cells, animating: false }
       ));
-      return;
-    }
-
-    if (!boardChanged(prev, cells)) {
-      syncRefs();
       return;
     }
 
@@ -115,12 +115,19 @@ export function useCascadeReveal({
     }
 
     const frames = cascadeFrames(prev, rows, cols, actorSeat, clickCell);
+    // The next player can act before the old 410 ms settle timer. Show the
+    // accepted cells immediately and use them as the next move's baseline.
+    if (frames.length === 1) {
+      syncRefs();
+      setReveal({ cells, animating: false });
+      setExplosions({});
+      return;
+    }
 
     // If the click itself made a cell critical, the first explosion should
     // fire simultaneously with the click (no "placed but not yet exploded"
-    // pause). When there's no cascade, show frame 0 as-is.
-    const hasCascade = frames.length > 1;
-    setReveal({ cells: hasCascade ? frames[1].cells : frames[0].cells, animating: hasCascade });
+    // pause).
+    setReveal({ cells: frames[1].cells, animating: true });
     const timers: ReturnType<typeof setTimeout>[] = [];
 
     const fireBursts = (frame: { exploded: number[] }, prevFrame: { cells: CellSnapshot[] }, idx: number) => {
@@ -144,7 +151,7 @@ export function useCascadeReveal({
       timers.push(cleanup);
     };
 
-    if (hasCascade) fireBursts(frames[1], frames[0], 1);
+    fireBursts(frames[1], frames[0], 1);
 
     for (let idx = 2; idx < frames.length; idx++) {
       const frame = frames[idx];

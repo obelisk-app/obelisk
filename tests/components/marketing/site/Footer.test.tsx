@@ -8,6 +8,13 @@ import { resetAnalyticsPage } from '@tests/support/analytics';
 import { SOCIAL_ACCOUNTS } from '@/constants/marketing/social';
 
 describe('Footer', () => {
+  it.each(['en', 'es', 'pt'] as const)('opens the community Nostr profile on Obelisk (%s)', (locale) => {
+    render(<LocaleProvider initialLocale={locale}><Footer /></LocaleProvider>);
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links).toContain('https://obelisk.ar/p/fabri@obelisk.ar');
+    expect(links.some((url) => url?.includes('nosta.me'))).toBe(false);
+  });
+
   it('links the official social accounts as named icons, each in a new tab', () => {
     render(
       <LocaleProvider initialLocale="en">

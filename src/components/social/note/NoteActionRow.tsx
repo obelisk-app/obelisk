@@ -12,10 +12,9 @@ import { ZapIcon, HeartIcon, ChatIcon, ShareIcon } from '@/assets/icons';
 /**
  * Reply, repost, like, zap, share: the row under a full card.
  *
- * `justify-between` rather than a left-packed row: on a phone the five
- * actions used a third of the card and left a dead zone the width of a
- * thumb. Spread, each one gets its own column and the targets stop
- * crowding each other.
+ * Equal columns keep all five touch targets separate in nested replies.
+ * The available card width determines where the counts go, including in
+ * a narrow reader on a wide screen.
  */
 export default function NoteActionRow({
   note,
@@ -40,7 +39,7 @@ export default function NoteActionRow({
   const unavailable = !scope.account && !act.canSignIn;
 
   return (
-    <div data-no-thread="" className="mt-2 flex items-center justify-between gap-1 pt-1 text-xs sm:justify-start">
+    <div data-no-thread="" className="@container mt-2 grid max-w-md grid-cols-5 items-center text-xs">
       <ActionButton
         kind="reply"
         label={t('social.replyAction')}

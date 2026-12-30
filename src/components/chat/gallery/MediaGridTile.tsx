@@ -20,6 +20,7 @@ export function MediaGridTile({ tile, onOpen }: { tile: MediaGridTileModel; onOp
       }`}
       aria-label={t('social.profileFeed.openMedia')}
       data-testid="profile-media-tile"
+      data-feed-row={item.noteId ? item.key : undefined}
       data-featured={featured || undefined}
     >
       {video ? (

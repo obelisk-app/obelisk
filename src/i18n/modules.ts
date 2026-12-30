@@ -85,6 +85,7 @@ const CLIENT_PATHS: Partial<Record<Scope, readonly string[]>> = {
     'common', 'social', 'media', 'errors', 'settings.preferencesTitle',
     'mobile.twitter', 'mobile.field', 'mobile.settings', 'mobile.profile',
     'chat.youtubeTitle', 'chat.invoice', 'chat.composer', 'chat.wallet', 'chat.voiceNote',
+    'chat.zap', 'chat.zapCommand.self', 'shell.desktop.zaps.sats',
     'chat.sticker', 'chat.spoilerReveal', 'chat.channelLink', 'chat.profilePopover', 'chat.profile',
     'games.join', 'games.card', 'games.inProgress', 'games.draw', 'games.cancelled',
     ...VIEWER_LOGIN_PATHS,

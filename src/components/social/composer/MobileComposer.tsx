@@ -38,6 +38,7 @@ import Spinner from '@/components/ui/feedback/Spinner';
 import ErrorState from '@/components/ui/feedback/ErrorState';
 import FileInput from '@/components/ui/forms/FileInput';
 import ComposerToolButton from './ComposerToolButton';
+import ReplyAudience from './ReplyAudience';
 import { AlertTriangleIcon, ImageIcon, LinkIcon } from '@/assets/icons';
 import Text from '@/components/ui/layout/Text';
 
@@ -61,7 +62,7 @@ export default function MobileComposer({
   const {
     draft, setDraft, attachments, busy, error, sensitive, setSensitive,
     textareaRef, fileRef, wrapSelection, uploadFiles, onPaste,
-    submit, placeholder, canPost,
+    submit, placeholder, canPost, review,
   } = useNoteDraft({ mode, onPublished, autoFocus: true });
 
   const parent = mode.kind === 'reply' ? mode.parent : mode.kind === 'quote' ? mode.target : null;
@@ -153,6 +154,7 @@ export default function MobileComposer({
             </div>
           )}
 
+          {review && <ReplyAudience {...review} />}
           {error && <ErrorState className="mt-2">{error}</ErrorState>}
         </div>
       </div>

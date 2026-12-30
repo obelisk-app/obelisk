@@ -25,6 +25,20 @@ const params = (over: Partial<IngestDmParams> = {}): IngestDmParams => ({
 });
 
 describe('dm/thread', () => {
+  it('restores history in one local update without duplicates, blocked senders, profile requests or new alerts', () => {
+    const { mod, dmsByPeer, deps } = setup();
+    const blocked = 'c'.repeat(64);
+    const before = useNotificationsStore.getState();
+    const listen = vi.fn();
+    dmsByPeer.subscribe(listen);
+    mod.restoreHistory([params(), params(), params({ counterparty: blocked }), params({ id: 'earlier', createdAt: 8 })], new Set([blocked]));
+    expect(listen).toHaveBeenCalledTimes(2); // initial snapshot and one batch
+    expect(dmsByPeer.get()[blocked]).toBeUndefined();
+    expect(dmsByPeer.get()[PEER].map(m => m.id)).toEqual(['earlier', 'm1']);
+    expect(deps.ensureUserMetadata).not.toHaveBeenCalled();
+    expect(useNotificationsStore.getState()).toBe(before);
+  });
+
   it('appends in time order, dedupes by id, and fetches the peer profile', () => {
     const { mod, dmsByPeer, deps } = setup();
     mod.ingest(params({ id: 'late', createdAt: 20 }));

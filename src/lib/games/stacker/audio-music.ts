@@ -3,9 +3,7 @@
  * synth bed as the fallback when a file cannot load or autoplay is refused.
  */
 import { graph } from './audio-graph';
-
-let musicTimer: ReturnType<typeof setInterval> | null = null;
-let musicStep = 0;
+import { startSynthMusic, stopSynthMusic } from './audio-synth';
 
 /**
  * The soundtrack.
@@ -43,6 +41,7 @@ export const MUSIC_CREDIT = {
 
 let trackEl: HTMLAudioElement | null = null;
 let trackFailed = false;
+let playing = false;
 let order: number[] = [];
 let orderPos = 0;
 let onTrackChange: ((title: string) => void) | null = null;
@@ -69,17 +68,6 @@ export function setTrackListener(listener: ((title: string) => void) | null): vo
 }
 
 /**
- * A generative bed rather than a loop: a bass line under a shifting arpeggio,
- * stepped on a timer. It never repeats exactly, which wears better over a long
- * match than an eight-bar loop, and it costs nothing to ship.
- *
- * Swap this function's body for an <audio> element if you bring your own
- * track - nothing else in the game touches music.
- */
-const SCALE = [0, 3, 5, 7, 10]; // minor pentatonic: hard to make sound wrong
-const ROOTS = [110, 110, 98, 87.31, 98]; // A, A, G, F, G
-
-/**
  * Start the soundtrack, falling back to the synth bed if it cannot play.
  *
  * The <audio> element is deliberately not routed through the AudioContext:
@@ -87,15 +75,18 @@ const ROOTS = [110, 110, 98, 87.31, 98]; // A, A, G, F, G
  * muting are simpler on the element itself.
  */
 export function startMusic(): void {
+  playing = true;
   if (!trackFailed && typeof Audio !== 'undefined') {
     if (!trackEl) {
       trackEl = new Audio(currentTrack().url);
+      const el = trackEl;
       trackEl.volume = 0.35;
       // One track ends, the next begins. Nobody has to choose anything.
       trackEl.addEventListener('ended', advance);
       trackEl.addEventListener('error', () => {
         // Missing or undecodable: move on, and fall back to the synth only
         // once the whole playlist has failed.
+        if (trackEl !== el || !playing) return;
         if (orderPos + 1 < MUSIC_TRACKS.length) {
           advance();
           return;
@@ -105,7 +96,9 @@ export function startMusic(): void {
         startSynthMusic();
       });
     }
+    const current = trackEl;
     void trackEl.play().catch(() => {
+      if (trackEl !== current || !playing) return;
       // Autoplay refused, or the file will not play. Same answer.
       trackFailed = true;
       trackEl = null;
@@ -118,6 +111,7 @@ export function startMusic(): void {
 }
 
 function advance(): void {
+  if (!playing) return;
   ensureOrder();
   orderPos = (orderPos + 1) % order.length;
   if (trackEl) {
@@ -129,62 +123,12 @@ function advance(): void {
 }
 
 export function stopMusic(): void {
+  playing = false;
   if (trackEl) {
     trackEl.pause();
     trackEl.currentTime = 0;
   }
   stopSynthMusic();
-}
-
-function startSynthMusic(): void {
-  if (!graph.ctx || !graph.musicGain || musicTimer) return;
-  const stepMs = 150;
-
-  musicTimer = setInterval(() => {
-    if (!graph.ctx || !graph.musicGain) return;
-    const t = graph.ctx.currentTime;
-    const bar = Math.floor(musicStep / 16) % ROOTS.length;
-    const root = ROOTS[bar];
-
-    // Bass on the downbeat and the off-beat.
-    if (musicStep % 4 === 0) {
-      const osc = graph.ctx.createOscillator();
-      const env = graph.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = root / 2;
-      env.gain.setValueAtTime(0, t);
-      env.gain.linearRampToValueAtTime(0.5, t + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-      osc.connect(env);
-      env.connect(graph.musicGain);
-      osc.start(t);
-      osc.stop(t + 0.3);
-    }
-
-    // Arpeggio, wandering up and down the scale.
-    const degree = SCALE[(musicStep * 3) % SCALE.length];
-    const octave = musicStep % 8 < 4 ? 2 : 4;
-    const osc = graph.ctx.createOscillator();
-    const env = graph.ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.value = root * octave * Math.pow(2, degree / 12);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(0.12, t + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.connect(env);
-    env.connect(graph.musicGain);
-    osc.start(t);
-    osc.stop(t + 0.16);
-
-    musicStep += 1;
-  }, stepMs);
-}
-
-function stopSynthMusic(): void {
-  if (musicTimer) {
-    clearInterval(musicTimer);
-    musicTimer = null;
-  }
 }
 
 /** Lift the music a little when things get tense. */
@@ -205,5 +149,4 @@ export function resetMusic(): void {
   stopMusic();
   trackEl = null;
   trackFailed = false;
-  musicStep = 0;
 }

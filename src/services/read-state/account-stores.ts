@@ -4,6 +4,7 @@ import { ensureDMStoreForAccount } from '@/store/chat/dm';
 import { ensureModerationStoreForAccount } from '@/store/moderation';
 import { ensureHintsStoreForAccount } from '@/store/hints';
 import { ensureChannelPrefsStoreForAccount } from '@/store/chat/channel-prefs';
+import { ensureSavedPostsForAccount } from '@/store/social/saved-posts';
 
 /** Every persisted account store is switched together before sync begins. */
 const PER_ACCOUNT_STORES = [
@@ -16,6 +17,7 @@ const PER_ACCOUNT_STORES = [
   ensureHintsStoreForAccount,
   // Channel right-click prefs (mute / follow / notify level).
   ensureChannelPrefsStoreForAccount,
+  ensureSavedPostsForAccount,
 ] as const;
 
 export function ensureReadStateAccount(pubkey: string): void {

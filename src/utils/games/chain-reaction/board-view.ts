@@ -57,16 +57,16 @@ export function readBoard(game: GameSession): BoardGrid {
  * Fit the board to whatever room it was given, in both directions. Without a
  * height the cell keeps the inline size this game has always used.
  */
-export function boardSizing(cols: number, rows: number, maxWidth: number, maxHeight?: number) {
-  const cellCap = maxHeight ? CELL_FULLSCREEN_MAX : CELL_DEFAULT_MAX;
+export function boardSizing(cols: number, rows: number, maxWidth: number, maxHeight?: number, fit = false) {
+  const cellCap = fit ? Infinity : maxHeight ? CELL_FULLSCREEN_MAX : CELL_DEFAULT_MAX;
   const cellPx = Math.max(
-    16,
+    fit ? 1 : 16,
     Math.floor(Math.min(maxWidth / cols, maxHeight ? maxHeight / rows : cellCap, cellCap)),
   );
   return {
     cellPx,
     boardWidth: cellPx * cols,
-    orb: Math.round(Math.max(8, Math.min(cellPx * ORB_RATIO, 24))),
+    orb: Math.round(fit ? cellPx * .28 : Math.max(8, Math.min(cellPx * ORB_RATIO, 24))),
   };
 }
 

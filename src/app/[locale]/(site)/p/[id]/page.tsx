@@ -16,6 +16,8 @@ import { topHashtags } from '@nostr-wot/data';
 
 import IntlScope from '@/i18n/IntlScope';
 import BridgeRoute from '@/components/common/BridgeRoute';
+import MessageZapModal from '@/components/chat/zaps/MessageZapModal';
+import RuntimeTranslator from '@/components/i18n/RuntimeTranslator';
 import ViewerLogin from '../../viewer/ViewerLogin';
 import ViewerSidebar from '../../viewer/ViewerSidebar';
 import Container from '@/components/ui/layout/Container';
@@ -106,6 +108,8 @@ export default async function ProfileViewerPage({ params }: Params) {
   return (
     <IntlScope scope="viewer">
       <BridgeRoute><ViewerLogin>
+        <RuntimeTranslator />
+        <MessageZapModal />
         <div aria-hidden="true" className="profile-sky pointer-events-none fixed inset-0">
           <ShootingStars contained />
         </div>

@@ -7,9 +7,11 @@ import type { CSSVars } from '@/types/games/chain-reaction/css-vars';
 import { useChainReactionBoard } from '@/hooks/games/chain-reaction/useChainReactionBoard';
 import Orbs from './Orbs';
 import Explosion from './Explosion';
+import PlayerAvatar from '../table/PlayerAvatar';
 
 interface Props {
   game: GameSession;
+  busy?: boolean;
   /**
    * Seats this client may play. Usually one; several when the table is being
    * played at this keyboard, in which case the board follows whichever of
@@ -42,12 +44,14 @@ interface Props {
 
 export default function ChainReactionBoard({ maxWidth = 320, ...props }: Props) {
   const t = useTranslations();
-  const vm = useChainReactionBoard({ maxWidth, ...props });
+  const { measure, ...vm } = useChainReactionBoard({ maxWidth, ...props });
 
   return (
-    <div className="space-y-2">
+    <div className="cr-play">
+      <div className="cr-space" ref={measure}>
       <div
         className="cr-matrix grid mx-auto rounded-md"
+        data-sideways={vm.sideways}
         style={{
           gridTemplateColumns: `repeat(${vm.cols}, minmax(0, 1fr))`,
           width: `${vm.boardWidth}px`,
@@ -69,35 +73,33 @@ export default function ChainReactionBoard({ maxWidth = 320, ...props }: Props) 
               `}
             style={cell.hex ? { color: cell.hex } : undefined}
             aria-label={t('games.chainReaction.cell', { index: i })}
+            aria-description={`${cell.count}/${cell.capacity} ${cell.critical ? t('games.guide.danger') : ''}`}
+            title={cell.critical ? t('games.guide.danger') : `${cell.count}/${cell.capacity}`}
           >
+            {cell.critical && <span className="pointer-events-none absolute inset-0.5 rounded border border-dashed border-current opacity-80" />}
             {cell.hex && <Orbs count={cell.count} hex={cell.hex} orbit={cell.count >= 2} orb={vm.orb} />}
             {cell.burst && <Explosion key={cell.burst.id} hex={cell.burst.hex} />}
           </Button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2 justify-center text-[10px]">
+      </div>
+      <div className="cr-players" style={{ '--cr-seats': String(vm.legend.length) } as CSSVars}>
         {vm.legend.map((entry) => (
           <span
             key={entry.pubkey}
-            className={`
-                inline-flex items-center gap-1 px-2 py-0.5 rounded-full border
-                ${entry.turn ? 'border-lc-white' : 'border-lc-border'}
-                ${entry.out ? 'opacity-40 line-through' : ''}
-              `}
+            className={`cr-player ${entry.out ? 'opacity-40 line-through' : ''}`}
+            aria-current={entry.turn || undefined}
           >
-            <span className={`w-2 h-2 rounded-full ${entry.dot}`} />
-            <span className={entry.isMe ? 'text-lc-white' : 'text-lc-muted'}>
-              {entry.label}
-              {entry.isMe && <span className="ml-1 opacity-70">{t('games.you')}</span>}
+            <span className={`game-swatch ${entry.dot}`}>
+              <PlayerAvatar seat={entry.pubkey} name={entry.label} />
             </span>
+            <span title={entry.label} className="truncate">
+              {entry.isMe && props.mySeats.length === 1 ? t('games.menu.self') : entry.label}
+            </span>
+            <strong aria-label={t('games.score.orbs', { count: entry.orbs })}>{entry.orbs}</strong>
           </span>
         ))}
       </div>
-      {vm.myColor && (
-        <div className="text-center text-[11px] text-lc-muted">
-          {t('games.youPlayAs')} <span className="font-semibold" style={{ color: vm.myColor.hex }}>●</span>
-        </div>
-      )}
     </div>
   );
 }
