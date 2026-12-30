@@ -88,6 +88,7 @@ const CLIENT_PATHS: Partial<Record<Scope, readonly string[]>> = {
     'chat.zap', 'chat.zapCommand.self', 'shell.desktop.zaps.sats',
     'chat.sticker', 'chat.spoilerReveal', 'chat.channelLink', 'chat.profilePopover', 'chat.profile',
     'games.join', 'games.card', 'games.inProgress', 'games.draw', 'games.cancelled',
+    'games.vestaPreview', 'games.chainPreview',
     ...VIEWER_LOGIN_PATHS,
   ],
 };

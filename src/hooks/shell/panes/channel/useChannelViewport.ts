@@ -18,8 +18,9 @@ import { useHistoryPagination } from '@/hooks/chat/timeline/useHistoryPagination
  * shared `src/hooks/chat/` hooks the phone shell uses too.
  */
 export function useChannelViewport({
-  groupId, relay, myPubkey, messages, pendingMessageId, onConsumePendingMessageId,
+  groupId, relay, myPubkey, messages, pendingMessageId, onConsumePendingMessageId, lastGame,
 }: {
+  lastGame?: string;
   groupId: string;
   relay: string;
   myPubkey: string | null;
@@ -58,7 +59,7 @@ export function useChannelViewport({
   const retryRestore = useChannelScrollPosition({
     scrollKey,
     scrollRef,
-    itemCount: messages.length,
+    itemCount: messages.length || Number(!!lastGame),
     disabled: !!pendingMessageId,
     initialAnchorKey: initialAnchorMessageId,
     getInitialAnchorElement,
@@ -91,14 +92,15 @@ export function useChannelViewport({
   // Finishing a lookup or prepending older history is not a new message.
   // Keep the reader's exact offset even inside the near-bottom band.
   const latest = messages.at(-1)?.id;
-  const previousLatest = useRef(latest);
+  const previousLatest = useRef({ latest, lastGame });
   useEffect(() => {
-    const changed = previousLatest.current !== latest;
-    previousLatest.current = latest;
+    const previous = previousLatest.current;
+    const changed = latest !== previous.latest || (lastGame && lastGame !== previous.lastGame);
+    previousLatest.current = { latest, lastGame };
     if (!changed || pendingMessageId || !stickToBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [latest, pendingMessageId]);
+  }, [latest, lastGame, pendingMessageId]);
 
   useMessageJump({
     root: scrollRef, target: pendingMessageId, messages, relay, groupId, scrollKey, nearBottomPx: 100,

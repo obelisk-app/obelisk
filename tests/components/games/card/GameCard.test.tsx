@@ -87,6 +87,9 @@ describe('GameCard', () => {
     seedWaitingTable();
     renderLocalized(<GameCard gameId={GAME_ID} />);
     expect(screen.getByTestId('game-card')).toBeInTheDocument();
+    expect(screen.getByText('Shared table')).toBeInTheDocument();
+    expect(screen.queryByTestId('game-start')).toBeNull();
+    expect(screen.queryByTestId('game-result')).toBeNull();
     expect(screen.getByText(/Open table · 1\/8/)).toBeInTheDocument();
   });
 

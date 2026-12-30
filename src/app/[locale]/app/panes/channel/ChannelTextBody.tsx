@@ -39,6 +39,7 @@ export function ChannelTextBody({ vm, scrollRef, composerRef }: {
             groupId={vm.groupId}
             group={vm.group}
             messages={vm.messages}
+            games={vm.games}
             messagesById={vm.messagesById}
             reactions={vm.reactions}
             zapTotals={vm.zapTotals}

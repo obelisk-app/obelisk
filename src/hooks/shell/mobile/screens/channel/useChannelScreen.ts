@@ -2,11 +2,13 @@ import { useMessageZaps } from '@/hooks/chat/zaps/useMessageZaps';
 import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useAdmins, useCurrentRelayUrl, useGroupById, useGroups, useMessages, useMessagesStatus, useReactions, type JsMessage } from '@/services/nostr-bridge';
+import { useAdmins, useCurrentRelayUrl, useGroupById, useGroups, useMessages, useMessagesStatus, useReactions, useRelayAccess, useVisitor, type JsMessage } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { type ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
 import { useChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
 import { useChannelGamesSubscription } from '@/hooks/games/channel/useChannelGames';
+import { useGameMoments } from '@/hooks/games/channel/useGameMoments';
+import { gameChatChannel, lastGameKey } from '@/utils/games/card/game-moments';
 import { buildTimeline } from '@/utils/chat/timeline/channel-timeline';
 import { channelHeaderLabel } from '@/utils/shell/mobile/labels';
 import { postGameMarker } from '@/services/shell/mobile/game-marker';
@@ -75,12 +77,14 @@ export function useChannelScreen({ groupId, openMsgActions, openProfile }: {
   const composerRef = useRef<ComposerHandle>(null);
   const { replyingTo, setReplyingTo } = useReplyTarget(groupId, messages, composerRef);
   const channelHighlights = useChannelHighlights(groupId, myPubkey);
-  const viewport = usePhoneChannelViewport({ groupId, relay, myPubkey, messages });
+  const gameChannel = gameChatChannel(group, relay && myPubkey, useRelayAccess(relay), !!useVisitor(), rights.banned);
+  const games = useGameMoments(gameChannel === groupId ? gameChannel : null);
+  const viewport = usePhoneChannelViewport({ groupId, relay, myPubkey, messages, lastGame: lastGameKey(messages, games) });
 
   // Group consecutive messages and pre-compute day dividers.
   // The day dividers are copy: without `t` and `locale` here a language
   // switch left them in the old language until the next message arrived.
-  const timeline = useMemo(() => buildTimeline(messages, t, locale), [messages, t, locale]);
+  const timeline = useMemo(() => buildTimeline(messages, t, locale, games), [messages, t, locale, games]);
 
   return {
     group,

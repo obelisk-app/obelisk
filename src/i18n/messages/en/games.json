@@ -130,8 +130,8 @@
     "privateNotice": "No turn clock. Nothing is posted or signed. You can resume this game until you close the picker or start another practice.",
     "resumePractice": "Resume: {game}", "confirmEnd": "End and discard",
     "noClock": "No clock",
-    "everyoneHere": "{summary}. Everyone plays here; the card in the channel lets others watch.",
-    "hostSeated": "{summary}. You are seated as the host; everyone else joins from the chat card.",
+    "everyoneHere": "{summary}. Everyone plays on this device. The channel can watch and will see the start and result.",
+    "hostSeated": "{summary}. You host and others join from the chat card. The channel will see the start and result.",
     "creating": "Creating…",
     "startPlaying": "Start playing",
     "createTable": "Create table",
@@ -162,6 +162,8 @@
     "saveHas": "the save has {count}"
   },
   "card": {
+    "shared": "Shared table",
+    "started": "Game started",
     "result": "Result",
     "open": "Open",
     "openTable": "Open table · {joined}/{max}",

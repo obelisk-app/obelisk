@@ -11,25 +11,25 @@ import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import type { JsMessage } from '@/services/nostr-bridge';
 
 const messages = [{ id: 'target', pubkey: 'author', content: 'mention', createdAt: 1 }] as JsMessage[];
-function attachMetrics(node: HTMLDivElement | null) {
+function attachMetrics(node: HTMLDivElement | null, added = 0) {
   if (!node) return;
-  Object.defineProperty(node, 'scrollHeight', { configurable: true, value: 2400 });
+  Object.defineProperty(node, 'scrollHeight', { configurable: true, value: 2400 + added });
   Object.defineProperty(node, 'clientHeight', { configurable: true, value: 400 });
 }
-function Desktop({ rows = messages, mounted = true }: { rows?: JsMessage[]; mounted?: boolean }) {
+function Desktop({ rows = messages, mounted = true, lastGame }: { rows?: JsMessage[]; mounted?: boolean; lastGame?: string }) {
   const [pendingMessageId, setPending] = useState<string | null>('target');
   const consume = useCallback(() => setPending(null), []);
-  const { scrollRef } = useChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages: rows, pendingMessageId, onConsumePendingMessageId: consume });
+  const { scrollRef } = useChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages: rows, pendingMessageId, onConsumePendingMessageId: consume, lastGame });
   if (!mounted) return null;
-  return <div ref={node => { attachMetrics(node); scrollRef.current = node; }}>
+  return <div ref={node => { attachMetrics(node, lastGame?.endsWith('result') ? 270 : 0); scrollRef.current = node; }}>
     {rows.map(row => <div key={row.id} data-testid={row.id} data-msg-id={row.id} />)}
     <button type="button" data-testid="older-reply" onClick={() => setPending('older')}>Older reply</button>
     <output>{pendingMessageId ?? 'consumed'}</output>
   </div>;
 }
-function Phone() {
-  const { messagesRef } = usePhoneChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages });
-  return <div ref={node => { attachMetrics(node); messagesRef.current = node; }}><div data-testid="target" data-msg-id="target" /></div>;
+function Phone({ lastGame }: { lastGame?: string }) {
+  const { messagesRef } = usePhoneChannelViewport({ groupId: 'room', relay: 'wss://relay.test', myPubkey: null, messages, lastGame });
+  return <div ref={node => { attachMetrics(node, lastGame?.endsWith('result') ? 270 : 0); messagesRef.current = node; }}><div data-testid="target" data-msg-id="target" /></div>;
 }
 beforeEach(() => {
   useChatStore.getState().reset();
@@ -46,6 +46,23 @@ beforeEach(() => {
   window.history.replaceState({ nav: { screen: 'channel' }, custom: true }, '', '/app?c=room&m=target');
 });
 afterEach(() => { vi.unstubAllGlobals(); useChatStore.getState().reset(); });
+it.each(['desktop', 'phone'])('follows a new result at the bottom of %s and leaves a reader upthread in place', async mode => {
+  const Chat = mode === 'desktop' ? Desktop : Phone;
+  const view = render(<Chat />, { wrapper: bridgeWrapper(fakeBridge()) });
+  const list = screen.getByTestId('target').parentElement!;
+  // The desktop fixture opens a jump to the first row. Wait until it has landed.
+  if (mode === 'desktop') await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('consumed'));
+  else await waitFor(() => expect(list.scrollTop).toBeGreaterThan(0));
+  act(() => { list.scrollTop = 330; list.dispatchEvent(new Event('scroll')); });
+  await act(async () => view.rerender(<Chat lastGame="game:table:start" />));
+  expect(list.scrollTop).toBe(330);
+  act(() => { list.scrollTop = 1950; list.dispatchEvent(new Event('scroll')); });
+  await act(async () => view.rerender(<Chat />));
+  expect(list.scrollTop).toBe(1950);
+  // Start and result arrive together, increasing scroll height by more than either near-bottom threshold.
+  view.rerender(<Chat lastGame="game:table:result" />);
+  await waitFor(() => expect(list.scrollTop).toBeGreaterThanOrEqual(2270));
+});
 it('fetches an older hit once on its channel and waits for the actual row before consuming', async () => {
   const ensureGroupMessage = vi.fn().mockResolvedValue(true);
   const view = render(<Desktop rows={[]} />, { wrapper: bridgeWrapper(fakeBridge({}, { ensureGroupMessage })) });

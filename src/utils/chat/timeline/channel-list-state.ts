@@ -1,4 +1,5 @@
 import type { JsGroup, JsMessage, MessagesStatus } from '@/services/nostr-bridge';
+import type { ChatEntry } from '@/utils/games/card/game-moments';
 
 export type ChannelEmptyStage = 'loading-info' | 'loading-messages' | 'welcome' | 'not-visible';
 
@@ -45,4 +46,8 @@ export function channelEmptyStage({
 /** A message folds under the one before it: same author, within five minutes. */
 export function isGroupedWith(prev: JsMessage | undefined, m: JsMessage): boolean {
   return !!(prev && prev.pubkey === m.pubkey && m.createdAt - prev.createdAt < 300);
+}
+
+export function groupedAfter(previous: ChatEntry | undefined, message: JsMessage) {
+  return previous?.type === 'msg' && isGroupedWith(previous.msg, message);
 }

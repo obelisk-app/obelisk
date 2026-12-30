@@ -5,8 +5,9 @@ import type { JsMessage, JsReaction } from '@/services/nostr-bridge';
 import type { TimelineItem } from '@/utils/chat/timeline/channel-timeline';
 import { reactionsFor, replyParentOf } from '@/utils/shell/mobile/channel-timeline';
 import { ChannelMessage } from './ChannelMessage';
+import GameMomentCard from '@/components/games/card/GameMomentCard';
 
-/** One timeline entry: a day divider, or a message tile with its reply parent and reactions. */
+/** Day dividers and game cards have no message actions, reactions or replies. */
 export function ChannelTimelineItem({
   item, messagesById, reactions, zapTotals, myPubkey, isAdmin, groupId, onLongPress, onAvatar,
 }: {
@@ -21,6 +22,7 @@ export function ChannelTimelineItem({
   onAvatar: (pubkey: string) => void;
 }) {
   if (item.type === 'divider') return <div className="day-divider">{item.label}</div>;
+  if (item.type === 'game') return <GameMomentCard row={item} phone />;
   return (
     <ChannelMessage
       msg={item.msg}

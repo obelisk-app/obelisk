@@ -10,6 +10,15 @@ load on demand. Desktop, phone and Android use the same rules and boards.
 
 Use `/play` in a writable text channel. Pick a game, review its rules, create
 a table and invite players using its chat card. The host starts the game.
+The phone and desktop timelines also show the accepted start and final result
+at their original times, even without an invitation message. These cards use
+the active channel's recent game log (24 hours) and open the same table. They
+do not send chat messages, request signatures or affect unread counts. A disk
+preview alone, an unstarted or cancelled table and local practice produce none.
+Signed-in members with confirmed relay access see up to 80 recent game cards
+in public text channels. Visitors, banned accounts, hidden or restricted rooms
+and games involving someone you hid are excluded. Missing history can prevent
+a card from appearing. Opening a board still uses its own checks.
 Opening a table as a spectator does not take a seat. Open **?** for the rules.
 Open the settings gear to toggle music, resume play or confirm resignation.
 Closing the table leaves the game in progress. Before starting, the host can
@@ -173,14 +182,16 @@ the old relay-wide filter opens as the fallback and the relay is remembered as
 needing it. Deciding on the tagged sub's silence alone would have re-opened the
 firehose on every quiet channel, which is most of them.
 
-`CHANNEL_GAME_LIMIT` returns the newest N events, so on a busy channel a
-`create` can fall off the end. That is only acceptable because a card resolves
-itself by id; see below.
+`CHANNEL_GAME_LIMIT` returns the newest 400 events. When a table on that
+page lacks its `create` or active play lacks a `start`, `channel-history.ts`
+checks older pages on the same channel and relay (12 pages total, 15 seconds).
+Each page must overlap the last at the inclusive `until` boundary. Only the
+missing tables are backfilled. A shared invitation also resolves by id.
 
 ## Resolving one table
 
-The channel sub answers "what is live in here"; it is not how a specific card
-gets its content. A `[[game:<id>]]` marker is an ordinary chat message, so
+The channel subscription supplies the automatic start and result cards.
+A `[[game:<id>]]` marker is an ordinary chat message, so
 scrolling back past the 24-hour window used to leave a permanent skeleton.
 
 `src/services/games/resolve.ts` fetches a table directly, batching ids across cards:

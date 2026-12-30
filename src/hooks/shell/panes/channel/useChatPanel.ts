@@ -4,13 +4,15 @@ import { useChannelReplyDraft } from '@/hooks/chat/composer/useConversationDraft
 import { useChannelRights } from '@/hooks/chat/channel/useChannelRights';
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useCurrentRelayUrl, useGroupById, useMessages, useMessagesStatus, useGroupMetadataEose, useReactions, useAdmins, useRelayAccess } from '@/services/nostr-bridge';
+import { useCurrentRelayUrl, useGroupById, useMessages, useMessagesStatus, useGroupMetadataEose, useReactions, useAdmins, useRelayAccess, useVisitor } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
 import { useVoiceStore } from '@/store/voice';
 import { useChannelHighlights } from '@/hooks/read-state/useChannelHighlights';
 import { useVoiceChatPane } from '@/hooks/shell/panes/channel/useVoiceChatPane';
 import { useMessageZaps } from '@/hooks/chat/zaps/useMessageZaps';
 import { useChannelGamesSubscription } from '@/hooks/games/channel/useChannelGames';
+import { useGameMoments } from '@/hooks/games/channel/useGameMoments';
+import { gameChatChannel, lastGameKey } from '@/utils/games/card/game-moments';
 import type { ComposerHandle } from '@/hooks/chat/composer/useChannelComposer';
 import { useChannelLoadGates } from '@/hooks/shell/panes/channel/useChannelPanelState';
 import { useChannelViewport } from '@/hooks/shell/panes/channel/useChannelViewport';
@@ -73,7 +75,10 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
   const voiceChatOpen = useVoiceStore((s) => s.isVoiceChatOpen);
   const setVoiceChatOpen = useVoiceStore((s) => s.setVoiceChatOpen);
   const { voiceChatWidth, onVoiceChatResize } = useVoiceChatPane(voiceChatOpen, voiceMainRef);
+  const gameChannel = gameChatChannel(group, relay && myPubkey, relayAccess, !!useVisitor(), rights.banned);
+  const games = useGameMoments(gameChannel === groupId ? gameChannel : null);
   const viewport = useChannelViewport({
+    lastGame: lastGameKey(messages, games),
     groupId, relay, myPubkey, messages, pendingMessageId, onConsumePendingMessageId,
   });
 
@@ -81,6 +86,7 @@ export function useChatPanel({ groupId, showMembers, pendingMessageId, onConsume
     groupId,
     group,
     body: channelPaneBody(group),
+    games,
     showMembersColumn: showMembers && group?.kind === 'text',
     messages,
     messagesById,

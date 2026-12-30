@@ -33,6 +33,8 @@ interface GamesStore {
   enginesLoaded: number;
   /** A disk seed may paint a card immediately, but cannot enable a board. */
   cached: Record<string, boolean>;
+  /** For a disk-seeded table only: events actually received this visit. */
+  observed: Record<string, ParsedGameEvent[]>;
   seed: (id: string, events: ParsedGameEvent[]) => void;
   confirm: (id: string, events: ParsedGameEvent[]) => void;
 
@@ -62,6 +64,7 @@ export const useGamesStore = create<GamesStore>((set) => ({
   openGameId: null,
   enginesLoaded: 0,
   cached: {},
+  observed: {},
   seed: (id, events) => set(s => s.logs[id] ? {} : {
     ...mergeEvents(s, events), cached: { ...s.cached, [id]: true },
   }),
@@ -70,37 +73,63 @@ export const useGamesStore = create<GamesStore>((set) => ({
     for (const event of events) seen.add(event.id);
     const cached = { ...s.cached };
     delete cached[id];
-    return { cached, logs: { ...s.logs, [id]: events }, channelOf: { ...s.channelOf, [id]: events[0].channelId } };
+    const observed = { ...s.observed };
+    delete observed[id];
+    return { cached, observed, logs: { ...s.logs, [id]: events }, channelOf: { ...s.channelOf, [id]: events[0].channelId } };
   }),
 
-  ingest: (ev) => set((s) => mergeEvents(s, [ev])),
-  ingestMany: (evs) => set((s) => mergeEvents(s, evs)),
+  ingest: (ev) => set((s) => receiveEvents(s, [ev])),
+  ingestMany: (evs) => set((s) => receiveEvents(s, evs)),
 
   clearChannel: (channelId) => set((s) => {
     const logs = { ...s.logs };
     const cached = { ...s.cached };
     const channelOf = { ...s.channelOf };
+    const observed = { ...s.observed };
     for (const [gameId, ch] of Object.entries(s.channelOf)) {
       if (ch !== channelId) continue;
       for (const ev of logs[gameId] ?? []) seen.delete(ev.id);
       delete logs[gameId];
       delete cached[gameId];
+      delete observed[gameId];
       delete channelOf[gameId];
     }
-    return { logs, channelOf, cached };
+    return { logs, channelOf, cached, observed };
   }),
 
   setOpenGame: (gameId) => set({ openGameId: gameId }),
 
   reset: () => {
     seen.clear();
-    set({ logs: {}, channelOf: {}, cached: {}, openGameId: null });
+    set({ logs: {}, channelOf: {}, cached: {}, observed: {}, openGameId: null });
   },
 }));
 
 onGameDefLoaded(() => {
   useGamesStore.setState((s) => ({ enginesLoaded: s.enginesLoaded + 1 }));
 });
+
+// A seed already populated `seen`. Keep the verified subset separately until a
+// complete table confirmation replaces the preview, even for duplicate echoes.
+function receiveEvents(s: GamesStore, evs: readonly ParsedGameEvent[]): Partial<GamesStore> {
+  const next = mergeEvents(s, evs);
+  const additions = new Map<string, Map<string, ParsedGameEvent>>();
+  for (const ev of evs) {
+    if (!s.cached[ev.gameId]) continue;
+    let log = additions.get(ev.gameId);
+    if (!log) {
+      log = new Map(s.observed[ev.gameId]?.map(e => [e.id, e]));
+      additions.set(ev.gameId, log);
+    }
+    log.set(ev.id, ev);
+  }
+  for (const [id, log] of additions) {
+    if (s.observed[id]?.length === log.size) continue;
+    next.observed ??= { ...s.observed };
+    next.observed[id] = Array.from(log.values());
+  }
+  return next;
+}
 
 function mergeEvents(
   s: { logs: Record<string, ParsedGameEvent[]>; channelOf: Record<string, string> },

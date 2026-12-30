@@ -59,7 +59,8 @@ export function useReplyTarget(groupId: string, messages: ReadonlyArray<JsMessag
  * messages, and top-of-list pagination. Restore and pagination are the
  * shared `src/hooks/chat/` hooks the desktop shell uses too.
  */
-export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: {
+export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages, lastGame }: {
+  lastGame?: string;
   groupId: string;
   relay: string;
   myPubkey: string | null;
@@ -83,16 +84,18 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
 
   const pendingJump = useChatStore((s) => s.pendingJump);
   const target = pendingJump?.groupId === groupId ? pendingJump.messageId : null;
+  const nearBeforeGame = useRef(false);
   const retryRestore = useChannelScrollPosition({
     scrollKey,
     disabled: !!target,
     scrollRef: messagesRef,
-    itemCount: messages.length,
+    itemCount: messages.length || Number(!!lastGame),
     initialAnchorKey: initialAnchorMessageId,
     getInitialAnchorElement,
     ignoreSavedOnInitialRestore: true,
     nearBottomPx: 200,
     onNearBottomChange: (near) => {
+      nearBeforeGame.current = near;
       const cur = useChatStore.getState().isNearBottom;
       if (cur !== near) useChatStore.setState({ isNearBottom: near });
     },
@@ -102,7 +105,8 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
     root: messagesRef, target, messages, relay, groupId, scrollKey, nearBottomPx: 200,
     consume: landed => {
       if (useChatStore.getState().pendingJump !== pendingJump) return;
-      if (!landed) retryRestore();
+      if (landed) nearBeforeGame.current = false;
+      else retryRestore();
       useChatStore.getState().consumeJump();
     },
   });
@@ -111,21 +115,26 @@ export function usePhoneChannelViewport({ groupId, relay, myPubkey, messages }: 
   }, [pendingJump, groupId]);
 
   // Auto-scroll to bottom when new messages arrive (only if already near).
+  const latest = messages.at(-1)?.id;
+  const previous = useRef({ latest, lastGame });
   useEffect(() => {
+    const before = previous.current;
+    previous.current = { latest, lastGame };
+    if (latest === before.latest && !lastGame && before.lastGame) return;
     const el = messagesRef.current;
     if (!el) return;
     // Don't yank the view to the bottom while we're trying to land on a
     // searched-for message further up.
     if (pendingJump && pendingJump.groupId === groupId) return;
     const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-    if (isNearBottom) {
+    if (isNearBottom || (lastGame && lastGame !== before.lastGame && nearBeforeGame.current)) {
       const frame = requestAnimationFrame(() => {
         if (!useChatStore.getState().pendingJump) el.scrollTop = el.scrollHeight;
       });
       return () => cancelAnimationFrame(frame);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length]);
+  }, [latest, lastGame]);
 
   // Top-of-list pagination. Live REQ caps at the background limit; older
   // history is paged in as the user approaches the top, with the viewport

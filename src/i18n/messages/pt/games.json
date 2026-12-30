@@ -130,8 +130,8 @@
     "privateNotice": "Sem relógio, assinaturas ou publicações. Você pode voltar à partida até fechar o seletor ou iniciar outro treino.",
     "resumePractice": "Retomar: {game}", "confirmEnd": "Encerrar e descartar",
     "noClock": "Sem relógio",
-    "everyoneHere": "{summary}. Todos jogam aqui; o cartão no canal deixa os outros assistirem.",
-    "hostSeated": "{summary}. Você senta como anfitrião; os outros entram pelo cartão no chat.",
+    "everyoneHere": "{summary}. Todos jogam neste dispositivo. O canal pode assistir à partida e verá o início e o resultado.",
+    "hostSeated": "{summary}. Você é o anfitrião e os demais entram pelo cartão do chat. O canal verá o início e o resultado.",
     "creating": "Criando…",
     "startPlaying": "Começar a jogar",
     "createTable": "Criar mesa",
@@ -162,6 +162,8 @@
     "saveHas": "o jogo salvo tem {count}"
   },
   "card": {
+    "shared": "Mesa compartilhada",
+    "started": "Partida iniciada",
     "result": "Resultado",
     "open": "Abrir",
     "openTable": "Mesa aberta · {joined}/{max}",
