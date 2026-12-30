@@ -45,7 +45,7 @@ export interface DmSend {
  */
 export interface DmSettle {
   replacePending(counterparty: string, clientTag: string, params: SettledDm, plaintext: string): void;
-  markFailed(counterparty: string, clientTag: string): void;
+  markFailed(counterparty: string, clientTag: string, failureCode?: JsDirectMessage['failureCode']): void;
 }
 
 export interface DmSendDeps {
@@ -244,11 +244,11 @@ export class DmSendModule {
     this.deps.ensureUserMetadata(counterparty);
   }
 
-  markFailed(counterparty: string, clientTag: string): void {
-    updatePending(this.ctx.dmsByPeer, counterparty, clientTag, { pending: false, failed: true });
+  markFailed(counterparty: string, clientTag: string, failureCode?: JsDirectMessage['failureCode']): void {
+    updatePending(this.ctx.dmsByPeer, counterparty, clientTag, { pending: false, failed: true, failureCode });
   }
 
   private flipToPending(counterparty: string, clientTag: string): void {
-    updatePending(this.ctx.dmsByPeer, counterparty, clientTag, { pending: true, failed: false });
+    updatePending(this.ctx.dmsByPeer, counterparty, clientTag, { pending: true, failed: false, failureCode: undefined });
   }
 }

@@ -99,7 +99,7 @@ export default function DmCallView() {
       </div>
       {/* Shown on the ended card too: "Call failed" alone doesn't say that the
           microphone permission was refused. */}
-      {s.error && <Text as="p" size="xs" tone="danger" className="px-4 pt-2 text-center" role="alert">{t(`calls.call.error.${s.error}`)}</Text>}
+      {s.error && <Text as="p" size="xs" tone="danger" className="px-4 pt-2 text-center" role="alert">{t(s.error === 'dm-inbox-unavailable' ? 'errors.codes.dm-inbox-unavailable' : `calls.call.error.${s.error}`)}</Text>}
       <div className="flex shrink-0 items-center justify-center gap-3 px-4 py-4">
         {ended ? (
           <CallControlButton onClick={() => s.dismiss()} label={t('calls.call.close')} testId="dm-call-close">

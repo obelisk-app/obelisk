@@ -28,7 +28,7 @@ DMs live **in the bridge**, delegating the wire format to `@nostr-wot/dm`. There
 
 | Path | Responsibility |
 |---|---|
-| `src/services/nostr-bridge/dm/` | The DM modules, wired by `compose-dm.ts`: `send.ts` (optimistic placeholder, per-thread protocol choice, retry), `nip17.ts` (seal and gift-wrap to the recipient's inbox and to ourselves), `nip04.ts` (the opt-out path), `inbox.ts` (the kind 4 and kind 1059 REQs, the `'dm'` AUTH lease), `thread.ts` (dedupe and placeholder replacement into a thread, the bell card), `relays.ts` and `relay-cache.ts` (NIP-65 and kind-10050 lookups, the gift-wrap ladder), `inbox-list.ts` (publishing our own kind 10050), `calls.ts` (DM call control messages), and the encrypted store (below): `store.ts` (locked / unlocked, what is held, what is kept), `store-key.ts` (the DM key wrapped by the signer), `store-db.ts` (the IndexedDB layout), `store-record.ts` (what one stored message holds) |
+| `src/services/nostr-bridge/dm/` | The DM modules, wired by `compose-dm.ts`: `send.ts` (optimistic placeholder, per-thread protocol choice, retry), `nip17.ts` (seal and gift-wrap to the recipient's inbox and to ourselves), `nip04.ts` (the opt-out path), `inbox.ts` (the kind 4 and kind 1059 REQs, the `'dm'` AUTH lease), `thread.ts` (dedupe and placeholder replacement into a thread, the bell card), `relays.ts` and `relay-cache.ts` (NIP-65 and kind-10050 lookups, inbox-only gift-wrap delivery), `inbox-list.ts` (publishing our own kind 10050), `calls.ts` (DM call control messages), and the encrypted store (below): `store.ts` (locked / unlocked, what is held, what is kept), `store-key.ts` (the DM key wrapped by the signer), `store-db.ts` (the IndexedDB layout), `store-record.ts` (what one stored message holds) |
 | `src/lib/crypto/record-cipher.ts` | AES-256-GCM boxes under a non-extractable key held in memory. |
 | `src/components/chat/dm/unlock/DmUnlock.tsx`, `src/hooks/chat/dm/unlock/useDmUnlock.ts` | Opening a thread unlocks that peer. The list offers explicit discovery and shows progress while the signer or envelope processing is pending. |
 | `src/services/nostr-bridge/session/dm-signer.ts` | The signer the DM transport uses, adapted from the session's login method. |
@@ -120,10 +120,10 @@ There is no "gift wraps authored by me" filter, and there cannot be: the wrap is
 
 1. `buildChatMessage(me, peer, content)` builds the kind-14 rumor, with its `created_at` pinned to the timestamp the optimistic placeholder already committed to.
 2. `resolvePqSend` decides whether the seal can be post-quantum (below).
-3. `sealAndGiftWrap` produces the kind-1059, post-quantum or classic.
-4. `resolveGiftWrapRelays` decides where the wrap goes; see [Inbox routing](#inbox-routing-kind-10050).
+3. `resolveGiftWrapRelays` requires a usable [recipient inbox](#inbox-routing-kind-10050) before asking the signer to seal the message.
+4. `sealAndGiftWrap` produces the kind-1059, post-quantum or classic.
 5. Publish, then replace the placeholder.
-6. `publishSelfGiftWrapCopy` seals the **same rumor** a second time, addressed to us, and publishes it to our own inbox only.
+6. `publishSelfCopy` seals the **same rumor** a second time, addressed to us, and publishes it to our own inbox only.
 
 The placeholder is replaced with the **rumor's id**, not the wrap's. A gift wrap's id belongs to its ephemeral envelope and differs between the two copies, so keying the thread on it would let our own self-copy render as a second message. The rumor id is identical in both wraps and on every device, which is what `ingestDM` dedupes on. Timestamps use **our own pre-fuzz `created_at`**, not the wrap's: NIP-17 fuzzes the wrap timestamp backwards for privacy, so using it would make a message you just sent appear days old.
 
@@ -151,13 +151,9 @@ NIP-04 threads publish no self-copy and need none. Those events are authored by 
 
 Relay selection is a privacy control, not a delivery convenience. A kind-1059 is signed by a throwaway key so a relay learns only "some ephemeral key dropped a wrap for someone". Publishing that wrap to the relay the user is browsing destroys the guarantee: that socket is NIP-42-authenticated as the real sender, so the relay gets the true identity, the true send time, and (if the recipient reads there too) the sender-to-recipient edge.
 
-`resolveGiftWrapRelays` therefore walks a strictly ordered ladder and uses each rung **alone**, never unioned:
+[NIP-17 publishing](https://github.com/nostr-protocol/nips/blob/master/17.md#publishing) limits delivery to the recipient’s published inbox. `resolveGiftWrapRelays` takes the latest kind-10050 from that recipient, validates the relay URLs and removes duplicates. Discovery can query the active relay and profile relays for public lists. Neither that search nor a NIP-65 read list grants permission to publish a wrap there.
 
-| Rung | Target | Why |
-|---|---|---|
-| 1 | Recipient's kind-10050 inbox | The answer NIP-17 defines. Nothing of ours is added. |
-| 2 | Recipient's NIP-65 read relays | Still relays *they* chose, so the wrap stays on the recipient's infrastructure. |
-| 3 | Our active relay | Last resort, and the only rung with a real cost: this relay sees an authenticated publish from us. Taken anyway, because the spec forbids letting a missing inbox list block a send. |
+If discovery fails or finds no usable inbox, chat, file and call control sends stop before signing a wrap. The failed message stays in the thread with an inbox error. Retry checks for a new inbox without changing protocols. Only successful inbox lookups are cached.
 
 The self-copy goes to **our own inbox only**: the relays `subscribeIncomingDMs` already holds authenticated REQs on (`this.relays` ∪ `myDmRelays`). It never rides along to the recipient's relays, and any relay that just took the recipient's copy is subtracted from its target set so no single relay can pair the two same-sized wraps. If that subtraction would empty the set (both parties on one relay), durability wins and it is logged as `dm-self-copy-shares-relay`.
 
@@ -288,7 +284,7 @@ Incoming DMs push a card onto the DM notification stream (`useNotificationsStore
 
 ## Troubleshooting
 
-- **"Sent a message but they never got it."** Check whether the recipient has published a kind-10050. Without one the wrap falls to their NIP-65 read set, and without that to our own active relay, neither of which is guaranteed to overlap with what they actually read. They can fix it once, for everyone, with any modern client.
+- **"Couldn’t find this person’s DM inbox."** Retry to check for a newly published inbox or recover from a temporary lookup failure. If the error persists, ask the recipient to publish a kind-10050 with a reachable public `wss://` relay.
 - **"Older NIP-17 messages vanish after a reload, only new ones show."** That was the wrap ledger recording chat wraps as seen (fixed 2026-09-26, see Protocols). If it comes back, check what `hasSeenWrap` is being asked in `ingestGiftWrap` (`dm/inbox.ts`).
 - **"My DMs are empty after a reload."** Known chats are listed without plaintext; open a thread or choose Discover encrypted chats to decrypt. If the signer was asked and said no (or did not answer), the list shows a retry. Settings > Data on this device > Direct messages (encrypted) > Remove starts the store over.
 - **"My own DMs are missing after a reload."** A message sent from this device is kept in the encrypted store when it settles. One sent from another device comes back only through its self-copy. If an outgoing NIP-17 message never comes back, its self-copy did not land: check whether we have a published kind-10050 (`ensureDmInboxRelaysPublished`) and whether the relay accepted the second wrap. Messages sent before the self-copy shipped are gone from the sender's side for good; the recipient still has them.

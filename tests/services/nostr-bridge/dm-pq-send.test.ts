@@ -14,6 +14,7 @@
  * `pqKem`, which is exactly the shape a post-quantum-capable extension
  * exposes.
  */
+import { inboxList } from '@tests/services/nostr-bridge/support/dm-inbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { warmBridgeModules } from '@tests/support/warm-bridge-modules';
 import { generateSecretKey, getPublicKey, finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
@@ -258,6 +259,7 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(1);
     const bobPq = makePqKeys(2);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
@@ -294,6 +296,7 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(3);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     publishAttestation(bob.pkHex, bob.sk, makePqKeys(4));
@@ -325,9 +328,10 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(5);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
-    // Bob publishes nothing.
+    // Bob has an inbox but no attestation.
     await installExtension({ sk: alice.sk, pkHex: alice.pkHex, pqKem: alicePq.kem, schemes: ['nip44', 'pq'] });
 
     setPreference('directMessagesEnabled', true);
@@ -360,6 +364,7 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(6);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     publishAttestation(bob.pkHex, bob.sk, makePqKeys(7));
@@ -382,6 +387,7 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(8);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     publishAttestation(bob.pkHex, bob.sk, makePqKeys(9));
@@ -407,6 +413,7 @@ describe('post-quantum DM sending', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(10);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     publishAttestation(bob.pkHex, bob.sk, makePqKeys(11));
@@ -454,6 +461,7 @@ describe('post-quantum DM self-copy', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(16);
     const bobPq = makePqKeys(17);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
@@ -502,6 +510,7 @@ describe('post-quantum DM self-copy', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(18);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     // Bob publishes no attestation, so the delivered copy is classic.
@@ -527,6 +536,7 @@ describe('post-quantum DM self-copy', () => {
 
     const alice = makeKeypair();
     const bob = makeKeypair();
+    fake.state.published.push(inboxList(bob.sk));
     const alicePq = makePqKeys(19);
     publishAttestation(alice.pkHex, alice.sk, alicePq);
     publishAttestation(bob.pkHex, bob.sk, makePqKeys(20));

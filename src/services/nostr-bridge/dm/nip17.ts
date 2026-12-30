@@ -23,8 +23,8 @@ export type Nip17Context = Pick<BridgeContext, 'session'>;
 
 export interface Nip17Deps {
   dmSigner(): DmNostrSigner | null;
-  /** The recipient's inbox ladder (`dm/relays.ts`). */
-  resolveGiftWrapRelays(pubkey: string): Promise<{ relays: string[]; source: 'inbox' | 'nip65' | 'active-relay' }>;
+  /** Rejects if there is no usable recipient inbox. */
+  resolveGiftWrapRelays(pubkey: string): Promise<{ relays: string[] }>;
   publishSignedEvent(ev: NostrEvent, relays: string[], opts: PublishSignedOpts): Promise<NostrEvent>;
   /** Our own inbox: the active relays plus the DM relays discovered for this session. */
   ownInbox(): string[];
@@ -90,21 +90,19 @@ export class Nip17SendModule {
         recipientPubkey,
       });
       if (encryption === 'pq' && !pqPlan) throw new CodedError('pq-unavailable', 'Post-quantum requires an enabled preference, compatible signer and published keys for both accounts');
-      trace('encrypt-and-sign');
-      const pq = !!pqPlan;
-      const wrap = await sealAndGiftWrap(signer, recipientPubkey, inner,
-        pqPlan ? { pq: { scheme: 'pq', recipientKemKey: pqPlan.recipientKemKey } } : undefined);
-      // Route to the recipient's NIP-17 inbox (kind 10050) and nowhere else
-      // when they have one, see `DmRelaysModule.resolveGiftWrapRelays` for
-      // the full ladder and why the old union with the active relays was the leak.
+      // Discover before asking the signer to seal a message we may be unable to deliver.
       trace('resolve-inbox');
-      const { relays: inboxRelays, source } = await this.deps.resolveGiftWrapRelays(recipientPubkey);
+      const { relays: inboxRelays } = await this.deps.resolveGiftWrapRelays(recipientPubkey);
       pushRelayDebug({
         kind: 'dm-wrap-route',
         relays: inboxRelays,
         eventKind: KIND_GIFT_WRAP,
-        status: source,
+        status: 'inbox',
       });
+      trace('encrypt-and-sign');
+      const pq = !!pqPlan;
+      const wrap = await sealAndGiftWrap(signer, recipientPubkey, inner,
+        pqPlan ? { pq: { scheme: 'pq', recipientKemKey: pqPlan.recipientKemKey } } : undefined);
       // `authMode: 'last-resort'`: never volunteer a NIP-42 AUTH as the real
       // sender on the socket carrying an ephemeral-keyed wrap. See
       // `PublishModule.publishSignedEvent`.
@@ -143,8 +141,9 @@ export class Nip17SendModule {
       if (!selfCopyId) own(wrap.id);
     } catch (error) {
       // Never log signer error text: it can contain private message or crypto data.
-      console.warn('[dm] send failed', { stage, code: errorCodeOf(error) ?? 'unknown' });
-      this.deps.settle.markFailed(recipientPubkey, clientTag);
+      const code = errorCodeOf(error);
+      console.warn('[dm] send failed', { stage, code: code ?? 'unknown' });
+      this.deps.settle.markFailed(recipientPubkey, clientTag, code === 'dm-inbox-unavailable' ? code : undefined);
     }
   }
 

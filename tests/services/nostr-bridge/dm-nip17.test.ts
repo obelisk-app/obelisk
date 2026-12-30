@@ -13,7 +13,7 @@
  *     wire event is well-formed and independently decryptable.
  *   - Relay routing as a *privacy* control: which relays each of the two
  *     wraps reaches, that neither carries a volunteered NIP-42 identity,
- *     and that none of that is allowed to cost a delivery.
+ *     and that a missing inbox stops delivery before publishing.
  *
  * Mirrors `bridge.test.ts`'s FakePool (must implement subscribe, publish,
  * close, ensureRelay; see AGENTS.md's testing conventions) plus a local
@@ -21,6 +21,7 @@
  * a fixed in-memory keypair, so the bunker path is exercised end-to-end
  * rather than stubbed into meaninglessness.
  */
+import { inboxList } from '@tests/services/nostr-bridge/support/dm-inbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { warmBridgeModules } from '@tests/support/warm-bridge-modules';
 import { generateSecretKey, getPublicKey, finalizeEvent, nip04, type Event as NostrEvent } from 'nostr-tools';
@@ -472,6 +473,7 @@ describe('NIP-17 kind-15 file messages', () => {
 
     let thread: ReadonlyArray<{ file?: unknown; pending?: boolean; content: string }> = [];
     bridge.subscribeDirectMessages((byPeer) => { thread = byPeer[bob.pkHex] ?? []; });
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectFile(bob.pkHex, file);
     expect(thread[0]).toMatchObject({ pending: true, content: file.url, file });
 
@@ -582,6 +584,7 @@ describe('DM call control messages', () => {
     let thread: ReadonlyArray<unknown> = [];
     bridge.subscribeDirectMessages((byPeer) => { thread = byPeer[bob.pkHex] ?? []; });
 
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDmCallMessage(bob.pkHex, { type: 'invite', callId, eph, relays: ['wss://call.example'], video: true });
     const [wrap] = await waitForWraps(1);
     expect(wrap.tags.find((t) => t[0] === 'p')?.[1]).toBe(bob.pkHex);
@@ -642,6 +645,7 @@ describe('DM call control messages', () => {
     const got: Array<{ type: string; from: string; peer: string }> = [];
     bridge.subscribeDmCallMessages((m) => got.push(m));
     bridge.subscribeDirectMessages(() => {});
+    fake.state.published.push(inboxList(alice.sk));
     await bridge.sendDmCallMessage(alice.pkHex, { type: 'accept', callId, eph }, { selfNotice: true });
     const wraps = await waitForWraps(2);
     expect(wraps.map((w) => w.tags.find((t) => t[0] === 'p')?.[1]).sort()).toEqual([alice.pkHex, bob.pkHex].sort());
@@ -664,6 +668,7 @@ describe('NIP-17 signer adapter: all three login methods', () => {
     await bridge.loginWithNsec(alice.skHex, alice.pkHex);
     setPreference('directMessagesEnabled', true);
     await bridge.unlockDirectMessages();
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'from nsec');
     const wrap = await waitForWrap();
 
@@ -705,6 +710,7 @@ describe('NIP-17 signer adapter: all three login methods', () => {
     await bridge.loginWithNip07(alice.pkHex);
     setPreference('directMessagesEnabled', true);
     await bridge.unlockDirectMessages();
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'from nip07');
     const wrap = await waitForWrap();
 
@@ -727,6 +733,7 @@ describe('NIP-17 signer adapter: all three login methods', () => {
     await bridge.loginWithBunker(`bunker://${alice.pkHex}?relay=wss://relay.nsec.app`);
     setPreference('directMessagesEnabled', true);
     await bridge.unlockDirectMessages();
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'from bunker');
     const wrap = await waitForWrap();
 
@@ -764,6 +771,7 @@ describe('NIP-17 self-copy', () => {
 
     const bridge = await loginAlice(alice);
     bridge.subscribeDirectMessages(() => {});
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'two copies, one message');
     const wraps = await waitForWraps(2);
 
@@ -806,6 +814,7 @@ describe('NIP-17 self-copy', () => {
       last = out;
     });
 
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'exactly once');
     await waitForWraps(2);
     await flush(40);
@@ -832,6 +841,7 @@ describe('NIP-17 self-copy', () => {
 
     const bridge = await loginAlice(alice);
     bridge.subscribeDirectMessages(() => {});
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'survives a reload');
     await waitForWraps(2);
     await flush(40);
@@ -884,6 +894,7 @@ describe('NIP-17 self-copy', () => {
         ? 'blocked: not accepting self-addressed wraps'
         : null;
 
+    fake.state.published.push(inboxList(bob.sk));
     await bridge.sendDirectMessage(bob.pkHex, 'delivered anyway');
     await waitForWraps(1);
     await flush(40);
@@ -960,8 +971,7 @@ describe('kind-10050 inbox-list publish on login', () => {
  * `this.relays` (the relay the user is browsing, whose socket is
  * NIP-42-authenticated as the real sender), so that relay received both
  * wraps of every DM, over an authenticated connection, with true timestamps.
- * These tests pin the routing ladder that replaced the union, and the
- * delivery guarantees that ladder must not break.
+ * Only a published recipient inbox authorizes delivery of a wrap.
  */
 describe('NIP-17 gift-wrap relay routing', () => {
   const ACTIVE_RELAY = 'wss://public.obelisk.ar';
@@ -974,13 +984,6 @@ describe('NIP-17 gift-wrap relay routing', () => {
     await bridge.loginWithNsec(alice.skHex, alice.pkHex);
     await bridge.unlockDirectMessages();
     return bridge;
-  }
-
-  function inboxList(sk: Uint8Array, relays: string[], createdAt = 1000) {
-    return finalizeEvent(
-      { kind: 10050, created_at: createdAt, content: '', tags: relays.map((r) => ['relay', r]) },
-      sk,
-    );
   }
 
   function nip65List(sk: Uint8Array, read: string[], write: string[] = [], createdAt = 1000) {
@@ -1028,45 +1031,48 @@ describe('NIP-17 gift-wrap relay routing', () => {
     expect(toBob.relays).toHaveLength(bobInbox.length);
   });
 
-  it('falls back to the partner NIP-65 read relays when they have no kind-10050', async () => {
+  it.each(['absent', 'NIP-65 only', 'unusable', 'withdrawn'])('blocks delivery with inbox state %s and retries after discovery', async (state) => {
     const alice = makeKeypair();
     const bob = makeKeypair();
-    fake.state.published.push(nip65List(bob.sk, ['wss://bob-reads-here.example']));
+    if (state === 'NIP-65 only') fake.state.published.push(nip65List(bob.sk, ['wss://read.example']));
+    if (state === 'unusable') fake.state.published.push(inboxList(bob.sk, ['ws://localhost', 'bad']));
+    if (state === 'withdrawn') fake.state.published.push(inboxList(bob.sk), inboxList(bob.sk, [], 1001));
 
     const bridge = await loginAlice(alice);
-    await bridge.sendDirectMessage(bob.pkHex, 'nip65 fallback');
-    const toBob = await waitForWrapTo(bob.pkHex);
+    let thread: readonly { clientTag?: string; failed?: boolean; failureCode?: string; pending?: boolean }[] = [];
+    bridge.subscribeDirectMessages(byPeer => { thread = byPeer[bob.pkHex] ?? []; });
+    await bridge.sendDirectMessage(bob.pkHex, 'keep this private');
+    await vi.waitFor(() => expect(thread[0]).toMatchObject({
+      failed: true, pending: false, failureCode: 'dm-inbox-unavailable',
+    }));
+    expect(fake.state.publishAttempts.filter(a => [4, 1059].includes(a.event.kind))).toHaveLength(0);
 
-    // Still relays *bob* chose, so the leak profile matches rung 1.
-    expect(toBob.relays).toEqual(['wss://bob-reads-here.example']);
-    expect(toBob.relays).not.toContain(ACTIVE_RELAY);
-  });
-
-  it('still delivers for a partner with no relay lists at all (delivery is never sacrificed)', async () => {
-    const alice = makeKeypair();
-    const bob = makeKeypair();
-
-    const bridge = await loginAlice(alice);
-    let last: Readonly<Record<string, ReadonlyArray<{ content: string; failed?: boolean; pending?: boolean }>>> = {};
-    bridge.subscribeDirectMessages((byPeer) => {
-      const out: Record<string, ReadonlyArray<{ content: string; failed?: boolean; pending?: boolean }>> = {};
-      for (const [k, v] of Object.entries(byPeer)) {
-        out[k] = v.map((m) => ({ content: m.content, failed: m.failed, pending: m.pending }));
-      }
-      last = out;
-    });
-
-    await bridge.sendDirectMessage(bob.pkHex, 'last resort');
-    const toBob = await waitForWrapTo(bob.pkHex);
-    await flush(40);
-
-    // Rung 3: our own relay, with its documented privacy cost, but the
-    // message reaches somewhere rather than nowhere.
-    expect(toBob.relays).toEqual([ACTIVE_RELAY]);
-    const thread = last[bob.pkHex] ?? [];
+    const inbox = ['wss://new-inbox.example'];
+    fake.state.published.push(inboxList(bob.sk, inbox, 1002));
+    await bridge.retryDirectMessage(bob.pkHex, thread[0].clientTag!);
+    expect((await waitForWrapTo(bob.pkHex)).relays).toEqual(inbox);
+    await vi.waitFor(() => expect(thread[0].pending).toBeFalsy());
     expect(thread).toHaveLength(1);
     expect(thread[0].failed).toBeFalsy();
-    expect(thread[0].pending).toBeFalsy();
+    expect(thread[0].failureCode).toBeUndefined();
+  });
+
+  it('rejects a call without publishing either wrap when the peer has no inbox', async () => {
+    const bridge = await loginAlice(makeKeypair());
+    const bob = makeKeypair();
+    await expect(bridge.sendDmCallMessage(bob.pkHex, {
+      type: 'accept', callId: 'c'.repeat(64), eph: 'e'.repeat(64),
+    }, { selfNotice: true })).rejects.toMatchObject({ code: 'dm-inbox-unavailable' });
+    expect(fake.state.publishAttempts.filter(a => a.event.kind === 1059)).toHaveLength(0);
+  });
+
+  it('keeps NIP-65 read relays available to account data when there is no DM inbox', async () => {
+    const alice = makeKeypair();
+    fake.state.published.push(nip65List(alice.sk, ['wss://account.example']));
+    const { getBridge } = await import('@/services/nostr-bridge/facade/client');
+    const bridge = await getBridge();
+    await bridge.loginWithNsec(alice.skHex, alice.pkHex);
+    expect(await bridge.resolveAccountDataRelays()).toEqual(['wss://account.example']);
   });
 
   it('keeps the two copies off any shared relay when both parties have inbox lists', async () => {
@@ -1124,7 +1130,7 @@ describe('NIP-17 gift-wrap relay routing', () => {
     });
 
     // Bob's inbox relay is one of the ones that will not take a gift wrap
-    // from a stranger. Privacy yields to the "never block a send" rule.
+    // from a stranger. Retry on that same advertised inbox only.
     fake.state.rejectPublish = (ev, opts) =>
       ev.kind === 1059 && !opts.authed ? 'auth-required: we only accept events from authenticated clients' : null;
 

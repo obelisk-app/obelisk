@@ -30,10 +30,7 @@ Nothing here needs a server. The only infrastructure a call touches is:
 
 ### 1. Control: gift-wrapped DMs
 
-Control messages are rumors of kind **25055** (`KIND_DM_CALL_RUMOR`), sealed
-and gift-wrapped exactly like a kind-14 chat message and routed by the same
-inbox ladder (`resolveGiftWrapRelays`, `authMode: 'last-resort'`). The
-content is JSON:
+Control messages are rumors of kind **25055** (`KIND_DM_CALL_RUMOR`). Like a kind-14 chat message, each one requires the recipient’s published kind-10050 inbox before sealing. If `resolveGiftWrapRelays` finds no usable inbox, the call control message is never published. The `authMode: 'last-resort'` setting only controls authentication at the advertised inbox. The content is JSON.
 
 ```json
 { "v": 1, "type": "invite", "callId": "<32 bytes hex>", "eph": "<throwaway pubkey>",

@@ -29,6 +29,7 @@
     "relay-invite-failed": "The relay could not create or change that invite.",
     "relay-error": "The relay rejected the request.",
     "invalid-relay-url": "That is not a valid relay address. Use a public wss:// address.",
+    "dm-inbox-unavailable": "Couldn’t find this person’s DM inbox. Try again later.",
     "dms-off": "Direct messages are turned off in your settings.",
     "files-need-nip17": "Encrypted files need NIP-17, and this conversation uses NIP-04.",
     "search-timeout": "Search timed out. Try again.",

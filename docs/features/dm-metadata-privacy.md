@@ -65,14 +65,7 @@ and one to you, states the pair outright.
 
 ## What we do about it
 
-**An ordered ladder, each rung used alone.** `resolveGiftWrapRelays` walks
-these in order and never unions them:
-
-| Rung | Target | Why |
-|---|---|---|
-| 1 | Recipient's kind-10050 inbox | The answer NIP-17 defines. Nothing of ours is added. |
-| 2 | Recipient's NIP-65 read relays | Still relays *they* chose, so the wrap stays on their infrastructure. |
-| 3 | Our active relay | Last resort, only for a peer with no published lists at all. |
+**Recipient inbox only.** [NIP-17 publishing](https://github.com/nostr-protocol/nips/blob/master/17.md#publishing) requires the recipient’s kind-10050 list. `resolveGiftWrapRelays` returns only usable URLs from that list. The recipient’s general NIP-65 read relays and our active relay are eligible only if the recipient also names them in the inbox.
 
 **The copies are kept apart.** The self-copy goes to our own inbox, minus any
 relay that just took the recipient's copy, so one relay does not see both.
@@ -85,17 +78,7 @@ relay that just took the recipient's copy, so one relay does not see both.
 - The kind-10050 publish uses `'never'`. An inbox list is *meant* to be public,
   so it needs no authenticated connection.
 
-**Delivery still wins for peers with nothing published.** Rung 3 exists because
-the spec rule is that a send is never blocked. The privacy cost is documented
-at the call site.
-
-### One deliberate behaviour change
-
-If a peer advertises an inbox and that inbox is dead, the send now **fails
-visibly** instead of silently succeeding by falling through to our own relay.
-That is user-visible and it is the intended trade: a message the user believes
-was delivered, sitting on a relay the recipient never reads, is worse than an
-honest failure.
+**Failure is visible.** When discovery fails or the latest list contains no usable relay, Obelisk sends neither wrap. The user can retry after the inbox becomes available. If every advertised relay rejects the wrap, the send fails without trying other destinations.
 
 ## What this cannot fix
 
@@ -135,8 +118,7 @@ expiring wrap. See [voice/dm-calls.md](voice/dm-calls.md#what-this-does-not-hide
 
 - Adding a relay to a publish target is a privacy decision, not a delivery
   tweak. Justify it in a comment.
-- Never union a discovered inbox with a fallback. Use the fallback only when
-  discovery genuinely returned nothing.
+- Never add delivery targets to a discovered inbox. Stop the send if discovery yields no usable inbox.
 - Anything published on an AUTH'd socket is attributable to the user. If the
   event is meant to be anonymous, it must not go out on one.
 - Reads are much less sensitive than publishes. Querying for a peer's inbox

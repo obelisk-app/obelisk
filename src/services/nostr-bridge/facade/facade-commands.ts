@@ -22,6 +22,7 @@ import type {
 import type { CreateGroupOptions, EditGroupMetadataOptions } from '../groups/metadata/metadata';
 import type { EditUserMetadataOptions } from '../profile/profiles';
 import type { PublishOpts, PublishSignedOpts } from '../publish/publish';
+import { uniqueRelayUrls } from '../relay/relay-list';
 import { BridgeReads } from './facade-reads';
 import { searchMessages } from '../groups/message/search';
 import { exportAccountData, type AccountExport } from './export';
@@ -30,8 +31,10 @@ export abstract class BridgeCommands extends BridgeReads {
   async resolveAccountDataRelays(): Promise<string[]> {
     const pubkey = this.myPubkey.get();
     if (!pubkey) return [];
-    const result = await this.m.dm.dmRelays.resolveGiftWrapRelays(pubkey);
-    return result.source === 'active-relay' ? [] : result.relays;
+    // Account data can use our NIP-65 read relays even when we have no DM inbox.
+    const { dmRelays } = this.m.dm;
+    const inbox = await dmRelays.fetchPartnerInboxRelays(pubkey);
+    return inbox.length ? inbox : uniqueRelayUrls(await dmRelays.fetchRecipientReadRelays(pubkey).catch(() => []));
   }
   restoreCommunityConnections(relays: string[]): void { this.m.rail.restoreConnections(relays); }
 
