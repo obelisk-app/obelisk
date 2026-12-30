@@ -12,6 +12,7 @@
  * `publish` function that can either resolve OK or reject, controlled per
  * test, so the failure / retry paths can be exercised deterministically.
  */
+import { inboxList } from '@tests/services/nostr-bridge/support/dm-inbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { warmBridgeModules } from '@tests/support/warm-bridge-modules';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, type Event as NostrEvent } from 'nostr-tools';
@@ -107,7 +108,7 @@ function makeKeypair() {
   const sk = generateSecretKey();
   const pk = getPublicKey(sk);
   const nsec = nip19.nsecEncode(sk);
-  return { skHex: bytesToHex(sk), pkHex: pk, nsec };
+  return { sk, skHex: bytesToHex(sk), pkHex: pk, nsec };
 }
 
 async function flush(times = 20) {
@@ -356,6 +357,7 @@ describe('optimistic direct messages', () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const me = makeKeypair();
     const peer = makeKeypair();
+    fake.state.published.push(inboxList(peer.sk));
     const bridge = await getBridge();
     await bridge.loginWithNsec(me.skHex, me.pkHex);
     const { setPreference } = await import('@/services/preferences/preferences');
@@ -411,6 +413,7 @@ describe('optimistic direct messages', () => {
     const { getBridge } = await import('@/services/nostr-bridge/facade/client');
     const me = makeKeypair();
     const peer = makeKeypair();
+    fake.state.published.push(inboxList(peer.sk));
     const bridge = await getBridge();
     await bridge.loginWithNsec(me.skHex, me.pkHex);
     const { setPreference } = await import('@/services/preferences/preferences');

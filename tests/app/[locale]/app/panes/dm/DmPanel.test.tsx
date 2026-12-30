@@ -144,6 +144,12 @@ describe('DmPanel', () => {
     expect(within(bubble as HTMLElement).getByRole('status', { name: 'Sending' })).toBeInTheDocument();
   });
 
+  it('explains an unavailable recipient inbox and retains the retry action', async () => {
+    mount(PEER, [dm({ id: 'unsent', outgoing: true, failed: true, failureCode: 'dm-inbox-unavailable', clientTag: 'tag1' })]);
+    expect(await screen.findByTestId('dm-failed')).toHaveTextContent('Couldn’t find this person’s DM inbox');
+    expect(screen.getByTestId('dm-retry')).toBeEnabled();
+  });
+
   it('offers retry and dismiss on a failed send', async () => {
     const retryDirectMessage = vi.fn(async () => {});
     const cancelPendingDirectMessage = vi.fn();

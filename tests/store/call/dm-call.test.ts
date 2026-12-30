@@ -73,6 +73,13 @@ describe('dm-call store', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); setActiveVoiceClient(null); __resetDmCallsForTests(); });
 
+  it('shows an inbox error when the invite could not be routed', async () => {
+    const bridge = getBridgeImpl() as unknown as { sendDmCallMessage: ReturnType<typeof vi.fn> };
+    bridge.sendDmCallMessage.mockRejectedValueOnce({ code: 'dm-inbox-unavailable' });
+    await useDmCallStore.getState().startCall(BOB, false);
+    expect(useDmCallStore.getState()).toMatchObject({ status: 'ended', error: 'dm-inbox-unavailable' });
+  });
+
   it('a control message the bridge could not send is reported, and the call still ends', async () => {
     vi.useFakeTimers();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

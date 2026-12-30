@@ -14,7 +14,7 @@ export const ERROR_CODES = [
   'signer-unsupported', 'pq-unavailable', 'signer-timeout', 'signer-reset',
   'publish-rejected', 'publish-timeout', 'auth-refused', 'not-whitelisted', 'relay-error',
   'channel-denied', 'channel-last-admin', 'channel-banned', 'channel-invite-invalid', 'channel-pending', 'channel-fields',
-  'invalid-relay-url', 'dms-off', 'files-need-nip17', 'search-timeout', 'own-packs-only',
+  'invalid-relay-url', 'dms-off', 'dm-inbox-unavailable', 'files-need-nip17', 'search-timeout', 'own-packs-only',
   'profile-load-failed', 'profile-lookup-timeout', 'mute-list-load-failed',
   'invalid-bunker-url', 'bunker-missing-secret', 'bunker-no-session', 'nostrconnect-cancelled',
   'call-relay-failed', 'game-unconfirmed', 'relay-invite-failed',

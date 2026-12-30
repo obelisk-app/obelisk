@@ -48,7 +48,7 @@ export function DmThreadEntry({
       </div>
       {msg.failed && msg.clientTag && (
         <div className="dm-bubble-failed" data-testid="mobile-dm-failed">
-          <span className="dm-bubble-failed-label">{t('dm.failedSend')}</span>
+          <span className="dm-bubble-failed-label">{t(msg.failureCode ? `errors.codes.${msg.failureCode}` : 'dm.failedSend')}</span>
           <Button
             variant="bare"
             type="button"

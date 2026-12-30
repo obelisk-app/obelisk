@@ -1,7 +1,7 @@
 /**
  * DM call control messages (round 4 plan, step 15, `dm/calls.ts`): kind
  * 25055 rumors, sealed and gift-wrapped like a chat message but short-lived,
- * carried over the same inbox ladder, and handed to whoever listens (the DM
+ * sent only to the recipient's DM inbox, and handed to whoever listens (the DM
  * call store) instead of a thread. The call's media signaling is
  * `src/services/call/`, not this. Pure move from `client.ts`.
  */
@@ -57,7 +57,7 @@ export class DmCallsModule {
   /**
    * Send a DM call control message (invite / accept / decline / cancel /
    * hangup / busy), sealed and gift-wrapped exactly like a chat message and
-   * routed to the recipient's NIP-17 inbox by the same ladder.
+   * routed only to the recipient's published NIP-17 inbox.
    *
    * Two differences from a chat send, both because the message is only worth
    * anything for a minute:
@@ -80,6 +80,7 @@ export class DmCallsModule {
     if (!getPreferences().directMessagesEnabled) throw new CodedError('dms-off', 'Direct messages are off');
     const signer = this.deps.dmSigner();
     if (!signer) throw new CodedError('not-logged-in', 'Not logged in');
+    const { relays } = await this.deps.resolveGiftWrapRelays(recipientPubkey);
     const now = Math.floor(Date.now() / 1000);
     const rumor: UnsignedEvent = {
       pubkey: me,
@@ -90,7 +91,6 @@ export class DmCallsModule {
     };
     const expiresAt = now + CALL_WRAP_TTL_S;
     const wrap = await this.sealAndWrapExpiring(signer, recipientPubkey, rumor, expiresAt);
-    const { relays } = await this.deps.resolveGiftWrapRelays(recipientPubkey);
     // Same rule as chat: never volunteer a NIP-42 identity on the socket
     // carrying an ephemeral-keyed wrap.
     await this.deps.publishSignedEvent(wrap, relays, { quiet: true, authMode: 'last-resort' });

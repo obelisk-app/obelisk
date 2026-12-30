@@ -11,7 +11,7 @@ import { DmInboxModule } from '../dm/inbox';
 import { Nip04Module } from '../dm/nip04';
 import { Nip17SendModule } from '../dm/nip17';
 import { DmRelaysModule } from '../dm/relays';
-import { DmSendModule, type SettledDm } from '../dm/send';
+import { DmSendModule, type DmSettle } from '../dm/send';
 import { DmStoreModule } from '../dm/store';
 import { DmThreadModule, type IngestDmParams } from '../dm/thread';
 import { getPreferences } from '@/services/preferences/preferences';
@@ -72,10 +72,9 @@ export class DmModules {
       publishSignedEvent: (ev, relays, opts) => this.m.publisher.publishSignedEvent(ev, relays, opts),
     });
     const ownInbox = () => Array.from(new Set([...this.m.state.relays, ...this.dmRelays.mine()]));
-    const dmSettle = {
-      replacePending: (counterparty: string, clientTag: string, params: SettledDm, plaintext: string) =>
-        this.dmSend.replacePending(counterparty, clientTag, params, plaintext),
-      markFailed: (counterparty: string, clientTag: string) => this.dmSend.markFailed(counterparty, clientTag),
+    const dmSettle: DmSettle = {
+      replacePending: (...args) => this.dmSend.replacePending(...args),
+      markFailed: (...args) => this.dmSend.markFailed(...args),
     };
     this.dmSend = new DmSendModule(this.m.ctx, {
       publishNip04: (send) => this.nip04.publish(send),

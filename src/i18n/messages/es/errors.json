@@ -29,6 +29,7 @@
     "relay-invite-failed": "El relay no pudo crear ni cambiar esa invitación.",
     "relay-error": "El relay rechazó el pedido.",
     "invalid-relay-url": "Esa no es una dirección de relay válida. Usá una dirección wss:// pública.",
+    "dm-inbox-unavailable": "No se encontró el buzón de mensajes directos de esta persona. Probá de nuevo más tarde.",
     "dms-off": "Los mensajes directos están desactivados en tu configuración.",
     "files-need-nip17": "Los archivos cifrados necesitan NIP-17, y esta conversación usa NIP-04.",
     "search-timeout": "La búsqueda tardó demasiado. Probá de nuevo.",

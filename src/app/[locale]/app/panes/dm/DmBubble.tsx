@@ -53,8 +53,8 @@ export function DmBubble({ msg, mark, onRetry, onDismiss, selected }: {
         <span>{formatTime(msg.createdAt)}</span>
       </div>
       {msg.failed && msg.clientTag && (
-        <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px] text-red-500" data-testid="dm-failed">
-          <span>{t('dm.failedSend')}</span>
+        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2 text-xs" data-testid="dm-failed">
+          <span>{t(msg.failureCode ? `errors.codes.${msg.failureCode}` : 'dm.failedSend')}</span>
           <Button
             variant="outline"
             tone="danger"

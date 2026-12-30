@@ -77,5 +77,7 @@ export interface JsDirectMessage {
    */
   readonly pending?: boolean;
   readonly failed?: boolean;
+  /** Safe local feedback for an unsent placeholder. Never copied from relay or signer text. */
+  readonly failureCode?: 'dm-inbox-unavailable';
   readonly clientTag?: string;
 }

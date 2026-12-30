@@ -29,6 +29,7 @@
     "relay-invite-failed": "O relay não conseguiu criar nem alterar esse convite.",
     "relay-error": "O relay recusou o pedido.",
     "invalid-relay-url": "Esse não é um endereço de relay válido. Use um endereço wss:// público.",
+    "dm-inbox-unavailable": "Não foi possível encontrar a caixa de mensagens diretas desta pessoa. Tente novamente mais tarde.",
     "dms-off": "As mensagens diretas estão desativadas nas suas configurações.",
     "files-need-nip17": "Arquivos criptografados precisam de NIP-17, e esta conversa usa NIP-04.",
     "search-timeout": "A busca demorou demais. Tente de novo.",

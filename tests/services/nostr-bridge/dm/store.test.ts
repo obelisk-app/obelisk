@@ -12,6 +12,7 @@
  * - a tampered box is dropped and its message is fetched and decrypted again;
  * - with no IndexedDB, DMs work for the visit and nothing is written.
  */
+import { inboxList } from '@tests/services/nostr-bridge/support/dm-inbox';
 import { describe, expect, it, vi } from 'vitest';
 import type { Event as NostrEvent } from 'nostr-tools';
 import { installBridgeHarness, makeKeypair } from '@tests/services/nostr-bridge/support/bridge-harness';
@@ -109,6 +110,7 @@ describe('encrypted DM store: nothing in the clear on disk', () => {
     expect(await unlockAndRead(bridge, read, alice)).toEqual(expect.arrayContaining([FIRST, SECOND, OLD_STYLE]));
     // Read them, and answer: our own message is kept too.
     const REPLY = 'my reply: I will be there with the folder';
+    fake.state.published.push(inboxList(alice.sk));
     await bridge.sendDirectMessage(alice.pkHex, REPLY);
     await threadTexts(read, alice.pkHex, 4);
     await waitForBoxes(4);

@@ -30,7 +30,7 @@ function mount(methods: Record<string, unknown> = {}) {
           dm('in1'),
           dm('out1', { outgoing: true, createdAt: 1_700_000_010 }),
           dm('pend', { outgoing: true, pending: true, createdAt: 1_700_000_020 } as never),
-          dm('fail', { outgoing: true, failed: true, clientTag: 'tag-1', createdAt: 1_700_000_030 } as never),
+          dm('fail', { outgoing: true, failed: true, failureCode: 'dm-inbox-unavailable', clientTag: 'tag-1', createdAt: 1_700_000_030 }),
         ],
       },
     }, methods as never),
@@ -69,6 +69,7 @@ describe('DmThreadScreen (phone)', () => {
     const retryDirectMessage = vi.fn().mockResolvedValue(undefined);
     const cancelPendingDirectMessage = vi.fn().mockResolvedValue(undefined);
     mount({ retryDirectMessage, cancelPendingDirectMessage });
+    expect(screen.getByTestId('mobile-dm-failed')).toHaveTextContent('Couldn’t find this person’s DM inbox');
     fireEvent.click(screen.getByTestId('mobile-dm-retry'));
     fireEvent.click(screen.getByTestId('mobile-dm-failed').querySelector('.dm-bubble-dismiss')!);
     return vi.waitFor(() => {

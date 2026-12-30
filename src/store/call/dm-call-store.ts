@@ -13,6 +13,7 @@ import type { DmCallMediaState, DmCallPhase, DmCallSession } from '@/services/ca
 import { loadDmCallSession } from '@/services/call/load-session';
 import { iceTransportPolicyFor, leaveGroupVoice, lost, send } from './dm-call-policy';
 import { clearRinging, rt } from './dm-call-runtime';
+import { errorCodeOf } from '@/utils/errors/codes';
 import { mediaDeviceProblem, type MediaDeviceProblem } from '@/utils/voice/errors';
 
 export type DmCallStatus = 'idle' | 'outgoing' | 'incoming' | 'connecting' | 'active' | 'reconnecting' | 'ended';
@@ -22,10 +23,11 @@ export type DmCallEndReason =
   | 'cancelled' | 'answered-elsewhere' | 'connect-failed' | 'connection-lost' | 'error';
 
 /** A failure the call card shows, resolved as `calls.call.error.<code>`. */
-export type DmCallErrorCode = 'load' | 'mic' | 'send' | 'camera' | 'flip' | 'screen' | MediaDeviceProblem;
+export type DmCallErrorCode = 'load' | 'mic' | 'send' | 'dm-inbox-unavailable' | 'camera' | 'flip' | 'screen' | MediaDeviceProblem;
 
 /** A browser media problem by name when there is one, otherwise `fallback`. */
 function callErrorCode(e: unknown, fallback: DmCallErrorCode): DmCallErrorCode {
+  if (errorCodeOf(e) === 'dm-inbox-unavailable') return 'dm-inbox-unavailable';
   console.warn('[dm-call]', fallback, 'failed', e);
   return mediaDeviceProblem(e) ?? fallback;
 }
