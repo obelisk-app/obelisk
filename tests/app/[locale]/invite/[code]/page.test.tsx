@@ -22,6 +22,7 @@ describe('localized Android invitation page', () => {
     const props = { params, searchParams: Promise.resolve({ relay: host }) };
     const metadata = await generateMetadata(props);
     expect(JSON.stringify(metadata)).not.toContain(code);
+    expect(metadata.referrer).toBe('no-referrer');
     expect(metadata.openGraph?.url).toContain('/r/lacrypta');
     const href = `https://obelisk.ar/${locale}/invite/${code}?relay=${host}`;
     const assign = vi.fn();
@@ -46,7 +47,9 @@ describe('localized Android invitation page', () => {
   });
 
   it.each([{ relay: [host, host] }, { relay: '' }, { relay: `${host}/sub` }, { relay: host, extra: '1' }])('rejects an ambiguous issuer before any navigation (%#)', async query => {
-    render(<LocaleProvider>{await Page({ params, searchParams: Promise.resolve(query) })}</LocaleProvider>);
+    const props = { params, searchParams: Promise.resolve(query) };
+    expect((await generateMetadata(props)).referrer).toBe('no-referrer');
+    render(<LocaleProvider>{await Page(props)}</LocaleProvider>);
     expect(screen.getByText(translator()('common.relayInvite.invalid'))).toBeTruthy();
     expect(readStoredInvite()).toBeNull();
     expect(router.replace).not.toHaveBeenCalled();

@@ -26,7 +26,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const t = await getTranslations({ locale });
   const alias = encodeRelayShareCode(parseInviteQuery(await searchParams) ?? DEFAULT_RELAY);
   const title = t('seo.relayInvite.title');
-  return noindexMetadata({
+  const metadata = noindexMetadata({
     locale,
     // Previews may identify the issuer. The credential stays out of og:url.
     path: `/r/${alias}`,
@@ -34,6 +34,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     description: t('seo.relayInvite.description'),
     image: ogImage(t, locale, { live: 'relay', id: alias }, renderedTitle(title)),
   });
+  // The layout's referrer meta tag would override the response header for same-origin requests.
+  return { ...metadata, referrer: 'no-referrer' };
 }
 
 export default async function Page({ params, searchParams }: Props) {
