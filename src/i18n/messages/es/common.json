@@ -80,6 +80,16 @@
     "unset": "Desactivado por defecto."
   },
   "relayInvite": {
+    "androidTitle": "Te invitaron a Obelisk",
+    "androidHint": "Elegí dónde entrar. Revisá la comunidad y la cuenta que querés usar.",
+    "androidOpen": "Abrir en Obelisk",
+    "continueWeb": "Seguir en el navegador",
+    "androidFallback": "Si la app no se abre, copiá el enlace y pegalo en Usar una invitación en Obelisk.",
+    "copyLink": "Copiar invitación",
+    "copyFailed": "Copiá el enlace de la invitación original.",
+    "storageError": "El navegador no pudo guardar la invitación. Permití el almacenamiento del sitio y volvé a abrir el enlace.",
+    "reviewBody": "Vas a firmar con {account}. Al entrar, esta cuenta usa una de las invitaciones disponibles.",
+    "reviewJoin": "Firmar y entrar",
     "joining": "Abriendo tu invitación…",
     "invalid": "Este enlace de invitación no es válido.",
     "deadTitle": "Enlace de invitación",

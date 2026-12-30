@@ -20,6 +20,9 @@ export const RELAY_INVITE_DEAD_REASONS = ['unknown', 'revoked', 'expired', 'exha
 /** The relay's minter API, relative to its HTTP origin. */
 export const RELAY_INVITE_API_PATH = '/api/invites';
 
+/** A browser page that can carry a bearer invitation in its path. */
+export const INVITE_PAGE_PATH = /^\/(?:en\/|es\/|pt\/)?invite(?:\/|$)/i;
+
 /** Upper bound on a code read from a link; real codes are 20 characters. */
 export const RELAY_INVITE_CODE_MAX = 64;
 

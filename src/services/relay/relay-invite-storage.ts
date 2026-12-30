@@ -16,19 +16,20 @@ export function readStoredInvite(): StoredRelayInvite | null {
     if (typeof parsed.code !== 'string' || typeof parsed.relay !== 'string') return null;
     const redeemed = Array.isArray(parsed.redeemed) ? parsed.redeemed.filter((p) => typeof p === 'string') : [];
     const steer = parsed.steer === 'offered' || parsed.steer === 'declined' ? parsed.steer : undefined;
-    return { code: parsed.code, relay: parsed.relay, redeemed, ...(steer ? { steer } : {}) };
+    return { code: parsed.code, relay: parsed.relay, redeemed, ...(steer ? { steer } : {}), ...(parsed.review === true ? { review: true } : {}) };
   } catch {
     return null;
   }
 }
 
-function writeStoredInvite(invite: StoredRelayInvite | null): void {
-  if (typeof window === 'undefined') return;
+function writeStoredInvite(invite: StoredRelayInvite | null): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     if (invite) window.localStorage.setItem(RELAY_INVITE_KEY, JSON.stringify(invite));
     else window.localStorage.removeItem(RELAY_INVITE_KEY);
+    return true;
   } catch {
-    // Private mode or a full quota: the invite lasts this visit only.
+    return false;
   }
 }
 
@@ -37,10 +38,13 @@ function writeStoredInvite(invite: StoredRelayInvite | null): void {
  * already let in stay recorded. Opening a link is asking to go to its relay
  * again, so whether that was offered before is forgotten.
  */
-export function storeInvite(code: string, relay: string): void {
+export function storeInvite(code: string, relay: string, review = false): boolean {
   const prev = readStoredInvite();
-  const keep = prev && prev.code === code && prev.relay === relay ? prev.redeemed : [];
-  writeStoredInvite({ code, relay, redeemed: keep });
+  const same = prev && prev.code === code && prev.relay === relay ? prev : null;
+  const needsReview = review || same?.review;
+  if (!writeStoredInvite({ code, relay, redeemed: same?.redeemed ?? [], ...(needsReview ? { review: true } : {}) })) return false;
+  const saved = readStoredInvite();
+  return saved?.code === code && saved.relay === relay && (!needsReview || saved.review === true);
 }
 
 /** The app took (or tried to take) the person to the invite's relay, or they said no: not again for this code. */
@@ -66,10 +70,8 @@ export function pendingInviteFor(relay: string | null, pubkey: string | null): S
   return inviteNeedsRedeem(invite, relay, pubkey) ? invite : null;
 }
 
-/** A pending invite and no account yet: whether to make one silently. */
+/** A fresh invite can wait for the person to choose or create their first account. */
 export function hasInviteWaitingForKey(relay: string | null): boolean {
   const invite = readStoredInvite();
-  // Only a fresh invite: once it let any key in, a logged-out person chose
-  // to log out and gets the login screen, not a new key.
   return !!invite && invite.redeemed.length === 0 && inviteNeedsRedeem(invite, relay, 'any');
 }

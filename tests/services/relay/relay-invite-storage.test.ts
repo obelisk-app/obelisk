@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetInvite,
   hasInviteWaitingForKey,
@@ -14,6 +14,26 @@ const RELAY = 'wss://public.obelisk.ar';
 
 describe('relay invite storage', () => {
   beforeEach(() => localStorage.clear());
+
+  it('keeps Android review across a reopen and requires it separately for the next identity', () => {
+    expect(storeInvite('code-1', RELAY, true)).toBe(true);
+    markRedeemed('pk1');
+    expect(storeInvite('code-1', RELAY)).toBe(true);
+    expect(pendingInviteFor(RELAY, 'pk1')).toBeNull();
+    expect(pendingInviteFor(RELAY, 'pk2')).toMatchObject({ review: true, redeemed: ['pk1'] });
+    storeInvite('code-1', 'wss://other.example');
+    expect(readStoredInvite()).toEqual({ code: 'code-1', relay: 'wss://other.example', redeemed: [] });
+  });
+
+  it('reports a failed write even if an older copy of the same code is present', () => {
+    storeInvite('code-1', RELAY, true);
+    markInviteSteered('code-1', 'declined');
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full'); });
+    try {
+      expect(storeInvite('code-1', RELAY, true)).toBe(false);
+      expect(readStoredInvite()).toMatchObject({ review: true, steer: 'declined' });
+    } finally { write.mockRestore(); }
+  });
 
   it('keeps the code until it is used, and every key it let in', () => {
     storeInvite('code-1', RELAY);

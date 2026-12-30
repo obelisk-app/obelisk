@@ -1,9 +1,14 @@
-import { cleanInviteCode, inviteLinkRelay } from '@/utils/relay/relay-invite';
+import { cleanInviteCode, inviteLinkRelay, mismatchedInviteOrigin } from '@/utils/relay/relay-invite';
 import { normalizeRelayInput } from '@/utils/relay-url/relay-url-input';
 
 type CommunityLink =
   | { kind: 'relay-invite'; code: string; relay: string }
   | { kind: 'relay'; url: string };
+
+/** The rendered page and its public preview must agree about the issuer. */
+export function parseInviteQuery(query: { relay?: string | string[] }): string | null {
+  return Object.keys(query).every(key => key === 'relay') ? inviteLinkRelay(query.relay) : null;
+}
 
 /** Check invitation links before allowing an address to reach the relay input parser. */
 export function parseCommunityLink(raw: string): CommunityLink | null {
@@ -12,12 +17,14 @@ export function parseCommunityLink(raw: string): CommunityLink | null {
   if (/^https?:\/\//i.test(value)) {
     try {
       const url = new URL(value);
-      if (url.username || url.password) return null;
+      if (url.username || url.password || mismatchedInviteOrigin(url)) return null;
       const match = /^\/(?:en\/|es\/|pt\/)?invite\/([^/]+)\/?$/.exec(url.pathname);
       if (!match) return null;
       const code = cleanInviteCode(match[1]);
-      if (!code || url.hash) return null;
-      return { kind: 'relay-invite', code, relay: inviteLinkRelay(url.searchParams.get('relay') ?? undefined) };
+      if (!code || value.includes('#') || value.endsWith('?')) return null;
+      if (url.search && (!url.search.startsWith('?relay=') || url.search.includes('&'))) return null;
+      const relay = inviteLinkRelay(url.searchParams.get('relay') ?? undefined);
+      return relay ? { kind: 'relay-invite', code, relay } : null;
     } catch {
       return null;
     }

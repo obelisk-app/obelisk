@@ -33,6 +33,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('useRelayInviteRedeemer: relay trust', () => {
+  it('names the selected community and account before using a browser fallback', async () => {
+    storeInvite('DemoInvite1234567890', PUBLIC, true);
+    confirmDialog.mockResolvedValue(false);
+    const { switchRelay } = render({ myPubkey: 'ab'.repeat(32) });
+    await waitFor(() => expect(confirmDialog).toHaveBeenCalledOnce());
+    expect(confirmDialog.mock.calls[0][0]).toMatchObject({ title: 'Join public.obelisk.ar?', message: expect.stringContaining('npub1') });
+    expect(JSON.stringify(confirmDialog.mock.calls)).not.toContain('DemoInvite');
+    expect(switchRelay).not.toHaveBeenCalled();
+    await waitFor(() => expect(readStoredInvite()).toBeNull());
+  });
   it('asks before taking a logged-out visitor to a relay they do not know, and nothing reaches it on a no', async () => {
     storeInvite('code', 'relay.stranger.example');
     confirmDialog.mockResolvedValue(false);

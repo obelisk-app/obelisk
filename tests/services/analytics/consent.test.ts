@@ -38,6 +38,18 @@ describe('before an answer', () => {
 });
 
 describe('a stored answer, on the next page', () => {
+  it.each(['', '/es', '/pt', '/en'])('never starts on an invitation under %s even with consent', (prefix) => {
+    const before = location.href;
+    try {
+      history.replaceState(null, '', `${prefix}/invite/DemoInvite1234567890`);
+      localStorage.setItem(ANALYTICS_CONSENT_KEY, 'granted');
+      applyStoredAnalyticsConsent();
+      setAnalyticsConsent('granted');
+      expect(googleScripts()).toEqual([]);
+      expect(getAnalyticsConsent().choice).toBe('granted');
+    } finally { history.replaceState(null, '', before); }
+  });
+
   it('declined: nothing from Google loads', () => {
     localStorage.setItem(ANALYTICS_CONSENT_KEY, 'denied');
     applyStoredAnalyticsConsent();

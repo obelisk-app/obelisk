@@ -32,10 +32,13 @@ export class SessionSigner {
    */
   async signEventTemplate(
     template: { kind: number; content: string; tags: string[][]; created_at?: number },
+    assertRequest?: () => void,
   ): Promise<NostrEvent> {
     const session = this.ctx.session();
     if (!session) throw new CodedError('not-logged-in', 'Not logged in');
-    const assertCurrent = this.captureGuard();
+    const assertSession = this.captureGuard();
+    // A request can expire in the signer queue even while the session stays the same.
+    const assertCurrent = () => { assertSession(); assertRequest?.(); };
     const checked = async (operation: () => Promise<NostrEvent>) => {
       assertCurrent();
       const result = await operation();

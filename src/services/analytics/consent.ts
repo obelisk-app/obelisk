@@ -3,7 +3,7 @@
  * switches on or off.
  *
  * - No answer: off by default, with no automatic prompt.
- * - `granted`: gtag.js loads (`gtag.ts`), on this page and every later one.
+ * - `granted`: gtag.js loads (`gtag.ts`), except on invitation pages.
  * - `denied`: nothing from Google loads. Changing to `denied` on a page
  *   where gtag.js already runs sets Google's opt-out flag and deletes the
  *   `_ga*` cookies, without a reload.
@@ -15,6 +15,7 @@
  */
 import { startAnalytics, stopAnalytics } from './gtag';
 import { ANALYTICS_CONSENT_KEY, UNKNOWN_CONSENT } from '@/constants/analytics/consent';
+import { INVITE_PAGE_PATH } from '@/constants/relay/relay-invite';
 
 export type AnalyticsChoice = 'granted' | 'denied';
 
@@ -55,6 +56,8 @@ function update(choice: AnalyticsChoice | null): void {
 /** Turn gtag.js on or off to match an answer. No answer means off. */
 function apply(choice: AnalyticsChoice | null): void {
   if (typeof window === 'undefined') return;
+  // A page view would include the invitation's bearer code even with prior consent.
+  if (choice === 'granted' && INVITE_PAGE_PATH.test(window.location.pathname)) return;
   if (choice === 'granted') startAnalytics();
   else stopAnalytics();
 }

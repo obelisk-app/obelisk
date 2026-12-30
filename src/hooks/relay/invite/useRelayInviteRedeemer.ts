@@ -8,6 +8,7 @@ import { enterInviteRelay, redeemInvite, steerToInviteRelay } from '@/services/r
 import { pendingInviteFor, readStoredInvite } from '@/services/relay/relay-invite-storage';
 import { confirmDialog } from '@/services/common/confirm-dialog';
 import { relayHostLabel } from '@/utils/relay-url/relay-host';
+import { shortNpubLabel } from '@/utils/identity/short-npub';
 import { useToastStore } from '@/store/feedback/toast';
 
 /**
@@ -79,8 +80,15 @@ export function useRelayInviteRedeemer(): void {
       title: t('common.relayInvite.deadTitle'),
       body: t('common.relayInvite.redeemFailed', { relay: host }),
     });
-    redeemInvite(invite, pubkey)
+    const review = () => confirmDialog({
+      title: t('common.relayInvite.confirmTitle', { host }),
+      message: t('common.relayInvite.reviewBody', { account: shortNpubLabel(pubkey) }),
+      confirmLabel: t('common.relayInvite.reviewJoin'),
+      tone: 'default', icon: 'none',
+    });
+    redeemInvite(invite, pubkey, undefined, review)
       .then((outcome) => {
+        if (outcome.status === 'cancelled' || inFlight.current !== attempt) return;
         // Re-enter the relay: its access verdict and every REQ it refused
         // start over, now that this key is admitted.
         if (outcome.status === 'admitted') return nostrActions.switchRelay(invite.relay).catch(() => undefined);

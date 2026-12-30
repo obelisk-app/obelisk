@@ -15,6 +15,25 @@ function session(method: 'nip07' | 'bunker' = 'nip07') {
 }
 afterEach(() => { delete window.nostr; });
 
+it('checks the request again when a queued extension signature is about to start', async () => {
+  const state = session();
+  const signEvent = vi.fn();
+  Object.assign(window, { nostr: { signEvent } });
+  let release!: () => void;
+  const blocking = enqueueSignerOp('interactive', 'test:block', () => new Promise<void>(resolve => { release = resolve; }));
+  await Promise.resolve();
+  const signer = new SessionSigner({ session: () => state.session }, { run: vi.fn() }, () => state.captureSessionGuard());
+  let valid = true;
+  const pending = signer.signEventTemplate(template, () => {
+    if (!valid) throw new DOMException('Invitation changed', 'AbortError');
+  });
+  valid = false;
+  release();
+  await blocking;
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(signEvent).not.toHaveBeenCalled();
+});
+
 it('never falls back to the local extension after a remote signer rejection', async () => {
   const state = session('bunker');
   const local = vi.fn();

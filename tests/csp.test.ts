@@ -10,6 +10,14 @@ vi.mock('@/services/server/security/static-csp', () => ({ staticPagePolicy: stat
 afterEach(() => { vi.unstubAllEnvs(); staticPolicy.mockReset().mockReturnValue({ hashes: null, fallback: [] }); });
 
 describe('CSP', () => {
+  it.each(['', '/es', '/en', '/pt'])('does not forward codes in the referrer on %s invitation pages or redirects', (prefix) => {
+    const req = new NextRequest(`https://obelisk.ar${prefix}/invite/DemoInvite1234567890`, { headers: { 'accept-language': 'es' } });
+    const response = proxy(req);
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(response.headers.get('Content-Security-Policy')).toBeTruthy();
+  });
+
   beforeEach(() => {
     // crypto.randomUUID is required by the nonce generator; jsdom provides it,
     // but explicit mock keeps the assertion deterministic.

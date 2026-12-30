@@ -164,6 +164,8 @@ Phone and desktop share [conversation lists and local search](docs/features/dire
 
 ## Auth and the session vault
 
+For [Android invitations](docs/features/relay-invites.md#android-and-the-browser), wait for a browser choice before storing a supported code. Keep the intent package, host and issuer in the same environment. The Android browser fallback requires separate approval for each new key before signing. Carry request guards through the signer queue so a change of relay or invitation cancels pending work even in the same session. Invitation pages suppress analytics initialization and referrers. The unlocalized `/.well-known/assetlinks.json` endpoint is empty until a distribution signer is configured.
+
 Three login methods, four entry points on the bridge (`session/login.ts`, `session/bunker-login.ts`): `loginWithNip07`, `loginWithNsec`, `loginWithBunker` and `createNostrConnectSession` (QR). All end in `finalizeLogin()`:
 
 ```

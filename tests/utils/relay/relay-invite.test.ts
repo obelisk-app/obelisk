@@ -59,7 +59,11 @@ describe('relay invite utils', () => {
   it('defaults the link relay and normalizes it', () => {
     expect(inviteLinkRelay(undefined)).toBe(DEFAULT_RELAY);
     expect(inviteLinkRelay('Public.Obelisk.AR')).toBe('wss://public.obelisk.ar');
-    expect(inviteLinkRelay(['wss://a.example', 'wss://b.example'])).toBe('wss://a.example');
+    expect(inviteLinkRelay(['wss://a.example', 'wss://b.example'])).toBeNull();
+    expect(inviteLinkRelay('wss://chat.example/')).toBe('wss://chat.example');
+    for (const bad of ['', 'a.example/x', 'a.example@b.example', 'a.example&relay=b.example', 'a.example?foo=1', 'ws://public.obelisk.ar', 'test-relay.obelisk.ar.', 'test-relay.obelisk.ar:8443']) {
+      expect(inviteLinkRelay(bad)).toBeNull();
+    }
   });
 
   it('needs a redeem only for a new key on the invite relay', () => {

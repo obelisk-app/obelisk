@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, detectLocale, isLocale } from '
 import { routing } from './i18n/routing';
 import { buildCsp } from './utils/security/csp';
 import { OG_LIVE_KINDS } from './constants/seo/og';
+import { INVITE_PAGE_PATH } from './constants/relay/relay-invite';
 import { isCrawler } from './utils/seo/crawler';
 import { staticPagePolicy } from './services/server/security/static-csp';
 
@@ -104,6 +105,9 @@ export function proxy(request: NextRequest) {
     }
   }
   response.headers.set('Content-Security-Policy', csp);
+  if (INVITE_PAGE_PATH.test(request.nextUrl.pathname)) {
+    response.headers.set('Referrer-Policy', 'no-referrer');
+  }
   return response;
 }
 

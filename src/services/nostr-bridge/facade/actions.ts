@@ -110,5 +110,9 @@ export const nostrActions = {
   signEventTemplate: async (
     template: Parameters<BridgeImpl['signEventTemplate']>[0],
     guard?: ActionGuard,
-  ) => checked(await getBridge(), guard).signEventTemplate(template),
+  ) => {
+    const bridge = checked(await getBridge(), guard);
+    if (!guard) return bridge.signEventTemplate(template);
+    return bridge.signEventTemplate(template, () => { checked(bridge, guard); });
+  },
 };

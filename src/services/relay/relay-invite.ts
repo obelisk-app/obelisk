@@ -3,9 +3,12 @@
  * redeem it for every key the person ends up using on that relay. Protocol: obelisk-relay `docs/relay-invites.md`;
  * flow: `docs/features/relay-invites.md`.
  */
-import { nostrActions, pageRelayHub } from '@/services/nostr-bridge';
+import { verifyEvent } from 'nostr-tools';
+import { getBridgeImpl, nostrActions, pageRelayHub } from '@/services/nostr-bridge';
+import { captureActiveSession } from '@/services/session/connection';
 import { RELAY_INVITE_CLAIM_TIMEOUT_MS, RELAY_INVITE_RETRY_DELAY_MS } from '@/constants/relay/relay-invite';
-import { forgetInvite, markInviteSteered, markRedeemed } from './relay-invite-storage';
+import { forgetInvite, markInviteSteered, markRedeemed, pendingInviteFor, readStoredInvite } from './relay-invite-storage';
+import { normalizeDeepLinkRelay, sameRelay } from '@/utils/relay/deep-link';
 import {
   inviteSteerTarget,
   isDeadInviteReason,
@@ -19,20 +22,31 @@ import {
 import { shortHost } from '@/utils/relay-url/url-host';
 
 export type RedeemOutcome =
+  | { status: 'cancelled' }
   | { status: 'admitted' }
   | { status: 'dead'; reason: RelayInviteDeadReason }
   | { status: 'retry'; reason: string | null };
 
 /** Sign a fresh claim (a new `created_at` each time) and send it to the invite's relay only. */
-async function sendClaim(invite: StoredRelayInvite) {
-  const event = await nostrActions.signEventTemplate(relayInviteClaimTemplate(invite.code, Math.floor(Date.now() / 1000)));
+async function sendClaim(invite: StoredRelayInvite, pubkey: string, assertCurrent: () => void) {
+  const time = Math.floor(Date.now() / 1000);
+  const signed = await nostrActions.signEventTemplate(relayInviteClaimTemplate(invite.code, time), assertCurrent);
+  assertCurrent();
+  // Verify the exact outgoing claim independently of any signer-supplied fields or verification cache.
+  const event = { ...relayInviteClaimTemplate(invite.code, time), pubkey, id: signed.id, sig: signed.sig };
+  if (signed.pubkey !== pubkey || signed.kind !== event.kind || signed.created_at !== time || signed.content !== ''
+    || JSON.stringify(signed.tags) !== JSON.stringify(event.tags) || !verifyEvent(event)) {
+    throw new Error('Unexpected invitation signature');
+  }
+  const issuer = normalizeDeepLinkRelay(invite.relay);
   const [row] = await pageRelayHub().publish({
-    relays: [invite.relay],
+    relays: [issuer],
     event,
     authMode: 'never',
     ackTimeoutMs: RELAY_INVITE_CLAIM_TIMEOUT_MS,
   });
-  return row;
+  assertCurrent();
+  return row && sameRelay(row.url, issuer) ? row : undefined;
 }
 
 /**
@@ -45,12 +59,43 @@ export async function redeemInvite(
   invite: StoredRelayInvite,
   pubkey: string,
   retryDelayMs = RELAY_INVITE_RETRY_DELAY_MS,
+  review?: () => Promise<boolean>,
 ): Promise<RedeemOutcome> {
-  let row = await sendClaim(invite);
-  if (isRetryableClaimAnswer(row?.status, row?.reason)) {
-    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-    row = await sendClaim(invite);
-  }
+  const session = captureActiveSession(pubkey);
+  const bridge = getBridgeImpl();
+  const issuer = normalizeDeepLinkRelay(invite.relay);
+  let moved = false;
+  const stop = bridge?.subscribeCurrentRelayUrl(url => { if (!sameRelay(url, issuer)) moved = true; });
+  const assertCurrent = () => {
+    const stored = pendingInviteFor(invite.relay, pubkey);
+    if (stored?.code !== invite.code || stored.relay !== invite.relay || stored.review !== invite.review ||
+      moved || !session?.isCurrent() || !sameRelay(bridge?.currentRelayUrl.get(), issuer)) {
+      throw new DOMException('Invitation changed', 'AbortError');
+    }
+  };
+  let row;
+  try {
+    assertCurrent();
+    if (invite.review) {
+      if (!review) return { status: 'cancelled' };
+      const accepted = await review();
+      assertCurrent();
+      if (!accepted) {
+        forgetInvite();
+        return { status: 'cancelled' };
+      }
+    }
+    row = await sendClaim(invite, pubkey, assertCurrent);
+    if (isRetryableClaimAnswer(row?.status, row?.reason)) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      assertCurrent();
+      row = await sendClaim(invite, pubkey, assertCurrent);
+    }
+    assertCurrent();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return { status: 'cancelled' };
+    throw error;
+  } finally { stop?.(); }
   // An ephemeral publish with no answer reads `ok` with a reason; only a
   // reasonless ok is the relay saying yes.
   if (row?.status === 'ok' && !row.reason) {
@@ -102,7 +147,11 @@ export interface InviteSteerDeps {
 export async function steerToInviteRelay(invite: StoredRelayInvite | null, deps: InviteSteerDeps): Promise<InviteSteerOutcome> {
   const target = inviteSteerTarget(invite, deps.current);
   if (!invite || !target) return 'none';
-  if (!isTrustedInviteRelay(target, deps.configured) && !(await deps.confirm(shortHost(target)))) {
+  const accepted = isTrustedInviteRelay(target, deps.configured) || await deps.confirm(shortHost(target));
+  const saved = readStoredInvite();
+  if (saved?.code !== invite.code || saved.relay !== invite.relay || saved.review !== invite.review ||
+    inviteSteerTarget(saved, deps.current) !== target) return 'none';
+  if (!accepted) {
     markInviteSteered(invite.code, 'declined');
     return 'declined';
   }

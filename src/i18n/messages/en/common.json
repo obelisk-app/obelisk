@@ -80,6 +80,16 @@
     "unset": "Off by default."
   },
   "relayInvite": {
+    "androidTitle": "You’re invited to Obelisk",
+    "androidHint": "Choose where to join. Check the community and the account you want to use.",
+    "androidOpen": "Open in Obelisk",
+    "continueWeb": "Continue in browser",
+    "androidFallback": "If the app doesn’t open, copy the link and paste it under Use an invitation in Obelisk.",
+    "copyLink": "Copy invitation link",
+    "copyFailed": "Copy the link from your original invitation.",
+    "storageError": "Your browser couldn’t save the invitation. Allow site storage and open the link again.",
+    "reviewBody": "You’ll sign with {account}. Joining uses one invitation for this account.",
+    "reviewJoin": "Sign and join",
     "joining": "Opening your invite…",
     "invalid": "This invite link is not valid.",
     "deadTitle": "Invite link",

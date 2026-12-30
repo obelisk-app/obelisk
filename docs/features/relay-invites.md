@@ -2,10 +2,10 @@
 
 A person with a brand-new key is on no relay list and in no follow graph, so
 `public.obelisk.ar` refused them everything and the app showed an empty
-screen ([flow review](../operations/flow-review-2026-10-26.md)). An invite
-link is the front door: open it and you land in the app, with a key made for
-you, already let into the relay. You never see a code, a relay or the word
-"whitelist".
+screen ([flow review](../operations/flow-review-2026-10-26.md)). A relay
+invitation lets the recipient join with an existing account or create and
+back up a new one. The issuing relay decides whether to admit the account.
+Joining a private group still requires that group's permission.
 
 The relay side (the codes, the usage rules, who may create them, the
 referral tree in the relay console) is obelisk-relay's
@@ -21,7 +21,15 @@ https://obelisk.ar/invite/<code>?relay=<relay host>
 `relay` defaults to `public.obelisk.ar`. A code means nothing on any other
 relay.
 
-## Flow
+## Android and the browser
+
+Share HTTPS links. On Android, verified App Links can deliver supported invitations directly to Communities. This requires both a compatible app release and domain verification. If the browser opens instead, the landing offers a choice for current 20-character alphanumeric codes issued by the deployment's built-in relays. Opening the app sends an `intent:` URL scoped to `ar.obelisk.communities` with `obelisk://invite/<code>?relay=<host>`. The test deployment uses `ar.obelisk.dev`, `obelisk-test` and its own issuer. The same localized HTTPS invitation is the fallback. Copying the link or launching Android leaves Web storage untouched. Only the browser choice starts the Web flow. Other browsers and older formats retain their existing Web entry. Invite responses set `no-referrer`; analytics initialization skips these paths.
+
+For domain verification, approve the actual distribution signing certificate first. Set the server-only `OBELISK_COMMUNITIES_RELEASE_SHA256` to its 32 colon-separated hex bytes on the production host. Leave it unset until approval. Never use debug or upload keys. `/.well-known/assetlinks.json` returns an empty JSON array by default, on other hosts and on staging. Check HTTPS 200, JSON, the exact package and certificate, no cookies or redirects, and verified domain status on a release test device. The app limits the association to invitation paths. Use synthetic codes to test external taps, declined authorization, app absent and opening supported links disabled. To roll back, restore the previous association and retain the browser and paste paths while device caches refresh. No storage migration is needed.
+
+Android browser entry marks the stored invitation `review: true`. Once the session and signer are ready, show the issuer and a shortened npub. Declining removes that invitation. Confirmation is scoped to that account, session, relay and code. Check them again before signing, publishing, retrying and applying a reply. A different account must confirm separately. If storage fails, stay on the invitation so an older saved code cannot take its place. Preview metadata points at the issuer's public `/r/` link. The address bar, users sharing the link, and the server handling the request still see the credential. Exclude these paths from access logs.
+
+## Web flow
 
 | Step | Where | What |
 |---|---|---|
@@ -35,13 +43,11 @@ relay.
 
 **Key rotation.** The stored invite survives logout (it is outside the session
 record, and `resetAllClientState` does not touch it). Whatever key the person
-logs in with or creates next is redeemed with the same code. Each distinct
+logs in with or creates next may use the same code, subject to the review above. Each distinct
 pubkey costs the code one use; the same pubkey again costs nothing. Old keys
 keep their access.
 
-**After logout, no automatic key.** A key is made silently only while the
-invite has not let any key in. Once it has, a logged-out person sees the
-login screen as usual, so they can import their own key.
+**After logout.** The login screen lets the person import a key or create and back up a new one.
 
 ## Invite people (minters)
 

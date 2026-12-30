@@ -217,8 +217,9 @@ export class BridgeImpl extends BridgeCommands {
    */
   signEventTemplate(
     template: { kind: number; content: string; tags: string[][]; created_at?: number },
+    assertRequest?: () => void,
   ): Promise<NostrEvent> {
-    return this.m.signer.signEventTemplate(template);
+    return this.m.signer.signEventTemplate(template, assertRequest);
   }
 
   /** @internal The hub's NIP-42 signer for this session; `login-race.test.ts` drives it directly. */

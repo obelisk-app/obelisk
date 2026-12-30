@@ -3,7 +3,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { noindexMetadata, renderedTitle } from '@/utils/seo/page';
 import { ogImage } from '@/utils/seo/og';
 import { encodeRelayShareCode } from '@/utils/relay-url/relay-share-link';
-import { inviteLinkRelay } from '@/utils/relay/relay-invite';
+import { parseInviteQuery } from '@/schemas/relay/community-link';
+import { DEFAULT_RELAY } from '@/constants/nostr-bridge/relay';
 import RelayInviteLanding from './RelayInviteLanding';
 
 /** Request-specific CSP nonces require a fresh document. */
@@ -15,29 +16,29 @@ type Props = {
 };
 
 /**
- * A relay invitation link (`docs/features/relay-invites.md`): keeps the code
- * and forwards to the app on the relay it belongs to. A doorway, so
+ * A relay invitation link (`docs/features/relay-invites.md`): offers Android
+ * or forwards to the Web app on the issuing relay. A doorway, so
  * `noindex`; its card is the relay's live card, which is what a chat preview
  * of the link should show.
  */
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const locale = await getLocale();
-  const { code } = await params;
   const t = await getTranslations({ locale });
-  const relay = inviteLinkRelay((await searchParams).relay);
+  const alias = encodeRelayShareCode(parseInviteQuery(await searchParams) ?? DEFAULT_RELAY);
   const title = t('seo.relayInvite.title');
   return noindexMetadata({
     locale,
-    path: `/invite/${encodeURIComponent(code)}`,
+    // Previews may identify the issuer. The credential stays out of og:url.
+    path: `/r/${alias}`,
     title,
     description: t('seo.relayInvite.description'),
-    image: ogImage(t, locale, { live: 'relay', id: encodeRelayShareCode(relay) }, renderedTitle(title)),
+    image: ogImage(t, locale, { live: 'relay', id: alias }, renderedTitle(title)),
   });
 }
 
 export default async function Page({ params, searchParams }: Props) {
   const { code } = await params;
-  const relay = inviteLinkRelay((await searchParams).relay);
+  const relay = parseInviteQuery(await searchParams);
   // The root layout already delivers `common`, the only module this page reads.
-  return <RelayInviteLanding code={code} relay={relay} />;
+  return <RelayInviteLanding code={relay ? code : ''} relay={relay ?? DEFAULT_RELAY} />;
 }
