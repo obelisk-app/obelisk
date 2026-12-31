@@ -8,7 +8,7 @@ type WebRelease = {
 
 /** Newest first. Published identifiers are immutable. See docs/operations/release-notes.md. */
 export const WEB_RELEASES: readonly WebRelease[] = [
-  { version: 'next', status: 'planned', title: 'settingsTools', changes: ['searchControls', 'individualColors', 'storedData', 'accountLogout'] },
+  { version: 'ad760dd2', status: 'available', title: 'settingsTools', changes: ['searchControls', 'individualColors', 'storedData', 'accountLogout'] },
   { version: '204b0c88', status: 'available', title: 'preferencesAndMedia', changes: ['findSettings', 'mediaDraft', 'gameHistory'] },
   {
     version: '191feb00', status: 'available', title: 'readingAndDiscovery',

@@ -4,6 +4,17 @@ import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import { WEB_RELEASES } from '@/constants/settings/releases';
 import { LocaleProvider, translator } from '@tests/support/intl';
 
+it('lists the settings tools and sign-out separately from the earlier media release', () => {
+  const published = WEB_RELEASES.filter(entry => entry.status === 'available');
+  const index = published.findIndex(entry => entry.version === 'ad760dd2');
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(published[index]).toMatchObject({
+    title: 'settingsTools',
+    changes: ['searchControls', 'individualColors', 'storedData', 'accountLogout'],
+  });
+  expect(published[index + 1].version).toBe('204b0c88');
+});
+
 it('keeps the reading and discovery release next to the earlier channel fixes', () => {
   const published = WEB_RELEASES.filter(entry => entry.status === 'available');
   const index = published.findIndex(entry => entry.version === '191feb00');
