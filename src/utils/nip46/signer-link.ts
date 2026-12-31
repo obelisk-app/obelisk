@@ -4,10 +4,12 @@
  * is not an option.
  */
 
-/** On Android, an intent URL that opens Amber directly; elsewhere the URI itself. */
+/** Keep the Android intent package-free so the OS can use the preferred NIP-46 signer. */
 export function signerAppHref(uri: string, userAgent: string): string {
   if (!/Android/i.test(userAgent)) return uri;
-  return `intent://${uri.slice('nostrconnect://'.length)}#Intent;scheme=nostrconnect;package=com.greenart7c3.nostrsigner;end`;
+  // Only wrap a generated NIP-46 URI. A fragment could inject Android intent fields.
+  if (!uri.startsWith('nostrconnect://') || /[#\r\n]/.test(uri)) return '';
+  return `intent://${uri.slice('nostrconnect://'.length)}#Intent;scheme=nostrconnect;end`;
 }
 
 /** The SDK's "closed before connected" error, which a fresh QR usually cures. */

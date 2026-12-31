@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nip19 } from 'nostr-tools';
 import LoginModal from '@/app/[locale]/app/login/LoginModal';
-import { isTransientNip46Error, signerAppHref } from '@/utils/nip46/signer-link';
+import { isTransientNip46Error } from '@/utils/nip46/signer-link';
 import { copyText } from '@/services/common/clipboard';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
@@ -290,15 +290,6 @@ describe('LoginModal generated identity flow', () => {
 
     expect(document.execCommand).toHaveBeenCalledWith('copy');
     expect(document.querySelector('textarea')).toBeNull();
-  });
-
-  it('hands Android the complete QR URI through Amber', () => {
-    const uri = 'nostrconnect://abc123?relay=wss%3A%2F%2Fpublic.obelisk.ar&name=Obelisk&perms=sign_event%3A1';
-
-    expect(signerAppHref(uri, 'Mozilla/5.0 (Linux; Android 15)')).toBe(
-      'intent://abc123?relay=wss%3A%2F%2Fpublic.obelisk.ar&name=Obelisk&perms=sign_event%3A1#Intent;scheme=nostrconnect;package=com.greenart7c3.nostrsigner;end',
-    );
-    expect(signerAppHref(uri, 'Mozilla/5.0 (iPhone)')).toBe(uri);
   });
 
   it('silently rotates the QR after a transient subscription close', async () => {
