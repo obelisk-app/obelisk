@@ -23,7 +23,7 @@ export default function ProfileUrlField({
   const id = useId();
   return (
     <div>
-      <Label variant="caps" htmlFor={id} className="mb-1.5 block">{label}</Label>
+      <Label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-lc-white">{label}</Label>
       <Input
         id={id}
         value={disabled ? '' : value}

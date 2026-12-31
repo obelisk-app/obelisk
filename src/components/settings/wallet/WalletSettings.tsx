@@ -29,7 +29,7 @@ export default function WalletSettings({ mobile = false }: { mobile?: boolean })
 
   const body = (
     <>
-      <Text as="p" size="xs" tone="muted">{t('settings.wallet.intro')}</Text>
+      <Text as="p" variant="muted">{t('settings.wallet.intro')}</Text>
       {paying.loading ? (
         <Skeleton variant="pulse" className="h-16 rounded-lg bg-lc-border/40" data-testid="nwc-loading" />
       ) : paying.nwc ? (
@@ -47,26 +47,27 @@ export default function WalletSettings({ mobile = false }: { mobile?: boolean })
       {w.disconnected && !paying.nwc && (
         <Text as="p" size="xs" tone="accent" role="status">{t('settings.wallet.disconnected')}</Text>
       )}
-      {!paying.loading && (
-        <Text as="p" size="xs" tone="default" data-testid="wallet-current-payer">
-          {t('settings.wallet.current.label', { wallet: t(PAYER_KEY[paying.kind ?? 'none']) })}
-        </Text>
-      )}
-      <Text as="p" size="xs" tone="muted">{t('settings.wallet.precedence')}</Text>
-      <ZapPresets />
+      <div className="space-y-1 border-t border-white/15 pt-4">
+        {!paying.loading && (
+          <Text as="p" size="sm" weight="semibold" tone="default" data-testid="wallet-current-payer">
+            {t('settings.wallet.current.label', { wallet: t(PAYER_KEY[paying.kind ?? 'none']) })}
+          </Text>
+        )}
+        <Text as="p" size="xs" tone="muted">{t('settings.wallet.precedence')}</Text>
+      </div>
     </>
   );
 
   return (
-    <Section
-      variant={mobile ? 'mobile' : 'settings'}
-      headingAs="h3"
-      title={t('settings.wallet.title')}
-      className={mobile ? undefined : 'space-y-3'}
-      contentClassName={mobile ? 'settings-row !block space-y-3' : undefined}
-      data-testid="wallet-settings"
-    >
-      {body}
-    </Section>
+    <div className="space-y-4" data-testid="wallet-settings">
+      {mobile ? (
+        <div className="settings-panel space-y-4">{body}</div>
+      ) : (
+        <Section variant="settings" headingAs="h3" title={t('settings.wallet.title')} className="settings-panel space-y-4">
+          {body}
+        </Section>
+      )}
+      <ZapPresets />
+    </div>
   );
 }

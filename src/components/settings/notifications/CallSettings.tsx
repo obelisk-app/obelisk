@@ -18,12 +18,13 @@ export default function CallSettings({ mobile = false }: { mobile?: boolean }) {
   const vm = useCallSettings();
 
   const body = (
-    <div className="space-y-4">
-      <div className="space-y-1.5">
-        <div className="text-sm font-semibold text-lc-white">{t('settings.calls.from.label')}</div>
+    <div className="settings-panel settings-rows">
+      <div className="space-y-2">
+        <div className="settings-label">{t('settings.calls.from.label')}</div>
         <Text as="p" variant="caption">{t('settings.calls.fromHint')}</Text>
         <CallChoice<CallsFrom>
           name="calls-from"
+          label={t('settings.calls.from.label')}
           mobile={mobile}
           value={vm.callsFrom}
           onChange={vm.setCallsFrom}
@@ -33,11 +34,12 @@ export default function CallSettings({ mobile = false }: { mobile?: boolean }) {
           ]}
         />
       </div>
-      <div className="space-y-1.5">
-        <div className="text-sm font-semibold text-lc-white">{t('settings.calls.ip.label')}</div>
+      <div className="space-y-2">
+        <div className="settings-label">{t('settings.calls.ip.label')}</div>
         <Text as="p" variant="caption">{t('settings.calls.ipHint')}</Text>
         <CallChoice<CallIpProtection>
           name="call-ip"
+          label={t('settings.calls.ip.label')}
           mobile={mobile}
           value={vm.ipProtection}
           onChange={vm.setIpProtection}
@@ -49,7 +51,7 @@ export default function CallSettings({ mobile = false }: { mobile?: boolean }) {
         />
       </div>
       <div className="space-y-2">
-        <div className="text-sm font-semibold text-lc-white">{t('settings.calls.relays')}</div>
+        <div className="settings-label">{t('settings.calls.relays')}</div>
         <Text as="p" variant="caption">{t('settings.calls.relaysHint')}</Text>
         <CallRelayEditor key={vm.relaysKey} saved={vm.relays} onStatus={vm.setStatus} />
         {vm.status !== 'idle' && (
@@ -66,8 +68,7 @@ export default function CallSettings({ mobile = false }: { mobile?: boolean }) {
       variant={mobile ? 'mobile' : 'settings'}
       headingAs="h3"
       title={t('settings.calls.title')}
-      className={mobile ? undefined : 'space-y-3 border-t border-lc-border pt-4'}
-      contentClassName={mobile ? 'settings-row !block' : undefined}
+      className="settings-group"
       data-testid="call-settings"
     >
       {body}

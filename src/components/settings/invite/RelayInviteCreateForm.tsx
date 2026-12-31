@@ -26,45 +26,45 @@ export default function RelayInviteCreateForm({ relay, limits, onCreated }: Prop
   const form = useForm(relayInviteCreateForm(relay, limits, onCreated));
   return (
     <Form form={form} layout="stack" error={form.error} data-testid="relay-invite-create-form">
-      <details className="space-y-3 rounded-lg border border-lc-border p-3">
-        <summary className="cursor-pointer text-sm">
+      <details className="settings-disclosure space-y-3">
+        <summary>
           {t('settings.invites.form.options', { people: form.values.people, days: form.values.days })}
         </summary>
-      <Input
-        {...form.field('label')}
-        label={t('settings.invites.form.label')}
-        hint={t('settings.invites.form.labelHint')}
-        maxLength={RELAY_INVITE_LABEL_MAX}
-        size="sm"
-        data-testid="relay-invite-label"
-      />
-      <div className="grid grid-cols-2 gap-3">
         <Input
-          {...form.field('people')}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={limits.maxPeople}
-          label={t('settings.invites.form.people')}
-          hint={t('settings.invites.form.peopleHint', { max: limits.maxPeople })}
+          {...form.field('label')}
+          label={t('settings.invites.form.label')}
+          hint={t('settings.invites.form.labelHint')}
+          maxLength={RELAY_INVITE_LABEL_MAX}
           size="sm"
-          data-testid="relay-invite-people"
+          data-testid="relay-invite-label"
         />
-        <Input
-          {...form.field('days')}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={limits.maxDays}
-          label={t('settings.invites.form.days')}
-          hint={t('settings.invites.form.daysHint', { max: limits.maxDays })}
-          size="sm"
-          data-testid="relay-invite-days"
-        />
-      </div>
+        <div className="settings-columns items-end">
+          <Input
+            {...form.field('people')}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={limits.maxPeople}
+            label={t('settings.invites.form.people')}
+            hint={t('settings.invites.form.peopleHint', { max: limits.maxPeople })}
+            size="sm"
+            data-testid="relay-invite-people"
+          />
+          <Input
+            {...form.field('days')}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={limits.maxDays}
+            label={t('settings.invites.form.days')}
+            hint={t('settings.invites.form.daysHint', { max: limits.maxDays })}
+            size="sm"
+            data-testid="relay-invite-days"
+          />
+        </div>
       </details>
       <FormActions
-        variant="start"
+        variant="end"
         submitLabel={t('settings.invites.create')}
         busyLabel={t('settings.invites.form.creating')}
         busy={form.submitting}

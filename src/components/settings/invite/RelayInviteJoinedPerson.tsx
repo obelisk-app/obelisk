@@ -17,9 +17,9 @@ export default function RelayInviteJoinedPerson({ pubkey, at, removed }: { pubke
   const author = useAuthor(pubkey);
 
   return (
-    <li className={`flex items-center gap-2 min-w-0 ${removed ? 'opacity-60' : ''}`} data-testid="relay-invite-joined-person" data-removed={removed || undefined}>
+    <li className={`flex flex-wrap items-center gap-2 min-w-0 ${removed ? 'opacity-60' : ''}`} data-testid="relay-invite-joined-person" data-removed={removed || undefined}>
       <UserAvatar pubkey={pubkey} picture={author.picture} name={author.name ?? undefined} size={6} />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-[1_1_120px]">
         <Text as="span" size="xs" tone="default" className={`block truncate ${removed ? 'line-through' : ''}`}>{author.name ?? shortNpubLabel(pubkey)}</Text>
         {author.name && <Text as="span" size="xs" tone="muted" className="block truncate font-mono">{shortNpubLabel(pubkey)}</Text>}
       </div>

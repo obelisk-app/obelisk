@@ -23,7 +23,7 @@ export default function AnalyticsSetting() {
       ? t('common.analyticsConsent.currentDenied')
       : t('common.analyticsConsent.unset');
   return (
-    <Card as="section" surface="transparent" radius="lg" data-testid="analytics-setting">
+    <Card as="section" className="settings-panel" data-testid="analytics-setting">
       <Heading as="h3" variant="panel">{t('common.analyticsConsent.title')}</Heading>
       <Text as="p" variant="caption" className="mt-1 leading-5">{t('common.analyticsConsent.body')}</Text>
       {known ? (

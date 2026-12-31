@@ -12,7 +12,7 @@ export function FloatingUserPanel({
   /**
    * Views with no sidebar (the full-screen feed) have nothing for this panel
    * to span, so a full-width bar floats over the content looking like a
-   * leftover. Collapsed, it is just the avatar, and expands on hover.
+   * leftover. Collapsed, it is just the avatar, and expands on hover or focus.
    *
    * Done in CSS rather than hover state: this sits above a feed of hundreds
    * of memoised cards, and a re-render on every pointer enter/leave is the
@@ -29,7 +29,7 @@ export function FloatingUserPanel({
       ref={panelRef}
       data-testid="floating-user-panel"
       className={`group/me pointer-events-none absolute bottom-3 left-2 z-30 hidden flex-col gap-2 md:flex ${
-        collapsed ? 'w-14 transition-[width] duration-200 ease-out hover:w-64' : ''
+        collapsed ? 'w-14 transition-[width] duration-200 ease-out hover:w-64 focus-within:w-64 motion-reduce:transition-none' : ''
       }`}
       style={collapsed ? undefined : { width: `${width}px` }}
     >
@@ -38,7 +38,7 @@ export function FloatingUserPanel({
       </div>
       <div
         className={`pointer-events-auto flex min-h-[3.5rem] items-center overflow-hidden rounded-xl border border-lc-border bg-lc-card/95 shadow-2xl backdrop-blur ${
-          collapsed ? 'px-3 group-hover/me:px-4' : 'px-4'
+          collapsed ? 'px-3 group-hover/me:pr-2 group-focus-within/me:pr-2' : 'pl-4 pr-2'
         }`}
       >
         <SidebarMe collapsible={collapsed} />

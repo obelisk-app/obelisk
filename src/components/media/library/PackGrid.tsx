@@ -10,7 +10,7 @@ export default function PackGrid({ vm }: { vm: MediaLibraryModel }) {
   const t = useTranslations();
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="library-grid grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {vm.visiblePacks.map((pack) => (
           <PackCard
             key={pack.address}

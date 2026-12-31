@@ -61,6 +61,45 @@ describe('AppearancePreferenceControls', () => {
     });
   });
 
+  it('resets only the requested color and restores an incomplete draft without changing other controls', async () => {
+    const user = userEvent.setup();
+    const { default: AppearancePreferenceControls } = await import('@/components/settings/appearance/AppearancePreferenceControls');
+    const { getAppearancePreferences, setAppearancePreference } = await import('@/services/preferences/appearance');
+    const { LocaleProvider } = await import('@tests/support/intl');
+    setAppearancePreference('accentColor', '#ff6633');
+    setAppearancePreference('backgroundColor', '#112244');
+    render(<LocaleProvider initialLocale="en"><AppearancePreferenceControls /></LocaleProvider>);
+    const field = screen.getByTestId('appearance-accent-color');
+    const reset = screen.getByRole('button', { name: 'Reset color: Accent' });
+    await user.click(reset);
+    expect(reset).toBeDisabled();
+    expect(getAppearancePreferences()).toMatchObject({ accentColor: '#b4f953', backgroundColor: '#112244' });
+    await user.clear(field);
+    expect(field).toBeInvalid();
+    await user.click(reset);
+    expect(field).toHaveValue('#b4f953');
+    expect(field).toBeValid();
+  });
+
+  it('clears unfinished colors on a full reset even if nothing was saved', async () => {
+    const user = userEvent.setup();
+    const { default: AppearancePreferenceControls } = await import('@/components/settings/appearance/AppearancePreferenceControls');
+    const { LocaleProvider } = await import('@tests/support/intl');
+    render(<LocaleProvider initialLocale="en"><AppearancePreferenceControls /></LocaleProvider>);
+    const accent = screen.getByTestId('appearance-accent-color');
+    const background = screen.getByTestId('appearance-background-color');
+    await user.clear(accent);
+    await user.type(accent, '#12');
+    await user.clear(background);
+    expect(accent).toBeInvalid();
+    expect(background).toBeInvalid();
+    await user.click(screen.getByRole('button', { name: /reset appearance/i }));
+    expect(accent).toHaveValue('#b4f953');
+    expect(background).toHaveValue('#0a0a0a');
+    expect(accent).toBeValid();
+    expect(background).toBeValid();
+  });
+
   it('keeps each shell skin on the migrated controls', async () => {
     const { default: AppearancePreferenceControls } = await import('@/components/settings/appearance/AppearancePreferenceControls');
     const { LocaleProvider } = await import('@tests/support/intl');

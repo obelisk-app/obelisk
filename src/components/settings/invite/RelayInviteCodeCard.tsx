@@ -37,7 +37,7 @@ export default function RelayInviteCodeCard({ relay, relayName, invite, link, at
   const vm = useRelayInviteCodeCard({ relay, relayName, invite, link, at, onChanged });
 
   return (
-    <Card surface="subtle" radius="lg" className="space-y-3" data-testid="relay-invite-code">
+    <Card className="settings-panel space-y-3" data-testid="relay-invite-code">
       <div className="flex items-center justify-between gap-2">
         <Text as="span" size="sm" weight="semibold" tone="default" className="truncate">{invite.label ?? t('settings.invites.linkTitle')}</Text>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_TONE[invite.status]}`}>
@@ -45,16 +45,16 @@ export default function RelayInviteCodeCard({ relay, relayName, invite, link, at
         </span>
       </div>
 
-      <Text as="span" size="xs" tone={vm.active ? 'default' : 'muted'} className="block truncate rounded-md border border-lc-border bg-lc-black/40 px-2 py-1.5 font-mono" title={link}>{link}</Text>
+      <Text as="span" size="13" tone={vm.active ? 'default' : 'muted'} className="block select-all break-all rounded-xl border border-white/15 bg-lc-black p-3 font-mono" title={link}>{link}</Text>
       {vm.active && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant={vm.copied ? 'primary' : 'outlinePill'} size="xs" onClick={vm.copy} data-testid="relay-invite-copy" aria-live="polite">
-            <CopyIcon size={12} />
+        <div className="settings-actions">
+          <Button variant={vm.copied ? 'primary' : 'outline'} onClick={vm.copy} data-testid="relay-invite-copy" aria-live="polite">
+            <CopyIcon />
             {vm.copied ? t('settings.invites.copiedShort') : t('settings.invites.copy')}
           </Button>
           {vm.canShare && (
-            <Button variant="outlinePill" size="xs" onClick={vm.share} data-testid="relay-invite-share">
-              <ShareIcon size={12} />
+            <Button variant="outline" onClick={vm.share} data-testid="relay-invite-share">
+              <ShareIcon />
               {t('settings.invites.share')}
             </Button>
           )}
@@ -62,7 +62,7 @@ export default function RelayInviteCodeCard({ relay, relayName, invite, link, at
       )}
 
       <div className="space-y-1">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <Text as="span" size="xs" tone="default">
             {invite.max_uses == null
               ? t('settings.invites.peopleUnlimited', { uses: invite.uses })
@@ -93,19 +93,19 @@ export default function RelayInviteCodeCard({ relay, relayName, invite, link, at
       </div>
 
       {vm.active && !vm.confirming && (
-        <Button variant="outlinePill" tone="danger" size="xs" onClick={vm.askTurnOff} data-testid="relay-invite-revoke">
+        <Button variant="outline" tone="danger" onClick={vm.askTurnOff} data-testid="relay-invite-revoke">
           {t('settings.invites.revoke')}
         </Button>
       )}
       {vm.active && vm.confirming && (
-        <div className="space-y-2 rounded-md border border-red-500/30 bg-red-500/5 p-2" data-testid="relay-invite-revoke-confirm">
+        <div className="space-y-3 rounded-xl border border-red-500/40 bg-red-500/5 p-3" data-testid="relay-invite-revoke-confirm">
           <Text as="p" size="xs" tone="default">{t('settings.invites.revokeConfirm')}</Text>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="danger" size="xs" onClick={() => void vm.turnOff()} loading={vm.busy} data-testid="relay-invite-revoke-yes">
-              {t('settings.invites.revoke')}
-            </Button>
-            <Button variant="ghost" size="xs" onClick={vm.cancelTurnOff} disabled={vm.busy} data-testid="relay-invite-revoke-no">
+          <div className="settings-actions justify-end">
+            <Button variant="outline" onClick={vm.cancelTurnOff} disabled={vm.busy} data-testid="relay-invite-revoke-no">
               {t('settings.invites.revokeKeep')}
+            </Button>
+            <Button variant="danger" onClick={() => void vm.turnOff()} loading={vm.busy} data-testid="relay-invite-revoke-yes">
+              {t('settings.invites.revoke')}
             </Button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useUserPanel } from '@/hooks/shell/user-panel/useUserPanel';
 import { userMetadataFixture } from '@tests/support/mocks/nostr-bridge';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
+import { subscribeConfirm, settleConfirm } from '@/services/common/confirm-dialog';
 
 const PK = 'a'.repeat(64);
 
@@ -39,10 +40,15 @@ describe('useUserPanel', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('logs out through the host when it has a handler', () => {
+  it('logs out through the host when it has a handler', async () => {
     const onLogout = vi.fn();
     const { result, onClose, logout } = setup({ onLogout });
-    result.current.logout();
+    const unsubscribe = subscribeConfirm(() => {});
+    const pending = result.current.logout();
+    expect(onLogout).not.toHaveBeenCalled();
+    settleConfirm(true);
+    unsubscribe();
+    await pending;
     expect(onClose).toHaveBeenCalled();
     expect(onLogout).toHaveBeenCalled();
     expect(logout).not.toHaveBeenCalled();
@@ -50,9 +56,26 @@ describe('useUserPanel', () => {
 
   it('logs out through the bridge otherwise', async () => {
     const { result, onClose, logout } = setup();
-    result.current.logout();
+    const unsubscribe = subscribeConfirm(() => {});
+    const pending = result.current.logout();
+    expect(logout).not.toHaveBeenCalled();
+    settleConfirm(true);
+    unsubscribe();
+    await pending;
     expect(onClose).toHaveBeenCalled();
     await waitFor(() => expect(logout).toHaveBeenCalled());
+  });
+
+  it('discards a pending logout when the panel unmounts', async () => {
+    const { result, onClose, logout, unmount } = setup();
+    const unsubscribe = subscribeConfirm(() => {});
+    const pending = result.current.logout();
+    unmount();
+    settleConfirm(true);
+    unsubscribe();
+    await pending;
+    expect(onClose).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('dismisses editing on Escape and restores the previous scroll policy on unmount', () => {

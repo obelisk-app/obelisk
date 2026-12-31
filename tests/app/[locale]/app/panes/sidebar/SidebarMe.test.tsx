@@ -3,7 +3,7 @@
  * settings panel it opens, from the gear or from an "open settings" request
  * anywhere in the app. The panel itself is stubbed.
  */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
@@ -11,6 +11,8 @@ import { BRIDGE_MOCK_PUBKEY, userMetadataFixture } from '@tests/support/mocks/no
 import { openSettings } from '@/services/settings/open-settings';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import { avatarInitials } from '@/utils/identity/display-name';
+import { shortNpubLabel } from '@/utils/identity/short-npub';
+import { ConfirmDialogHost } from '@/components/ui/overlays/ConfirmDialog';
 
 vi.mock('@/app/[locale]/app/user-panel/UserPanel', () => ({
   default: ({ initialTab, initialEditing, isMe, onClose }: { initialTab: string; initialEditing: boolean; isMe: boolean; onClose: () => void }) => (
@@ -28,6 +30,52 @@ function mount(meta: Partial<JsUserMetadata> | null = null, seed: Record<string,
 }
 
 describe('SidebarMe', () => {
+  it('keeps sign-out separate from the gear and asks before clearing the active session', async () => {
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const bridge = fakeBridge({}, { logout });
+    renderWithBridge(<><SidebarMe collapsible /><ConfirmDialogHost /></>, bridge, { locale: 'es' });
+    const button = screen.getByTestId('sidebar-logout');
+    expect(button).toHaveAccessibleName('Cerrar sesión');
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    button.focus();
+    fireEvent.click(button);
+    expect(screen.queryByTestId('user-panel')).toBeNull();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(shortNpubLabel(BRIDGE_MOCK_PUBKEY));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('borradores');
+    expect(screen.getByTestId('confirm-dialog-cancel')).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(button).toHaveFocus();
+    expect(logout).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(logout).toHaveBeenCalledOnce());
+  });
+
+  it('ignores a stale confirmation after changing accounts', async () => {
+    const logout = vi.fn();
+    const bridge = fakeBridge({}, { logout });
+    renderWithBridge(<><SidebarMe /><ConfirmDialogHost /></>, bridge);
+    fireEvent.click(screen.getByTestId('sidebar-logout'));
+    act(() => bridge.stores.myPubkey.set('b'.repeat(64)));
+    await act(async () => fireEvent.click(screen.getByTestId('confirm-dialog-confirm')));
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale confirmation if the same account starts a new session', async () => {
+    const logout = vi.fn();
+    let changeGeneration!: (generation: number) => void;
+    const bridge = fakeBridge({}, { logout, subscribeSessionGeneration: cb => {
+      changeGeneration = cb;
+      return () => {};
+    } });
+    renderWithBridge(<><SidebarMe /><ConfirmDialogHost /></>, bridge);
+    fireEvent.click(screen.getByTestId('sidebar-logout'));
+    act(() => changeGeneration(1));
+    await act(async () => fireEvent.click(screen.getByTestId('confirm-dialog-confirm')));
+    expect(logout).not.toHaveBeenCalled();
+  });
+
   it('renders nothing when signed out', () => {
     const { container } = mount(null, { myPubkey: null });
     expect(container.innerHTML).toBe('');

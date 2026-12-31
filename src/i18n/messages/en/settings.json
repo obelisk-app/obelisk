@@ -93,6 +93,7 @@
       "saved": "Saved"
     },
     "appearance": {
+      "resetColor": "Reset color: {label}",
       "title": "Appearance",
       "reset": "Reset appearance",
       "accent": {
@@ -182,6 +183,15 @@
     "app": "App settings"
   },
   "releases": {
+    "settingsTools": "More control over your settings",
+    "searchControls": "On desktop, search for an option like “calls” and press Enter to open its section.",
+    "individualColors": "In Appearance, reset a single color without changing the rest of your theme.",
+    "storedData": "In Data on this device, filter the list to see only categories with stored data.",
+    "accountLogout": "On desktop, log out next to the settings gear. Check the account before confirming.",
+    "preferencesAndMedia": "Settings, media and games",
+    "findSettings": "Search for a section in Settings or use the shortcuts in General.",
+    "mediaDraft": "Add an emoji, GIF or sticker to your draft and review it before sending.",
+    "gameHistory": "Public channels show cards when a game starts and when it ends.",
     "version": "Web · {version}",
     "available": "Available",
     "planned": "In development",
@@ -419,6 +429,7 @@
     }
   },
   "localData": {
+    "storedOnly": "Only categories with data",
     "intro": "Obelisk keeps these in this browser to open quickly and remember where you were. None of it is sent to an Obelisk server, and removing it does not touch what you published to relays.",
     "size": "About {size}",
     "present": "Stored",

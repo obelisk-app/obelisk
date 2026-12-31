@@ -8,6 +8,7 @@ import NotificationSettings from '@/components/settings/notifications/Notificati
 import { PrivacySettingsSection } from './PrivacySettingsSection';
 import SocialRelaySettings from '@/components/settings/social-relays/SocialRelaySettings';
 import WalletSettings from '@/components/settings/wallet/WalletSettings';
+import './sections.css';
 
 /**
  * Every app section stacked - for surfaces with no sidebar. The desktop
@@ -15,7 +16,7 @@ import WalletSettings from '@/components/settings/wallet/WalletSettings';
  */
 export function PreferencesPanel() {
   return (
-    <div className="space-y-8 p-4">
+    <div className="settings-tools settings-stack space-y-8 p-4">
       <GeneralSettingsSection />
       <AppearancePreferenceControls />
       <NotificationSettings />

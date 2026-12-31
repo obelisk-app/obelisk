@@ -13,11 +13,11 @@ export default function ModerationRow({ pubkey, kind }: { pubkey: string; kind: 
   const t = useTranslations();
   const { name, picture, undo } = useModerationRow(pubkey, kind);
   return (
-    <Card as="li" surface="black" radius="lg" padding="row" className="flex items-center gap-2">
+    <Card as="li" surface="black" padding="sm" className="flex flex-wrap items-center gap-2">
       <UserAvatar pubkey={pubkey} picture={picture} size={6} name={name} alt={name} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-xs text-lc-white">{name}</div>
-        <Text as="div" size="10" tone="muted">
+      <div className="min-w-0 flex-[1_1_110px]">
+        <div className="truncate text-sm text-lc-white">{name}</div>
+        <Text as="div" size="xs" tone="muted">
           {t(kind === 'mute' ? 'settings.moderation.muted' : 'settings.moderation.blocked')}
         </Text>
       </div>

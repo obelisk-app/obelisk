@@ -29,6 +29,7 @@ import type { LibraryTab, MediaFilter, SelectedMedia } from '@/types/media/libra
 export default function MediaLibraryModal({
   onClose,
   embedded = false,
+  fromSettings = false,
   server,
   initialTab = server ? 'server' : 'discover',
   initialKind = 'all',
@@ -37,6 +38,7 @@ export default function MediaLibraryModal({
 }: {
   onClose: () => void;
   embedded?: boolean;
+  fromSettings?: boolean;
   server?: LibraryServer;
   initialTab?: LibraryTab;
   initialKind?: MediaFilter;
@@ -51,11 +53,11 @@ export default function MediaLibraryModal({
   if (vm.mode === 'pack' && vm.viewingPack) return <LibraryPackViewer vm={vm} pack={vm.viewingPack} closeOnEscape />;
 
   return (
-    <MediaLibraryShell embedded={embedded} onClose={onClose} closeOnEscape={vm.closeOnEscape}>
+    <MediaLibraryShell embedded={embedded} fromSettings={fromSettings} onClose={onClose} closeOnEscape={vm.closeOnEscape}>
       {!vm.isServer && <FileInput ref={uploadRef} accept="image/png,image/jpeg,image/webp,image/gif" aria-label={t('media.upload')} onChange={(event) => vm.uploadPicked(event.target)} />}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         <ModalHeader title={t('media.title')} subtitle={onInsert ? t('media.draftHint') : t('media.subtitle')} onClose={embedded ? undefined : onClose} closeLabel={t('media.close')} />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-3">
+        <div className="library-tools flex shrink-0 flex-wrap items-center gap-2 px-3 pt-3">
           <Input
             type="search"
             value={vm.query}
@@ -66,13 +68,13 @@ export default function MediaLibraryModal({
           />
           {!vm.isServer && <LibraryActions busy={vm.busy} onUpload={() => uploadRef.current?.click()} onCreate={vm.createPack} className="grid flex-[1_1_17rem] grid-cols-2 gap-2" />}
         </div>
-        <div className="shrink-0 overflow-x-auto border-b border-lc-border p-3">
+        <div className="library-tabs shrink-0 overflow-x-auto border-b border-lc-border p-3">
           <div className="grid grid-cols-3 gap-1"><LibraryTabs tab={vm.tab} setTab={vm.setTab} server={vm.isServer} /></div>
         </div>
 
         <MediaKindFilter value={vm.kindFilter} onChange={vm.setKindFilter} />
 
-        <div className="min-h-48 flex-1 overflow-y-auto p-4" key={`${vm.tab}:${vm.kindFilter}`}>
+        <div className="library-results min-h-48 flex-1 overflow-y-auto p-4" key={`${vm.tab}:${vm.kindFilter}`}>
           {vm.savedOffer && <Button onClick={vm.saveOffer}>{t('media.pack.saveNamed', { title: vm.savedOffer.title })}</Button>}
           <Button className="mb-3" variant="outline" size="sm" onClick={vm.merge} disabled={vm.isServer && !vm.canEditServer}>{t('media.manage.merge')}</Button>
           {vm.tab === 'server' && vm.isServer && <ServerMediaSection vm={vm} />}

@@ -5,6 +5,7 @@ import Skeleton from '@/components/ui/animations/Skeleton';
 import Input from '@/components/ui/forms/Input';
 import { useSettingsSearch } from '@/hooks/settings/navigation/useSettingsSearch';
 import './settings.css';
+import '../settings/sections.css';
 import { createPortal } from 'react-dom';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import UserAvatar from '@/components/ui/media/UserAvatar';
@@ -55,7 +56,7 @@ type SettingsNavGroup = {
 };
 
 const USER_NAV: SettingsNavGroup = { label: 'settings.group.user', items: [{ id: 'profile', Icon: UserIcon }] };
-// Only for accounts the relay lets invite (`useCanInvite`).
+// A signed-in account can open this panel; the relay checks permissions on demand.
 const USER_NAV_WITH_INVITES: SettingsNavGroup = {
   label: 'settings.group.user',
   items: [{ id: 'profile', Icon: UserIcon }, { id: 'invites', Icon: UserPlusIcon }],
@@ -97,7 +98,7 @@ type Props = {
 export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setSettingsTab, onDone, onLogout }: Props) {
   const t = useTranslations();
   const user = useCanInvite() ? USER_NAV_WITH_INVITES : USER_NAV;
-  const nav = useSettingsSearch([user, APP_NAV], setSettingsTab);
+  const nav = useSettingsSearch([user, APP_NAV], settingsTab, setSettingsTab);
   return createPortal(
     <div
       className="fixed inset-0 z-[100] grid place-items-center bg-black/75"
@@ -124,21 +125,23 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
           </div>
           <div className="settings-search">
             <SearchIcon size={17} />
-            <Input type="search" variant="bare" aria-label={t('settings.searchSections')} placeholder={t('settings.searchSections')}
+            <Input type="search" variant="bare" autoFocus={settingsTab === 'general'}
+              aria-label={t('settings.searchSections')} placeholder={t('settings.searchSections')}
               value={nav.query} onChange={e => nav.setQuery(e.target.value)} onKeyDown={nav.keyDown} />
           </div>
           <nav className="settings-nav" aria-label={t('shell.user.settings')}>
             {!nav.matches.length && <Text as="div" variant="muted" className="p-3" role="status">{t('settings.noSections')}</Text>}
             {nav.matches.map((group) => (
               <div key={group.label}>
-                  <Text as="div" variant="label" size="10" tone="muted" weight="semibold" className="settings-nav-label">
-                    {t(group.label)}
-                  </Text>
+                <Text as="div" variant="label" size="10" tone="muted" weight="semibold" className="settings-nav-label">
+                  {t(group.label)}
+                </Text>
                 <div className="space-y-0.5">
                   {group.items.map(({ id, Icon }) => (
                     <Button
                       variant="bare"
                       key={id}
+                      ref={settingsTab === id ? nav.activeLink : undefined}
                       type="button"
                       onClick={() => nav.select(id)}
                       aria-current={settingsTab === id ? 'page' : undefined}
@@ -158,6 +161,7 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
               variant="bare"
               type="button"
               onClick={onLogout}
+              aria-haspopup="dialog"
               aria-label={t('shell.user.logOut')}
               className="flex w-full items-center gap-2.5 rounded-md bg-red-500/20 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/30"
               data-testid="desktop-logout"
@@ -174,37 +178,41 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
             <div className="settings-detail" data-testid={`settings-section-${settingsTab}`}>
               <div className="settings-intro">
                 <Heading as="h2" className="text-lc-white text-2xl font-semibold">{t(`settings.section.${settingsTab}.label`)}</Heading>
-                <Text as="p" variant="muted" className="mt-1">{t(`settings.section.${settingsTab}.desc`)}</Text>
               </div>
-              <Suspense fallback={<div role="status" aria-label={t('common.loading')} className="space-y-3"><Skeleton className="h-20 rounded-xl" /><Skeleton className="h-20 rounded-xl" /></div>}>
-              {settingsTab === 'profile' && (
-                <EditProfileForm
-                  pubkey={pubkey}
-                  initial={meta}
-                  onCancel={onDone}
-                  onSaved={onDone}
-                />
-              )}
-              {settingsTab === 'invites' && <RelayInviteSettings />}
-              {settingsTab === 'general' && <>
-                <GeneralSettingsSection />
-                <Heading as="h3" variant="panel" className="mt-7 mb-3">{t('settings.quickAccess')}</Heading>
-                <div className="settings-shortcuts">
-                  {shortcuts.map(({ id, Icon }) => <Button key={id} variant="bare" onClick={() => nav.select(id)}>
-                    <span className="settings-shortcut-icon"><Icon size={20} /></span>
-                    <span>{t(`settings.section.${id}.label`)}</span><ChevronRightIcon size={16} />
-                  </Button>)}
-                </div>
-              </>}
-              {settingsTab === 'releases' && <ReleaseNotes />}
-              {settingsTab === 'appearance' && <AppearancePreferenceControls />}
-              {settingsTab === 'notifications' && <NotificationSettings />}
-              {settingsTab === 'relays' && <SocialRelaySettings />}
-              {settingsTab === 'privacy' && <PrivacySettingsSection />}
-              {settingsTab === 'wallet' && <WalletSettings />}
-              {settingsTab === 'data' && <LocalDataPanel />}
-              {settingsTab === 'advanced' && <AdvancedSettingsSection />}
-              </Suspense>
+              <div className={settingsTab === 'general' ? 'settings-scroll' : 'settings-scroll settings-tools'}>
+                <Text as="p" variant="muted" className="settings-summary">{t(`settings.section.${settingsTab}.desc`)}</Text>
+                <Suspense fallback={
+                  <div role="status" aria-label={t('common.loading')} className="space-y-3">
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                  </div>
+                }>
+                  {settingsTab === 'profile' && (
+                    <EditProfileForm pubkey={pubkey} initial={meta} onCancel={onDone} onSaved={onDone} />
+                  )}
+                  {settingsTab === 'invites' && <RelayInviteSettings />}
+                  {settingsTab === 'general' && <>
+                    <GeneralSettingsSection />
+                    <Heading as="h3" variant="panel" className="mt-7 mb-3">{t('settings.quickAccess')}</Heading>
+                    <div className="settings-shortcuts">
+                      {shortcuts.map(({ id, Icon }) => (
+                        <Button key={id} variant="bare" onClick={() => nav.select(id)}>
+                          <span className="settings-shortcut-icon"><Icon size={20} /></span>
+                          <span>{t(`settings.section.${id}.label`)}</span><ChevronRightIcon size={16} />
+                        </Button>
+                      ))}
+                    </div>
+                  </>}
+                  {settingsTab === 'releases' && <ReleaseNotes />}
+                  {settingsTab === 'appearance' && <AppearancePreferenceControls />}
+                  {settingsTab === 'notifications' && <NotificationSettings />}
+                  {settingsTab === 'relays' && <SocialRelaySettings />}
+                  {settingsTab === 'privacy' && <PrivacySettingsSection />}
+                  {settingsTab === 'wallet' && <WalletSettings />}
+                  {settingsTab === 'data' && <LocalDataPanel />}
+                  {settingsTab === 'advanced' && <AdvancedSettingsSection />}
+                </Suspense>
+              </div>
             </div>
           )}
         </main>

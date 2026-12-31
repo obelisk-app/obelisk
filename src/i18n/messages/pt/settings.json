@@ -1,5 +1,5 @@
 {
-  "searchSections": "Buscar nas configurações",
+  "searchSections": "Buscar seção",
   "noSections": "Nenhuma configuração encontrada",
   "quickAccess": "Acesso rápido",
   "preferences": {
@@ -93,6 +93,7 @@
       "saved": "Salvo"
     },
     "appearance": {
+      "resetColor": "Restaurar cor: {label}",
       "title": "Aparência",
       "reset": "Restaurar aparência",
       "accent": {
@@ -182,6 +183,15 @@
     "app": "Configurações do app"
   },
   "releases": {
+    "settingsTools": "Mais controle sobre suas configurações",
+    "searchControls": "No computador, pesquise uma opção como “chamadas” e pressione Enter para abrir a seção correspondente.",
+    "individualColors": "Em Aparência, restaure uma única cor sem alterar o restante do tema.",
+    "storedData": "Em Dados neste dispositivo, filtre a lista para ver apenas as categorias com dados armazenados.",
+    "accountLogout": "No computador, você pode sair ao lado da engrenagem de configurações. Confira a conta antes de confirmar.",
+    "preferencesAndMedia": "Configurações, mídia e jogos",
+    "findSettings": "Pesquise uma seção nas configurações ou use os atalhos em Geral.",
+    "mediaDraft": "Adicione um emoji, GIF ou figurinha ao rascunho e revise antes de enviar.",
+    "gameHistory": "Os canais públicos mostram cartões quando uma partida começa e quando termina.",
     "version": "Web · {version}",
     "available": "Disponível",
     "planned": "Em preparação",
@@ -419,6 +429,7 @@
     }
   },
   "localData": {
+    "storedOnly": "Só categorias com dados",
     "intro": "O Obelisk guarda isto neste navegador para abrir rápido e lembrar onde você estava. Nada disso é enviado a um servidor do Obelisk, e apagar não mexe no que você publicou nos relays.",
     "size": "Cerca de {size}",
     "present": "Guardado",

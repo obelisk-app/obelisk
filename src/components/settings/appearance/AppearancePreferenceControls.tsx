@@ -1,9 +1,10 @@
 'use client';
 
-import { resetAppearancePreferences } from '@/services/preferences/appearance';
-import { useAppearancePreferences } from '@/hooks/preferences/useAppearancePreferences';
+import { useAppearancePreferenceControls } from '@/hooks/settings/appearance/useAppearancePreferenceControls';
 import { useTranslations } from 'next-intl';
 import Button from '@/components/ui/buttons/Button';
+import Card from '@/components/ui/layout/Card';
+import { RotateIcon } from '@/assets/icons';
 import ColorPreferenceRow, { type ColorControl } from './ColorPreferenceRow';
 import BubbleAnimationRow from './BubbleAnimationRow';
 
@@ -40,39 +41,33 @@ const CONTROLS: ColorControl[] = [
 
 export default function AppearancePreferenceControls({ variant = 'desktop' }: AppearancePreferenceControlsProps) {
   const t = useTranslations();
-  const prefs = useAppearancePreferences();
+  const { prefs, reset, resetVersion } = useAppearancePreferenceControls();
   const isMobile = variant === 'mobile';
 
   return (
     <div
       data-testid="appearance-controls"
-      className={isMobile ? 'settings-section' : 'space-y-3 border-t border-lc-border pt-4'}
+      className={isMobile ? 'settings-section settings-appearance' : 'settings-appearance'}
     >
-      <div className={isMobile ? 'settings-section-title' : 'text-xs font-semibold uppercase tracking-wider text-lc-muted'}>
-        {t('settings.preferences.appearance.title')}
-      </div>
-      <div className={isMobile ? 'contents' : 'space-y-2'}>
+      <Card as="section" aria-label={t('settings.preferences.appearance.title')} className="settings-panel settings-rows">
         {CONTROLS.map((control) => (
           <ColorPreferenceRow
             key={control.key}
             control={control}
             t={t}
             value={prefs[control.key]}
+            resetVersion={resetVersion}
             isMobile={isMobile}
           />
         ))}
         <BubbleAnimationRow value={prefs.bubbleAnimation} isMobile={isMobile} t={t} />
+      </Card>
+      <div className="settings-actions mt-4 justify-end">
+        <Button variant="outline" onClick={reset}>
+          <RotateIcon />
+          {t('settings.preferences.appearance.reset')}
+        </Button>
       </div>
-      {isMobile ? (
-        // The mobile shell's stylesheet button; it stays off the desktop primitives.
-        <Button variant="bare" type="button" onClick={resetAppearancePreferences} className="settings-btn-secondary">
-          {t('settings.preferences.appearance.reset')}
-        </Button>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={resetAppearancePreferences}>
-          {t('settings.preferences.appearance.reset')}
-        </Button>
-      )}
     </div>
   );
 }

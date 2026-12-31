@@ -19,7 +19,7 @@ export default function ConfirmDialogPanel({ pending }: { pending: PendingConfir
       // Above everything, the settings modal included: a confirmation asked
       // from inside it was painted behind it, out of reach.
       layerClassName="z-[210]"
-      panelClassName="w-full max-w-sm mx-4 rounded-2xl bg-lc-dark border border-lc-border p-6 shadow-xl"
+      panelClassName="lc-confirm mx-4 max-h-[calc(100dvh_-_2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-lc-border bg-lc-dark p-6 shadow-xl"
       role="alertdialog"
       aria-labelledby={vm.titleId}
       aria-describedby={pending.message ? vm.messageId : undefined}

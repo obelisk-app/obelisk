@@ -72,22 +72,22 @@ vi.mock('@/services/relay/relay-info', () => ({
 describe('SidebarMe', () => {
   beforeEach(() => useChatStore.setState(useChatStore.getInitialState()));
 
-  it('shows name and settings inline by default', () => {
+  it('shows the name, settings and sign-out inline by default', () => {
     renderLocalized(<SidebarMe />);
-    expect(screen.getByTestId('user-settings-button').className).not.toContain('hidden');
+    expect(screen.getByTestId('sidebar-profile-handle').parentElement).not.toHaveClass('hidden');
+    const actions = screen.getByTestId('user-settings-button').parentElement;
+    expect(actions).not.toHaveClass('sr-only');
+    expect(actions).toContainElement(screen.getByTestId('sidebar-logout'));
   });
 
-  it('hides everything but the avatar when collapsible, revealing on parent hover', () => {
-    // Views with no sidebar (the full-screen feed) have nothing for the bar
-    // to span, so a full-width panel floats over the feed looking leftover.
+  it('reveals both actions on hover or keyboard focus in the compact card', () => {
     renderLocalized(<SidebarMe collapsible />);
-    const settings = screen.getByTestId('user-settings-button');
-    expect(settings.className).toContain('hidden');
-    // Revealed by the PARENT's hover so the whole bar is one target, not
-    // just whichever child the pointer lands on.
-    expect(settings.className).toContain('group-hover/me:block');
-    // Keyboard users get the same reveal.
-    expect(settings.className).toContain('group-focus-within/me:block');
+    expect(screen.getByTestId('sidebar-profile-handle').parentElement).toHaveClass('hidden', 'group-hover/me:flex', 'group-focus-within/me:flex');
+    const actions = screen.getByTestId('user-settings-button').parentElement;
+    expect(actions).toContainElement(screen.getByTestId('sidebar-logout'));
+    // Returning focus from a confirmation must be able to reveal the actions again.
+    expect(actions).toHaveClass('sr-only', 'group-hover/me:not-sr-only', 'group-focus-within/me:not-sr-only');
+    expect(actions).not.toHaveClass('hidden');
   });
 
   it('keeps the avatar visible while collapsed', () => {

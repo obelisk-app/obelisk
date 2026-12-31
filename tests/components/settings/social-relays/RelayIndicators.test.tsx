@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RelayDot } from '@/components/settings/social-relays/RelayIndicators';
 import RelayStats from '@/components/settings/social-relays/RelayStats';
 import type { RelayStatus } from '@/services/social/relay-status';
+import { translator } from '@tests/support/intl';
 
 const status = (over: Partial<RelayStatus>): RelayStatus => ({ state: 'connected', latencyMs: 42, notes: 3, ...over } as RelayStatus);
 
@@ -12,21 +13,22 @@ describe('RelayDot', () => {
     ['connecting', 'animate-pulse'],
     ['offline', 'bg-lc-muted'],
   ] as const)('%s is a named image dot', (state, cls) => {
-    render(<RelayDot status={status({ state })} />);
-    const dot = screen.getByRole('img', { name: state });
+    const t = translator('en');
+    render(<RelayDot t={t} status={status({ state })} />);
+    const dot = screen.getByRole('img', { name: t(`mobile.connections.${state}`) });
     expect(dot).toHaveClass(cls);
     expect(dot).toHaveAttribute('data-state', state);
   });
 
   it('no status reads as unknown', () => {
-    render(<RelayDot />);
-    expect(screen.getByRole('img', { name: 'unknown' })).toHaveClass('bg-lc-border');
+    render(<RelayDot t={translator('en')} />);
+    expect(screen.getByRole('img', { name: 'Unchecked' })).toHaveClass('bg-lc-border');
   });
 
   it('a failed relay becomes a retry button', () => {
     const onRetry = vi.fn();
-    render(<RelayDot status={status({ state: 'failed' })} onRetry={onRetry} />);
-    fireEvent.click(screen.getByRole('button', { name: /failed.*retry/ }));
+    render(<RelayDot t={translator('es')} status={status({ state: 'failed' })} onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Falló: Reintentar' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

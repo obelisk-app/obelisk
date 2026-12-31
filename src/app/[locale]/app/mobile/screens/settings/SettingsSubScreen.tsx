@@ -24,7 +24,7 @@ export function SettingsSubScreen({
         <BackButton onClick={onBack} data-testid={backTestId} />
         <Heading as="h2">{title}</Heading>
       </div>
-      <div className="settings-body">
+      <div className="settings-body settings-tools native-scroll-y">
         {children}
       </div>
     </div>

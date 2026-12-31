@@ -25,7 +25,7 @@ export default function NwcConnectedCard({ wallet, busy, onDisconnect }: Props) 
     : null;
 
   return (
-    <Card surface="subtle" radius="lg" className="space-y-2" data-testid="nwc-connected">
+    <Card surface="black" className="space-y-3 border-white/15" data-testid="nwc-connected">
       <Text as="p" size="xs" weight="semibold" tone="accent">{t('settings.wallet.connected')}</Text>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="text-lc-muted">{t('settings.wallet.walletLabel')}</dt>
@@ -49,7 +49,7 @@ export default function NwcConnectedCard({ wallet, busy, onDisconnect }: Props) 
       <Text as="p" size="xs" tone={wallet.remembered ? 'muted' : 'danger'} data-testid="nwc-storage-note">
         {t(wallet.remembered ? 'settings.wallet.remembered' : 'settings.wallet.notRemembered')}
       </Text>
-      <Button variant="outlinePill" tone="danger" size="xs" onClick={onDisconnect} disabled={busy} data-testid="nwc-disconnect">
+      <Button variant="outline" tone="danger" onClick={onDisconnect} disabled={busy} data-testid="nwc-disconnect">
         {t('settings.wallet.disconnect')}
       </Button>
     </Card>

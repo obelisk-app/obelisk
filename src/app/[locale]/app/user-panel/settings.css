@@ -19,7 +19,7 @@
   margin: 0 14px 4px; padding-inline: 12px; min-height: 42px; font-size: 14px;
   background: var(--color-lc-black); border: 1px solid var(--color-lc-control); border-radius: 12px;
 }
-.settings-search input { min-width: 0; flex: 1; outline: none; }
+.settings-search input { min-width: 0; flex: 1; outline: none; text-overflow: ellipsis; }
 .settings-search:focus-within { border-color: var(--color-lc-green); }
 .settings-nav { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; scrollbar-width: thin; }
 .settings-nav .settings-nav-label { padding: 14px 12px 6px; font-size: 11px; letter-spacing: .09em; }
@@ -33,12 +33,12 @@
 .settings-signout button { min-height: 44px; border-radius: 11px; }
 .settings-frame .settings-close { height: 42px; width: 42px; background: var(--color-lc-card); color: var(--color-lc-white); border: 1px solid var(--color-lc-control); border-radius: 50%; }
 .settings-frame .settings-close:hover { border-color: var(--color-lc-green); }
-.settings-content { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
-.settings-content[data-media=true] { overflow: hidden; }
-.settings-content[data-media=true] [data-testid=media-library-embedded] header { padding-right: 72px; min-height: 74px; }
-.settings-detail { padding: clamp(20px, 3vw, 36px); max-width: 800px; margin-inline: auto; overflow-wrap: anywhere; }
-.settings-intro { padding-right: 48px; margin-bottom: 24px; }
-.settings-intro p { max-width: 58ch; font-size: 14px; line-height: 1.55; }
+.settings-content { --gutter: clamp(20px, 3vw, 36px); min-width: 0; min-height: 0; overflow: hidden; }
+.settings-detail { display: flex; flex-direction: column; height: 100%; max-width: 800px; margin-inline: auto; overflow-wrap: anywhere; }
+.settings-intro { padding: var(--gutter) 72px 8px var(--gutter); }
+.settings-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) var(--gutter); scroll-padding-block: 12px 78px; }
+.settings-scroll:has(.settings-footer) { padding-bottom: 0; }
+.settings-summary { max-width: 58ch; font-size: 14px; line-height: 1.55; margin-bottom: 24px; }
 .settings-general { display: grid; border: 1px solid #ffffff29; background: var(--color-lc-dark); border-radius: 16px; }
 .settings-general > * { display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 0; border-radius: 0; background: none; padding: 20px; }
 .settings-general > * + * { border-top: 1px solid #ffffff21; }
@@ -63,12 +63,13 @@
   .settings-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 12px 8px; gap: 10px; }
   .settings-side .settings-identity, .settings-nav-label { display: none; }
   .settings-search { margin: 0; }
-  .settings-signout { padding: 0; border: 0; margin-right: 52px; }
+  .settings-signout { grid-area: 1 / 2; padding: 0; border: 0; margin-right: 52px; }
   .settings-frame .settings-close { top: 12px; right: 12px; }
   .settings-nav { display: flex; grid-column: 1 / -1; overflow-x: auto; padding: 0; }
   .settings-nav > div > div:last-child { display: flex; }
   .settings-nav .settings-link { white-space: nowrap; margin: 0; }
-  .settings-content[data-media=true] [data-testid=media-library-embedded] header { padding-right: 16px; min-height: 0; }
+  .settings-intro { padding-right: var(--gutter); }
+  .settings-content { --gutter: 16px; }
   .settings-general > * { flex-wrap: wrap; padding: 14px; }
   .settings-language button { padding-inline: 5px; font-size: 13px; }
   .settings-signout button span { display: none; }

@@ -13,8 +13,25 @@ export function useConfirmDialogPanel(pending: PendingConfirm) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();
-    return () => opener?.focus?.();
+    const cancel = cancelRef.current;
+    const dialog = cancel?.closest<HTMLElement>('[role="alertdialog"]');
+    // The two answers are the only tab stops until the question is settled.
+    const cycle = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const buttons = dialog?.querySelectorAll<HTMLButtonElement>('button:enabled');
+      if (!buttons?.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (document.activeElement !== (event.shiftKey ? first : last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    };
+    dialog?.addEventListener('keydown', cycle);
+    cancel?.focus();
+    return () => {
+      dialog?.removeEventListener('keydown', cycle);
+      opener?.focus?.({ preventScroll: true });
+    };
   }, []);
   const tone = pending.tone ?? 'danger';
   return {

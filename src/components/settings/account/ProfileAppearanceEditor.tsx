@@ -64,7 +64,7 @@ export default function ProfileAppearanceEditor({
 
   return (
     <div data-testid="profile-appearance-editor">
-      <div className="relative mb-14 aspect-[4/1] overflow-visible rounded-xl border border-lc-border bg-lc-black">
+      <div className="relative mb-14 aspect-[4/1] min-h-28 w-full overflow-visible rounded-xl border border-lc-border bg-lc-black">
         <Button
           variant="bare"
           type="button"
@@ -78,17 +78,16 @@ export default function ProfileAppearanceEditor({
           ) : (
             <div className="h-full w-full rounded-xl bg-gradient-to-br from-lc-olive to-lc-black" />
           )}
-          <span className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-black/45 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute right-3 top-3 flex max-w-[85%] items-center gap-2 rounded-xl border border-white/30 bg-black/70 px-3 py-2 text-sm font-medium text-white transition group-hover:border-lc-green group-focus-visible:border-lc-green">
             {uploading === 'banner' ? <Spinner size="sm" /> : <EditIcon size={18} strokeWidth={2} />}
             {t(bannerSrc ? 'settings.profileAppearance.changeBanner' : 'settings.profileAppearance.addBanner')}
           </span>
         </Button>
 
         <Button
-
           variant="bare"
           type="button"
-          className="group absolute -bottom-11 left-5 h-24 w-24 overflow-hidden rounded-full border-4 border-lc-dark bg-lc-card"
+          className="group absolute -bottom-11 left-4 h-24 w-24 rounded-full border-4 border-lc-dark bg-lc-card"
           onClick={() => pictureInput.current?.click()}
           aria-label={t('settings.profileAppearance.changeAvatar')}
           data-testid="edit-avatar-tap"
@@ -101,7 +100,7 @@ export default function ProfileAppearanceEditor({
             alt={displayName}
             initialClassName="text-2xl"
           />
-          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute bottom-0 right-0 grid size-8 place-items-center rounded-full border border-lc-control bg-lc-black text-lc-white group-hover:border-lc-green group-focus-visible:border-lc-green">
             {uploading === 'picture' ? <Spinner size="sm" /> : <EditIcon size={18} strokeWidth={2} />}
           </span>
         </Button>
@@ -126,7 +125,7 @@ export default function ProfileAppearanceEditor({
       {error && <Text as="p" size="xs" tone="danger" className="mb-2" role="alert">{error}</Text>}
 
       {/* The URL fields stay: uploading is the fast path, not the only one. */}
-      <div className={mobile ? 'space-y-3' : 'space-y-3'}>
+      <div className={mobile ? 'space-y-3' : 'settings-columns'}>
         <ProfileUrlField
           label={t('shell.user.field.picture')}
           value={value.pictureUrl}

@@ -109,6 +109,20 @@ button:focus-visible, a[role='button']:focus-visible {
   color: var(--color-lc-white);
 }
 .lc-secondary:hover:not(:disabled) { background-color: var(--obelisk-accent-soft); border-color: var(--color-lc-green); }
+/* Confirmations are portalled to body, even when opened above Settings.
+   Keep the warning and Cancel readable on a custom light background. */
+.lc-confirm {
+  --color-lc-dark: #171717;
+  --obelisk-accent-soft: #2d3a1a;
+  --color-lc-green: #b4f953;
+}
+@supports (color: oklch(from black l c h)) {
+  .lc-confirm {
+    --color-lc-dark: oklch(from var(--obelisk-app-bg-panel, #171717) min(l, .27) min(c, .07) h);
+    --color-lc-green: oklch(from var(--obelisk-accent) max(l, .8) c h);
+    --obelisk-accent-soft: color-mix(in srgb, var(--color-lc-green) 16%, var(--color-lc-dark));
+  }
+}
 .lc-pill,
 .lc-pill-primary,
 .lc-pill-secondary {

@@ -15,11 +15,11 @@ export default function RelayInviteNewLink({ link, relayName }: { link: string; 
   const t = useTranslations();
   const vm = useRelayInviteLinkActions(link, relayName);
   return (
-    <Card surface="subtle" radius="lg" className="space-y-2 border border-lc-green/40" data-testid="relay-invite-new-link">
+    <Card className="settings-panel space-y-3 ring-1 ring-lc-green" data-testid="relay-invite-new-link">
       <Text as="p" size="sm" weight="semibold" tone="accent">{t('settings.invites.newLinkTitle')}</Text>
       <Text as="p" size="xs" tone="muted">{t('settings.invites.newLinkHint')}</Text>
-      <Text as="p" size="sm" tone="default" className="select-all break-all rounded-md border border-lc-border bg-lc-black/40 px-2 py-1.5 font-mono" data-testid="relay-invite-new-link-url">{link}</Text>
-      <div className="flex flex-wrap gap-2">
+      <Text as="p" size="13" tone="default" className="select-all break-all rounded-xl border border-white/15 bg-lc-black p-3 font-mono" data-testid="relay-invite-new-link-url">{link}</Text>
+      <div className="settings-actions">
         <Button size="sm" onClick={vm.copy} aria-live="polite" data-testid="relay-invite-new-copy">
           <CopyIcon size={14} />
           {vm.copied ? t('settings.invites.copiedShort') : t('settings.invites.copy')}

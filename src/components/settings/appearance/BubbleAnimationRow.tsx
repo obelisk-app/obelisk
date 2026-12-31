@@ -15,10 +15,10 @@ const BUBBLE_ANIMATION_OPTIONS = [
 /** How the background bubbles move. */
 export default function BubbleAnimationRow({ value, isMobile, t }: { value: AppearancePreferences['bubbleAnimation']; isMobile: boolean; t: Translate }) {
   return (
-    <div className={isMobile ? 'settings-row appearance-row' : 'rounded-md border border-lc-border bg-lc-black/40 p-3'}>
-      <div className={isMobile ? 'appearance-row-copy' : 'mb-2'}>
-        <div className={isMobile ? '' : 'text-sm font-medium text-lc-white'}>{t('settings.preferences.appearance.bubbleMotion.label')}</div>
-        <div className={isMobile ? 'settings-row-meta muted' : 'mt-0.5 text-xs text-lc-muted'}>
+    <div className="settings-pair settings-color">
+      <div>
+        <div>{t('settings.preferences.appearance.bubbleMotion.label')}</div>
+        <div>
           {t('settings.preferences.appearance.bubbleMotion.description')}
         </div>
       </div>

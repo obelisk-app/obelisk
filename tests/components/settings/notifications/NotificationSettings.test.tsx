@@ -91,6 +91,21 @@ describe('NotificationSettings', () => {
     expect(previewRingtone).toHaveBeenCalledWith('crystal', 'dm');
   });
 
+  it('moves a single tab stop with the selection and previews the new ringtone', () => {
+    renderLocalized(<NotificationSettings />);
+    const crystal = screen.getByTestId('ringtone-crystal');
+    const bubble = screen.getByTestId('ringtone-bubble');
+    expect(crystal.tabIndex).toBe(0);
+    fireEvent.keyDown(crystal, { key: 'ArrowLeft' });
+    expect(bubble).toHaveFocus();
+    expect(bubble.tabIndex).toBe(0);
+    expect(crystal.tabIndex).toBe(-1);
+    expect(previewRingtone).toHaveBeenCalledWith('bubble', 'mention');
+    fireEvent.keyDown(bubble, { key: 'Home' });
+    expect(crystal).toHaveFocus();
+    expect(getPreferences().notificationRingtone).toBe('crystal');
+  });
+
   it.each([false, true])('picking a ringtone saves and previews it (mobile=%s)', (mobile) => {
     renderLocalized(<NotificationSettings mobile={mobile} />);
     expect(screen.getByTestId('ringtone-crystal').getAttribute('aria-checked')).toBe('true');

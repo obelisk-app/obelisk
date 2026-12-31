@@ -34,7 +34,7 @@ export default function EditProfileAvatarTap({
         aria-label={t('mobile.settings.changeProfilePicture')}
         data-testid="edit-avatar-tap"
       >
-        <NameAvatar pubkey={pubkey} name={name} picture={image} size={88} className="me-avatar" />
+        <NameAvatar pubkey={pubkey} name={name} picture={image} size={80} className="me-avatar" />
         <div className="edit-avatar-overlay">
           {uploading ? (
             <span className="edit-uploading-spinner" aria-hidden="true" />

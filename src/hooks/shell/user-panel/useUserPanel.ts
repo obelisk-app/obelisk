@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useDismiss } from '@/hooks/common/useDismiss';
-import { useSessionActions, useSessionProfile } from '@/hooks/session/useSession';
+import { useSessionProfile } from '@/hooks/session/useSession';
+import { useConfirmLogout } from '@/hooks/session/useConfirmLogout';
 import { displayNameFor } from '@/utils/identity/display-name';
 import { npubOrNull } from '@/utils/identity/short-npub';
 import type { SettingsSection } from '@/services/settings/open-settings';
@@ -21,7 +22,7 @@ export function useUserPanel({ pubkey, onClose, onLogout, initialEditing, initia
   initialTab: SettingsSection | 'preferences';
 }) {
   const meta = useSessionProfile();
-  const { logout } = useSessionActions();
+  const logout = useConfirmLogout(onClose, onLogout);
   const [editing, setEditing] = useState(initialEditing);
   const [settingsTab, setSettingsTab] = useState<SettingsSection>(initialTab === 'preferences' ? 'general' : initialTab);
   useDismiss({ enabled: editing, outside: 'none', onDismiss: () => {
@@ -49,10 +50,6 @@ export function useUserPanel({ pubkey, onClose, onLogout, initialEditing, initia
     },
     settingsTab,
     setSettingsTab,
-    logout: () => {
-      onClose();
-      if (onLogout) onLogout();
-      else void logout();
-    },
+    logout,
   };
 }

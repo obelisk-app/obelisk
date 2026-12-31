@@ -15,7 +15,7 @@ export default function LocalDataCategoryRow({ category, usage, busy, onRemove }
 }) {
   const t = useTranslations();
   return (
-    <li className="flex items-start justify-between gap-4 p-3" data-testid={`local-data-row-${category.id}`}>
+    <li className="settings-pair settings-storage" data-testid={`local-data-row-${category.id}`}>
       <div className="min-w-0">
         <div className="text-sm font-medium text-lc-white">{t(category.titleKey)}</div>
         <Text as="p" variant="caption" className="mt-0.5 leading-5">{t(category.purposeKey)}</Text>

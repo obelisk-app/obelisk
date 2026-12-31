@@ -21,7 +21,7 @@ export default function RelayInviteAllowance({ explanation, allowance, spent, re
       <Text as="p" size="xs" tone="default" data-testid="relay-invite-explanation">{explanation}</Text>
       {allowance && (
         <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <Text as="span" size="xs" tone="muted">{t('settings.invites.allowanceLabel')}</Text>
             <Text as="span" size="xs" weight="semibold" tone="default" data-testid="relay-invites-quota">
               {t('settings.invites.allowanceLeft', { left: allowance.left, total: allowance.total })}

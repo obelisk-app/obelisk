@@ -13,6 +13,7 @@ vi.mock('@/hooks/session/useSession', async () => {
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LocaleProvider } from '@tests/support/intl';
+import { ConfirmDialogHost } from '@/components/ui/overlays/ConfirmDialog';
 import { DM_OPT_IN_STORAGE_KEY } from '@/constants/chat/dm';
 
 const mockLogout = vi.hoisted(() => vi.fn());
@@ -99,6 +100,7 @@ describe('UserPanel personal media access', () => {
     render(
       <LocaleProvider initialLocale="en">
         <UserPanel pubkey={'a'.repeat(64)} isMe initialEditing onClose={onClose} />
+        <ConfirmDialogHost />
       </LocaleProvider>,
     );
     await screen.findByTestId('user-edit-modal');
@@ -112,11 +114,17 @@ describe('UserPanel personal media access', () => {
     expect(screen.getByTestId('edit-avatar-tap')).toBeInTheDocument();
     expect(screen.getByTestId('picture-url')).toHaveValue('https://cdn.example/alice.jpg');
     expect(screen.getByTestId('banner-url')).toHaveValue('https://cdn.example/banner.jpg');
-    expect(screen.getByTestId('save-profile-button')).toHaveClass('lc-pill-primary');
+    expect(screen.getByTestId('save-profile-button')).toHaveClass('lc-action', 'bg-lc-green');
     expect(screen.getByTestId('desktop-logout')).toHaveClass('bg-red-500/20', 'text-red-300', 'hover:bg-red-500/30');
 
     fireEvent.click(screen.getByTestId('desktop-logout'));
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Signing out clears drafts');
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockLogout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('desktop-logout'));
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(mockLogout).toHaveBeenCalledOnce();
   });
 

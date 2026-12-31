@@ -47,8 +47,8 @@ export default function MutedAndBlocked({ mobile = false }: { mobile?: boolean }
       variant={mobile ? 'mobile' : 'settings'}
       headingAs="h3"
       title={t('settings.moderation.title')}
-      className={mobile ? undefined : 'space-y-2 border-t border-lc-border pt-4'}
-      contentClassName={mobile ? 'settings-row !block space-y-2' : undefined}
+      className="settings-group"
+      contentClassName="settings-panel"
       data-testid="muted-and-blocked"
     >
       {body}

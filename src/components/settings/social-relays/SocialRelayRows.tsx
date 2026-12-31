@@ -29,6 +29,7 @@ export default function SocialRelayRows({
       {draft.map((relay, index) => (
         <Row key={index} gap="2" align="center">
           <RelayDot
+            t={t}
             status={statuses[relayKey(relay)]}
             onRetry={() => void probeRelay(relay)}
           />
@@ -50,7 +51,7 @@ export default function SocialRelayRows({
             variant="ghost"
             tone="danger"
             size="icon-md"
-            className="shrink-0"
+            className="settings-remove"
             onClick={() => onRemove(index)}
             aria-label={`${t('settings.preferences.socialRelays.remove')} ${relay || index + 1}`}
             disabled={draft.length <= 1}

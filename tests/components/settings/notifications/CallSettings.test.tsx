@@ -22,6 +22,19 @@ describe('CallSettings', () => {
     expect(getPreferences().callIpProtection).toBe('always');
   });
 
+  it('moves focus and selection within just the active group of call choices', () => {
+    renderLocalized(<CallSettings />);
+    const auto = screen.getByTestId('call-ip-auto');
+    const always = screen.getByTestId('call-ip-always');
+    fireEvent.keyDown(auto, { key: 'ArrowRight' });
+    expect(always).toHaveFocus();
+    expect(always).toHaveAttribute('aria-checked', 'true');
+    expect(always.tabIndex).toBe(0);
+    expect(auto.tabIndex).toBe(-1);
+    expect(getPreferences().callIpProtection).toBe('always');
+    expect(getPreferences().callsFrom).toBe('contacts');
+  });
+
   it('saves a valid relay list and refuses a non-wss one', () => {
     renderLocalized(<CallSettings />);
     const inputs = screen.getAllByTestId('call-relay-input');

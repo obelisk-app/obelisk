@@ -93,6 +93,7 @@
       "saved": "Guardado"
     },
     "appearance": {
+      "resetColor": "Restablecer color: {label}",
       "title": "Apariencia",
       "reset": "Restablecer apariencia",
       "accent": {
@@ -132,7 +133,7 @@
       "import": "Importar desde NIP-65",
       "importing": "Importando…",
       "importEmpty": "No se encontró una lista de relays para tu cuenta.",
-      "reset": "Restablecer valores por defecto",
+      "reset": "Restablecer",
       "invalid": "Introduce al menos una URL wss:// válida.",
       "suggested": "Relays sugeridos",
       "added": "Agregado",
@@ -182,6 +183,15 @@
     "app": "Ajustes de la app"
   },
   "releases": {
+    "settingsTools": "Más control sobre tus ajustes",
+    "searchControls": "En escritorio, buscá una opción como «llamadas» y presioná Enter para abrir su sección.",
+    "individualColors": "En Apariencia podés restablecer un solo color sin cambiar el resto del tema.",
+    "storedData": "En Datos en este dispositivo podés ver solo las categorías que tienen datos guardados.",
+    "accountLogout": "En escritorio podés cerrar sesión junto al engranaje de ajustes. Revisá la cuenta antes de confirmar.",
+    "preferencesAndMedia": "Ajustes, multimedia y juegos",
+    "findSettings": "Buscá una sección en Ajustes o usá los accesos rápidos de General.",
+    "mediaDraft": "Agregá un emoji, GIF o sticker al borrador y revisalo antes de enviar.",
+    "gameHistory": "Los canales públicos muestran tarjetas al empezar y terminar una partida.",
     "version": "Web · {version}",
     "available": "Disponible",
     "planned": "En preparación",
@@ -419,6 +429,7 @@
     }
   },
   "localData": {
+    "storedOnly": "Solo categorías con datos",
     "intro": "Obelisk guarda esto en este navegador para abrir rápido y acordarse de dónde estabas. Nada de esto se manda a un servidor de Obelisk, y borrarlo no toca lo que publicaste en los relays.",
     "size": "Unos {size}",
     "present": "Guardado",

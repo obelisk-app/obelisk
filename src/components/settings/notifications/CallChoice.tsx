@@ -1,23 +1,27 @@
 'use client';
 
 import Chip from '@/components/ui/data/Chip';
+import { useSegmentedControl } from '@/hooks/common/useSegmentedControl';
 
 /** A row of radio chips for one call setting. */
 export default function CallChoice<T extends string>({
-  name, value, options, onChange, mobile,
+  name, label, value, options, onChange, mobile,
 }: {
-  name: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange: (v: T) => void; mobile: boolean;
+  name: string; label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange: (v: T) => void; mobile: boolean;
 }) {
+  const { onKeyDown, tabRef } = useSegmentedControl(options, value, onChange);
   return (
-    <div className={mobile ? 'flex flex-wrap gap-2' : 'flex flex-wrap gap-1.5'} role="radiogroup">
-      {options.map((o) => (
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {options.map((o, index) => (
         <Chip
           key={o.value}
+          ref={tabRef(index)}
+          tabIndex={value === o.value ? 0 : -1}
           behavior="radio"
           size="touch"
           state={value === o.value ? 'selected' : 'idle'}
           onClick={() => onChange(o.value)}
-          className="font-semibold"
+          className={mobile ? 'settings-choice flex-auto font-semibold' : 'settings-choice font-semibold'}
           data-testid={`${name}-${o.value}`}
         >
           {o.label}

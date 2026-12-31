@@ -11,6 +11,7 @@ import EditProfileFields from './EditProfileFields';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
 import { BLOSSOM_IMAGE_HOSTS } from '@/constants/media/blossom';
+import '../../../settings/sections.css';
 
 /**
  * The phone's profile editor: tap the banner or avatar to pick an image, or
@@ -21,7 +22,7 @@ export function EditProfileScreen({ go }: { go: (s: ScreenName, dir?: 'forward' 
   const t = useTranslations();
   const vm = useEditProfileScreen(go);
   return (
-    <div className="screen active" data-screen="profile-edit">
+    <div className="screen active preferences-screen" data-screen="profile-edit">
       <div className="setup-header">
         <BackButton onClick={vm.goBack} disabled={vm.busy} />
         <Heading as="h2">{t('mobile.settings.editProfile')}</Heading>
@@ -53,10 +54,10 @@ export function EditProfileScreen({ go }: { go: (s: ScreenName, dir?: 'forward' 
         )}
         <EditProfileFields vm={vm} />
       </div>
-      <div className="setup-actions">
+      <div className="setup-actions settings-tools">
         <Button
-          variant="mobilePrimary"
-
+          variant="primary"
+          className="w-full"
           onClick={vm.save}
           disabled={vm.saveDisabled}
         >

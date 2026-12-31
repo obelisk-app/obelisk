@@ -68,6 +68,8 @@
     "copyPubkeyHex": "Copiar pubkey (hex)",
     "openNostrClient": "Abrir en otro cliente Nostr",
     "logOut": "Cerrar sesión",
+    "confirmLogout": "¿Cerrar sesión en este dispositivo?",
+    "logoutAccount": "Cuenta: {account}",
     "field": {
       "name": "Nombre",
       "picture": "Foto",

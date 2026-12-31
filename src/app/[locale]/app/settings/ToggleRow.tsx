@@ -17,7 +17,7 @@ export function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <Label className="flex items-start justify-between gap-4 cursor-pointer">
+    <Label className="settings-pair flex items-start justify-between gap-4 cursor-pointer">
       <div className="min-w-0">
         <Text as="div" size="sm" tone="default">{label}</Text>
         {description && <Text as="div" variant="caption" className="mt-0.5">{description}</Text>}

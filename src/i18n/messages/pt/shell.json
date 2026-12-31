@@ -68,6 +68,8 @@
     "copyPubkeyHex": "Copiar chave pública (hex)",
     "openNostrClient": "Abrir em outro cliente Nostr",
     "logOut": "Sair",
+    "confirmLogout": "Sair neste dispositivo?",
+    "logoutAccount": "Conta: {account}",
     "field": {
       "name": "Nome",
       "picture": "Foto",

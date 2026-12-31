@@ -24,8 +24,8 @@ export default function NwcConnectForm({ draft, onDraft, preview, busy, error, o
   const target = preview?.ok ? preview.value : null;
 
   return (
-    <div className="space-y-3" data-testid="nwc-connect-form">
-      <Text as="p" size="xs" className="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-2 text-yellow-200" data-testid="nwc-warning">
+    <div className="settings-wallet-link space-y-3" data-testid="nwc-connect-form">
+      <Text as="p" size="xs" className="rounded-xl border border-yellow-500/40 bg-yellow-500/10 p-3 text-yellow-200" data-testid="nwc-warning">
         {t('settings.wallet.warning')}
       </Text>
       <Input
@@ -50,10 +50,9 @@ export default function NwcConnectForm({ draft, onDraft, preview, busy, error, o
           <dd className="truncate text-lc-white">{target.relays.map(relayHostLabel).join(', ')}</dd>
         </dl>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="settings-actions justify-end">
         <Button
-          variant="pill"
-          size="xs"
+          variant="primary"
           onClick={onConnect}
           disabled={!target || busy}
           loading={busy}

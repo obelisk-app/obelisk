@@ -4368,8 +4368,15 @@
   padding-top: 6px;
   gap: 20px;
   overflow-wrap: anywhere;
+  scroll-padding-block: 12px 98px;
 }
+.obelisk-mobile [data-screen='settings-relays'] .settings-body { padding-bottom: 0; }
+.obelisk-mobile [data-screen='settings-relays'] .settings-footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 .obelisk-mobile .preferences-screen .settings-body > * { flex: none; }
+.obelisk-mobile .preferences-screen .preference-group { border-color: var(--settings-line); background: var(--app-surface); border-radius: 16px; }
+.obelisk-mobile .preferences-screen .preference-group .settings-row + .settings-row { border-color: var(--settings-divider); }
+.obelisk-mobile .preferences-screen .settings-row:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.obelisk-mobile .preferences-screen .settings-btn-danger { background: #f6464626; border-color: #ff7b7b6b; color: #ffadad; box-shadow: none; }
 .obelisk-mobile .preferences-screen .settings-section-title {
   line-height: 1.4;
   font-family: inherit;
@@ -4428,13 +4435,6 @@
 .obelisk-mobile .language-row button[aria-pressed='true'] {
   background: var(--app-accent);
   color: var(--accent-ink);
-}
-.obelisk-mobile .appearance-row {
-  align-items: flex-start;
-}
-.obelisk-mobile .appearance-row-copy {
-  min-width: 0;
-  flex: 1;
 }
 .obelisk-mobile .appearance-hex-input,
 .obelisk-mobile .appearance-select {
@@ -4681,6 +4681,17 @@
 .obelisk-mobile .edit-avatar-tap .me-avatar::after {
   display: none;
 }
+.obelisk-mobile .edit-avatar-tap .edit-avatar-overlay {
+  inset: auto 0 0 auto;
+  transform: none;
+  padding: 6px;
+  background: var(--app-bg);
+  border-color: var(--color-lc-control);
+}
+.obelisk-mobile [data-screen='profile-edit'] .setup-actions {
+  border-top: 1px solid var(--settings-divider);
+  padding-inline: 16px;
+}
 .obelisk-mobile .edit-uploading-spinner {
   width: 22px;
   height: 22px;
@@ -4709,11 +4720,19 @@
 .obelisk-mobile .edit-image-links[open] summary svg { transform: rotate(180deg); }
 .obelisk-mobile .edit-image-links .setup-field { margin-top: 12px; }
 .obelisk-mobile .edit-fields {
-  padding: 0 18px;
+  margin: 0 16px;
+  padding: 16px;
+  border: 1px solid #ffffff29;
+  background: var(--app-surface);
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
+.obelisk-mobile .edit-fields .setup-field label { font: inherit; font-weight: 600; font-size: 14px; text-transform: none; letter-spacing: normal; color: var(--app-text); }
+.obelisk-mobile .edit-fields :is(.setup-input-wrap, .setup-textarea) { min-width: 0; width: 100%; background: var(--app-bg); border: 1px solid var(--color-lc-control); border-radius: 11px; }
+.obelisk-mobile .edit-fields :is(.setup-input-wrap, .setup-textarea):focus-within { border-color: var(--app-accent); }
+.obelisk-mobile .edit-fields :is(.setup-input, .setup-textarea) { min-width: 0; font-size: 16px; }
 .obelisk-mobile .edit-error {
   margin: 0 18px;
   padding: 10px 12px;

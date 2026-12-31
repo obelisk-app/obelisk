@@ -26,16 +26,16 @@ export default function DeveloperSignatureTest({ mobile = false }: { mobile?: bo
           <span aria-hidden="true" className={`toggle ${vm.relayDebug ? 'on' : ''}`} />
         </Button>
       )}
-      <div className={mobile ? 'settings-row !block' : 'mt-3 space-y-3'}>
-        <div className={mobile ? 'settings-row-meta muted' : 'text-xs text-lc-muted'}>
+      <div className={mobile ? 'space-y-3 p-4' : 'mt-3 space-y-3'}>
+        <div className="settings-hint">
           {t('settings.developer.signatureHelp')}
         </div>
         <Button
-          variant="bare"
+          variant="outline"
           type="button"
           disabled={!vm.signerReady || vm.running}
           onClick={vm.run}
-          className={mobile ? 'settings-btn-secondary mt-3 w-full' : 'rounded-md border border-lc-green/50 bg-lc-green/10 px-3 py-2 text-sm font-semibold text-lc-green hover:bg-lc-green/20 disabled:opacity-50'}
+          className={mobile ? 'w-full' : undefined}
           data-testid="request-mock-signatures"
         >
           {vm.running
@@ -43,17 +43,17 @@ export default function DeveloperSignatureTest({ mobile = false }: { mobile?: bo
             : t('settings.developer.requestAll', { count: vm.total })}
         </Button>
         {vm.requested > 0 && !vm.running && (
-          <div className={mobile ? 'settings-row-meta muted mt-2' : 'text-xs text-lc-muted'} role="status">
+          <div className="settings-hint" role="status">
             {t('settings.developer.results', { accepted: vm.accepted, rejected: vm.rejected })}
           </div>
         )}
       </div>
     </>
   );
-  if (mobile) return <div className="preference-group" data-testid="developer-signature-test">{controls}</div>;
+  if (mobile) return <div className="preference-group divide-y divide-white/15" data-testid="developer-signature-test">{controls}</div>;
   return (
-    <details className="rounded-lg border border-lc-border bg-lc-dark/30 p-3" data-testid="developer-signature-test">
-      <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-lc-muted">
+    <details className="settings-disclosure" data-testid="developer-signature-test">
+      <summary>
         {t('settings.developer.title')}
       </summary>
       {controls}

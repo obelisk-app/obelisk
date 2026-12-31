@@ -14,7 +14,7 @@ export default function LazyMediaLibraryModal(props: ComponentProps<typeof Media
   const MediaLibraryModal = useOnDemandView(() => import('./MediaLibraryModal'))?.default;
   if (MediaLibraryModal) return <MediaLibraryModal {...props} />;
   return (
-    <MediaLibraryShell embedded={props.embedded ?? false} onClose={props.onClose} closeOnEscape>
+    <MediaLibraryShell embedded={props.embedded ?? false} fromSettings={props.fromSettings} onClose={props.onClose} closeOnEscape>
       <div className="flex min-h-0 w-full flex-col" data-testid="media-library-loading">
         <ModalHeader title={t('media.title')} subtitle={t('common.loading')} onClose={props.embedded ? undefined : props.onClose} />
         <Skeleton className="m-4 h-48 rounded-xl" />

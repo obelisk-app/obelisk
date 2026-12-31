@@ -2,7 +2,7 @@
  * The fullscreen settings: the neutral close (not a red "destructive"
  * circle), and one avatar fallback shared with the profile editor below it.
  */
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeBridge } from '@tests/support/fake-bridge';
 import { renderWithBridge } from '@tests/support/render-with-bridge';
@@ -36,6 +36,7 @@ describe('UserSettingsModal', () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="general"
       setSettingsTab={choose} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
+    expect(search).toHaveFocus();
     expect(screen.getByTestId('language-preference')).toBeVisible();
     fireEvent.change(search, { target: { value: 'zzzz' } });
     expect(screen.getByRole('status')).toHaveTextContent('No matching settings');
@@ -44,6 +45,48 @@ describe('UserSettingsModal', () => {
     fireEvent.keyDown(search, { key: 'Enter' });
     expect(choose).toHaveBeenCalledWith('appearance');
     expect(search).toHaveValue('');
+  });
+
+  it('keeps the active section visible when the relay makes Invitations available later', () => {
+    const bridge = fakeBridge({ currentRelayUrl: '' });
+    renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="general"
+      setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, bridge);
+    const active = screen.getByTestId('settings-nav-general');
+    active.scrollIntoView = vi.fn();
+    expect(screen.queryByTestId('settings-nav-invites')).toBeNull();
+    act(() => bridge.stores.currentRelayUrl.set('wss://community.invalid'));
+    expect(screen.getByTestId('settings-nav-invites')).toBeVisible();
+    expect(active.scrollIntoView).toHaveBeenCalledOnce();
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('prefers the exact section name when an earlier invitation description also mentions relays', () => {
+    const choose = vi.fn();
+    renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="general"
+      setSettingsTab={choose} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}), { locale: 'es' });
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: '  RELAYS ' } });
+    expect(screen.getByTestId('settings-nav-invites')).toBeVisible();
+    expect(screen.getByTestId('settings-nav-relays')).toBeVisible();
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(choose).toHaveBeenCalledWith('relays');
+  });
+
+  it('finds localized controls without mounting sections or exposing unavailable invitations', () => {
+    const choose = vi.fn();
+    renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="general"
+      setSettingsTab={choose} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({ currentRelayUrl: '' }), { locale: 'es' });
+    const search = screen.getByRole('searchbox');
+    for (const [query, section] of [['llamadas', 'privacy'], ['GIF', 'media'], ['lecturas', 'notifications'],
+      ['backup', 'advanced'], ['Google Analytics', 'data'], ['NIP-05', 'profile']]) {
+      fireEvent.change(search, { target: { value: query } });
+      fireEvent.keyDown(search, { key: 'Enter' });
+      expect(choose).toHaveBeenLastCalledWith(section);
+      expect(search).toHaveValue('');
+    }
+    fireEvent.change(search, { target: { value: 'invitar' } });
+    expect(screen.queryByTestId('settings-nav-invites')).toBeNull();
+    expect(screen.queryByTestId('call-settings')).toBeNull();
   });
 
   it('shows the shipped channel changes alongside earlier releases', async () => {

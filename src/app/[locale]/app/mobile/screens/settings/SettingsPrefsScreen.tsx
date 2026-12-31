@@ -19,6 +19,7 @@ import type { ScreenName } from '@/utils/shell/mobile/url-state';
 import { DisconnectConfirmSheet } from '../../sheets/account/DisconnectConfirmSheet';
 import { SettingsSubScreen } from './SettingsSubScreen';
 import { PreferenceRow } from './PreferenceRow';
+import '../../../settings/sections.css';
 
 const ReleaseNotes = lazy(() => import('@/components/settings/releases/ReleaseNotes'));
 const AppearancePreferenceControls = lazy(() => import('@/components/settings/appearance/AppearancePreferenceControls'));
@@ -51,16 +52,16 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
     <SettingsSubScreen key={vm.view} screen={`settings-${vm.view}`} title={titles[vm.view]} onBack={vm.closeView}
       backTestId={vm.view === 'invites' ? 'relay-invites-back' : vm.view === 'data' ? 'local-data-back' : 'prefs-detail-back'}>
       <Suspense fallback={<Skeleton className="h-32 rounded-xl" role="status" aria-label={t('common.loading')} />}>
-      {vm.view === 'appearance' && <AppearancePreferenceControls variant="mobile" />}
-      {vm.view === 'releases' && <ReleaseNotes />}
-      {vm.view === 'invites' && <RelayInviteSettings mobile />}
-      {vm.view === 'data' && <LocalDataPanel mobile />}
-      {vm.view === 'notifications' && <NotificationSettings mobile />}
-      {vm.view === 'relays' && <SocialRelaySettings mobile />}
-      {vm.view === 'calls' && <CallSettings mobile />}
-      {vm.view === 'wallet' && <WalletSettings mobile />}
-      {vm.view === 'privacy' && <MutedAndBlocked mobile />}
-      {vm.view === 'developer' && <DeveloperSignatureTest mobile />}
+        {vm.view === 'appearance' && <AppearancePreferenceControls variant="mobile" />}
+        {vm.view === 'releases' && <ReleaseNotes />}
+        {vm.view === 'invites' && <RelayInviteSettings mobile />}
+        {vm.view === 'data' && <LocalDataPanel mobile />}
+        {vm.view === 'notifications' && <NotificationSettings mobile />}
+        {vm.view === 'relays' && <SocialRelaySettings mobile />}
+        {vm.view === 'calls' && <CallSettings mobile />}
+        {vm.view === 'wallet' && <WalletSettings mobile />}
+        {vm.view === 'privacy' && <MutedAndBlocked mobile />}
+        {vm.view === 'developer' && <DeveloperSignatureTest mobile />}
       </Suspense>
     </SettingsSubScreen>
   );
@@ -103,7 +104,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
           </Button>
         </div>
       </div>
-      {vm.mediaLibraryOpen && <LazyMediaLibraryModal onClose={vm.closeMediaLibrary} />}
+      {vm.mediaLibraryOpen && <LazyMediaLibraryModal fromSettings onClose={vm.closeMediaLibrary} />}
       {vm.confirmingLogout && <DisconnectConfirmSheet onConfirm={vm.confirmLogout} onCancel={vm.cancelLogout} />}
     </>
   );

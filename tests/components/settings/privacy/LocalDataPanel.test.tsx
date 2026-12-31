@@ -40,6 +40,20 @@ describe('LocalDataPanel', () => {
     expect(screen.getByTestId('local-data-remove-channels')).toBeDisabled();
   });
 
+  it('filters the measured categories without deleting data and can show them all again', async () => {
+    localStorage.setItem('obelisk:preferences', '{}');
+    renderPanel('es', true);
+    const filter = screen.getByRole('button', { name: 'Solo categorías con datos' });
+    await waitFor(() => expect(filter).toBeEnabled());
+    fireEvent.click(filter);
+    expect(filter).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('local-data-row-channels')).toBeNull();
+    expect(screen.getByTestId('local-data-remove-preferences')).toBeEnabled();
+    fireEvent.click(filter);
+    expect(screen.getByTestId('local-data-row-channels')).toBeVisible();
+    expect(localStorage.getItem('obelisk:preferences')).toBe('{}');
+  });
+
   it('confirms with the category name and what will happen', async () => {
     localStorage.setItem('obelisk-dex/session', '{}');
     renderPanel();

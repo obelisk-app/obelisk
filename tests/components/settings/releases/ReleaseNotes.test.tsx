@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import { WEB_RELEASES } from '@/constants/settings/releases';
@@ -45,6 +45,10 @@ it.each(['en', 'es', 'pt'] as const)('renders every title, status and improvemen
     const card = cards[index];
     expect(card).toHaveTextContent(t(`settings.releases.${title}`));
     expect(card).toHaveTextContent(t(`settings.releases.${status}`));
+    const heading = within(card).getByRole('heading', { name: t(`settings.releases.${title}`) });
+    expect(heading.closest('details')?.open).toBe(index === 0);
+    if (index !== 0) fireEvent.click(heading);
+    expect(heading.closest('details')?.open).toBe(true);
     expect(within(card).getAllByRole('listitem').map(li => li.textContent))
       .toEqual(changes.map(change => t(`settings.releases.${change}`)));
   });

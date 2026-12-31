@@ -6,8 +6,8 @@ import Label from '@/components/ui/forms/Label';
 /** A labelled field in the desktop profile editor. */
 export function ProfileFormField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Label className="block">
-      <Text variant="label" size="10" tone="muted" weight="semibold" className="mb-1 block">{label}</Text>
+    <Label className="block min-w-0">
+      <Text size="sm" tone="default" weight="semibold" className="mb-1.5 block">{label}</Text>
       {children}
     </Label>
   );

@@ -20,13 +20,21 @@ import Heading from '@/components/ui/layout/Heading';
  */
 export default function LocalDataPanel({ mobile = false }: { mobile?: boolean }) {
   const t = useTranslations();
-  const { categories, usage, busy, removeCategory, removeAll } = useClearLocalData();
+  const { categories, storedOnly, toggleStored, usage, busy, removeCategory, removeAll } = useClearLocalData();
 
   return (
-    <div className={mobile ? 'space-y-3 px-4 py-3' : 'space-y-4'} data-testid="local-data-panel">
+    <div className={mobile ? 'space-y-3' : 'space-y-4'} data-testid="local-data-panel">
       <Text as="p" variant="muted" className="leading-6">{t('settings.localData.intro')}</Text>
       <AnalyticsSetting />
-      <List marker="none" spacing="none" className="divide-y divide-lc-border overflow-hidden rounded-lg border border-lc-border">
+      <div className="settings-actions justify-between">
+        <Button variant="bare" className="settings-choice font-semibold" aria-pressed={storedOnly} disabled={!usage}
+          onClick={toggleStored} data-testid="local-data-stored-only">{t('settings.localData.storedOnly')}</Button>
+        <Link href="/help/local-data" variant="text" className="inline-block text-sm" data-testid="local-data-learn-more">
+          {t('settings.localData.learnMore')}
+        </Link>
+      </div>
+      {!categories.length && <Text as="p" variant="muted" role="status">{t('settings.localData.empty')}</Text>}
+      {!!categories.length && <List marker="none" spacing="none" className="settings-panel settings-rows">
         {categories.map((category) => (
           <LocalDataCategoryRow
             key={category.id}
@@ -36,9 +44,9 @@ export default function LocalDataPanel({ mobile = false }: { mobile?: boolean })
             onRemove={() => void removeCategory(category.id)}
           />
         ))}
-      </List>
-      <Card as="section" surface="transparent" radius="lg" tone="danger" data-testid="local-data-everything">
-        <div className="flex items-start justify-between gap-4">
+      </List>}
+      <Card as="section" className="settings-panel settings-danger" tone="danger" data-testid="local-data-everything">
+        <div className="settings-pair settings-storage">
           <div className="min-w-0">
             <Heading as="h3" variant="panel">{t('settings.localData.removeAll.title')}</Heading>
             <Text as="p" variant="caption" className="mt-0.5 leading-5">{t('settings.localData.removeAll.description')}</Text>
@@ -55,9 +63,6 @@ export default function LocalDataPanel({ mobile = false }: { mobile?: boolean })
           </Button>
         </div>
       </Card>
-      <Link href="/help/local-data" variant="text" className="inline-block text-sm" data-testid="local-data-learn-more">
-        {t('settings.localData.learnMore')}
-      </Link>
     </div>
   );
 }

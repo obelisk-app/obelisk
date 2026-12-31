@@ -39,7 +39,7 @@ export default function CallRelayEditor({
             variant="ghost"
             tone="danger"
             size="icon-md"
-            className="shrink-0"
+            className="settings-remove"
             onClick={() => vm.remove(i)}
             disabled={vm.draft.length <= 1}
             aria-label={`${t('settings.calls.removeRelay')} ${relay || i + 1}`}
@@ -48,14 +48,14 @@ export default function CallRelayEditor({
           </Button>
         </Row>
       ))}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="pillSecondary" size="xs" onClick={vm.add} disabled={vm.draft.length >= CALL_RELAY_MAX}>
+      <div className="settings-actions pt-2">
+        <Button variant="outline" onClick={vm.add} disabled={vm.draft.length >= CALL_RELAY_MAX}>
           {t('settings.calls.addRelay')}
         </Button>
-        <Button variant="pillSecondary" size="xs" onClick={vm.reset}>
+        <Button variant="outline" onClick={vm.reset}>
           {t('settings.calls.reset')}
         </Button>
-        <Button variant="pill" size="xs" onClick={vm.save} data-testid="call-relay-save">
+        <Button className="ml-auto" onClick={vm.save} data-testid="call-relay-save">
           {t('common.save')}
         </Button>
       </div>

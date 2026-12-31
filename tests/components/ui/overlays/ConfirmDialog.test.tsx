@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { LocaleProvider } from '@tests/support/intl';
 import type { Locale } from '@/i18n/index';
 import { ConfirmDialogHost } from '@/components/ui/overlays/ConfirmDialog';
@@ -49,6 +50,22 @@ describe('confirmDialog', () => {
     mountHost();
     void ask({ title: 'Delete pack?' });
     expect(screen.getByTestId('confirm-dialog-cancel')).toHaveFocus();
+  });
+
+  it('keeps both tab directions in the confirmation and returns to the opener on Escape', async () => {
+    const user = userEvent.setup();
+    render(<button type="button">Account</button>);
+    mountHost();
+    const opener = screen.getByRole('button', { name: 'Account' });
+    opener.focus();
+    const answer = ask({ title: 'Log out?', confirmLabel: 'Log out', icon: 'leave' });
+    await user.tab({ shift: true });
+    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId('confirm-dialog-cancel')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await expect(answer).resolves.toBe(false);
+    expect(opener).toHaveFocus();
   });
 
   it('draws its buttons with Button: red for danger, the pill otherwise, outlined cancel', () => {

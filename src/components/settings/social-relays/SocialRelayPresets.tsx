@@ -1,5 +1,7 @@
 import Button from '@/components/ui/buttons/Button';
 import Text from '@/components/ui/layout/Text';
+import Card from '@/components/ui/layout/Card';
+import { CheckIcon, PlusIcon } from '@/assets/icons';
 import { SOCIAL_RELAY_PRESETS } from '@/constants/social/relays';
 import { socialRelayPresetChips } from '@/utils/settings/social-relays';
 import type { Translate } from '@/i18n/keys';
@@ -17,11 +19,11 @@ export default function SocialRelayPresets({
   t: Translate;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Text as="p" variant="label" size="10" weight="semibold" tone="muted">
+    <Card className="settings-panel space-y-3">
+      <Text as="p" className="settings-label">
         {t('settings.preferences.socialRelays.suggested')}
       </Text>
-      <div className="flex flex-wrap gap-1.5" data-testid="social-relay-presets">
+      <div className="settings-columns" data-testid="social-relay-presets">
         {socialRelayPresetChips(SOCIAL_RELAY_PRESETS, draft, canAdd).map((chip) => (
           <Button
             variant="bare"
@@ -29,23 +31,19 @@ export default function SocialRelayPresets({
             type="button"
             onClick={() => onAdd(chip.url)}
             disabled={chip.disabled}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors disabled:cursor-default ${
-              chip.added
-                ? 'border-lc-green/30 bg-lc-green/10 text-lc-green'
-                : 'border-lc-border text-lc-muted hover:border-lc-green/40 hover:text-lc-white disabled:opacity-40 disabled:hover:border-lc-border disabled:hover:text-lc-muted'
-            }`}
+            className="settings-choice flex items-center justify-between gap-2 text-left disabled:cursor-default"
             title={t(`settings.preferences.socialRelays.preset.${chip.note}`)}
             data-testid="social-relay-preset"
             data-added={chip.added || undefined}
           >
-            <span aria-hidden="true">{chip.added ? '\u2713' : '+'}</span>
-            <span className="font-mono">{chip.host}</span>
-            <span className="hidden text-lc-muted/70 sm:inline">
-              {t(`settings.preferences.socialRelays.preset.${chip.note}`)}
+            <span className="min-w-0">
+              <span className="block font-mono font-semibold">{chip.host}</span>
+              <span className="settings-hint block">{t(`settings.preferences.socialRelays.preset.${chip.note}`)}</span>
             </span>
+            {chip.added ? <CheckIcon title={t('settings.preferences.socialRelays.added')} /> : <PlusIcon />}
           </Button>
         ))}
       </div>
-    </div>
+    </Card>
   );
 }

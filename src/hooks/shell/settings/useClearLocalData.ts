@@ -27,6 +27,7 @@ export function useClearLocalData(env: RemovalEnv = browserRemovalEnv()) {
   const t = useTranslations();
   // `null` until the first measure: the panel shows a skeleton meanwhile.
   const [usage, setUsage] = useState<LocalDataUsage | null>(null);
+  const [storedOnly, setStoredOnly] = useState(false);
   const [busy, setBusy] = useState<LocalDataCategoryId | 'all' | null>(null);
   // The first env wins: a removal in flight keeps the steps it started with.
   const [stableEnv] = useState(env);
@@ -71,5 +72,6 @@ export function useClearLocalData(env: RemovalEnv = browserRemovalEnv()) {
     return true;
   }, [stableEnv, t]);
 
-  return { categories: LOCAL_DATA_CATEGORIES, usage, busy, removeCategory, removeAll };
+  const categories = storedOnly && usage ? LOCAL_DATA_CATEGORIES.filter(category => usage[category.id].present) : LOCAL_DATA_CATEGORIES;
+  return { categories, storedOnly, toggleStored: () => setStoredOnly(current => !current), usage, busy, removeCategory, removeAll };
 }

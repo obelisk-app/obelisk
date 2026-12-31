@@ -3,12 +3,12 @@
 import Text from '@/components/ui/layout/Text';
 import Button from '@/components/ui/buttons/Button';
 import UserPanel from '../../user-panel/UserPanel';
-import { GearIcon } from '@/assets/icons';
+import { GearIcon, LogOutIcon } from '@/assets/icons';
 import { useTranslations } from 'next-intl';
 import UserAvatar from '@/components/ui/media/UserAvatar';
 import { useSidebarMe } from '@/hooks/shell/panes/sidebar/useSidebarMe';
 
-/** The signed-in account at the foot of the sidebar: avatar, name, handle, and the settings gear. */
+/** Profile and account actions at the foot of the sidebar. */
 export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
   const t = useTranslations();
   const vm = useSidebarMe();
@@ -20,8 +20,12 @@ export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
   const revealed = collapsible
     ? 'hidden group-hover/me:flex group-focus-within/me:flex'
     : 'flex';
+  // Keep the buttons focusable when the confirmation moves focus off the card.
+  // Escape can then return to the opener and expand the card again.
+  const controls = collapsible ? 'sr-only group-hover/me:not-sr-only group-focus-within/me:not-sr-only' : '';
+  const action = 'size-11 shrink-0 rounded-xl transition-colors [&>svg]:mx-auto';
   return (
-    <div className="relative flex w-full items-center gap-2">
+    <div className="relative flex w-full items-center gap-1">
       <Button
         variant="bare"
         type="button"
@@ -43,20 +47,31 @@ export function SidebarMe({ collapsible = false }: { collapsible?: boolean }) {
           </Text>
         </div>
       </Button>
-      <Button
-        variant="bare"
-        onClick={vm.openPreferences}
-        onPointerEnter={vm.preloadSettings}
-        onFocus={vm.preloadSettings}
-        className={`shrink-0 rounded-md p-1.5 text-lc-white/80 transition-colors hover:bg-lc-green/15 hover:text-lc-green ${
-          collapsible ? 'hidden group-hover/me:block group-focus-within/me:block' : ''
-        }`}
-        title={t('settings.openPreferences')}
-        aria-label={t('settings.openPreferences')}
-        data-testid="user-settings-button"
-      >
-        <GearIcon size={18} />
-      </Button>
+      <div className={`flex shrink-0 gap-1 ${controls}`}>
+        <Button
+          variant="bare"
+          onClick={vm.openPreferences}
+          onPointerEnter={vm.preloadSettings}
+          onFocus={vm.preloadSettings}
+          className={`${action} text-lc-white hover:bg-lc-green/15 hover:text-lc-green`}
+          title={t('settings.openPreferences')}
+          aria-label={t('settings.openPreferences')}
+          data-testid="user-settings-button"
+        >
+          <GearIcon size={18} />
+        </Button>
+        <Button
+          variant="bare"
+          onClick={vm.logout}
+          className={`${action} text-red-300 hover:bg-red-500/15 focus-visible:bg-red-500/15`}
+          title={t('shell.user.logOut')}
+          aria-label={t('shell.user.logOut')}
+          aria-haspopup="dialog"
+          data-testid="sidebar-logout"
+        >
+          <LogOutIcon size={18} />
+        </Button>
+      </div>
       {vm.editing && (
         <UserPanel
           pubkey={vm.myPubkey}

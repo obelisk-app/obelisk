@@ -4,7 +4,7 @@ import Card from '@/components/ui/layout/Card';
 import { useTranslations } from 'next-intl';
 import Range from '@/components/ui/forms/Range';
 import Toggle from '@/components/ui/forms/Toggle';
-import TextButton from '@/components/ui/buttons/TextButton';
+import Button from '@/components/ui/buttons/Button';
 import { useWotSettings } from '@/hooks/settings/privacy/useWotSettings';
 import WotLegend from './WotLegend';
 import WotStatsPanel from './WotStatsPanel';
@@ -19,8 +19,8 @@ export default function WotSettings() {
   const vm = useWotSettings();
 
   return (
-    <Card as="section" padding="lg" className="space-y-3">
-      <header className="flex items-center justify-between">
+    <Card as="section" className="settings-panel space-y-3">
+      <header className="settings-pair">
         <div>
           <div className="text-sm font-semibold text-lc-white">{t('settings.wot.title')}</div>
           {vm.active && (
@@ -37,13 +37,11 @@ export default function WotSettings() {
         />
       </header>
 
-      <div className="flex items-center gap-2 text-xs">
+      <div className="settings-actions justify-between text-sm">
         <span className={vm.status.toneClass}>● {t(vm.status.labelKey)}</span>
-        <TextButton tone="muted"
-          onClick={vm.recheck}
-        >
+        <Button variant="outline" onClick={vm.recheck}>
           {t('settings.wot.recheck')}
-        </TextButton>
+        </Button>
       </div>
 
       {vm.active && (
