@@ -65,7 +65,7 @@ export type ButtonTone = 'default' | 'danger' | 'accent';
  */
 const VARIANT_CLASS: Record<Exclude<ButtonVariant, 'ghost' | 'outline' | 'outlinePill' | CompoundButtonVariant>, string> = {
   primary: 'rounded-lg bg-lc-green font-semibold text-lc-black hover:brightness-110 focus-visible:ring-lc-green/60',
-  secondary: 'rounded-md border border-lc-border text-lc-white hover:bg-lc-border/40 focus-visible:ring-lc-green/60',
+  secondary: 'lc-secondary rounded-lg border border-lc-border font-medium text-lc-white hover:bg-lc-border/40 focus-visible:ring-lc-green/60',
   danger: 'rounded-full bg-red-600 font-semibold text-white hover:bg-red-500 focus-visible:ring-red-400/70',
   pill: 'lc-pill-primary focus-visible:ring-lc-green/60',
   pillSecondary: 'lc-pill-secondary focus-visible:ring-lc-green/60',
@@ -76,13 +76,13 @@ const VARIANT_CLASS: Record<Exclude<ButtonVariant, 'ghost' | 'outline' | 'outlin
 };
 
 const GHOST_TONE_CLASS: Record<ButtonTone, string> = {
-  default: 'rounded text-lc-muted hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60',
+  default: 'rounded text-lc-white/90 hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60',
   danger: 'rounded text-lc-muted hover:bg-red-500/10 hover:text-red-400 focus-visible:ring-red-400/70',
-  accent: 'rounded text-lc-muted hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60',
+  accent: 'rounded text-lc-white/90 hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60',
 };
 
 const OUTLINE_TONE_CLASS: Record<ButtonTone, string> = {
-  default: 'border border-lc-border bg-lc-card/60 font-medium text-lc-white hover:border-lc-green/50 hover:bg-lc-green/10 focus-visible:ring-lc-green/60',
+  default: 'lc-secondary border border-lc-border bg-lc-card/60 font-medium text-lc-white hover:border-lc-green/50 hover:bg-lc-green/10 focus-visible:ring-lc-green/60',
   danger: 'border border-red-500/30 font-medium text-red-300 hover:border-red-500/50 hover:bg-red-500/10 focus-visible:ring-red-400/70',
   // An open disclosure or a pressed toggle shows the hover fill and a solid border.
   accent: 'border border-lc-green/50 bg-lc-green/10 font-medium text-lc-green hover:border-lc-green hover:bg-lc-green/20 aria-expanded:border-lc-green aria-expanded:bg-lc-green/20 aria-pressed:border-lc-green aria-pressed:bg-lc-green/20 focus-visible:ring-lc-green/60',
@@ -97,9 +97,9 @@ function variantClass(variant: Exclude<ButtonVariant, CompoundButtonVariant>, to
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
   xs: 'px-2 py-1 text-xs',
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-1.5 text-sm',
-  lg: 'px-4 py-2 text-sm',
+  sm: 'min-h-9 px-3 py-1.5 text-sm',
+  md: 'min-h-10 px-4 py-1.5 text-sm',
+  lg: 'min-h-11 px-4 py-2 text-sm',
   icon: 'p-1',
   'icon-md': 'p-2',
   'icon-touch': 'p-2.5 md:p-1.5',
@@ -138,6 +138,7 @@ export function buttonClass({ variant = 'primary', size = 'md', tone = 'default'
   }
   return cn(
     'inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+    !isStylesheetSized(variant) && variant !== 'ghost' && 'lc-action',
     variantClass(variant as Exclude<ButtonVariant, CompoundButtonVariant>, tone),
     isStylesheetSized(variant) ? undefined : isPill(variant) ? PILL_SIZE_CLASS[size] : SIZE_CLASS[size],
   );

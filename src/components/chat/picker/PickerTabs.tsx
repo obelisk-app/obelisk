@@ -1,8 +1,9 @@
 import Button from '@/components/ui/buttons/Button';
+import { SmileIcon, ImageIcon, StickerIcon } from '@/assets/icons';
 import { useTranslations } from 'next-intl';
 import type { MediaPickerTab } from '@/utils/chat/picker/media-catalog';
 
-/** Emoji / GIF / Stickers switch along the picker's bottom edge. */
+const tabs = [['emoji', SmileIcon], ['gif', ImageIcon], ['sticker', StickerIcon]] as const;
 export function PickerTabs({
   tab,
   onTab,
@@ -12,17 +13,17 @@ export function PickerTabs({
 }) {
   const t = useTranslations();
   return (
-    <div className="flex h-12 shrink-0 items-center border-t border-lc-border px-2">
-      {(['emoji', 'gif', 'sticker'] as const).map((value) => (
+    <div className="picker-tabs" role="group" aria-label={t('chat.mediaPicker.title')}>
+      {tabs.map(([value, Icon]) => (
         <Button
           variant="bare"
           type="button"
           key={value}
           onClick={() => onTab(value)}
           aria-pressed={tab === value}
-          className={`h-full flex-1 border-b-2 text-xs font-semibold uppercase tracking-wide ${tab === value ? 'border-lc-green text-lc-green' : 'border-transparent text-lc-white/80 hover:text-lc-white'}`}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold"
         >
-          {t(`chat.mediaPicker.tab.${value}`)}
+          <Icon size={18} />{t(`chat.mediaPicker.tab.${value}`)}
         </Button>
       ))}
     </div>

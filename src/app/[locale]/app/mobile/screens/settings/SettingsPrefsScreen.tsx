@@ -1,6 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { lazy, Suspense } from 'react';
+import Skeleton from '@/components/ui/animations/Skeleton';
 import {
   BellIcon, ChatIcon, FileIcon, HelpCircleIcon, LogOutIcon, PaletteIcon, PhoneIcon,
   ServerIcon, ShieldIcon, SmileIcon, SparklesIcon, TerminalIcon, UserPlusIcon, ZapIcon,
@@ -10,23 +12,24 @@ import Heading from '@/components/ui/layout/Heading';
 import Button from '@/components/ui/buttons/Button';
 import BackButton from '@/components/ui/buttons/BackButton';
 import LanguagePreference from '@/components/settings/appearance/LanguagePreference';
-import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
 import LazyMediaLibraryModal from '@/components/media/library/LazyMediaLibraryModal';
-import AppearancePreferenceControls from '@/components/settings/appearance/AppearancePreferenceControls';
-import NotificationSettings from '@/components/settings/notifications/NotificationSettings';
-import SocialRelaySettings from '@/components/settings/social-relays/SocialRelaySettings';
-import MutedAndBlocked from '@/components/settings/privacy/MutedAndBlocked';
-import CallSettings from '@/components/settings/notifications/CallSettings';
-import WalletSettings from '@/components/settings/wallet/WalletSettings';
 import AccountBackupExport from '@/components/settings/account/AccountBackupExport';
-import DeveloperSignatureTest from '@/components/settings/account/DeveloperSignatureTest';
-import LocalDataPanel from '@/components/settings/privacy/LocalDataPanel';
-import RelayInviteSettings from '@/components/settings/invite/RelayInviteSettings';
 import { useSettingsPrefsScreen } from '@/hooks/shell/mobile/screens/settings/useSettingsPrefsScreen';
 import type { ScreenName } from '@/utils/shell/mobile/url-state';
 import { DisconnectConfirmSheet } from '../../sheets/account/DisconnectConfirmSheet';
 import { SettingsSubScreen } from './SettingsSubScreen';
 import { PreferenceRow } from './PreferenceRow';
+
+const ReleaseNotes = lazy(() => import('@/components/settings/releases/ReleaseNotes'));
+const AppearancePreferenceControls = lazy(() => import('@/components/settings/appearance/AppearancePreferenceControls'));
+const NotificationSettings = lazy(() => import('@/components/settings/notifications/NotificationSettings'));
+const SocialRelaySettings = lazy(() => import('@/components/settings/social-relays/SocialRelaySettings'));
+const MutedAndBlocked = lazy(() => import('@/components/settings/privacy/MutedAndBlocked'));
+const CallSettings = lazy(() => import('@/components/settings/notifications/CallSettings'));
+const WalletSettings = lazy(() => import('@/components/settings/wallet/WalletSettings'));
+const DeveloperSignatureTest = lazy(() => import('@/components/settings/account/DeveloperSignatureTest'));
+const LocalDataPanel = lazy(() => import('@/components/settings/privacy/LocalDataPanel'));
+const RelayInviteSettings = lazy(() => import('@/components/settings/invite/RelayInviteSettings'));
 
 export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward' | 'back') => void }) {
   const t = useTranslations();
@@ -47,6 +50,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
   if (vm.view !== 'main') return (
     <SettingsSubScreen key={vm.view} screen={`settings-${vm.view}`} title={titles[vm.view]} onBack={vm.closeView}
       backTestId={vm.view === 'invites' ? 'relay-invites-back' : vm.view === 'data' ? 'local-data-back' : 'prefs-detail-back'}>
+      <Suspense fallback={<Skeleton className="h-32 rounded-xl" role="status" aria-label={t('common.loading')} />}>
       {vm.view === 'appearance' && <AppearancePreferenceControls variant="mobile" />}
       {vm.view === 'releases' && <ReleaseNotes />}
       {vm.view === 'invites' && <RelayInviteSettings mobile />}
@@ -57,6 +61,7 @@ export function SettingsPrefsScreen({ go }: { go: (s: ScreenName, dir?: 'forward
       {vm.view === 'wallet' && <WalletSettings mobile />}
       {vm.view === 'privacy' && <MutedAndBlocked mobile />}
       {vm.view === 'developer' && <DeveloperSignatureTest mobile />}
+      </Suspense>
     </SettingsSubScreen>
   );
 

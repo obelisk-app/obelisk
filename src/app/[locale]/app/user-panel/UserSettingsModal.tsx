@@ -1,6 +1,10 @@
 'use client';
 
-import Container from '@/components/ui/layout/Container';
+import { lazy, Suspense } from 'react';
+import Skeleton from '@/components/ui/animations/Skeleton';
+import Input from '@/components/ui/forms/Input';
+import { useSettingsSearch } from '@/hooks/settings/navigation/useSettingsSearch';
+import './settings.css';
 import { createPortal } from 'react-dom';
 import type { JsUserMetadata } from '@/services/nostr-bridge';
 import UserAvatar from '@/components/ui/media/UserAvatar';
@@ -15,6 +19,8 @@ import {
   PaletteIcon,
   ServerIcon,
   GearIcon,
+  SearchIcon,
+  ChevronRightIcon,
   ShieldIcon,
   SmileIcon,
   SparklesIcon,
@@ -23,22 +29,25 @@ import {
   WrenchIcon,
   ZapIcon,
 } from '@/assets/icons';
-import { EditProfileForm } from '../settings/EditProfileForm';
-import ReleaseNotes from '@/components/settings/releases/ReleaseNotes';
-import LocalDataPanel from '@/components/settings/privacy/LocalDataPanel';
 import type { SettingsSection } from '@/services/settings/open-settings';
-import { AdvancedSettingsSection } from '../settings/AdvancedSettingsSection';
-import AppearancePreferenceControls from '@/components/settings/appearance/AppearancePreferenceControls';
 import { GeneralSettingsSection } from '../settings/GeneralSettingsSection';
-import NotificationSettings from '@/components/settings/notifications/NotificationSettings';
-import { PrivacySettingsSection } from '../settings/PrivacySettingsSection';
-import SocialRelaySettings from '@/components/settings/social-relays/SocialRelaySettings';
-import WalletSettings from '@/components/settings/wallet/WalletSettings';
-import RelayInviteSettings from '@/components/settings/invite/RelayInviteSettings';
 import { useCanInvite } from '@/hooks/settings/invite/useCanInvite';
 import type { MessageKey } from '@/i18n/keys';
 import Heading from '@/components/ui/layout/Heading';
 import Text from '@/components/ui/layout/Text';
+
+// The gear opens General. Loading the wallet, profile editor and relay tools
+// should never hold up navigation or the language control.
+const EditProfileForm = lazy(() => import('../settings/EditProfileForm').then(m => ({ default: m.EditProfileForm })));
+const AdvancedSettingsSection = lazy(() => import('../settings/AdvancedSettingsSection').then(m => ({ default: m.AdvancedSettingsSection })));
+const PrivacySettingsSection = lazy(() => import('../settings/PrivacySettingsSection').then(m => ({ default: m.PrivacySettingsSection })));
+const ReleaseNotes = lazy(() => import('@/components/settings/releases/ReleaseNotes'));
+const LocalDataPanel = lazy(() => import('@/components/settings/privacy/LocalDataPanel'));
+const AppearancePreferenceControls = lazy(() => import('@/components/settings/appearance/AppearancePreferenceControls'));
+const NotificationSettings = lazy(() => import('@/components/settings/notifications/NotificationSettings'));
+const SocialRelaySettings = lazy(() => import('@/components/settings/social-relays/SocialRelaySettings'));
+const WalletSettings = lazy(() => import('@/components/settings/wallet/WalletSettings'));
+const RelayInviteSettings = lazy(() => import('@/components/settings/invite/RelayInviteSettings'));
 
 type SettingsNavGroup = {
   label: MessageKey;
@@ -68,8 +77,10 @@ const APP_NAV: SettingsNavGroup = {
   ],
 };
 
-const SETTINGS_NAV: ReadonlyArray<SettingsNavGroup> = [USER_NAV, APP_NAV];
-const SETTINGS_NAV_WITH_INVITES: ReadonlyArray<SettingsNavGroup> = [USER_NAV_WITH_INVITES, APP_NAV];
+const shortcuts = [
+  { id: 'appearance', Icon: PaletteIcon }, { id: 'notifications', Icon: BellIcon },
+  { id: 'privacy', Icon: ShieldIcon }, { id: 'media', Icon: SmileIcon },
+] as const;
 
 type Props = {
   pubkey: string;
@@ -82,52 +93,56 @@ type Props = {
   onLogout: () => void;
 };
 
-/** Fullscreen user settings: the section nav on the left, the open section on the right. */
+/** Keep navigation and the section heading mounted while individual tools load. */
 export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setSettingsTab, onDone, onLogout }: Props) {
   const t = useTranslations();
-  const nav = useCanInvite() ? SETTINGS_NAV_WITH_INVITES : SETTINGS_NAV;
+  const user = useCanInvite() ? USER_NAV_WITH_INVITES : USER_NAV;
+  const nav = useSettingsSearch([user, APP_NAV], setSettingsTab);
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm p-10 md:p-24 flex items-stretch justify-stretch"
+      className="fixed inset-0 z-[100] grid place-items-center bg-black/75"
       data-testid="user-edit-modal"
+      role="dialog" aria-modal="true" aria-label={t('shell.user.settings')}
     >
-      <div className="relative flex w-full rounded-2xl overflow-hidden border border-lc-border shadow-2xl bg-lc-black">
+      <div className="settings-frame">
         {/* The neutral dismiss every dialog uses (ModalHeader's), not a red "destructive" circle. */}
         <CloseButton
           onClick={onDone}
-          className="absolute right-4 top-4 z-10"
+          className="settings-close absolute right-4 top-4 z-10"
           title={`${t('common.close')} (Esc)`}
           data-testid="user-settings-close"
         />
-        <aside className="w-64 shrink-0 bg-lc-dark border-r border-lc-border flex flex-col">
-          <div className="px-5 py-5 border-b border-lc-border">
-            <Text as="div" variant="label" size="10" tone="muted" weight="semibold" className="mb-2">{t('shell.user.settings')}</Text>
-            <div className="flex items-center gap-2 min-w-0">
+        <aside className="settings-side">
+          <div className="settings-identity">
+            <div className="flex items-center gap-3 min-w-0">
               <UserAvatar pubkey={pubkey} picture={meta?.picture ?? null} size={8} name={displayName} initialClassName="text-sm" />
               <div className="min-w-0">
-                <Text as="div" size="sm" tone="default" className="truncate">{displayName}</Text>
-                {meta?.nip05 && <div className="text-[10px] text-lc-green truncate">{meta.nip05}</div>}
+                <Text as="div" size="sm" weight="semibold" tone="default" className="truncate">{displayName}</Text>
+                <div className="text-xs text-lc-green truncate">{meta?.nip05 || t('shell.user.settings')}</div>
               </div>
             </div>
           </div>
-          <nav className="flex-1 overflow-y-auto p-2" aria-label={t('shell.user.settings')}>
-            {nav.map((group) => (
-              <div key={group.label} className="mb-3">
-                {/* The header card above already says "User settings". */}
-                {group.label !== 'settings.group.user' && (
-                  <Text as="div" variant="label" size="10" tone="muted" weight="semibold" className="px-3 pb-1 pt-2">
+          <div className="settings-search">
+            <SearchIcon size={17} />
+            <Input type="search" variant="bare" aria-label={t('settings.searchSections')} placeholder={t('settings.searchSections')}
+              value={nav.query} onChange={e => nav.setQuery(e.target.value)} onKeyDown={nav.keyDown} />
+          </div>
+          <nav className="settings-nav" aria-label={t('shell.user.settings')}>
+            {!nav.matches.length && <Text as="div" variant="muted" className="p-3" role="status">{t('settings.noSections')}</Text>}
+            {nav.matches.map((group) => (
+              <div key={group.label}>
+                  <Text as="div" variant="label" size="10" tone="muted" weight="semibold" className="settings-nav-label">
                     {t(group.label)}
                   </Text>
-                )}
                 <div className="space-y-0.5">
                   {group.items.map(({ id, Icon }) => (
                     <Button
                       variant="bare"
                       key={id}
                       type="button"
-                      onClick={() => setSettingsTab(id)}
+                      onClick={() => nav.select(id)}
                       aria-current={settingsTab === id ? 'page' : undefined}
-                      className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors ${settingsTab === id ? 'bg-lc-green/15 text-lc-green' : 'text-lc-white hover:bg-lc-border/40'}`}
+                      className="settings-link"
                       data-testid={id === 'media' ? 'desktop-media-library' : `settings-nav-${id}`}
                     >
                       <span className="shrink-0 text-lc-green" aria-hidden="true"><Icon size={16} /></span>
@@ -138,11 +153,12 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
               </div>
             ))}
           </nav>
-          <div className="border-t border-lc-border p-2">
+          <div className="settings-signout">
             <Button
               variant="bare"
               type="button"
               onClick={onLogout}
+              aria-label={t('shell.user.logOut')}
               className="flex w-full items-center gap-2.5 rounded-md bg-red-500/20 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/30"
               data-testid="desktop-logout"
             >
@@ -151,15 +167,16 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
             </Button>
           </div>
         </aside>
-        <main className={`flex-1 min-w-0 ${settingsTab === 'media' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main key={settingsTab} className="settings-content" data-media={settingsTab === 'media'}>
           {settingsTab === 'media' ? (
             <LazyMediaLibraryModal embedded onClose={() => setSettingsTab('profile')} />
           ) : (
-            <Container width="3xl" className="px-10 py-10" data-testid={`settings-section-${settingsTab}`}>
-              <div className="mb-6">
-                <Heading as="h2" className="text-lc-white text-xl font-semibold">{t(`settings.section.${settingsTab}.label`)}</Heading>
+            <div className="settings-detail" data-testid={`settings-section-${settingsTab}`}>
+              <div className="settings-intro">
+                <Heading as="h2" className="text-lc-white text-2xl font-semibold">{t(`settings.section.${settingsTab}.label`)}</Heading>
                 <Text as="p" variant="muted" className="mt-1">{t(`settings.section.${settingsTab}.desc`)}</Text>
               </div>
+              <Suspense fallback={<div role="status" aria-label={t('common.loading')} className="space-y-3"><Skeleton className="h-20 rounded-xl" /><Skeleton className="h-20 rounded-xl" /></div>}>
               {settingsTab === 'profile' && (
                 <EditProfileForm
                   pubkey={pubkey}
@@ -169,7 +186,16 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
                 />
               )}
               {settingsTab === 'invites' && <RelayInviteSettings />}
-              {settingsTab === 'general' && <GeneralSettingsSection />}
+              {settingsTab === 'general' && <>
+                <GeneralSettingsSection />
+                <Heading as="h3" variant="panel" className="mt-7 mb-3">{t('settings.quickAccess')}</Heading>
+                <div className="settings-shortcuts">
+                  {shortcuts.map(({ id, Icon }) => <Button key={id} variant="bare" onClick={() => nav.select(id)}>
+                    <span className="settings-shortcut-icon"><Icon size={20} /></span>
+                    <span>{t(`settings.section.${id}.label`)}</span><ChevronRightIcon size={16} />
+                  </Button>)}
+                </div>
+              </>}
               {settingsTab === 'releases' && <ReleaseNotes />}
               {settingsTab === 'appearance' && <AppearancePreferenceControls />}
               {settingsTab === 'notifications' && <NotificationSettings />}
@@ -178,7 +204,8 @@ export function UserSettingsModal({ pubkey, meta, displayName, settingsTab, setS
               {settingsTab === 'wallet' && <WalletSettings />}
               {settingsTab === 'data' && <LocalDataPanel />}
               {settingsTab === 'advanced' && <AdvancedSettingsSection />}
-            </Container>
+              </Suspense>
+            </div>
           )}
         </main>
       </div>

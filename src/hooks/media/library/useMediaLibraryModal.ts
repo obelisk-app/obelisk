@@ -24,7 +24,8 @@ import type { EditablePack, MediaTransfer, LibraryTab, MediaFilter, SelectedMedi
  * pack viewer reached from it (`mode: 'pack'`), and closing either closes
  * the library.
  */
-export function useMediaLibraryModal({ onClose, server, initialTab, initialKind, initialSelection }: {
+export function useMediaLibraryModal({ onClose, server, initialTab, initialKind, initialSelection, onInsert }: {
+  onInsert?: (selection: SelectedMedia) => void;
   onClose: () => void;
   server?: LibraryServer;
   initialTab: LibraryTab;
@@ -110,6 +111,7 @@ export function useMediaLibraryModal({ onClose, server, initialTab, initialKind,
 
   return {
     ...lib,
+    onInsert: server ? undefined : onInsert,
     savedOffer, editorVersion,
     saveOffer: () => { if (savedOffer) lib.saveOwnedPack(savedOffer); setSavedOffer(null); },
     refreshDraft: (draft: EditablePack) => {
@@ -131,8 +133,8 @@ export function useMediaLibraryModal({ onClose, server, initialTab, initialKind,
     serverPackCount: (server?.emojiSet.packAddresses ?? []).length,
     hasLegacyServerItems: (server?.emojiSet.emojis.length ?? 0) > 0,
     closeOnEscape: !transfer && !lib.editing && !viewingPack && !selectedMedia,
-    favoriteItemsShown: favoritesOfKind(favorites.items, lib.kindFilter),
-    emptyKey: libraryEmptyKey(lib.tab),
+    favoriteItemsShown: favoritesOfKind(favorites.items, lib.kindFilter, lib.query),
+    emptyKey: lib.tab === 'favorites' && (lib.query.trim() || lib.kindFilter !== 'all') ? 'media.empty.noMatches' as const : libraryEmptyKey(lib.tab),
     editorKind: editorKind(lib.kindFilter),
     isFavoritePack: (pack: JsMediaPack) => favorites.packAddresses.includes(pack.address),
     isFavoriteItem: (item: JsMediaItem) => isFavoriteItem(favorites.items, item),

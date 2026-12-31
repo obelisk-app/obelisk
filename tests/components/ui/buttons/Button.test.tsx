@@ -23,8 +23,8 @@ describe('Button', () => {
   });
 
   it.each([
-    ['secondary', ['rounded-md', 'border-lc-border', 'text-lc-white']],
-    ['ghost', ['rounded', 'text-lc-muted', 'hover:bg-lc-card']],
+    ['secondary', ['lc-secondary', 'rounded-lg', 'border-lc-border', 'text-lc-white']],
+    ['ghost', ['rounded', 'text-lc-white/90', 'hover:bg-lc-card']],
     ['danger', ['rounded-full', 'bg-red-600', 'text-white']],
   ] as const)('variant %s', (variant, classes) => {
     render(<Button variant={variant}>x</Button>);
@@ -116,10 +116,10 @@ describe('Button toolbar sizes and danger tone', () => {
     expect(el).not.toHaveClass('hover:text-lc-white');
   });
 
-  it('ghost default tone is unchanged', () => {
+  it('keeps ghost icons readable before hover', () => {
     render(<Button variant="ghost" size="icon" aria-label="x">x</Button>);
     expect(screen.getByRole('button').className).toBe(
-      'inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 rounded text-lc-muted hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60 p-1',
+      'inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 rounded text-lc-white/90 hover:bg-lc-card hover:text-lc-white focus-visible:ring-lc-green/60 p-1',
     );
   });
 });

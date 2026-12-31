@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useCascadeReveal } from '@/hooks/games/chain-reaction/useCascadeReveal';
 import type { CellSnapshot } from '@/utils/games/chain-reaction/cascade';
@@ -6,6 +6,23 @@ import type { CellSnapshot } from '@/utils/games/chain-reaction/cascade';
 const grid = (): CellSnapshot[] => Array.from({ length: 4 }, () => ({ count: 0, owner: null }));
 
 describe('useCascadeReveal', () => {
+  it.each([true, false])('respects reduced motion (%s) without changing the final cells', reduce => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+    try {
+      const props = { cells: grid(), seats: { a: 0, b: 1 }, currentTurn: 'a', rows: 2, cols: 2, mySeats: ['a'] };
+      props.cells[0] = { count: 1, owner: 0 };
+      props.cells[3] = { count: 1, owner: 1 };
+      const { result, rerender, unmount } = renderHook((p: typeof props) => useCascadeReveal(p), { initialProps: props });
+      const cells = [grid()[0], props.cells[0], props.cells[0], props.cells[3]];
+      result.current.noteOwnClick(0);
+      rerender({ ...props, cells, currentTurn: 'b' });
+      expect(result.current.animating).toBe(!reduce);
+      expect(!!result.current.explosions[0]).toBe(!reduce);
+      expect(result.current.displayCells).toEqual(cells);
+      unmount();
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
   it('never paints the first move in place of a fast reply or a batch of turns', () => {
     const props = { cells: grid(), seats: { a: 0, b: 1 }, currentTurn: 'a', rows: 2, cols: 2, mySeats: ['a'] };
     const { result, rerender } = renderHook((p: typeof props) => useCascadeReveal(p), { initialProps: props });

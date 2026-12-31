@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useFavoriteUpload } from './useFavoriteUpload';
+import { captureActiveSession } from '@/services/session/connection';
 import { normalizeCustomEmojiName } from '@/utils/media/tags/custom-emoji-tags';
 import { nostrActions, useBridge, useMediaPacks, useMyMediaFavorites } from '@/services/nostr-bridge';
 import { useMyPubkey } from '@/hooks/session/useSession';
@@ -69,7 +70,11 @@ export function useMediaLibrary({
     setMessage(null);
     try {
       assertFavoritesCurrent();
-      await nostrActions.saveMediaFavorites(next);
+      const session = captureActiveSession(myPubkey);
+      await nostrActions.saveMediaFavorites(next, current => {
+        if (!session?.isCurrent() || current.myPubkey.get() !== myPubkey) throw new CodedError('media-account-changed', 'media-account-changed');
+        if (current.myMediaFavorites.get().createdAt !== favorites.createdAt) throw new CodedError('media-stale', 'media-stale');
+      });
     } catch (error) {
       console.warn('[media] saving favorites failed', error);
       setMessage(errorText(t, error, 'media.error.saveFavorites'));
@@ -90,13 +95,16 @@ export function useMediaLibrary({
         return;
       }
       assertFavoritesCurrent();
-      const name = normalizeCustomEmojiName(file.name) || "media";
+      let name = normalizeCustomEmojiName(file.name) || 'media';
       const saved = await uploadItem(file, url => {
         const kind = kindFilter === 'all' ? inferMediaKind(url) : kindFilter;
-        return mergePackItems(favorites.items, [{ name, url, kind }]);
+        const items = mergePackItems(favorites.items, [{ name, url, kind }]);
+        name = items.find(item => item.url === url)?.name ?? name;
+        return items;
       });
       if (!saved) return;
       setTab("favorites");
+      setQuery('');
       setMessage(t('media.notice.uploaded', { name }));
     } catch (error) {
       console.warn('[media] upload failed', error);
@@ -128,16 +136,21 @@ export function useMediaLibrary({
   };
 
   const deletePack = async (pack: JsMediaPack) => {
+    const session = captureActiveSession(myPubkey);
     const ok = await confirmDialog({
       title: t('media.confirmDeletePack', { title: pack.title }),
       message: t('media.confirmDeletePackBody'),
       confirmLabel: t('common.confirm.delete'),
     });
-    if (!ok) return;
+    if (!ok || writePending.current || !session?.isCurrent()) return;
+    writePending.current = true;
     setBusy(true);
     setMessage(null);
     try {
-      await nostrActions.deleteMediaPack(pack.address);
+      await nostrActions.deleteMediaPack(pack.address, current => {
+        if (!session.isCurrent() || current.myPubkey.get() !== pack.author) throw new CodedError('media-account-changed', 'media-account-changed');
+        if (current.mediaPacks.get()[pack.address]?.createdAt !== pack.createdAt) throw new CodedError('media-stale', 'media-stale');
+      });
       setMessage(t('media.notice.deleted', { title: pack.title }));
     } catch (error) {
       console.warn('[media] deleting the pack failed', error);

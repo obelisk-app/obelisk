@@ -102,15 +102,22 @@ export function visibleMediaSections({
   ];
   const defaultCatalog = [
     ...remote.map((entry) => ({ ...entry, kind: kindOverrides[entry.url] ?? entry.kind ?? tab })),
-    ...starterEntries,
-  ].filter((entry) => matchesTab(entry) && matchesQuery(entry));
+    // Only the local catalog needs a literal name match. The remote search
+    // already used the current term, which may be in a different language.
+    ...starterEntries.filter(matchesQuery),
+  ].filter(matchesTab);
   // The built-in/GIPHY catalog is curated, not user content: an entry whose
   // media 404s is pure noise, so drop it instead of leaving a broken tile.
   // Server and personal media keep their tile (with the fallback glyph) so the
   // owner can see that something needs fixing.
+  const shown = new Set([...personalVisible, ...serverVisible].map(entry => entry.url));
   const defaultVisible = (category === 'Trending' || category === 'Recent' || normalizedQuery
     ? defaultCatalog
     : defaultCatalog.filter((entry) => entry.categories?.includes(category))
-  ).filter((entry) => !brokenUrls.has(entry.url));
+  ).filter((entry) => {
+    if (brokenUrls.has(entry.url) || shown.has(entry.url)) return false;
+    shown.add(entry.url);
+    return true;
+  });
   return { recentVisible, serverVisible, personalVisible, defaultVisible };
 }

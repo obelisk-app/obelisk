@@ -76,7 +76,8 @@ export function useCascadeReveal({
     // A reconnect can deliver several turns at once, and a timeout removes
     // orbs. Only a single placement can be reconstructed as a cascade.
     const delta = cells.reduce((sum, cell, i) => sum + cell.count - (prev[i]?.count ?? 0), 0);
-    if (!mover || !(mover in prevSeats) || prev.length !== cells.length || delta !== 1) {
+    if (!mover || !(mover in prevSeats) || prev.length !== cells.length || delta !== 1 ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       myClickRef.current = null;
       syncRefs();
       setExplosions(cur => Object.keys(cur).length ? {} : cur);
@@ -110,6 +111,7 @@ export function useCascadeReveal({
       // Couldn't reconstruct (e.g. dominance early-exit, timeout): fall back
       // to instant reveal.
       syncRefs();
+      setExplosions({});
       setReveal({ cells, animating: false });
       return;
     }
@@ -144,7 +146,7 @@ export function useCascadeReveal({
       const cleanup = setTimeout(() => {
         setExplosions((cur) => {
           const nx = { ...cur };
-          for (const k of keys) delete nx[+k];
+          for (const k of keys) if (nx[+k] === bursts[+k]) delete nx[+k];
           return nx;
         });
       }, EXPLOSION_MS + 40);

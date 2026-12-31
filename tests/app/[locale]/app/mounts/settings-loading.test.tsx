@@ -46,6 +46,12 @@ describe('settings load on demand', () => {
   });
   it('keeps both settings trees outside the static shell graph', () => {
     const graph = buildImportGraph();
+    for (const view of ['user-panel/UserSettingsModal', 'mobile/screens/settings/SettingsPrefsScreen']) {
+      const imports = staticClosure(graph, `src/app/[locale]/app/${view}.tsx`);
+      for (const section of ['wallet/WalletSettings', 'notifications/NotificationSettings', 'privacy/LocalDataPanel', 'releases/ReleaseNotes', 'invite/RelayInviteSettings']) {
+        expect(imports.has(`src/components/settings/${section}.tsx`)).toBe(false);
+      }
+    }
     for (const shell of ['desktop/DesktopShell', 'mobile/PhoneShell']) {
       const imports = staticClosure(graph, `src/app/[locale]/app/${shell}.tsx`);
       expect(imports.has('src/app/[locale]/app/user-panel/UserSettingsModal.tsx')).toBe(false);

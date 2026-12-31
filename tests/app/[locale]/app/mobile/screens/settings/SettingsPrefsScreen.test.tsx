@@ -20,10 +20,10 @@ function mount(methods: Record<string, unknown> = {}) {
 beforeEach(() => useToastStore.setState({ toasts: [] }));
 
 describe('SettingsPrefsScreen (phone) actions', () => {
-  it('opens the feed relays from diagnostics only for the requested visit', () => {
+  it('opens the feed relays from diagnostics only for the requested visit', async () => {
     openSettings('relays');
     const first = renderWithBridge(<SettingsPrefsScreen go={vi.fn()} />, fakeBridge());
-    expect(screen.getByTestId('social-relay-settings')).toBeInTheDocument();
+    expect(await screen.findByTestId('social-relay-settings')).toBeInTheDocument();
     first.unmount();
     mount();
     expect(screen.queryByTestId('social-relay-settings')).toBeNull();
@@ -34,11 +34,11 @@ describe('SettingsPrefsScreen (phone) actions', () => {
     ['releases', 'release-notes'],
     ['notifications', 'notification-settings'], ['calls', 'call-settings'], ['wallet', 'wallet-settings'],
     ['privacy', 'muted-and-blocked'], ['relays', 'social-relay-settings'],
-  ])('mounts %s on demand and returns to preferences', (name, panel) => {
+  ])('mounts %s on demand and returns to preferences', async (name, panel) => {
     mount();
     expect(screen.queryByTestId(panel)).toBeNull();
     fireEvent.click(screen.getByTestId(`mobile-${name}-submenu`));
-    expect(screen.getByTestId(panel)).toBeInTheDocument();
+    expect(await screen.findByTestId(panel)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('prefs-detail-back'));
     expect(screen.getByTestId('prefs-back')).toBeInTheDocument();
   });

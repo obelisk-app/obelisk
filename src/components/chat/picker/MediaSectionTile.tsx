@@ -7,7 +7,8 @@ import { StarIcon } from '@/assets/icons';
 import type { MediaEntry } from '@/utils/chat/picker/media-catalog';
 
 /** One media tile with its favourite star. */
-export function MediaSectionTile({ entry, favorite, onPick, onFavorite, onMediaLoad, onMediaError }: {
+export function MediaSectionTile({ entry, favorite, onPick, onFavorite, onMediaLoad, onMediaError, busy }: {
+  busy?: boolean;
   entry: MediaEntry;
   favorite: boolean;
   onPick: (entry: MediaEntry) => void;
@@ -36,9 +37,10 @@ export function MediaSectionTile({ entry, favorite, onPick, onFavorite, onMediaL
         variant="bare"
         type="button"
         onClick={() => onFavorite(entry)}
+        disabled={busy}
         aria-label={t(favorite ? 'chat.mediaPicker.removeFavorite' : 'chat.mediaPicker.addFavorite', { name: entry.name })}
         aria-pressed={favorite}
-        className={"absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full border bg-lc-black/85 transition-colors " + (favorite ? "border-lc-green text-lc-green" : "border-lc-border text-lc-white hover:border-lc-green/50")}
+        className={"absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-full border bg-lc-black/90 transition-colors disabled:opacity-60 " + (favorite ? "border-lc-green text-lc-green" : "border-lc-control text-lc-white hover:border-lc-green")}
       >
         <StarIcon size={14} filled={favorite} />
       </Button>

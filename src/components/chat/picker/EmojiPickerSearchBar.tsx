@@ -13,12 +13,14 @@ export function EmojiPickerSearchBar({
   query,
   onQuery,
   onClose,
+  action,
 }: {
   isSheet: boolean;
   showClose: boolean;
   query: string;
   onQuery: (value: string) => void;
   onClose: () => void;
+  action?: React.ReactNode;
 }) {
   const t = useTranslations();
   return (
@@ -38,6 +40,7 @@ export function EmojiPickerSearchBar({
         onChange={onQuery}
         placeholder={t('chat.emoji.search')}
       />
+      {action}
       {isSheet && showClose && (
         <IconButton tone="outline" onClick={onClose} aria-label={t('chat.emoji.close')} title={t('common.close')}>
           <CloseIcon size={18} />

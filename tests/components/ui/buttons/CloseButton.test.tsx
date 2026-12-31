@@ -11,7 +11,7 @@ describe('CloseButton', () => {
     renderEn(<CloseButton onClick={onClick} />);
     const el = screen.getByRole('button', { name: 'Close' });
     expect(el).toHaveAttribute('type', 'button');
-    expect(el).toHaveClass('text-lc-muted', 'focus-visible:ring-2', 'h-8', 'w-8');
+    expect(el).toHaveClass('text-lc-white/90', 'focus-visible:ring-2', 'h-8', 'w-8');
     expect(el.querySelector('svg')).toHaveAttribute('width', '16');
     fireEvent.click(el);
     expect(onClick).toHaveBeenCalledTimes(1);

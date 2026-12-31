@@ -61,7 +61,8 @@ describe('MessageMediaPicker', () => {
     const categoryNav = screen.getByRole('navigation', { name: 'Emoji categories' });
     const emojiTab = screen.getByRole('button', { name: 'Emoji' });
     expect(categoryNav).toHaveClass('grid-cols-9');
-    expect(categoryNav.compareDocumentPosition(emojiTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(emojiTab.compareDocumentPosition(categoryNav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('manage-media-packs')).toHaveAccessibleName('My collection');
     expect(screen.queryByRole('button', { name: 'Close emoji picker' })).not.toBeInTheDocument();
     expect(screen.getByTestId('media-picker-shell')).toHaveClass('h-[520px]', 'w-[600px]');
     expect(screen.getByTitle('grinning').parentElement).toHaveClass('grid-cols-12');
@@ -99,7 +100,7 @@ describe('MessageMediaPicker', () => {
     expect(screen.getByAltText(':dance:')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Trending' }));
     const gifTab = screen.getByRole('button', { name: 'GIF' });
-    expect(screen.getByTestId('media-grid').compareDocumentPosition(gifTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(gifTab.compareDocumentPosition(screen.getByTestId('media-grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('sticker view: server and default stickers, recents, and the create tile', () => {
@@ -115,8 +116,35 @@ describe('MessageMediaPicker', () => {
     expect(recentSticker).toBeInTheDocument();
     expect(recentSticker.closest('button')).not.toHaveAttribute('title');
     fireEvent.click(screen.getByRole('button', { name: 'Trending' }));
-    expect(screen.getByTestId('media-section-my_stickers')).toBeInTheDocument();
-    expect(within(screen.getByTestId('media-grid')).getAllByRole('button')[0]).toHaveAccessibleName('Create sticker');
+    expect(screen.queryByTestId('media-section-my_stickers')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create sticker' })).toBeVisible();
+  });
+
+  it('keeps an empty search from following the user to a different kind', () => {
+    renderWithServerMedia('gif');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzyyxx' } });
+    expect(screen.queryByTestId('media-section-default_gifs')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByAltText(':stamp:')).toBeVisible();
+  });
+
+  it.each(['emoji', 'sticker', 'gif'] as const)('can put a saved %s in the draft directly from the collection', async kind => {
+    const item = { name: 'sun', url: 'https://cdn.example/sun.webp', kind, packAddress: '30030:a:sun' };
+    const bridge = fakeBridge({ myPubkey: author, myMediaFavorites: { items: [item], packAddresses: [], createdAt: 1 } });
+    const pick = vi.fn();
+    renderLocalized(<MessageMediaPicker initialTab={kind} onPick={pick} onClose={vi.fn()} />, bridge);
+    fireEvent.click(screen.getByTestId('manage-media-packs'));
+    await waitFor(() => expect(screen.queryByTestId('media-library-loading')).toBeNull());
+    const library = within(screen.getByTestId('media-library-modal'));
+    fireEvent.click(await library.findByAltText(':sun:'));
+    const menu = within(await screen.findByTestId('media-item-menu'));
+    expect(menu.getByRole('button', { name: 'Copy media link' })).toBeVisible();
+    expect(pick).not.toHaveBeenCalled();
+    fireEvent.click(menu.getByRole('button', { name: 'Add to draft' }));
+    if (kind === 'gif') expect(pick).toHaveBeenCalledWith(item.url, undefined, 'gif');
+    else expect(pick.mock.calls[0].slice(0, 2)).toEqual([':sun:', { name: item.name, url: item.url, packAddress: item.packAddress }]);
+    expect(screen.queryByTestId('media-library-modal')).toBeNull();
   });
 
   it('never falls back to shortcode text when media fails to load', () => {
@@ -210,7 +238,37 @@ describe('MessageMediaPicker', () => {
     expect(screen.queryByAltText(':clip:')).not.toBeInTheDocument();
   });
 
-  it("favorites GIFs and opens pack creation in GIF mode", async () => {
+  it('keeps both items when an uploaded file has the same shortcode', async () => {
+    const old = { name: 'party_cat', url: 'https://cdn.example/old.gif', kind: 'gif' as const };
+    const saveMediaFavorites = vi.fn();
+    const bridge = fakeBridge({ myPubkey: author, myMediaFavorites: { items: [old], packAddresses: ['keep'], createdAt: 1 } }, { saveMediaFavorites });
+    renderLocalized(<MessageMediaPicker initialTab="sticker" onPick={vi.fn()} onClose={vi.fn()} />, bridge);
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'Party Cat.webp', { type: 'image/webp' })] } });
+    await waitFor(() => expect(saveMediaFavorites).toHaveBeenCalledWith({
+      items: [old, { name: 'party_cat_2', url: 'https://cdn.example/mine.webp', kind: 'sticker' }], packAddresses: ['keep'],
+    }));
+  });
+
+  it('keeps a newer collection when a star is pending, reports the error and allows a retry', async () => {
+    useToastStore.getState().clearToasts();
+    const saveMediaFavorites = vi.fn();
+    const bridge = fakeBridge({ myPubkey: author }, { saveMediaFavorites });
+    renderLocalized(<MessageMediaPicker initialTab="gif" onPick={vi.fn()} onClose={vi.fn()} />, bridge);
+    let resume!: () => void;
+    bridgeSlot().promise = new Promise(resolve => { resume = () => resolve(bridge); });
+    const star = screen.getByRole('button', { name: 'Add :applause: to favorites' });
+    fireEvent.click(star);
+    expect(star).toBeDisabled();
+    act(() => bridge.stores.myMediaFavorites.set({ items: [], packAddresses: ['keep'], createdAt: 5 }));
+    await act(async () => resume());
+    expect(saveMediaFavorites).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    expect(star).toBeEnabled();
+    fireEvent.click(star);
+    await waitFor(() => expect(saveMediaFavorites).toHaveBeenCalledWith(expect.objectContaining({ packAddresses: ['keep'] })));
+  });
+
+  it("favorites GIFs and opens the collection in GIF mode", async () => {
     const saveFavorites = vi.spyOn(nostrActions, "saveMediaFavorites").mockResolvedValue(undefined);
     renderLocalized(<MessageMediaPicker initialTab="gif" onPick={() => {}} onClose={() => {}} customEmojis={{}} />);
 
@@ -222,7 +280,7 @@ describe('MessageMediaPicker', () => {
         kind: "gif",
       }],
       packAddresses: [],
-    }));
+    }, expect.any(Function)));
 
     fireEvent.click(screen.getByTestId("manage-media-packs"));
     expect(screen.getByTestId("media-library-modal")).toBeInTheDocument();
@@ -249,8 +307,8 @@ describe('MessageMediaPicker', () => {
       packAddresses: [],
     }));
     expect(savePack).not.toHaveBeenCalled();
-    expect(await screen.findByTestId("media-library-modal")).toBeInTheDocument();
-    expect((await screen.findAllByRole("button", { name: "Favorites" })).some((button) => button.className.includes("text-lc-green"))).toBe(true);
+    const favorites = await screen.findByRole('button', { name: 'Favorites', pressed: true });
+    expect(screen.getByTestId('media-library-modal')).toContainElement(favorites);
   });
 
   it.each(['account', 'session', 'close', 'favorites'])('cancels a pending sticker save on %s change while awaiting the bridge', async (change) => {

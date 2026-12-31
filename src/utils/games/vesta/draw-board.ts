@@ -18,6 +18,7 @@ export function drawVestaBoard(
   state: GameState,
   mode: PickMode,
   valid: Set<string>,
+  pulse = 0,
 ): void {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
@@ -144,6 +145,8 @@ export function drawVestaBoard(
   // Legal spots for whatever the player is being asked to place
   if (valid.size > 0) {
     ctx.save();
+    ctx.shadowColor = '#b4f953';
+    ctx.shadowBlur = 3 + pulse * 8;
     for (const key of valid) {
       if (key.startsWith('e_')) {
         const e = edgeAt(key);
@@ -152,14 +155,14 @@ export function drawVestaBoard(
         ctx.moveTo(e.x1, e.y1);
         ctx.lineTo(e.x2, e.y2);
         ctx.strokeStyle = 'rgba(180, 249, 83, 0.75)';
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 7 + pulse * 2;
         ctx.lineCap = 'round';
         ctx.stroke();
       } else {
         const v = vertexAt(key);
         if (!v) continue;
         ctx.beginPath();
-        ctx.arc(v.x, v.y, 9, 0, Math.PI * 2);
+        ctx.arc(v.x, v.y, 9 + pulse * 2, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(180, 249, 83, 0.55)';
         ctx.fill();
         ctx.strokeStyle = '#b4f953';

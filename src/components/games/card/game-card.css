@@ -1,0 +1,31 @@
+/* Match the text column of messages with and without a visible avatar. */
+.chat-table-row { flex: none; min-width: 0; width: 100%; padding: 4px 8px 4px 60px; }
+.chat-table-row[data-phone=true] { padding: 0 0 0 46px; }
+.chat-table-card {
+  --table-color: var(--color-lc-green);
+  container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 10px; width: min(100%, 420px); min-width: 0; min-height: 88px;
+  margin-block: 5px; padding: 12px; border-radius: 16px; text-align: start;
+  color: var(--color-lc-white); background: linear-gradient(115deg, #ffffff08, transparent 80%), var(--color-lc-dark);
+  border: 1px solid var(--color-lc-control); transition: border-color .16s, background-color .16s;
+  white-space: normal; line-height: 1.25; font-size: 13px; letter-spacing: normal;
+}
+.chat-table-card[data-result=true] { --table-color: #f9d48b; }
+button.chat-table-card:is(:hover,:focus-visible) { border-color: var(--table-color); background-color: var(--color-lc-card); }
+.chat-table-art { display: flex; width: 56px; aspect-ratio: 1; }
+.chat-table-art > * { max-width: 100%; max-height: 100%; }
+.chat-table-copy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.chat-table-copy strong { font-size: 16px; font-weight: 720; }
+.chat-table-caption { color: var(--table-color); font-size: 12px; font-weight: 650; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.chat-table-copy bdi { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--color-lc-white); opacity: .85; }
+.chat-table-arrow { display: inline-flex; align-items: center; justify-content: center; gap: 3px; max-width: 110px; min-width: 34px; min-height: 34px; padding-inline: 8px; font-weight: 650; color: var(--table-color); background: color-mix(in srgb,var(--table-color) 12%,transparent); border-radius: 18px; }
+.chat-table-arrow svg { flex: none; }
+@container (max-width: 340px) {
+  .chat-table-art { width: 46px; }
+  .chat-table-arrow > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 250px) {
+  .chat-table-art { width: 36px; }
+  .chat-table-arrow { min-width: 20px; padding: 0; background: transparent; }
+  .chat-table-copy strong { font-size: 15px; }
+}

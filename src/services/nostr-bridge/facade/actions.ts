@@ -26,7 +26,7 @@ export const nostrActions = {
 
   saveMediaPack: async (pack: Parameters<Awaited<ReturnType<typeof getBridge>>['saveMediaPack']>[0]) =>
     (await getBridge()).saveMediaPack(pack),
-  deleteMediaPack: async (address: string) => (await getBridge()).deleteMediaPack(address),
+  deleteMediaPack: async (address: string, guard?: ActionGuard) => checked(await getBridge(), guard).deleteMediaPack(address),
   saveMediaFavorites: async (favorites: Parameters<BridgeImpl['saveMediaFavorites']>[0], guard?: ActionGuard) =>
     checked(await getBridge(), guard).saveMediaFavorites(favorites),
 

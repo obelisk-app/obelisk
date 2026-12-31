@@ -23,10 +23,10 @@ export default function RelayInviteLanding({ code, relay }: { code: string; rela
             <Text as="p" weight="semibold" tone="accent" className="break-all">{vm.androidHost}</Text>
             <Text as="p" variant="muted">{t('common.relayInvite.androidHint')}</Text>
             <Button variant="pill" size="lg" className="min-h-12 w-full whitespace-normal" onClick={vm.openAndroid} data-testid="invite-open-android">{t('common.relayInvite.androidOpen')}</Button>
-            <Button variant="outlinePill" size="lg" className="min-h-12 w-full whitespace-normal" onClick={vm.continueWeb} data-testid="invite-continue-web">{t('common.relayInvite.continueWeb')}</Button>
+            <Button variant="pillSecondary" size="lg" className="min-h-12 w-full whitespace-normal" onClick={vm.continueWeb} data-testid="invite-continue-web">{t('common.relayInvite.continueWeb')}</Button>
             {vm.storageError && <Text as="p" tone="danger" role="alert">{t('common.relayInvite.storageError')}</Text>}
             <Text as="p" variant="caption">{t('common.relayInvite.androidFallback')}</Text>
-            <Button variant="secondary" className="min-h-12 whitespace-normal" onClick={vm.copyInvite} data-testid="invite-copy-link" aria-live="polite">
+            <Button variant="outlinePill" size="lg" className="min-h-12 w-full whitespace-normal font-semibold" onClick={vm.copyInvite} data-testid="invite-copy-link" aria-live="polite">
               <CopyIcon />{vm.copied ? t('common.copied') : t('common.relayInvite.copyLink')}
             </Button>
             {vm.copyError && <Text as="p" tone="danger" role="alert">{t('common.relayInvite.copyFailed')}</Text>}

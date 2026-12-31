@@ -10,7 +10,7 @@ export function GeneralSettingsSection() {
   const prefs = usePreferences();
   const t = useTranslations();
   return (
-    <div className="space-y-4">
+    <div className="settings-general">
       <LanguagePreference />
       <ToggleRow
         label={t('settings.preferences.activity.label')}

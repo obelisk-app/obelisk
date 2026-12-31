@@ -11,23 +11,24 @@ import type { MediaCategory, MediaEntry, MediaPickerTab } from '@/utils/chat/pic
  * key, on the emoji tab, or for Recent.
  */
 export function useGiphyResults(tab: MediaPickerTab, category: MediaCategory, query: string): MediaEntry[] {
-  const [remote, setRemote] = useState<MediaEntry[]>([]);
+  const key = JSON.stringify([tab, category, query]);
+  const [remote, setRemote] = useState<{ key: string; entries: MediaEntry[] }>();
   useEffect(() => {
     if (!GIPHY_KEY || tab === 'emoji' || category === 'Recent') return;
     const apiKey = GIPHY_KEY;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setRemote([]);
       try {
-        setRemote(await fetchGiphyEntries(apiKey, tab, category, query, controller.signal));
+        const entries = await fetchGiphyEntries(apiKey, tab, category, query, controller.signal);
+        if (!controller.signal.aborted) setRemote({ key, entries });
       } catch {
-        if (!controller.signal.aborted) setRemote([]);
+        if (!controller.signal.aborted) setRemote(undefined);
       }
     }, 250);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [category, query, tab]);
-  return remote;
+  }, [category, query, tab, key]);
+  return remote?.key === key ? remote.entries : [];
 }

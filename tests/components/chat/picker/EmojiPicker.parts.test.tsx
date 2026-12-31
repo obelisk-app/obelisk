@@ -65,8 +65,8 @@ describe('CreateMediaControl', () => {
   });
 
   it('while uploading the tile is disabled and says so', () => {
-    renderLocalized(<CreateMediaControl kind="gif" square uploading onFile={() => {}} />);
+    renderLocalized(<CreateMediaControl kind="gif" uploading onFile={() => {}} />);
     expect(screen.getByRole('button')).toBeDisabled();
-    expect(screen.getByRole('button')).toHaveClass('aspect-square');
+    expect(screen.getByRole('button')).toHaveClass('picker-create', 'min-h-11');
   });
 });

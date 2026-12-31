@@ -12,16 +12,14 @@ export default function TableCallControls({ state, unavailable, join, leave, tog
 }) {
   const t = useTranslations();
   const problem = unavailable ?? state.error;
-  const status = state.phase === 'joining' ? t('games.voice.joining') : state.connected
+  const status = state.phase === 'joining' ? t('games.voice.joining') : state.pending ? t('common.loading') : state.connected
     ? t('games.voice.connected', { count: state.connected + 1 }) : t('games.voice.waiting');
   return <div className="table-audio" data-phase={state.phase} data-connected={state.connected}>
     {state.phase === 'idle' ? <Button size="icon-touch" variant="ghost" data-testid="table-call" title={t('games.voice.title')}
       aria-label={t('games.voice.title')} onClick={open}><PhoneIcon size={19} /></Button> : <>
-      <span className="table-audio-state" role="status" title={status} aria-label={status}>
-        <span>{status}</span><strong aria-hidden="true">{state.connected ? state.connected + 1 : '…'}</strong>
-      </span>
-      {state.blocked && <Button variant="ghost" size="icon-touch" data-testid="call-play" title={t('games.voice.play')}
-        aria-label={t('games.voice.play')} onClick={resume}><HeadphonesIcon size={19} /></Button>}
+      {state.blocked ? <Button variant="outline" className="table-play-audio" data-testid="call-play" title={status}
+        onClick={resume}><HeadphonesIcon size={18} />{t('games.voice.play')}</Button> :
+        <span className="table-audio-state" role="status">{status}</span>}
       {state.phase === 'joined' && <Button variant="ghost" size="icon-touch" data-testid="call-mic" disabled={state.pending}
         aria-pressed={state.mic} aria-label={t(state.mic ? 'games.voice.mute' : 'games.voice.talk')}
         title={t(state.mic ? 'games.voice.mute' : 'games.voice.talk')} onClick={toggle}>

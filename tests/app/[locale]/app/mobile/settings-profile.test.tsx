@@ -251,7 +251,7 @@ describe("SettingsPrefsScreen", () => {
     renderWithLocale(<><SettingsPrefsScreen go={vi.fn()} /><ConfirmDialogHost /></>);
 
     fireEvent.click(screen.getByTestId('mobile-local-data-submenu'));
-    expect(screen.getByTestId('local-data-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('local-data-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('local-data-remove-all'));
     await act(async () => {});
     expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('Remove everything from this device?');
@@ -280,24 +280,24 @@ describe("SettingsPrefsScreen", () => {
     });
   });
 
-  it('hides duplicate relay switching and opens appearance as a submenu', () => {
+  it('hides duplicate relay switching and opens appearance as a submenu', async () => {
     renderWithLocale(<SettingsPrefsScreen go={vi.fn()} />);
 
     expect(screen.queryByText('Relays · 1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('appearance-controls')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('mobile-appearance-submenu'));
-    expect(screen.getByTestId('appearance-controls')).toBeInTheDocument();
+    expect(await screen.findByTestId('appearance-controls')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.queryByTestId('appearance-controls')).not.toBeInTheDocument();
     expect(screen.getByTestId('mobile-appearance-submenu')).toBeInTheDocument();
   });
 
-  it('opens relay logging and the signature test on a separate developer screen', () => {
+  it('opens relay logging and the signature test on a separate developer screen', async () => {
     renderWithLocale(<SettingsPrefsScreen go={vi.fn()} />);
     expect(screen.queryByTestId('request-mock-signatures')).toBeNull();
     fireEvent.click(screen.getByTestId('mobile-developer-submenu'));
-    expect(screen.getByTestId('mobile-developer-relay-debug-toggle').closest('details')).toBeNull();
+    expect((await screen.findByTestId('mobile-developer-relay-debug-toggle')).closest('details')).toBeNull();
     expect(screen.getByTestId('request-mock-signatures')).toBeVisible();
     fireEvent.click(screen.getByTestId('prefs-detail-back'));
     expect(screen.queryByTestId('developer-signature-test')).toBeNull();

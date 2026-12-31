@@ -51,6 +51,8 @@ export interface EmojiPickerProps {
   customMediaKinds?: Readonly<Record<string, JsMediaKind>>;
   columns?: 7 | 12;
   customEmojiAction?: ReactNode;
+  personalUrls?: ReadonlySet<string>;
+  emojiPacks?: ReadonlyMap<string, string>;
   children?: ReactNode;
 }
 
@@ -71,10 +73,12 @@ export default function EmojiPicker({
   customMediaKinds,
   columns,
   customEmojiAction,
+  personalUrls,
+  emojiPacks,
   children,
 }: EmojiPickerProps) {
   const t = useTranslations();
-  const picker = useEmojiPicker({ customEmojis, customMediaKinds, skipRecent, reactionHistory, onPick });
+  const picker = useEmojiPicker({ customEmojis, customMediaKinds, emojiPacks, skipRecent, reactionHistory, onPick });
   const { activeCategory, scrollRef, jumpToCategory } = useCategoryJump();
   const classes = emojiPickerClasses({ variant, placement, align, columns });
   const disabled = disabledEmojis ?? NO_DISABLED;
@@ -109,30 +113,31 @@ export default function EmojiPicker({
       className={classes.containerClass + (className ?? '')}
       onClick={(e) => e.stopPropagation()}
     >
-      {!filtered && <EmojiCategoryNav activeCategory={activeCategory} onJump={jumpToCategory} />}
       <EmojiPickerSearchBar
+        action={customEmojiAction}
         isSheet={classes.isSheet}
         showClose={showClose}
         query={picker.query}
         onQuery={picker.setQuery}
         onClose={onClose}
       />
-      <div ref={scrollRef} className={classes.scrollClass}>
+      {!filtered && <EmojiCategoryNav activeCategory={activeCategory} onJump={jumpToCategory} />}
+      <div ref={scrollRef} className={classes.scrollClass} key={filtered ? 'search' : 'browse'}>
         {filtered ? (
           <>
             {section(t('chat.mediaPicker.serverGifs'), picker.filteredCustomGifEntries)}
             {section(t('chat.mediaPicker.serverStickers'), picker.filteredCustomStickerEntries)}
-            {section(t('chat.emoji.serverEmojis'), picker.filteredCustomEmojiEntries)}
+            {section(t('chat.emoji.myEmojis'), picker.filteredCustomEmojiEntries.filter(e => personalUrls?.has(e.url)))}
+            {section(t('chat.emoji.serverEmojis'), picker.filteredCustomEmojiEntries.filter(e => !personalUrls?.has(e.url)))}
             <div className={classes.gridClass}>
               {filtered.length === 0 && picker.filteredCustomCount === 0 && (
-                <div className="col-span-8 py-4 text-center text-xs text-lc-muted">{t('chat.emoji.noMatches')}</div>
+                <div className="col-span-full py-4 text-center text-sm text-lc-muted">{t('chat.emoji.noMatches')}</div>
               )}
               {filtered.map(charButton)}
             </div>
           </>
         ) : (
           <>
-            {section(t('chat.emoji.myEmojis'), [], customEmojiAction)}
             <RecentEmojiSection
               title={t('chat.emoji.recent')}
               emptyLabel={t('chat.emoji.noRecent')}
@@ -143,7 +148,8 @@ export default function EmojiPicker({
             />
             {section(t('chat.mediaPicker.serverGifs'), picker.customGifEntries)}
             {section(t('chat.mediaPicker.serverStickers'), picker.customStickerEntries)}
-            {section(t('chat.emoji.serverEmojis'), picker.customEmojiEntries)}
+            {section(t('chat.emoji.myEmojis'), picker.customEmojiEntries.filter(e => personalUrls?.has(e.url)))}
+            {section(t('chat.emoji.serverEmojis'), picker.customEmojiEntries.filter(e => !personalUrls?.has(e.url)))}
             {EMOJI_SECTIONS.map((s) => (
               <div key={s.name} className="mb-2 scroll-mt-1" data-emoji-category={s.name}>
                 <div className={classes.sectionTitleClass}>{t(s.labelKey)}</div>

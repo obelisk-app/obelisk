@@ -9,6 +9,7 @@ export default function LibraryItemMenu({ vm, selection }: { vm: MediaLibraryMod
   return (
     <MediaItemMenu
       selection={selection}
+      onInsert={vm.onInsert}
       favorite={vm.isFavoriteItem(selection.item)}
       busy={vm.busy}
       server={vm.isServer}

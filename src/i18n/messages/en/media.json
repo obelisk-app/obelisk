@@ -1,4 +1,8 @@
 {
+  "collection": "My collection",
+  "copyLink": "Copy media link",
+  "insert": "Add to draft",
+  "draftHint": "Pick to add to your draft. Send when ready.",
   "searchPlaceholder": "Search packs and media",
   "close": "Close media library",
   "filterByType": "Filter packs by media type",
@@ -17,6 +21,7 @@
   "serverPacksHelp": "Server media is an editable copy. Source pack updates do not change it. Existing live references are converted only when you save.",
   "legacyHelp": "Server media is an editable copy. Source pack updates do not change it. Existing live references are converted only when you save.",
   "individualFavorites": "Individual favorites",
+  "selectMany": "Select",
   "viewPack": "View pack",
   "edit": "Edit",
   "delete": "Delete",
@@ -78,6 +83,7 @@
     "shortcodePlaceholder": "shortcode"
   },
   "empty": {
+    "noMatches": "No matching items. Try another name or filter.",
     "mine": "Create your first reusable media pack.",
     "favorites": "Favorite a pack or individual item to keep it across servers.",
     "none": "No packs found."

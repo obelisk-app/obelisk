@@ -19,15 +19,17 @@ export default function MediaItemGrid({ items, favorites = [], busy = false, onO
 }) {
   const t = useTranslations();
   return (
-    <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,80px),1fr))] gap-2">
       {items.map((item) => (
-        <div key={`${item.url}-${item.name}`}>
-          {onSelect && <Checkbox checked={selected?.includes(item.url) ?? false} onChange={() => onSelect(item)} aria-label={t('media.manage.selectItem', { name: item.name })} />}
+        <div key={`${item.url}-${item.name}`} className="relative min-w-0 rounded-lg has-checked:ring-2 has-checked:ring-lc-green">
+          {onSelect && <Checkbox className="absolute left-1 top-1 z-10 size-6 cursor-pointer [color-scheme:dark]" checked={selected?.includes(item.url) ?? false} onChange={() => onSelect(item)} aria-label={t('media.manage.selectItem', { name: item.name })} />}
         <MediaItemTile
           item={item}
           favorite={isFavoriteItem(favorites, item)}
           busy={busy}
           onOpen={onOpen}
+          selecting={onOpen === onSelect && !!onSelect}
+          selected={selected?.includes(item.url)}
           onFavorite={onFavorite}
           onRemove={onRemove}
         />

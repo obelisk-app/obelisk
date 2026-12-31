@@ -30,7 +30,7 @@ export default function PackGrid({ vm }: { vm: MediaLibraryModel }) {
           />
         ))}
       </div>
-      {vm.visiblePacks.length === 0 && (
+      {vm.visiblePacks.length === 0 && !(vm.tab === 'favorites' && vm.favoriteItemsShown.length) && (
         <EmptyState padding="none" className="py-16">{t(vm.emptyKey)}</EmptyState>
       )}
     </>

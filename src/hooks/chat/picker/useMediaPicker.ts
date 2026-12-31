@@ -1,6 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { uniqueName } from '@/utils/media/library/pack-utils';
+import { captureActiveSession } from '@/services/session/connection';
+import { pushRecentEmoji } from '@/services/chat/picker/recent-emojis';
+import type { SelectedMedia } from '@/types/media/library';
 import { useFavoriteUpload } from '@/hooks/media/library/useFavoriteUpload';
 import { loadPersonalStickers } from '@/services/chat/picker/personal-stickers';
 import { normalizeCustomEmojiName, type CustomEmojiMap } from '@/utils/media/tags/custom-emoji-tags';
@@ -42,12 +46,15 @@ export function useMediaPicker({
   const [recentMedia, setRecentMedia] = useState<RecentMediaEntry[]>(loadRecentMedia);
   const [personal] = useState<CustomEmojiMap>(() => loadPersonalStickers());
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const pending = useRef<AbortController | null>(null);
   const [libraryOpen, setLibraryOpen] = useState<'mine' | 'favorites' | null>(null);
   const [kindOverrides, setKindOverrides] = useState<Record<string, JsMediaKind>>({});
   const [brokenUrls, setBrokenUrls] = useState<ReadonlySet<string>>(() => new Set());
   const mediaPacks = useMediaPacks();
   const mediaFavorites = useMyMediaFavorites();
   const myPubkey = useMyPubkey();
+  useLayoutEffect(() => () => { pending.current?.abort(); }, [myPubkey]);
   const uploadFavorite = useFavoriteUpload(myPubkey, mediaFavorites);
   const serverMediaKinds = useChatStore((state) => state.serverMediaKinds);
   const remote = useGiphyResults(tab, category, query);
@@ -60,23 +67,26 @@ export function useMediaPicker({
     () => serverMediaEntries(customEmojis, personalEntries, kindOverrides, serverMediaKinds),
     [customEmojis, kindOverrides, personalEntries, serverMediaKinds],
   );
-  const emojiMaps = emojiTabMaps(serverEntries, personalEntries);
+  const emojiMaps = useMemo(() => emojiTabMaps(serverEntries, personalEntries), [serverEntries, personalEntries]);
+  const personalUrls = useMemo(() => new Set(personalEntries.map(e => e.url)), [personalEntries]);
+  const emojiPacks = useMemo(() => new Map(personalEntries.filter(e => e.kind === 'emoji' && e.packAddress)
+    .map(e => [e.url, e.packAddress!])), [personalEntries]);
   const sections = visibleMediaSections({
     tab, query, category, recentMedia, serverEntries, personalEntries, remote, kindOverrides, brokenUrls,
   });
   const favoriteUrls = new Set(mediaFavorites.items.map((item) => item.url));
 
   const createMedia = async (file: File | undefined, kind: JsMediaKind) => {
-    if (!file || uploading) return;
+    if (!file || uploading || saving) return;
     setUploading(true);
     try {
       if (!myPubkey) throw new CodedError('not-logged-in', 'Log in to create media.');
-      const name = normalizeCustomEmojiName(file.name) || kind;
-      const saved = await uploadFavorite(file, url => [
-        ...mediaFavorites.items.filter((item) => item.url !== url && item.name !== name),
-        { name, url, kind },
-      ]);
-      if (saved) setLibraryOpen('favorites');
+      const saved = await uploadFavorite(file, url => {
+        const keep = mediaFavorites.items.filter(item => item.url !== url);
+        const name = uniqueName(normalizeCustomEmojiName(file.name) || kind, new Set(keep.map(item => item.name)));
+        return [...keep, { name, url, kind }];
+      });
+      if (saved) { setTab(kind); setLibraryOpen('favorites'); }
     } catch (err) {
       console.warn('[media] creating media from a file failed', err);
       useToastStore.getState().pushToast({ title: t('media.error.upload'), body: errorReason(t, err) });
@@ -100,22 +110,37 @@ export function useMediaPicker({
     kindOverrides[entry.url] ?? entry.kind ?? (tab === 'gif' ? 'gif' : 'sticker');
 
   const toggleFavorite = async (entry: MediaEntry) => {
+    if (pending.current || uploading) return;
+    const session = captureActiveSession(myPubkey);
+    if (!session) throw new CodedError('not-logged-in', 'not-logged-in');
+    const request = new AbortController();
+    pending.current = request;
+    setSaving(true);
     const item: JsMediaItem = {
-      name: entry.name,
+      name: uniqueName(entry.name, new Set(mediaFavorites.items.map(item => item.name))),
       url: entry.url,
       kind: entryKind(entry),
       ...(entry.packAddress ? { packAddress: entry.packAddress } : {}),
     };
     const selected = favoriteUrls.has(entry.url);
-    await nostrActions.saveMediaFavorites({
-      items: selected
-        ? mediaFavorites.items.filter((favorite) => favorite.url !== entry.url)
-        : [...mediaFavorites.items, item],
-      packAddresses: mediaFavorites.packAddresses,
-    });
+    try {
+      await nostrActions.saveMediaFavorites({
+        items: selected ? mediaFavorites.items.filter(favorite => favorite.url !== entry.url) : [...mediaFavorites.items, item],
+        packAddresses: mediaFavorites.packAddresses,
+      }, bridge => {
+        if (request.signal.aborted || !session.isCurrent() || bridge.myMediaFavorites.get().createdAt !== mediaFavorites.createdAt) {
+          throw new CodedError('media-stale', 'media-stale');
+        }
+      });
+    } catch (error) {
+      if (!request.signal.aborted && session.isCurrent()) throw error;
+    } finally {
+      pending.current = null;
+      setSaving(false);
+    }
   };
   const favoriteMedia = (entry: MediaEntry) => {
-    void toggleFavorite(entry).catch(() => {});
+    void toggleFavorite(entry).catch(error => useToastStore.getState().pushToast({ title: t('media.error.saveFavorites'), body: errorReason(t, error) }));
   };
 
   const pickMedia = (entry: MediaEntry) => {
@@ -132,9 +157,20 @@ export function useMediaPicker({
     setQuery('');
   };
 
+  const insert = ({ item, pack }: SelectedMedia) => {
+    const packAddress = item.packAddress ?? pack?.address;
+    const custom = { name: item.name, url: item.url, ...(packAddress ? { packAddress } : {}) };
+    setLibraryOpen(null);
+    if (item.kind !== 'emoji') return pickMedia({ ...custom, kind: item.kind });
+    const code = `:${item.name}:`;
+    pushRecentEmoji(code, custom);
+    onPick(code, custom);
+  };
+
   return {
     tab,
-    setTab,
+    setTab: (next: MediaPickerTab) => { if (next !== tab) { setTab(next); chooseCategory('Trending'); } },
+    insert, personalUrls, emojiPacks, saving,
     query,
     setQuery,
     category,

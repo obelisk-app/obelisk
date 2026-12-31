@@ -10,9 +10,9 @@ const MEDIA_FILTERS: readonly MediaFilter[] = ['all', 'emoji', 'gif', 'sticker']
 export default function MediaKindFilter({ value, onChange }: { value: MediaFilter; onChange: (next: MediaFilter) => void }) {
   const t = useTranslations();
   return (
-    <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-lc-border px-4 py-2" role="group" aria-label={t('media.filterByType')}>
+    <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-lc-border px-2 py-2 sm:px-3" role="group" aria-label={t('media.filterByType')}>
       {MEDIA_FILTERS.map((kind) => (
-        <Chip key={kind} onClick={() => onChange(kind)} state={value === kind ? 'selected' : 'idle'}>
+        <Chip key={kind} size="touch" className="min-h-9 px-2 sm:px-4 border-lc-control aria-pressed:border-lc-green" onClick={() => onChange(kind)} state={value === kind ? 'selected' : 'idle'}>
           {t(`media.filter.${kind}`)}
         </Chip>
       ))}

@@ -2,20 +2,21 @@
 
 import Button from '@/components/ui/buttons/Button';
 import { useRef } from 'react';
+import { PlusIcon } from '@/assets/icons';
 import type { JsMediaKind } from '@/services/nostr-bridge';
 import { useTranslations } from 'next-intl';
 import FileInput from '@/components/ui/forms/FileInput';
 import { useCreateMediaControl } from '@/hooks/chat/picker/useCreateMediaControl';
 
-/** The dashed "+ Create" tile: opens a file picker and uploads the image as new media of `kind`. */
+/** Upload a file of the current type from the search toolbar. */
 export function CreateMediaControl({
   kind,
-  square = false,
+  disabled,
   uploading,
   onFile,
 }: {
   kind: JsMediaKind;
-  square?: boolean;
+  disabled?: boolean;
   uploading: boolean;
   onFile: (file: File | undefined, kind: JsMediaKind) => void;
 }) {
@@ -30,15 +31,15 @@ export function CreateMediaControl({
       onChange={onChange}
     />
     <Button
-      variant="bare"
+      variant="outline"
+      size="sm"
       type="button"
-      disabled={uploading}
+      disabled={uploading || disabled}
       onClick={() => fileRef.current?.click()}
-      className={(square ? "aspect-square w-full " : "h-full ") + "flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border border-dashed border-lc-border bg-lc-card/60 text-lc-white transition-colors hover:border-lc-green/60 hover:text-lc-green disabled:opacity-50"}
+      className="picker-create min-h-11 shrink-0"
       aria-label={t(`chat.mediaPicker.createKind.${kind}`)}
     >
-      <span className="text-3xl font-light leading-none" aria-hidden="true">+</span>
-      <span className="text-xs">{t(uploading ? 'chat.mediaPicker.creating' : 'chat.mediaPicker.create')}</span>
+      <PlusIcon size={18} /><span>{t(uploading ? 'chat.mediaPicker.creating' : 'chat.mediaPicker.create')}</span>
     </Button>
   </>;
 }

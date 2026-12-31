@@ -98,6 +98,15 @@
 .vesta-stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .vesta-window { position: absolute; inset: 0; overflow: auto; display: flex; container-type: size; overscroll-behavior: contain; }
 .vesta-island { flex: none; position: relative; overflow: hidden; margin: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .stacker-slot .cr-win-title { position: relative; box-shadow: 0 0 20px #0005; }
+  .stacker-slot .cr-win-title::after, .stacker-slot .cr-win-title::before {
+    content: ''; position: absolute; top: 46%; height: 3px; width: 42px; left: 100%;
+    background: linear-gradient(90deg,currentColor,transparent); transform-origin: left; animation: stack-sweep .46s ease-out both;
+  }
+  .stacker-slot .cr-win-title::before { left: 0; rotate: 180deg; }
+  @keyframes stack-sweep { from { transform: scaleX(.1); } to { opacity: 0; transform: scaleX(2.2); } }
+}
 .vesta-stage > button { position: absolute; right: 2px; top: 2px; background: var(--color-lc-dark); width: 42px; height: 42px; }
 .vesta-tools { display: flex; flex-direction: column; flex: none; gap: 10px; max-height: 42%; padding: 4px; overflow: auto; overscroll-behavior: contain; }
 .vesta-tools > * { flex-shrink: 0; }
@@ -137,29 +146,23 @@
 .game-options button.game-resume { margin-top: 10px; justify-content: center; background: var(--obelisk-button); color: var(--obelisk-button-ink); font-weight: 700; }
 .game-options button.game-resume:hover { background: var(--obelisk-button-hover); }
 .duel-error { position: absolute; top: 10%; left: 50%; transform: translateX(-50%); z-index: 4; width: max-content; max-width: 94%; pointer-events: none; background: #481922; padding: 8px 14px; border-radius: 10px; font-size: 14px; }
-.table-audio { flex: none; display: flex; align-items: center; color: var(--color-lc-green); }
-.table-audio button { color: inherit; width: 44px; height: 44px; display: grid; place-items: center; }
-.table-audio button[aria-pressed=true] { border-radius: 50%; background: var(--color-lc-green); color: #112311; }
-.table-audio button[aria-pressed=false] { color: #f5f7f7; }
-.table-audio .table-hangup { color: #ff8d89; }
-.table-audio-state { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; margin-right: 6px; }
-.table-audio button[aria-pressed=true] { background: radial-gradient(circle, var(--color-lc-green) 56%, transparent 59%); }
-.table-audio-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.table-audio { flex: none; display: flex; align-items: center; gap: 5px; color: var(--color-lc-green); margin-inline: 4px; }
+.duel-bar .table-audio button { color: inherit; flex: none; min-width: 44px; height: 44px; border-radius: 50%; background: var(--obelisk-accent-soft); }
+.duel-bar .table-audio button[aria-pressed=true] { background: var(--obelisk-button); color: var(--obelisk-button-ink); }
+.duel-bar .table-audio button[aria-pressed=false] { color: #f5f7f7; background: #ffffff19; }
+.duel-bar .table-audio .table-hangup { color: #ffaba6; background: #ff54452b; }
+.duel-bar .table-audio .table-play-audio { flex-shrink: 1; color: #ffe9b2; background: #ffc64618; border-radius: 13px; border-color: #ffc64688; padding-inline: 10px; line-height: 1.15; font-size: 13px; }
+.duel-bar .table-audio button:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 2px currentColor; }
+.table-audio-state { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; margin-right: 6px; line-height: 1.2; }
+.table-audio-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
 .table-audio[data-connected="0"] .table-audio-state { color: #f5d68c; }
-.table-audio-state strong { display: none; }
 .table-call-error { position: fixed; z-index: 7; top: calc(56px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); border-radius: 12px; padding: 10px 16px; width: max-content; max-width: 90vw; background: #511822; color: white; font-size: 13px; pointer-events: none; }
-@media (max-width: 700px) {
-  .table-audio-state span { display: none; }
-  .table-audio-state strong { display: inline; }
-}
-@media (max-width: 400px), (max-height: 420px) {
-  .table-audio button, .duel-bar > button { width: 40px; }
-}
-@media (max-height: 420px) {
-  .duel-screen .duel-bar { min-height: 38px; }
-  .table-audio button, .duel-bar > button { height: 38px; }
-}
-@media (max-width: 375px) {
-  .duel-turn { font-size: 12px; }
-  .duel-bar:has([data-phase=joined]) button { width: 36px; }
+.duel-bar > button { flex: none; }
+.duel-bar:has(.table-audio) { padding-block: 3px; }
+@media (max-width: 640px) {
+  .duel-bar:has(.table-audio:not([data-phase=idle])) { flex-wrap: wrap; }
+  .duel-bar .table-audio:not([data-phase=idle]) { order: 5; flex: 1 0 100%; margin: 0; padding: 3px 5px; justify-content: flex-end; border-top: 1px solid #ffffff20; }
+  .table-audio-state { margin-right: auto; padding-left: 10px; }
+  .table-play-audio { margin-right: auto; }
+  .duel-bar:has(.table-audio:not([data-phase=idle])) .table-call-error { top: calc(102px + env(safe-area-inset-top)); }
 }

@@ -41,4 +41,14 @@ describe('media entries', () => {
     expect(emojiTabMaps(server, personal).customEmojis).toEqual({ cat: 'https://x/p.png', cat_2: 'https://x/s.png' });
   });
 
+  it('accepts translated remote matches once and keeps saved results in their own section', () => {
+    const item = { name: 'kitten', url: 'https://cdn.example/cat.gif', kind: 'gif' as const };
+    const input = { tab: 'gif' as const, query: 'gatito', category: 'Trending' as const, recentMedia: [], serverEntries: [],
+      personalEntries: [], remote: [item, item], kindOverrides: {}, brokenUrls: new Set<string>() };
+    expect(visibleMediaSections(input).defaultVisible).toEqual([item]);
+    const saved = visibleMediaSections({ ...input, query: '', personalEntries: [item] });
+    expect(saved.personalVisible).toEqual([item]);
+    expect(saved.defaultVisible).not.toContainEqual(item);
+  });
+
 });

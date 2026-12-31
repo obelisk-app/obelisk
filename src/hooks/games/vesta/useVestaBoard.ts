@@ -44,6 +44,18 @@ export function useVestaBoard({ state, mode, onPickVertex, onPickEdge, onPickHex
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     drawVestaBoard(ctx, state, mode, valid);
+    if (!valid.size || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const start = performance.now();
+    let last = start;
+    let id = requestAnimationFrame(function pulse(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 540));
+      if (progress === 1 || now - last >= 33) {
+        drawVestaBoard(ctx, state, mode, valid, Math.sin(Math.PI * progress));
+        last = now;
+      }
+      if (progress < 1) id = requestAnimationFrame(pulse);
+    });
+    return () => cancelAnimationFrame(id);
   }, [state, mode, valid]);
 
   const onClick = (e: MouseEvent<HTMLCanvasElement>) => {

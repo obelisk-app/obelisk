@@ -1,4 +1,8 @@
 {
+  "collection": "Mi colección",
+  "copyLink": "Copiar enlace del archivo",
+  "insert": "Agregar al borrador",
+  "draftHint": "Elegí para agregar al borrador. Vos decidís cuándo enviar.",
   "searchPlaceholder": "Buscar packs y medios",
   "close": "Cerrar la biblioteca",
   "filterByType": "Filtrar packs por tipo",
@@ -17,6 +21,7 @@
   "serverPacksHelp": "La multimedia del servidor es una copia editable. Los cambios del paquete original no la modifican. Las referencias existentes se convierten solo al guardar.",
   "legacyHelp": "La multimedia del servidor es una copia editable. Los cambios del paquete original no la modifican. Las referencias existentes se convierten solo al guardar.",
   "individualFavorites": "Favoritos sueltos",
+  "selectMany": "Seleccionar",
   "viewPack": "Ver el pack",
   "edit": "Editar",
   "delete": "Eliminar",
@@ -78,6 +83,7 @@
     "shortcodePlaceholder": "atajo"
   },
   "empty": {
+    "noMatches": "No hay coincidencias. Probá con otro nombre o filtro.",
     "mine": "Creá tu primer pack de medios reutilizable.",
     "favorites": "Marcá un pack o un ítem como favorito para tenerlo en todos los servidores.",
     "none": "No se encontraron packs."

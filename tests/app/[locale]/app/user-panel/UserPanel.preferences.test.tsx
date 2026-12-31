@@ -106,7 +106,7 @@ describe('UserPanel personal media access', () => {
     // The banner and avatar are now a single clickable header: tapping
     // either opens the file picker, and the URL fields stay below it for
     // manual entry.
-    const editor = screen.getByTestId('profile-appearance-editor');
+    const editor = await screen.findByTestId('profile-appearance-editor');
     expect(editor.querySelector('img')).toHaveAttribute('src', 'https://cdn.example/banner.jpg');
     expect(screen.getByTestId('edit-banner-tap')).toBeInTheDocument();
     expect(screen.getByTestId('edit-avatar-tap')).toBeInTheDocument();
@@ -130,6 +130,13 @@ describe('UserPanel personal media access', () => {
     );
     await screen.findByTestId('user-edit-modal');
 
+    const editor = document.createElement('div');
+    editor.setAttribute('role', 'dialog');
+    editor.setAttribute('aria-modal', 'true');
+    document.body.appendChild(editor);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    editor.remove();
+    expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledOnce();
@@ -334,9 +341,9 @@ describe('settings modal sections', () => {
     expect(screen.getByTestId('settings-section-profile')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('settings-nav-notifications'));
     expect(screen.getByTestId('settings-section-notifications')).toBeInTheDocument();
-    expect(screen.getByTestId('notification-settings')).toBeInTheDocument();
+    expect(await screen.findByTestId('notification-settings')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('settings-nav-privacy'));
-    expect(screen.getByText('Direct messages')).toBeInTheDocument();
+    expect(await screen.findByText('Direct messages')).toBeInTheDocument();
     expect(screen.getByTestId('settings-nav-privacy')).toHaveAttribute('aria-current', 'page');
   });
 

@@ -164,7 +164,7 @@ describe('MediaLibraryModal', () => {
   it("uploads individual media and switches to favorites", async () => {
     renderLocalized(<MediaLibraryModal onClose={() => {}} initialTab="mine" initialKind="gif" />);
 
-    expect(screen.getAllByRole("button", { name: "Upload media" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Upload media" })).toBeVisible();
     const input = document.querySelector<HTMLInputElement>("input[type=\"file\"]");
     fireEvent.change(input!, { target: { files: [new File(["gif"], "Victory Dance.gif", { type: "image/gif" })] } });
 
@@ -284,8 +284,18 @@ describe('MediaLibraryModal', () => {
   it('a favourite saved without its pack address still finds its pack; the kind chips filter favourites', () => {
     mocks.favoriteItems = [pack.items[0], { name: 'dance', url: 'https://cdn.example/dance.gif', kind: 'gif' }];
     renderLocalized(<MediaLibraryModal onClose={() => {}} initialTab="favorites" />);
-    expect(screen.getByText('Favorite a pack or individual item to keep it across servers.')).toBeInTheDocument();
+    expect(screen.queryByText('Favorite a pack or individual item to keep it across servers.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select :dance:' }));
+    expect(screen.getByRole('checkbox', { name: 'Select :dance:' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Copy selected (1)' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: ':DANCE:' } });
+    expect(screen.queryByRole('button', { name: 'Open :party_cat: actions' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Open :dance: actions' })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'GIFs' }));
     expect(screen.queryByRole('button', { name: 'Open :party_cat: actions' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'All' }));

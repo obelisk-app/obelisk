@@ -1,4 +1,7 @@
 {
+  "searchSections": "Buscar en ajustes",
+  "noSections": "No se encontraron ajustes",
+  "quickAccess": "Accesos rápidos",
   "preferences": {
     "backup": {
       "advanced": "Avanzado",

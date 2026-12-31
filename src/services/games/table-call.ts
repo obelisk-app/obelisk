@@ -27,6 +27,7 @@ export class TableCall {
   private readonly onReset = () => this.close();
   private started = false;
   private timer?: ReturnType<typeof setTimeout>;
+  private micTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly update: (state: CallState) => void) {}
 
@@ -45,6 +46,7 @@ export class TableCall {
       new Set(players).size !== players.length || players.some(pk => !/^[a-f0-9]{64}$/.test(pk))) return this.close('failed');
     if (players.length > MAX_PARTICIPANTS) return this.close('limit');
     try {
+      this.timer = setTimeout(() => this.close('network'), 30000);
       if (!await confirmTablePlayers(id, channel, startId, players, me, relay, this.approval.signal)) return this.close('network');
       if (this.ended) return;
       const client = new VoiceClient(`game:${startId}`, {
@@ -54,46 +56,54 @@ export class TableCall {
           if (degraded) this.close('network');
         } },
         events: {
-          onRemoteTracksChange: tracks => this.sync(tracks, players),
+          onRemoteTracksChange: tracks => this.sync(tracks, players, me),
           onPeerConnectionStatesChange: states => this.patch({
             connected: players.filter(pk => pk !== me && states[pk] === 'connected').length,
           }),
-          onLocalTracksChange: ({ mic }) => this.patch({ mic }),
+          onLocalTracksChange: ({ mic }) => this.patch({ mic: mic && this.client?.getLocalTracks().mic?.readyState === 'live' }),
           onLeft: () => this.close('failed'),
         },
       });
       this.client = client;
       if (client.selfPubkey !== me) return this.close('failed');
-      this.timer = setTimeout(() => this.close('network'), 30000);
       await client.join();
       clearTimeout(this.timer);
-      if (!this.ended && client.isJoined()) this.patch({ phase: 'joined' });
+      if (!client.isJoined()) return this.close('failed');
+      this.patch({ phase: 'joined' });
     } catch { this.close('failed'); }
   }
 
   async toggle() {
     if (this.ended || !this.client || this.state.phase !== 'joined' || this.state.pending) return;
-    this.patch({ pending: true, error: undefined });
+    const client = this.client;
     const on = !this.state.mic;
+    this.patch({ pending: true, error: undefined });
+    // A permission sheet can stay open indefinitely. Leaving invalidates any
+    // outstanding capture so a late permission grant cannot publish a track.
+    this.micTimer = setTimeout(() => this.close(on ? 'denied' : 'failed'), 30000);
     try {
-      const track = this.client.getLocalTracks().mic;
+      const track = client.getLocalTracks().mic;
       if (!on && track) track.enabled = false;
-      await this.client.setMicEnabled(on);
-      const source = this.client.getLocalTracks().mic;
-      if (on && source && !this.ended) source.addEventListener('ended', () => {
+      await client.setMicEnabled(on);
+      if (this.ended) return;
+      const source = client.getLocalTracks().mic;
+      if (on && !source) return this.patch({ mic: false, error: 'denied' });
+      if (on && source?.readyState !== 'live') return this.close('denied');
+      if (on && source) source.addEventListener('ended', () => {
         if (this.client?.getLocalTracks().mic === source) this.close('denied');
       }, { once: true });
+      this.patch({ mic: on });
     } catch {
       if (!on || this.client?.getLocalTracks().mic) this.close('failed');
       else this.patch({ error: 'denied' });
-    } finally { this.patch({ pending: false }); }
+    } finally { clearTimeout(this.micTimer); this.patch({ pending: false }); }
   }
 
-  private sync(tracks: RemoteTrack[], players: string[]) {
+  private sync(tracks: RemoteTrack[], players: string[], me: string) {
     if (this.ended) return;
     const keep = new Map<string, MediaStreamTrack>();
     for (const { kind, pubkey, viaPubkey, trackId, stream } of tracks) {
-      if (kind !== 'audio' || pubkey !== viaPubkey || !players.includes(pubkey)) continue;
+      if (kind !== 'audio' || pubkey === me || pubkey !== viaPubkey || !players.includes(pubkey)) continue;
       const track = stream.getAudioTracks().find(t => t.id === trackId && t.readyState === 'live');
       if (track) keep.set(pubkey, track);
     }
@@ -111,14 +121,28 @@ export class TableCall {
       const audio = new Audio();
       audio.srcObject = new MediaStream([track]);
       this.outputs.set(track, audio);
+      audio.onpause = () => {
+        if (!this.ended && this.outputs.get(track) === audio && track.readyState === 'live') {
+          this.blocked.add(audio);
+          this.patch({ blocked: true });
+        }
+      };
       this.play(audio);
     }
   }
 
   private play(audio: HTMLAudioElement) {
-    void audio.play().then(() => this.blocked.delete(audio), () => {
-      if (audio.srcObject) this.blocked.add(audio);
-    }).finally(() => this.patch({ blocked: this.blocked.size > 0 }));
+    void this.attemptPlayback(audio);
+  }
+
+  private async attemptPlayback(audio: HTMLAudioElement) {
+    try {
+      await audio.play();
+      this.blocked.delete(audio);
+    } catch {
+      if (audio.srcObject && !this.ended) this.blocked.add(audio);
+    }
+    this.patch({ blocked: this.blocked.size > 0 });
   }
 
   resume() { for (const audio of this.blocked) this.play(audio); }
@@ -129,6 +153,7 @@ export class TableCall {
     this.visit.removeEventListener('abort', this.onReset);
     this.approval.abort();
     clearTimeout(this.timer);
+    clearTimeout(this.micTimer);
     for (const audio of this.outputs.values()) { audio.pause(); audio.srcObject = null; }
     this.outputs.clear();
     this.blocked.clear();

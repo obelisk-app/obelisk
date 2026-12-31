@@ -1,7 +1,6 @@
 'use client';
 
-import Text from '@/components/ui/layout/Text';
-
+import { ChevronRightIcon } from '@/assets/icons';
 import Button from '@/components/ui/buttons/Button';
 import { memo } from 'react';
 import { gameName } from '@/lib/games/core/catalog';
@@ -10,6 +9,7 @@ import { useTranslations } from 'next-intl';
 import { useGameCard } from '@/hooks/games/card/useGameCard';
 import WinnerLabel from './WinnerLabel';
 import Skeleton from '@/components/ui/animations/Skeleton';
+import './game-card.css';
 
 /**
  * In-channel card for a table, rendered from the `[[game:<id>]]` marker the
@@ -24,8 +24,9 @@ function GameCard({ gameId }: { gameId: string }) {
 
   if (!session) {
     return (
-      <span className="mt-1 block max-w-sm rounded-lg border border-lc-border bg-lc-dark p-3" data-testid="game-card-loading">
-        <Skeleton as="span" className="block h-4 w-32 rounded" />
+      <span className="chat-table-card" data-testid="game-card-loading">
+        <Skeleton as="span" className="block h-14 w-full rounded-xl" />
+        <Skeleton as="span" className="block h-9 w-3/4 rounded" />
       </span>
     );
   }
@@ -35,29 +36,22 @@ function GameCard({ gameId }: { gameId: string }) {
       variant="bare"
       type="button"
       onClick={open}
-      className="mt-1 flex w-full max-w-sm items-center gap-2 rounded-2xl border border-lc-border bg-lc-dark p-3 text-left transition-colors hover:border-lc-green/60"
+      className="chat-table-card"
       data-testid="game-card"
     >
-      <span className="shrink-0" aria-hidden><GameTypePreview type={session.game} size={42} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-semibold text-lc-green">{t('games.card.shared')}</span>
-        <Text size="sm" weight="semibold" tone="default" className="block" data-testid="game-card-name">
-          {gameName(session.game)}
-        </Text>
-        <span className="block text-[11px] break-words text-lc-muted">
+      <span className="chat-table-art" aria-hidden><GameTypePreview type={session.game} size={56} /></span>
+      <span className="chat-table-copy">
+        <span className="chat-table-caption">{t('games.card.shared')}
+          <span className="flex flex-wrap gap-1" aria-hidden>
+            {dots.map(dot => <span key={dot.pubkey} className="h-2 w-2 rounded-full" style={{ background: dot.hex }} />)}
+          </span>
+        </span>
+        <strong data-testid="game-card-name">{gameName(session.game)}</strong>
+        <bdi>
           {status.winner === null ? status.text : <WinnerLabel session={session} winner={status.winner} />}
-        </span>
+        </bdi>
       </span>
-      <span className="flex shrink-0 flex-col items-center gap-2">
-        <span className="flex max-w-10 flex-wrap justify-center gap-0.5">
-          {dots.map((dot) => (
-            <span key={dot.pubkey} className="h-2 w-2 rounded-full" style={{ background: dot.hex }} />
-          ))}
-        </span>
-        <span className="rounded-full border border-lc-border px-2 py-0.5 text-[10px] text-lc-white">
-          {actionLabel}
-        </span>
-      </span>
+      <span className="chat-table-arrow"><span>{actionLabel}</span><ChevronRightIcon size={17} /></span>
     </Button>
   );
 }

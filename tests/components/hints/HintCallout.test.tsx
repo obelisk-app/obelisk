@@ -120,7 +120,7 @@ describe('HintCallout', () => {
     expect(gotIt).toHaveClass('lc-pill-primary', 'text-xs');
     expect(gotIt).toHaveAttribute('type', 'button');
     expect(gotIt).toHaveFocus();
-    expect(screen.getByTestId('hint-mute')).toHaveClass('text-lc-muted', 'hover:text-lc-white', 'focus-visible:ring-2');
+    expect(screen.getByTestId('hint-mute')).toHaveClass('text-lc-white/90', 'hover:text-lc-white', 'focus-visible:ring-2');
   });
 
   it('offers a way to turn them all off', () => {

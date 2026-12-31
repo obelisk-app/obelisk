@@ -1,4 +1,8 @@
 {
+  "collection": "Minha coleção",
+  "copyLink": "Copiar link do arquivo",
+  "insert": "Adicionar ao rascunho",
+  "draftHint": "Escolha para adicionar ao rascunho. Envie quando quiser.",
   "searchPlaceholder": "Buscar pacotes e mídias",
   "close": "Fechar a biblioteca",
   "filterByType": "Filtrar pacotes por tipo",
@@ -17,6 +21,7 @@
   "serverPacksHelp": "A mídia do servidor é uma cópia editável. Atualizações do pacote original não a alteram. Referências existentes são convertidas somente ao salvar.",
   "legacyHelp": "A mídia do servidor é uma cópia editável. Atualizações do pacote original não a alteram. Referências existentes são convertidas somente ao salvar.",
   "individualFavorites": "Favoritos soltos",
+  "selectMany": "Selecionar",
   "viewPack": "Ver o pacote",
   "edit": "Editar",
   "delete": "Excluir",
@@ -78,6 +83,7 @@
     "shortcodePlaceholder": "atalho"
   },
   "empty": {
+    "noMatches": "Nenhum resultado. Tente outro nome ou filtro.",
     "mine": "Crie seu primeiro pacote de mídia reutilizável.",
     "favorites": "Favorite um pacote ou um item para tê-lo em todos os servidores.",
     "none": "Nenhum pacote encontrado."

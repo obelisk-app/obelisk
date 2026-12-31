@@ -13,16 +13,20 @@ export default function FavoriteItemsSection({ vm }: { vm: MediaLibraryModel }) 
   const selection = useMediaSelection(vm.favoriteItemsShown);
   return (
     <section className="mb-5">
-      <Heading as="h3" variant="panel" className="mb-2">{t('media.individualFavorites')}</Heading>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Heading as="h3" variant="panel">{t('media.individualFavorites')}</Heading>
+        <Button variant="outline" size="sm" aria-pressed={selection.selecting} onClick={selection.toggleMode}>{t(selection.selecting ? 'common.cancel' : 'media.selectMany')}</Button>
+      </div>
       <MediaItemGrid
         items={vm.favoriteItemsShown}
+        busy={vm.busy}
         selected={selection.urls}
-        onSelect={selection.toggle}
+        onSelect={selection.selecting ? selection.toggle : undefined}
         favorites={vm.favorites.items}
-        onOpen={vm.openFavorite}
-        onFavorite={vm.toggleItem}
+        onOpen={selection.selecting ? selection.toggle : vm.openFavorite}
+        onFavorite={selection.selecting ? undefined : vm.toggleItem}
       />
-      <Button disabled={!selection.selected.length} onClick={() => vm.copyItems(selection.selected)}>{t('media.manage.copySelected', { count: selection.selected.length })}</Button>
+      {selection.selecting && <Button className="sticky bottom-0 mt-3" disabled={vm.busy || !selection.selected.length} onClick={() => vm.copyItems(selection.selected)}>{t('media.manage.copySelected', { count: selection.selected.length })}</Button>}
     </section>
   );
 }

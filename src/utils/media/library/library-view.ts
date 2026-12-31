@@ -7,8 +7,9 @@ export function isFavoriteItem(favorites: readonly JsMediaItem[], item: Pick<JsM
 }
 
 /** The favourites the kind filter lets through. */
-export function favoritesOfKind(items: readonly JsMediaItem[], kind: MediaFilter): JsMediaItem[] {
-  return items.filter((item) => kind === 'all' || item.kind === kind);
+export function favoritesOfKind(items: readonly JsMediaItem[], kind: MediaFilter, query = ''): JsMediaItem[] {
+  const term = query.trim().toLowerCase().replace(/^:|:$/g, '');
+  return items.filter(item => (kind === 'all' || item.kind === kind) && item.name.toLowerCase().includes(term));
 }
 
 /**

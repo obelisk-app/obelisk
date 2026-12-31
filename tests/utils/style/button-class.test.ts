@@ -11,7 +11,7 @@ describe('buttonClass', () => {
 
   it('gives ghost its tone and outline a rounded-lg or pill shape', () => {
     expect(buttonClass({ variant: 'ghost', tone: 'danger' })).toContain('hover:text-red-400');
-    expect(buttonClass({ variant: 'outline' })).toContain('rounded-lg border border-lc-border');
+    expect(buttonClass({ variant: 'outline' })).toContain('rounded-lg lc-secondary border border-lc-border');
     expect(buttonClass({ variant: 'outlinePill', tone: 'accent' })).toContain('rounded-full border border-lc-green/50');
   });
 

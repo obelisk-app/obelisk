@@ -1,4 +1,7 @@
 {
+  "searchSections": "Buscar nas configurações",
+  "noSections": "Nenhuma configuração encontrada",
+  "quickAccess": "Acesso rápido",
   "preferences": {
     "backup": {
       "advanced": "Avançado",

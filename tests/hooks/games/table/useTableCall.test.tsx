@@ -10,6 +10,17 @@ import { groupFixture } from '@tests/support/mocks/nostr-bridge';
 import { bridgeWrapper } from '@tests/support/render-with-bridge';
 import { useDmCallStore } from '@/store/call/dm-call-store';
 import { useModerationStore } from '@/store/moderation';
+import type { CallState } from '@/services/games/table-call';
+
+const voice = vi.hoisted(() => ({ join: vi.fn(), close: vi.fn() }));
+vi.mock('@/services/games/table-call', () => ({ TableCall: class {
+  constructor(private update: (state: CallState) => void) {}
+  join(...args: unknown[]) {
+    voice.join(...args);
+    this.update({ phase: 'joined', mic: false, connected: 1 });
+  }
+  close = voice.close;
+} }));
 
 vi.mock('@/hooks/relay/info/useRelayInfo', () => ({ useRelayInfo: () => ({ info: { pubkey: 'relay', publicEditors: [] } }) }));
 
@@ -31,6 +42,21 @@ function mount() {
 }
 afterEach(() => useDmCallStore.setState({ status: 'idle' }));
 describe('table voice actions', () => {
+  it('keeps live audio across turns and hangs up once when a controller loses the last seat', async () => {
+    const { bridge, result, rerender, unmount } = mount();
+    act(() => result.current.open());
+    await act(async () => result.current.join());
+    expect(voice.join).toHaveBeenCalledWith(me, session.startId, [me, other, third], bridge.stores.currentRelayUrl.get(), 'nsec', gameId, channelId);
+    rerender({ ...session, currentTurn: 's2', turnIndex: 1 });
+    rerender({ ...session, currentTurn: 's3', turnIndex: 2, eliminated: ['s1'] });
+    expect(result.current.state).toMatchObject({ phase: 'joined', connected: 1, mic: false });
+    expect(voice.close).not.toHaveBeenCalled();
+    rerender({ ...session, currentTurn: 's4', turnIndex: 3, eliminated: ['s1', 's3'] });
+    expect(result.current.state.phase).toBe('idle');
+    unmount();
+    expect(voice.join).toHaveBeenCalledOnce();
+    expect(voice.close).toHaveBeenCalledOnce();
+  });
   it('removes a Vesta resignation from audio without changing the historical building and turn rules', () => {
     const s = replayLog([
       { ...base, id: gameId, op: 'create', game: 'vesta', opts: { seed: 42 }, turnTimeoutS: 0 },

@@ -23,7 +23,7 @@ export default function LanguagePreference({ variant = 'desktop' }: Props) {
   const switchLocale = useSwitchLocale();
 
   const controls = (
-    <div role="group" aria-label={t('settings.preferences.language.label')} className="flex shrink-0 overflow-hidden rounded-full border border-lc-border bg-lc-black/60 p-0.5" data-testid="language-preference-control">
+    <div role="group" aria-label={t('settings.preferences.language.label')} className="settings-language flex flex-wrap rounded-2xl border border-lc-control bg-lc-black/60 p-1" data-testid="language-preference-control">
       {OPTIONS.map((option) => (
         <Button
           variant="bare"
@@ -33,8 +33,8 @@ export default function LanguagePreference({ variant = 'desktop' }: Props) {
           onClick={() => switchLocale(option.locale)}
           aria-pressed={option.locale === locale}
           data-testid={`language-option-${option.locale}`}
-          className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-            option.locale === locale ? 'bg-lc-green text-lc-black' : 'text-lc-muted hover:text-lc-white'
+          className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+            option.locale === locale ? 'bg-lc-green text-[var(--obelisk-accent-ink)]' : 'text-lc-white hover:bg-white/10'
           }`}
         >
           {option.label}
@@ -57,7 +57,7 @@ export default function LanguagePreference({ variant = 'desktop' }: Props) {
       label={t('settings.preferences.language.label')}
       description={t('settings.preferences.language.description')}
       control={controls}
-      className="rounded-lg border border-lc-border bg-lc-black/30 p-3"
+      className="flex-wrap items-center rounded-xl border border-lc-border bg-lc-dark p-4"
       data-testid="language-preference"
     />
   );

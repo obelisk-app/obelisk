@@ -24,7 +24,12 @@ export function useUserPanel({ pubkey, onClose, onLogout, initialEditing, initia
   const { logout } = useSessionActions();
   const [editing, setEditing] = useState(initialEditing);
   const [settingsTab, setSettingsTab] = useState<SettingsSection>(initialTab === 'preferences' ? 'general' : initialTab);
-  useDismiss({ enabled: editing, outside: 'none', onDismiss: onClose });
+  useDismiss({ enabled: editing, outside: 'none', onDismiss: () => {
+    // A portalled editor or confirmation owns the first Escape.
+    const settings = document.querySelector('[data-testid="user-edit-modal"]');
+    if (settings && document.querySelector('[aria-modal="true"]:not([data-testid="user-edit-modal"])')) return;
+    onClose();
+  } });
   useEffect(() => {
     if (!editing) return;
     const previous = document.body.style.overflow;

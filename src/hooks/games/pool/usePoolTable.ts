@@ -4,6 +4,7 @@ import type { DuelProps } from '@/types/games/table/duel';
 import { targets, type PoolState } from '@/lib/games/pool/definition';
 import { H, W, legalCue, simulate, type Ball } from '@/lib/games/pool/physics';
 import { drawPool, feltPoint } from '@/utils/games/pool/draw-table';
+import { shotMotion } from '@/utils/games/pool/shot-motion';
 import { aimCue, grabCue } from '@/utils/games/pool/cue-drag';
 
 function watchSize(update: () => void) {
@@ -36,9 +37,10 @@ export function usePoolTable({ session, mySeats, seatLabel, busy, onAction, onRe
     const start = performance.now();
     onRevealChange?.(true);
     let id = requestAnimationFrame(function show(now) {
-      const index = Math.max(0, Math.floor((now - start) * .09));
-      if (index >= frames.length) { setPlaying(false); return; }
-      drawPool(ctx!, frames[index]);
+      const time = Math.max(0, (now - start) * .09);
+      if (time >= frames.length || !ctx) { setPlaying(false); return; }
+      const motion = shotMotion(frames, time);
+      drawPool(ctx, motion.balls, undefined, 0, false, false, motion);
       id = requestAnimationFrame(show);
     });
     return () => { cancelAnimationFrame(id); onRevealChange?.(false); };

@@ -19,12 +19,14 @@ import type { RecentPickerEntry } from '@/utils/chat/picker/custom-emoji-entries
 export function useEmojiPicker({
   customEmojis: customEmojisProp,
   customMediaKinds: customMediaKindsProp,
+  emojiPacks,
   skipRecent,
   reactionHistory,
   onPick,
 }: {
   customEmojis?: CustomEmojiMap;
   customMediaKinds?: Readonly<Record<string, JsMediaKind>>;
+  emojiPacks?: ReadonlyMap<string, string>;
   skipRecent: boolean;
   reactionHistory?: readonly RecentEmoji[];
   onPick: (emoji: string, custom?: PickedCustomEmoji) => void;
@@ -73,10 +75,12 @@ export function useEmojiPicker({
   };
   const handlePickCustom = (emoji: PickedCustomEmoji) => {
     const shortcode = `:${emoji.name}:`;
+    const packAddress = emoji.packAddress ?? emojiPacks?.get(emoji.url);
+    const picked = packAddress ? { ...emoji, packAddress } : emoji;
     if (!skipRecent && !reactionHistory) {
-      setRecents(pushRecentEmoji(shortcode, { url: emoji.url, ...(emoji.packAddress ? { packAddress: emoji.packAddress } : {}) }));
+      setRecents(pushRecentEmoji(shortcode, picked));
     }
-    onPick(shortcode, emoji);
+    onPick(shortcode, picked);
   };
 
   return {

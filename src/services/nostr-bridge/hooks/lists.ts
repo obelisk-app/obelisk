@@ -6,6 +6,7 @@ import type { Event as NostrEvent } from 'nostr-tools';
 import { EMPTY_MEDIA_FAVORITES } from '@/constants/media/tags';
 import type { JsMediaFavorites, JsMediaPack } from '../common/types';
 import { useSubscription } from './subscription';
+import { useBridge } from './provider';
 import { contactFollows } from '../lists/follows';
 
 export function useMyContactList(): NostrEvent | null {
@@ -17,14 +18,17 @@ export function useMyContactListReady(): boolean {
 }
 
 export function useMediaPacks(): Readonly<Record<string, JsMediaPack>> {
+  const bridge = useBridge();
   return useSubscription<Readonly<Record<string, JsMediaPack>>>(
-    (b, cb) => b.subscribeMediaPacks(cb), {},
+    (b, cb) => b.subscribeMediaPacks(cb), bridge?.mediaPacks.get() ?? {},
   );
 }
 
 export function useMyMediaFavorites(): JsMediaFavorites {
+  // Paint the current bridge's snapshot before the subscription replays.
+  const bridge = useBridge();
   return useSubscription<JsMediaFavorites>(
-    (b, cb) => b.subscribeMyMediaFavorites(cb), EMPTY_MEDIA_FAVORITES,
+    (b, cb) => b.subscribeMyMediaFavorites(cb), bridge?.myMediaFavorites.get() ?? EMPTY_MEDIA_FAVORITES,
   );
 }
 

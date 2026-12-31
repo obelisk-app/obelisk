@@ -1,5 +1,6 @@
 import { H, W, R, pockets, type Ball } from '@/lib/games/pool/physics';
 import { cueSpan } from './cue-drag';
+import type { shotMotion } from './shot-motion';
 
 const colors = ['#10111b', '#ffcb21', '#295df0', '#e63541', '#7533c7', '#ff721c', '#138d3b', '#98203c'];
 
@@ -11,7 +12,7 @@ export function feltPoint(box: Pick<DOMRect, 'width' | 'height' | 'left' | 'top'
 
 export function ballColor(id: number) { return colors[id % 8]; }
 
-export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: number, power = 0, placing = false, held = false) {
+export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: number, power = 0, placing = false, held = false, motion?: ReturnType<typeof shotMotion>) {
   const vertical = ctx.canvas.height > ctx.canvas.width;
   if (vertical) ctx.setTransform(0, -2, 2, 0, 80, 2 * (W + 40));
   else ctx.setTransform(2, 0, 0, 2, 80, 80);
@@ -47,6 +48,18 @@ export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: n
     disk(x, y, 36, '#281a18'); disk(x, y, 34, '#b48c54'); disk(x, y, 31, '#1c2125'); disk(x, y, 27, '#05060b');
     ctx.strokeStyle = '#717679'; ctx.beginPath();ctx.arc(x,y,29,.1,Math.PI-.1);ctx.stroke();
   }
+  if (motion) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const { from, to, speed } of motion.trails) {
+      const x = 2 * from.x - to.x, y = 2 * from.y - to.y;
+      const streak = ctx.createLinearGradient(x, y, to.x, to.y);
+      streak.addColorStop(0, '#ffffff00'); streak.addColorStop(1, to.id ? ballColor(to.id) : '#faffff');
+      ctx.globalAlpha = Math.min(.58, speed / 48); ctx.strokeStyle = streak; ctx.lineWidth = R;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(to.x, to.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
   for (const b of balls) {
     const { id } = b, x = 0, y = 0;
     ctx.save(); ctx.translate(b.x,b.y); if (vertical) ctx.rotate(Math.PI / 2);
@@ -62,6 +75,25 @@ export function drawPool(ctx: CanvasRenderingContext2D, balls: Ball[], angle?: n
     const gloss = ctx.createRadialGradient(x - 6, y - 7, 0, x, y, R);
     gloss.addColorStop(0, '#ffffffaa'); gloss.addColorStop(.35, '#ffffff00'); gloss.addColorStop(.75, '#00000000'); gloss.addColorStop(1, '#00000056');
     disk(x, y, R, gloss);
+    disk(-5, -9, 2.3, '#ffffffdd'); disk(-1, -10, 1, '#ffffffaa');
+    ctx.restore();
+  }
+  if (motion) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const { x, y, age, pot } of motion.sparks) {
+      const r = (pot ? 26 : 3) + Math.sqrt(age) * (pot ? 26 : 14);
+      ctx.globalAlpha = 1 - age; ctx.strokeStyle = pot ? '#ffdf7d' : '#e7ffff'; ctx.lineWidth = pot ? 3.5 : 1.7;
+      ctx.beginPath();
+      if (pot) ctx.arc(x, y, r - 6, 0, Math.PI * 2);
+      const count = pot ? 14 : 6;
+      for (let i = 0; i < count; i++) {
+        const a = 2 * Math.PI * i / count + .22;
+        const d = r + (1 - age) * (i % 2 ? 10 : 5);
+        ctx.moveTo(x + r * Math.cos(a), y + r * Math.sin(a)); ctx.lineTo(x + d * Math.cos(a), y + d * Math.sin(a));
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   }
   const cue = balls.find((b) => b.id === 0);

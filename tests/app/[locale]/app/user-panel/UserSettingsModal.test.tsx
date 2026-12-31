@@ -31,11 +31,26 @@ function mount(onDone = vi.fn()) {
 }
 
 describe('UserSettingsModal', () => {
-  it('shows the shipped channel changes alongside earlier releases', () => {
+  it('filters available sections and selects the first match from the keyboard', () => {
+    const choose = vi.fn();
+    renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="general"
+      setSettingsTab={choose} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
+    const search = screen.getByRole('searchbox', { name: 'Search settings' });
+    expect(screen.getByTestId('language-preference')).toBeVisible();
+    fireEvent.change(search, { target: { value: 'zzzz' } });
+    expect(screen.getByRole('status')).toHaveTextContent('No matching settings');
+    fireEvent.change(search, { target: { value: 'ApPéArAnCe' } });
+    expect(screen.queryByTestId('settings-nav-wallet')).toBeNull();
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(choose).toHaveBeenCalledWith('appearance');
+    expect(search).toHaveValue('');
+  });
+
+  it('shows the shipped channel changes alongside earlier releases', async () => {
     renderWithBridge(<UserSettingsModal pubkey={PK} meta={null} displayName="Luz" settingsTab="releases"
       setSettingsTab={vi.fn()} onDone={vi.fn()} onLogout={vi.fn()} />, fakeBridge({}));
     expect(screen.getByTestId('settings-section-releases')).toHaveTextContent('What’s new');
-    const reactions = screen.getByText('Web · 44e214cf').closest('article');
+    const reactions = (await screen.findByText('Web · 44e214cf')).closest('article');
     expect(reactions).toHaveTextContent('Every emoji is free');
     expect(reactions).toHaveTextContent('confirm the amount');
     expect(reactions).toHaveTextContent('Signing out clears drafts');
@@ -67,8 +82,9 @@ describe('UserSettingsModal', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('the header avatar and the profile editor show the same fallback letter', () => {
+  it('the header avatar and the profile editor show the same fallback letter', async () => {
     mount();
+    await screen.findByTestId('profile-appearance-editor');
     const letter = avatarInitials(null, PK).slice(0, 1);
     const fallbacks = Array.from(document.querySelectorAll('.rounded-full.bg-lc-olive')).map((el) => el.textContent);
     expect(fallbacks.length).toBeGreaterThanOrEqual(2);

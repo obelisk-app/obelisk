@@ -1,4 +1,7 @@
 {
+  "searchSections": "Search settings",
+  "noSections": "No matching settings",
+  "quickAccess": "Quick access",
   "preferences": {
     "backup": {
       "advanced": "Advanced",

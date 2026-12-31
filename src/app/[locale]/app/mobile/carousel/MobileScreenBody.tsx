@@ -22,15 +22,14 @@ import { MemberListScreen } from '../screens/channel/MemberListScreen';
 import NostrProfile from '@/components/chat/profile/NostrProfile';
 import { SearchScreen } from '../screens/search/SearchScreen';
 import { ServerScreen } from '../screens/server/ServerScreen';
-import { lazy, Suspense } from 'react';
+import { useOnDemandView } from '@/hooks/common/useOnDemandView';
 import Skeleton from '@/components/ui/animations/Skeleton';
 import { SettingsProfileScreen } from '../screens/settings/SettingsProfileScreen';
 import { EmptyScreen } from '../screens/status/EmptyScreen';
 import { VoiceRoomScreen } from '../screens/voice/VoiceRoomScreen';
 
-const SettingsPrefsScreen = lazy(() => import('../screens/settings/SettingsPrefsScreen').then((module) => ({ default: module.SettingsPrefsScreen })));
-
 export function MobileScreenBody({ nav, p }: { nav: NavState; p: MobileScreenProps }) {
+  const SettingsPrefsScreen = useOnDemandView(() => import('../screens/settings/SettingsPrefsScreen'), nav.screen === 'settings-prefs')?.SettingsPrefsScreen;
   switch (nav.screen) {
     case 'server':
       return <ServerScreen go={p.go} selectGroup={p.selectGroup} />;
@@ -90,11 +89,7 @@ export function MobileScreenBody({ nav, p }: { nav: NavState; p: MobileScreenPro
     case 'settings-profile':
       return <SettingsProfileScreen go={p.go} onOpenProfile={p.exploreProfile} />;
     case 'settings-prefs':
-      return (
-        <Suspense fallback={<Skeleton className="screen active" data-testid="mobile-settings-loading" />}>
-          <SettingsPrefsScreen go={p.go} />
-        </Suspense>
-      );
+      return SettingsPrefsScreen ? <SettingsPrefsScreen go={p.go} /> : <Skeleton className="screen active" data-testid="mobile-settings-loading" />;
     case 'profile-edit':
       return <EditProfileScreen go={p.go} />;
     case 'msg-actions':

@@ -129,6 +129,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .truco-play { transition: transform .16s ease-out, box-shadow .16s; }
-  .truco-hand .truco-card { animation: truco-deal-in .19s ease-out both; }
-  @keyframes truco-deal-in { from { transform: translateY(9%) scale(.95); opacity: .55; } to { transform: none; opacity: 1; } }
+  .truco-hand .truco-card { animation: truco-deal-in .22s cubic-bezier(.15,.8,.35,1.2) both; }
+  .truco-hand > :nth-child(2) .truco-card { animation-delay: 35ms; }
+  .truco-hand > :nth-child(3) .truco-card { animation-delay: 70ms; }
+  @keyframes truco-deal-in { from { transform: translate(-18%,16%) rotate(-10deg) scale(.92); opacity: .55; } to { transform: none; opacity: 1; } }
+  .truco-slot[data-won=true] { animation: truco-trick .38s ease-out; }
+  @keyframes truco-trick { 35% { box-shadow: 0 0 15px #ffd36d8c; scale: 1.06; } }
 }
